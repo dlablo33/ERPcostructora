@@ -10,6 +10,7 @@ use App\Models\MovimientoInventario;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InventarioProyectoController extends Controller
 {
@@ -802,4 +803,133 @@ public function getInventarioPorObra(Request $request)
             ], 500);
         }
     }
+
+
+
+/**
+ * Exportar inventario por obra a CSV compatible con Excel.
+ * Respeta los mismos filtros que el index (proyecto, categoría, familia, búsqueda).
+ */
+/**
+ * Exportar inventario por obra a CSV compatible con Excel.
+ * Reutiliza el método index() para respetar los mismos filtros.
+ */
+/**
+ * Exportar inventario por obra a CSV compatible con Excel.
+ * Construye el query directamente sobre InventarioProyecto.
+ */
+/**
+ * Exportar inventario por obra a CSV compatible con Excel.
+ * Reproduce exactamente los filtros y cálculos de getInventarioPorObra().
+ */
+public function exportarInventarioPorObra(Request $request)
+{
+    try {
+        $query = InventarioProyecto::with(['proyecto', 'articulo.familia', 'articulo.subfamilia'])
+            ->where('estatus', 'Activo');
+
+        // FILTRO POR PROYECTO (OBRA)
+        if ($request->filled('proyecto_id') && $request->proyecto_id !== 'todas') {
+            $query->where('proyecto_id', (int) $request->proyecto_id);
+        }
+
+        // Búsqueda general
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->whereHas('articulo', function ($q) use ($search) {
+                $q->where('codigo', 'LIKE', "%{$search}%")
+                  ->orWhere('descripcion', 'LIKE', "%{$search}%");
+            });
+        }
+
+        // Filtrar por categoría (familia)
+        if ($request->filled('categoria') && $request->categoria !== 'todas') {
+            $query->whereHas('articulo.familia', function ($q) use ($request) {
+                $q->where('nombre', $request->categoria);
+            });
+        }
+
+        // Filtrar por subfamilia
+        if ($request->filled('familia') && $request->familia !== 'todas') {
+            $query->whereHas('articulo.subfamilia', function ($q) use ($request) {
+                $q->where('nombre', $request->familia);
+            });
+        }
+
+        $items = $query->orderBy('id', 'desc')->get();
+
+        $filename = 'inventario_por_obra_' . now()->format('Ymd_His') . '.csv';
+
+        $headers = [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"$filename\"",
+            'Cache-Control'       => 'no-store, no-cache',
+        ];
+
+        $callback = function () use ($items) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // BOM UTF-8
+
+            fputcsv($out, [
+                'Código',
+                'Descripción',
+                'Categoría',
+                'Familia',
+                'Cantidad',
+                'Unidad',
+                'Costo Unit.',
+                'Importe',
+                'Mínimo',
+                'Máximo',
+                'Estatus',
+                'Obra',
+            ]);
+
+            foreach ($items as $item) {
+                $costo    = floatval($item->costo_promedio ?? $item->ultimo_costo ?? 0);
+                $cantidad = floatval($item->cantidad_actual);
+                $importe  = $cantidad * $costo;
+                $minimo   = floatval($item->cantidad_minima);
+                $maximo   = floatval($item->cantidad_maxima);
+
+                if ($minimo > 0) {
+                    if ($cantidad <= ($minimo / 2)) {
+                        $estatus = 'Crítico';
+                    } elseif ($cantidad <= $minimo) {
+                        $estatus = 'Bajo';
+                    } else {
+                        $estatus = 'Normal';
+                    }
+                } else {
+                    $estatus = 'Normal';
+                }
+
+                fputcsv($out, [
+                    $item->articulo->codigo ?? '---',
+                    $item->articulo->descripcion ?? '---',
+                    $item->articulo->familia->nombre ?? 'Sin categoría',
+                    $item->articulo->subfamilia->nombre ?? $item->articulo->familia->nombre ?? 'Sin familia',
+                    $cantidad,
+                    $item->unidad_medida ?? $item->articulo->unidad_medida ?? 'Pieza',
+                    number_format($costo, 2, '.', ''),
+                    number_format($importe, 2, '.', ''),
+                    $minimo,
+                    $maximo,
+                    $estatus,
+                    $item->proyecto->nombre ?? '',
+                ]);
+            }
+
+            fclose($out);
+        };
+
+        return new StreamedResponse($callback, 200, $headers);
+    } catch (\Exception $e) {
+        Log::error('Error en exportarInventarioPorObra: ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => 'No se pudo exportar: ' . $e->getMessage(),
+        ], 500);
+    }
+}
 }

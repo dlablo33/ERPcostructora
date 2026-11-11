@@ -20,21 +20,21 @@
                             <div style="color: #000000; font-size: 36px; font-weight: bold; line-height: 1.2;" id="totalLicitaciones">0</div>
                         </div>
                     </div>
-                    
+
                     <div style="flex: 0 1 calc(25% - 15px); min-width: 150px;">
                         <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%; min-height: 90px; text-align: center; display: flex; flex-direction: column; justify-content: center;">
                             <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase; margin-bottom: 5px;">En Proceso</div>
                             <div style="color: #000000; font-size: 36px; font-weight: bold; line-height: 1.2;" id="enProceso">0</div>
                         </div>
                     </div>
-                    
+
                     <div style="flex: 0 1 calc(25% - 15px); min-width: 150px;">
                         <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%; min-height: 90px; text-align: center; display: flex; flex-direction: column; justify-content: center;">
                             <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase; margin-bottom: 5px;">Adjudicadas</div>
                             <div style="color: #000000; font-size: 36px; font-weight: bold; line-height: 1.2;" id="adjudicadas">0</div>
                         </div>
                     </div>
-                    
+
                     <div style="flex: 0 1 calc(25% - 15px); min-width: 150px;">
                         <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%; min-height: 90px; text-align: center; display: flex; flex-direction: column; justify-content: center;">
                             <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase; margin-bottom: 5px;">Por Vencer</div>
@@ -48,7 +48,7 @@
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;" id="grupoAgrupacion">
                         <i class="fas fa-layer-group" style="color: #2378e1; font-size: 14px;" title="Arrastra una columna aquí para agrupar"></i>
                         <span style="color: #6c757d; font-size: 12px; font-style: italic;" id="textoAgrupar">arrastra una columna para agrupar</span>
-                        <div id="grupoColumnas" 
+                        <div id="grupoColumnas"
                              style="display: flex; gap: 5px; flex-wrap: wrap; min-height: 32px; min-width: 200px; padding: 4px 8px; border: 2px dashed #ced4da; border-radius: 6px; background-color: #f8f9fa; align-items: center; transition: all 0.2s;"
                              ondragover="event.preventDefault(); this.style.borderColor='#2378e1'; this.style.backgroundColor='#e7f0ff';"
                              ondragleave="this.style.borderColor='#ced4da'; this.style.backgroundColor='#f8f9fa';"
@@ -56,7 +56,7 @@
                         </div>
                         <button id="btnLimpiarAgrupacion" style="display: none; background: #dc3545; color: white; border: none; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-size: 11px; line-height: 1;" title="Quitar agrupación">×</button>
                     </div>
-                    
+
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <div>
                             <input type="date" id="fechaInicio" style="padding: 6px 10px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; width: 140px;" title="Fecha publicación desde">
@@ -88,7 +88,7 @@
                     </div>
                 </div>
 
-                <!-- Panel de filtros avanzados (oculto por defecto) -->
+                <!-- Panel de filtros avanzados -->
                 <div id="panelFiltros" style="display: none; background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; padding: 15px; margin-bottom: 15px;">
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
                         <div>
@@ -188,7 +188,7 @@
                         </tfoot>
                     </table>
                 </div>
-                
+
                 <!-- Paginación -->
                 <div id="paginacionContainer" style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; gap: 5px;">
                     <div style="visibility: hidden;"></div>
@@ -214,7 +214,7 @@
             <h3 style="margin: 0; color: white;"><i class="fas fa-plus-circle"></i> Nueva Licitación</h3>
             <button id="btnCerrarModal" style="background: rgba(255,255,255,0.2); border: none; font-size: 20px; cursor: pointer; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">&times;</button>
         </div>
-        
+
         <form id="formLicitacion">
             <div style="padding: 20px;">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
@@ -266,6 +266,17 @@
                     <select id="modalResponsable" name="responsable_id" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
                         <option value="">Seleccionar responsable...</option>
                     </select>
+                </div>
+
+                <!-- ✅ NUEVO: Selector de Proyecto -->
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: 600;">Proyecto (opcional)</label>
+                    <select id="modalProyecto" name="proyecto_id" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
+                        <option value="">— Sin proyecto asignado —</option>
+                    </select>
+                    <small style="color: #6c757d; font-size: 11px; display: block; margin-top: 3px;">
+                        Vincular esta licitación a un proyecto del catálogo (opcional)
+                    </small>
                 </div>
 
                 <div style="margin-bottom: 15px;">
@@ -335,13 +346,12 @@
     .badge-rechazada { background-color: #f5c6cb; color: #721c24; }
     .badge-participa { background-color: #083CAE; color: white; font-size: 10px; padding: 2px 6px; border-radius: 4px; margin-left: 5px; }
     tfoot td { font-weight: bold; background-color: #e9ecef !important; border-top: 2px solid #083CAE; color: #000000 !important; }
-    
-    /* Grupo de agrupación */
+
     #grupoColumnas.drag-over {
         border-color: #2378e1 !important;
         background-color: #e7f0ff !important;
     }
-    
+
     .chip-agrupacion {
         display: inline-flex;
         align-items: center;
@@ -367,8 +377,7 @@
         align-items: center;
         justify-content: center;
     }
-    
-    /* Grupo fila agrupada */
+
     .grupo-header-row {
         background-color: #e7f0ff !important;
         font-weight: 700;
@@ -378,31 +387,29 @@
         padding: 8px 12px !important;
         border-top: 2px solid #2378e1 !important;
     }
-    
-    /* Toast notifications */
-    .toast-notification { 
-        position: fixed; 
-        bottom: 20px; 
-        right: 20px; 
-        z-index: 100000; 
-        animation: slideIn 0.3s ease; 
-        background-color: #28a745; 
-        color: white; 
-        padding: 12px 20px; 
-        border-radius: 8px; 
-        margin-bottom: 10px; 
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15); 
-        font-size: 14px; 
+
+    .toast-notification {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        z-index: 100000;
+        animation: slideIn 0.3s ease;
+        background-color: #28a745;
+        color: white;
+        padding: 12px 20px;
+        border-radius: 8px;
+        margin-bottom: 10px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        font-size: 14px;
     }
     .toast-notification.error { background-color: #dc3545; }
     .toast-notification.warning { background-color: #ffc107; color: #333; }
-    
-    @keyframes slideIn { 
-        from { transform: translateX(100%); opacity: 0; } 
-        to { transform: translateX(0); opacity: 1; } 
+
+    @keyframes slideIn {
+        from { transform: translateX(100%); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
     }
-    
-    /* Responsive */
+
     @media (max-width: 768px) {
         #modalAgregarLicitacion > div,
         #modalVerDetalle > div,
@@ -424,7 +431,7 @@
     let currentPage = 1;
     let totalPages = 1;
     let debounceTimer = null;
-    let agrupacionActual = null; // { columna, etiqueta }
+    let agrupacionActual = null;
 
     let currentFilters = {
         busqueda: '',
@@ -449,19 +456,18 @@
 
     async function cargarLicitaciones() {
         mostrarLoading(true);
-        
+
         try {
-            // Limpiar parámetros vacíos para no enviarlos
             const params = new URLSearchParams();
             Object.entries(currentFilters).forEach(([key, value]) => {
                 if (value !== '' && value !== null && value !== undefined) {
                     params.append(key, value);
                 }
             });
-            
+
             const url = `${API_BASE}?${params.toString()}`;
             console.log('Cargando desde:', url);
-            
+
             const response = await fetch(url, {
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
@@ -469,18 +475,18 @@
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
                 }
             });
-            
+
             if (!response.ok) {
                 const errorText = await response.text();
                 throw new Error(`HTTP ${response.status}: ${errorText.substring(0, 200)}`);
             }
-            
+
             const result = await response.json();
-            
+
             if (result.success) {
                 const data = result.data.data || [];
                 const pagination = result.data;
-                
+
                 actualizarEstadisticas(result.estadisticas);
                 renderizarTabla(data, result.agrupado, result.group_by);
                 actualizarPaginacion(pagination);
@@ -506,19 +512,19 @@
                 }
             });
             const result = await response.json();
-            
+
             const select = document.getElementById('modalCliente');
             const filtroCliente = document.getElementById('filtroCliente');
-            
+
             if (result.success && result.data && result.data.length > 0) {
                 let options = '<option value="">Seleccionar cliente...</option>';
                 let optionsFiltro = '<option value="">Todos</option>';
-                
+
                 result.data.forEach(cliente => {
                     options += `<option value="${cliente.id}">${cliente.nombre}</option>`;
                     optionsFiltro += `<option value="${cliente.id}">${cliente.nombre}</option>`;
                 });
-                
+
                 select.innerHTML = options;
                 filtroCliente.innerHTML = optionsFiltro;
             } else {
@@ -539,20 +545,20 @@
                 }
             });
             const result = await response.json();
-            
+
             const select = document.getElementById('modalResponsable');
             const filtroResp = document.getElementById('filtroResponsable');
-            
+
             if (result.success && result.data && result.data.length > 0) {
                 let options = '<option value="">Seleccionar responsable...</option>';
                 let optionsFiltro = '<option value="">Todos</option>';
-                
+
                 result.data.forEach(responsable => {
                     const nombre = responsable.nombre_completo || responsable.nombre || 'Sin nombre';
                     options += `<option value="${responsable.id}">${nombre}</option>`;
                     optionsFiltro += `<option value="${responsable.id}">${nombre}</option>`;
                 });
-                
+
                 select.innerHTML = options;
                 filtroResp.innerHTML = optionsFiltro;
             } else {
@@ -564,6 +570,36 @@
         }
     }
 
+    // ✅ NUEVA: Cargar proyectos activos para el selector del modal
+    async function cargarProyectos() {
+        try {
+            const response = await fetch('/api/proyectos/activos', {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                }
+            });
+            const result = await response.json();
+            const data = result.data || result || [];
+
+            const select = document.getElementById('modalProyecto');
+            if (!select) return;
+
+            let options = '<option value="">— Sin proyecto asignado —</option>';
+            data.forEach(p => {
+                const label = `${p.codigo ? p.codigo + ' · ' : ''}${p.nombre || 'Proyecto'}`;
+                options += `<option value="${p.id}">${label}</option>`;
+            });
+            select.innerHTML = options;
+        } catch (error) {
+            console.error('Error cargando proyectos:', error);
+            const select = document.getElementById('modalProyecto');
+            if (select) {
+                select.innerHTML = '<option value="">Error al cargar proyectos</option>';
+            }
+        }
+    }
+
     // ============================================
     // RENDERIZADO
     // ============================================
@@ -572,27 +608,26 @@
         const tbody = document.getElementById('tablaBody');
         const sinDatos = document.getElementById('sinDatosMensaje');
         const tablaContainer = document.getElementById('tablaContainer');
-        
+
         if ((!licitaciones || licitaciones.length === 0) && (!agrupado || agrupado.length === 0)) {
             tbody.innerHTML = '';
             sinDatos.style.display = 'block';
             tablaContainer.style.display = 'none';
             return;
         }
-        
+
         sinDatos.style.display = 'none';
         tablaContainer.style.display = 'block';
-        
+
         let html = '';
         let totalMonto = 0;
-        
+
         if (agrupado && agrupado.length > 0) {
-            // Renderizar agrupado
             agrupado.forEach(grupo => {
                 const items = grupo.items || [];
                 const montoGrupo = parseFloat(grupo.monto_total || 0);
                 totalMonto += montoGrupo;
-                
+
                 html += `
                     <tr class="grupo-header-row">
                         <td colspan="10" style="text-align: left;">
@@ -604,48 +639,44 @@
                         </td>
                     </tr>
                 `;
-                
+
                 items.forEach(licitacion => {
                     html += renderFilaLicitacion(licitacion);
                 });
             });
         } else {
-            // Renderizar normal
             licitaciones.forEach(licitacion => {
                 totalMonto += parseFloat(licitacion.monto_estimado || 0);
                 html += renderFilaLicitacion(licitacion);
             });
         }
-        
+
         tbody.innerHTML = html;
         document.getElementById('totalMonto').textContent = formatCurrency(totalMonto);
     }
 
     function renderFilaLicitacion(licitacion) {
-        // ✅ CORREGIDO: El check de participar se muestra siempre que NO participe y no esté en estados finales
         const estadosFinales = ['Vencida', 'Adjudicada', 'No Adjudicada', 'Rechazada', 'Cancelada'];
         const puedeParticipar = !licitacion.participa && !estadosFinales.includes(licitacion.estado);
-        
-        // ✅ CORREGIDO: Si participa y NO está adjudicada, mostrar botones Ganar / Rechazar
         const puedeGanar = licitacion.participa && !['Adjudicada', 'No Adjudicada', 'Rechazada'].includes(licitacion.estado);
-        
+
         let acciones = `
             <i class="fas fa-eye" style="color: #083CAE; cursor: pointer; font-size: 14px;" title="Ver detalle" onclick="verDetalle(${licitacion.id})"></i>
         `;
-        
+
         if (puedeParticipar) {
             acciones += `
                 <i class="fas fa-check-circle" style="color: #28a745; cursor: pointer; font-size: 14px;" title="Participar" onclick="confirmarParticipacion(${licitacion.id})"></i>
             `;
         }
-        
+
         if (puedeGanar) {
             acciones += `
                 <i class="fas fa-trophy" style="color: #ffc107; cursor: pointer; font-size: 14px;" title="Marcar como Ganadora" onclick="marcarGanadora(${licitacion.id})"></i>
                 <i class="fas fa-times-circle" style="color: #dc3545; cursor: pointer; font-size: 14px;" title="Marcar como Rechazada" onclick="abrirModalRechazar(${licitacion.id})"></i>
             `;
         }
-        
+
         return `
             <tr>
                 <td style="padding: 10px 4px;">
@@ -685,7 +716,7 @@
         if (!pagination) return;
         document.getElementById('paginaActual').textContent = pagination.current_page || 1;
         document.getElementById('totalPaginas').textContent = `de ${pagination.last_page || 1}`;
-        document.getElementById('paginacionInfo').textContent = 
+        document.getElementById('paginacionInfo').textContent =
             `Mostrando ${pagination.from || 0}-${pagination.to || 0} de ${pagination.total || 0} registros`;
     }
 
@@ -743,12 +774,12 @@
     }
 
     // ============================================
-    // ✅ DRAG & DROP PARA AGRUPACIÓN
+    // DRAG & DROP PARA AGRUPACIÓN
     // ============================================
 
     function inicializarDragAndDrop() {
         const headers = document.querySelectorAll('#tablaHeaderRow th[draggable="true"]');
-        
+
         headers.forEach(th => {
             th.addEventListener('dragstart', (e) => {
                 const columna = th.getAttribute('data-column');
@@ -758,7 +789,7 @@
                 e.dataTransfer.effectAllowed = 'copy';
                 th.style.opacity = '0.5';
             });
-            
+
             th.addEventListener('dragend', (e) => {
                 th.style.opacity = '1';
                 document.getElementById('grupoColumnas').style.borderColor = '#ced4da';
@@ -771,23 +802,18 @@
         event.preventDefault();
         const columna = event.dataTransfer.getData('text/plain');
         const etiqueta = event.dataTransfer.getData('text/label');
-        
+
         if (!columna) return;
-        
-        // Resetear estilos
+
         const dropZone = document.getElementById('grupoColumnas');
         dropZone.style.borderColor = '#ced4da';
         dropZone.style.backgroundColor = '#f8f9fa';
-        
-        // Establecer agrupación
+
         agrupacionActual = { columna, etiqueta };
         currentFilters.group_by = columna;
         currentFilters.page = 1;
-        
-        // Renderizar chip
+
         renderizarChipAgrupacion();
-        
-        // Recargar datos
         cargarLicitaciones();
     };
 
@@ -795,7 +821,7 @@
         const grupoColumnas = document.getElementById('grupoColumnas');
         const textoAgrupar = document.getElementById('textoAgrupar');
         const btnLimpiar = document.getElementById('btnLimpiarAgrupacion');
-        
+
         if (agrupacionActual) {
             grupoColumnas.innerHTML = `
                 <span class="chip-agrupacion">
@@ -833,30 +859,30 @@
                 headers: { 'Accept': 'application/json' }
             });
             const result = await response.json();
-            
+
             if (result.success) {
                 const l = result.data;
                 const content = `
                     <div style="margin-bottom: 20px;">
                         <div style="font-size: 12px; color: #6c757d;">No. Licitación</div>
-                        <div style="font-size: 20px; font-weight: 700; color: #083CAE;">${l.no_licitacion}</div>
+                        <div style="font-size: 20px; font-weight: 700; color: #083CAE;">${l.no_licitacion || l.folio || '-'}</div>
                     </div>
                     <div style="margin-bottom: 20px;">
                         <div style="color: #6c757d; font-size: 12px;">Nombre / Descripción</div>
                         <div style="font-size: 16px; font-weight: 600;">${l.nombre || '-'}</div>
                     </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
-                        <div><div style="color: #6c757d; font-size: 12px;">Cliente</div><div>${l.nombre_cliente || '-'}</div></div>
-                        <div><div style="color: #6c757d; font-size: 12px;">Responsable</div><div>${l.nombre_responsable || '-'}</div></div>
+                        <div><div style="color: #6c757d; font-size: 12px;">Cliente</div><div>${l.nombre_cliente || l.cliente || '-'}</div></div>
+                        <div><div style="color: #6c757d; font-size: 12px;">Responsable</div><div>${l.nombre_responsable || l.responsable || '-'}</div></div>
                     </div>
                     <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 20px;">
                         <div style="border: 1px solid #dee2e6; border-radius: 6px; padding: 12px;">
                             <div style="color: #6c757d; font-size: 11px;">Publicación</div>
-                            <div style="font-size: 15px;">${formatDate(l.fecha_publicacion)}</div>
+                            <div style="font-size: 15px;">${formatDate(l.fecha_publicacion || l.fecha)}</div>
                         </div>
                         <div style="border: 1px solid #dee2e6; border-radius: 6px; padding: 12px;">
                             <div style="color: #6c757d; font-size: 11px;">Cierre</div>
-                            <div style="font-size: 15px;">${formatDate(l.fecha_cierre)}</div>
+                            <div style="font-size: 15px;">${formatDate(l.fecha_cierre || l.fecha_limite)}</div>
                         </div>
                         <div style="border: 1px solid #dee2e6; border-radius: 6px; padding: 12px;">
                             <div style="color: #6c757d; font-size: 11px;">Días Restantes</div>
@@ -865,7 +891,7 @@
                     </div>
                     <div style="margin-bottom: 20px;">
                         <div style="color: #6c757d; font-size: 12px;">Monto Estimado</div>
-                        <div style="font-size: 24px; font-weight: 700; color: #083CAE;">${formatCurrency(l.monto_estimado)} ${l.moneda || 'MXN'}</div>
+                        <div style="font-size: 24px; font-weight: 700; color: #083CAE;">${formatCurrency(l.monto_estimado || l.monto)} ${l.moneda || 'MXN'}</div>
                     </div>
                     <div style="margin-bottom: 20px;">
                         <div style="color: #6c757d; font-size: 12px;">Estado</div>
@@ -889,10 +915,9 @@
         }
     };
 
-    // ✅ Confirmar participación (marca el check y cambia estado a "En Proceso")
     window.confirmarParticipacion = async function(id) {
         if (!confirm('¿Desea confirmar su participación en esta licitación?')) return;
-        
+
         try {
             const response = await fetch(`${API_BASE}/${id}/participar`, {
                 method: 'POST',
@@ -903,7 +928,7 @@
                 }
             });
             const result = await response.json();
-            
+
             if (result.success) {
                 mostrarNotificacion(result.message || 'Participación confirmada', 'success');
                 cargarLicitaciones();
@@ -915,10 +940,9 @@
         }
     };
 
-    // ✅ Marcar como ganadora (Adjudicada)
     window.marcarGanadora = async function(id) {
         if (!confirm('¿Confirmas que esta licitación fue GANADA / ADJUDICADA?')) return;
-        
+
         try {
             const response = await fetch(`${API_BASE}/${id}/ganar`, {
                 method: 'POST',
@@ -929,7 +953,7 @@
                 }
             });
             const result = await response.json();
-            
+
             if (result.success) {
                 mostrarNotificacion(result.message || 'Licitación marcada como Adjudicada', 'success');
                 cargarLicitaciones();
@@ -941,7 +965,6 @@
         }
     };
 
-    // ✅ Abrir modal de rechazo
     window.abrirModalRechazar = function(id) {
         document.getElementById('rechazarId').value = id;
         document.getElementById('motivoRechazo').value = '';
@@ -954,13 +977,12 @@
         document.body.style.overflow = 'auto';
     };
 
-    // ✅ Confirmar rechazo
     async function confirmarRechazo() {
         const id = document.getElementById('rechazarId').value;
         const motivo = document.getElementById('motivoRechazo').value.trim();
-        
+
         if (!id) return;
-        
+
         try {
             const response = await fetch(`${API_BASE}/${id}/rechazar`, {
                 method: 'POST',
@@ -972,7 +994,7 @@
                 body: JSON.stringify({ motivo })
             });
             const result = await response.json();
-            
+
             if (result.success) {
                 mostrarNotificacion(result.message || 'Licitación rechazada', 'success');
                 cerrarModalRechazar();
@@ -995,44 +1017,82 @@
         document.body.style.overflow = 'auto';
     };
 
+    // ============================================
+    // EXPORTAR (FIX: maneja CSV como blob, no JSON)
+    // ============================================
     async function exportarExcel() {
         try {
+            // 1. Construir query string con los filtros actuales
             const params = new URLSearchParams();
             Object.entries(currentFilters).forEach(([key, value]) => {
-                if (value !== '' && value !== null && value !== undefined && key !== 'page') {
-                    params.append(key, value);
+                if (value !== '' && value !== null && value !== undefined && key !== 'page' && key !== 'per_page') {
+                    // El backend espera 'search' para el buscador
+                    if (key === 'busqueda') {
+                        params.append('search', value);
+                    } else {
+                        params.append(key, value);
+                    }
                 }
             });
-            
-            const response = await fetch(`${API_BASE}/exportar?${params.toString()}`);
-            const result = await response.json();
-            
-            if (result.success && result.data) {
-                const headers = ['No. Licitación', 'Nombre', 'Cliente', 'Fecha Publicación', 'Fecha Cierre', 'Días', 'Monto', 'Responsable', 'Estado'];
-                const rows = result.data.map(l => [
-                    l.no_licitacion, l.nombre, l.nombre_cliente, formatDate(l.fecha_publicacion),
-                    formatDate(l.fecha_cierre), l.dias_restantes, l.monto_estimado, l.nombre_responsable, l.estado
-                ]);
-                const csvContent = [headers, ...rows].map(row => 
-                    row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')
-                ).join('\n');
-                
-                const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
-                const link = document.createElement('a');
-                link.href = URL.createObjectURL(blob);
-                link.download = `licitaciones_${new Date().toISOString().split('T')[0]}.csv`;
-                link.click();
-                URL.revokeObjectURL(link.href);
-                mostrarNotificacion('Exportación completada', 'success');
+
+            const url = `${API_BASE}/exportar?${params.toString()}`;
+            console.log('Exportando desde:', url);
+
+            // 2. Hacer la petición como binario (NO como JSON)
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'text/csv, application/octet-stream, */*'
+                }
+            });
+
+            if (!response.ok) {
+                let msg = `HTTP ${response.status}`;
+                try {
+                    const errJson = await response.json();
+                    msg = errJson.message || msg;
+                } catch (_) {
+                    try {
+                        const errText = await response.text();
+                        msg = errText.substring(0, 200) || msg;
+                    } catch (__) {}
+                }
+                throw new Error(msg);
             }
+
+            // 3. Obtener el blob del CSV
+            const blob = await response.blob();
+
+            // 4. Nombre de archivo (del header Content-Disposition si viene)
+            let filename = `licitaciones_${new Date().toISOString().split('T')[0]}.csv`;
+            const disposition = response.headers.get('Content-Disposition') || '';
+            const match = disposition.match(/filename="?([^";]+)"?/i);
+            if (match && match[1]) {
+                filename = match[1];
+            }
+
+            // 5. Disparar descarga
+            const downloadUrl = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = downloadUrl;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(downloadUrl);
+
+            mostrarNotificacion('Exportación completada', 'success');
+
         } catch (error) {
-            mostrarNotificacion('Error al exportar', 'error');
+            console.error('Error al exportar:', error);
+            mostrarNotificacion('Error al exportar: ' + (error.message || 'desconocido'), 'error');
         }
     }
 
     async function crearLicitacion(event) {
         event.preventDefault();
-        
+
         const formData = new FormData();
         formData.append('no_licitacion', document.getElementById('modalNoLicitacion').value);
         formData.append('nombre', document.getElementById('modalNombre').value);
@@ -1042,8 +1102,9 @@
         formData.append('monto_estimado', document.getElementById('modalMonto').value);
         formData.append('moneda', document.getElementById('modalMoneda').value);
         formData.append('responsable_id', document.getElementById('modalResponsable').value || '');
+        formData.append('proyecto_id', document.getElementById('modalProyecto').value || '');
         formData.append('observaciones', document.getElementById('modalObservaciones').value || '');
-        
+
         try {
             const response = await fetch(API_BASE, {
                 method: 'POST',
@@ -1054,7 +1115,7 @@
                 body: formData
             });
             const result = await response.json();
-            
+
             if (result.success) {
                 mostrarNotificacion(result.message, 'success');
                 cerrarModalAgregar();
@@ -1070,11 +1131,11 @@
     function abrirModalAgregar() {
         document.getElementById('modalAgregarLicitacion').style.display = 'flex';
         document.body.style.overflow = 'hidden';
-        
+
         const hoy = new Date();
         const unMesDespues = new Date();
         unMesDespues.setMonth(hoy.getMonth() + 1);
-        
+
         document.getElementById('modalFechaPublicacion').value = hoy.toISOString().split('T')[0];
         document.getElementById('modalFechaCierre').value = unMesDespues.toISOString().split('T')[0];
     }
@@ -1086,7 +1147,7 @@
     }
 
     // ============================================
-    // ✅ FILTROS AVANZADOS
+    // FILTROS AVANZADOS
     // ============================================
 
     function togglePanelFiltros() {
@@ -1101,14 +1162,14 @@
         currentFilters.participa = document.getElementById('filtroParticipa').value;
         currentFilters.monto_min = document.getElementById('filtroMontoMin').value;
         currentFilters.monto_max = document.getElementById('filtroMontoMax').value;
-        
+
         const orden = document.getElementById('filtroOrden').value.split('|');
         currentFilters.sort_by = orden[0];
         currentFilters.sort_dir = orden[1];
-        
+
         currentFilters.page = 1;
         cargarLicitaciones();
-        
+
         mostrarNotificacion('Filtros aplicados', 'success');
     }
 
@@ -1120,7 +1181,7 @@
         document.getElementById('filtroMontoMin').value = '';
         document.getElementById('filtroMontoMax').value = '';
         document.getElementById('filtroOrden').value = 'created_at|desc';
-        
+
         currentFilters.estado = '';
         currentFilters.cliente_id = '';
         currentFilters.responsable_id = '';
@@ -1130,7 +1191,7 @@
         currentFilters.sort_by = 'created_at';
         currentFilters.sort_dir = 'desc';
         currentFilters.page = 1;
-        
+
         cargarLicitaciones();
         mostrarNotificacion('Filtros limpiados', 'success');
     }
@@ -1140,7 +1201,6 @@
     // ============================================
 
     function inicializarEventos() {
-        // Paginación
         document.getElementById('btnPrimera')?.addEventListener('click', () => {
             if (currentPage > 1) { currentFilters.page = 1; cargarLicitaciones(); }
         });
@@ -1153,8 +1213,7 @@
         document.getElementById('btnUltima')?.addEventListener('click', () => {
             if (currentPage < totalPages) { currentFilters.page = totalPages; cargarLicitaciones(); }
         });
-        
-        // ✅ Buscador con debounce (evita múltiples peticiones)
+
         document.getElementById('buscador')?.addEventListener('input', (e) => {
             clearTimeout(debounceTimer);
             debounceTimer = setTimeout(() => {
@@ -1163,30 +1222,26 @@
                 cargarLicitaciones();
             }, 400);
         });
-        
-        // ✅ Filtros de fecha (con debounce)
+
         document.getElementById('fechaInicio')?.addEventListener('change', (e) => {
             currentFilters.fecha_inicio = e.target.value;
             currentFilters.page = 1;
             cargarLicitaciones();
         });
-        
+
         document.getElementById('fechaFin')?.addEventListener('change', (e) => {
             currentFilters.fecha_fin = e.target.value;
             currentFilters.page = 1;
             cargarLicitaciones();
         });
-        
-        // Botones principales
+
         document.getElementById('btnAgregar')?.addEventListener('click', abrirModalAgregar);
         document.getElementById('btnExcel')?.addEventListener('click', exportarExcel);
         document.getElementById('btnFiltrar')?.addEventListener('click', togglePanelFiltros);
-        
-        // Filtros avanzados
+
         document.getElementById('btnAplicarFiltros')?.addEventListener('click', aplicarFiltros);
         document.getElementById('btnLimpiarFiltros')?.addEventListener('click', limpiarFiltros);
-        
-        // Modales
+
         document.getElementById('btnCerrarModal')?.addEventListener('click', cerrarModalAgregar);
         document.getElementById('btnCancelar')?.addEventListener('click', cerrarModalAgregar);
         document.getElementById('btnCerrarVerModal')?.addEventListener('click', cerrarModalVer);
@@ -1194,17 +1249,11 @@
         document.getElementById('btnCancelarRechazo')?.addEventListener('click', cerrarModalRechazar);
         document.getElementById('btnConfirmarRechazo')?.addEventListener('click', confirmarRechazo);
         document.getElementById('formLicitacion')?.addEventListener('submit', crearLicitacion);
-        
-        // Limpiar agrupación
+
         document.getElementById('btnLimpiarAgrupacion')?.addEventListener('click', quitarAgrupacion);
-        
-        // Cerrar modales al hacer click fuera
+
         window.addEventListener('click', (event) => {
-            const modales = [
-                'modalAgregarLicitacion',
-                'modalVerDetalle',
-                'modalRechazar'
-            ];
+            const modales = ['modalAgregarLicitacion', 'modalVerDetalle', 'modalRechazar'];
             modales.forEach(id => {
                 const modal = document.getElementById(id);
                 if (event.target === modal) {
@@ -1213,28 +1262,26 @@
                 }
             });
         });
-        
-        // ✅ Inicializar drag & drop
+
         inicializarDragAndDrop();
     }
 
     document.addEventListener('DOMContentLoaded', () => {
         console.log('DOM cargado - API_BASE:', API_BASE);
-        
-        // Establecer fechas por defecto (últimos 6 meses)
+
         const hoy = new Date();
         const seisMesesAtras = new Date();
         seisMesesAtras.setMonth(hoy.getMonth() - 6);
-        
+
         document.getElementById('fechaInicio').value = seisMesesAtras.toISOString().split('T')[0];
         document.getElementById('fechaFin').value = hoy.toISOString().split('T')[0];
-        
+
         currentFilters.fecha_inicio = document.getElementById('fechaInicio').value;
         currentFilters.fecha_fin = document.getElementById('fechaFin').value;
-        
-        // Cargar datos iniciales
+
         cargarClientes();
         cargarResponsables();
+        cargarProyectos();
         cargarLicitaciones();
         inicializarEventos();
     });

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Carbon\Carbon;
 use App\Models\Asistencia;
 use App\Observers\AsistenciaObserver;
 
@@ -21,7 +22,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Registrar el observer para Asistencia
+        // Observer de Asistencia
         Asistencia::observe(AsistenciaObserver::class);
+
+        // Forzar Carbon en español para todo el proyecto
+        Carbon::setLocale(config('app.locale', 'es'));
+
+        // (Opcional) Locale del sistema para strftime() y PhpSpreadsheet
+        setlocale(LC_TIME, 'es_MX.UTF-8', 'es_MX', 'es_ES.UTF-8', 'es_ES', 'Spanish');
     }
 }

@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Nomina;
 use App\Models\Plantilla;
 use App\Models\CatPuesto;
+use App\Exports\NominasExport;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
+use Maatwebsite\Excel\Facades\Excel;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class NominaController extends Controller
 {
@@ -58,25 +61,21 @@ class NominaController extends Controller
                 ->orderBy('apellido_paterno')
                 ->get()
                 ->map(function($emp) {
-                    // Asegurar que el ID esté disponible
                     $emp->id = $emp->plantilla_id;
                     $emp->plantilla_id = $emp->plantilla_id;
                     
-                    // Nombre completo
                     $emp->nombre_completo = trim(
                         $emp->nombre . ' ' . 
                         $emp->apellido_paterno . ' ' . 
                         $emp->apellido_materno
                     );
                     
-                    // Obtener nombre del puesto
                     if ($emp->cat_puesto_id && $emp->puesto) {
                         $emp->puesto_nombre = $emp->puesto->nombre;
                     } else {
                         $emp->puesto_nombre = 'Sin puesto';
                     }
                     
-                    // Asegurar sueldo diario
                     if (empty($emp->sueldo_diario) && !empty($emp->sueldo)) {
                         $emp->sueldo_diario = $emp->sueldo / 30;
                     }
@@ -84,11 +83,9 @@ class NominaController extends Controller
                     return $emp;
                 });
 
-            // 🔍 LOG DE DEPURACIÓN
             Log::info('📊 Empleados cargados en indexView:', [
                 'total' => $empleados->count(),
                 'ids' => $empleados->pluck('plantilla_id')->toArray(),
-                'nombres' => $empleados->pluck('nombre_completo')->toArray()
             ]);
 
             return view('rh.nomina.calculo', [
@@ -128,7 +125,6 @@ class NominaController extends Controller
         try {
             $query = Nomina::with('empleado');
             
-            // Filtros
             if ($request->filled('search')) {
                 $search = $request->search;
                 $query->where(function($q) use ($search) {
@@ -161,13 +157,11 @@ class NominaController extends Controller
             $perPage = $request->get('per_page', 15);
             $nominas = $query->orderBy('created_at', 'desc')->paginate($perPage);
             
-            // KPIs
             $totalNominas = Nomina::count();
             $totalPagado = Nomina::where('estatus', 'Pagada')->sum('neto_pagar');
             $totalPendiente = Nomina::where('estatus', 'Pendiente')->count();
             $totalCalculado = Nomina::where('estatus', 'Calculada')->sum('neto_pagar');
             
-            // Empleados activos
             $empleados = Plantilla::where('estatus', 'Activo')
                 ->select('plantilla_id', 'nombre', 'apellido_paterno', 'apellido_materno')
                 ->orderBy('nombre')
@@ -220,13 +214,12 @@ class NominaController extends Controller
     public function calcular(Request $request)
     {
         try {
-            // Validación
             $validator = Validator::make($request->all(), [
-                'periodo_tipo' => 'required|in:quincenal,semanal',
+                'periodo_tipo' => 'required|in:quincenal,semanal,mensual',
                 'periodo_inicio' => 'required|date',
                 'periodo_fin' => 'required|date|after_or_equal:periodo_inicio',
                 'empleados' => 'required|array|min:1',
-                'empleados.*' => 'exists:plantillas,plantilla_id' // ✅ Usando plantilla_id
+                'empleados.*' => 'exists:plantillas,plantilla_id'
             ], [
                 'empleados.required' => 'Debes seleccionar al menos un empleado',
                 'empleados.*.exists' => 'Uno o más empleados no existen en la base de datos'
@@ -254,7 +247,6 @@ class NominaController extends Controller
             
             foreach ($empleadosIds as $empleadoId) {
                 try {
-                    // Verificar si ya existe nómina para este empleado en el período
                     $existe = Nomina::where('empleado_id', $empleadoId)
                         ->where('periodo_inicio', $periodoInicio->format('Y-m-d'))
                         ->where('periodo_fin', $periodoFin->format('Y-m-d'))
@@ -262,11 +254,10 @@ class NominaController extends Controller
                     
                     if ($existe) {
                         $duplicados++;
-                        Log::warning("⚠️ Nómina duplicada para empleado {$empleadoId} en período {$periodoInicio->format('Y-m-d')} a {$periodoFin->format('Y-m-d')}");
+                        Log::warning("⚠️ Nómina duplicada para empleado {$empleadoId}");
                         continue;
                     }
                     
-                    // Obtener empleado
                     $empleado = Plantilla::with('puesto')
                         ->where('plantilla_id', $empleadoId)
                         ->first();
@@ -276,16 +267,12 @@ class NominaController extends Controller
                         continue;
                     }
                     
-                    // Calcular nómina
                     $nomina = $this->calcularNominaEmpleado($empleado, $periodoInicio, $periodoFin, $periodoTipo);
                     
                     if ($nomina) {
                         $resultados[] = $nomina;
                         $totalCalculado += $nomina->neto_pagar;
-                        Log::info("✅ Nómina calculada para: {$empleado->nombre_completo}", [
-                            'folio' => $nomina->folio,
-                            'neto' => $nomina->neto_pagar
-                        ]);
+                        Log::info("✅ Nómina calculada para: {$empleado->nombre_completo}");
                     } else {
                         $errores[] = "Error al calcular nómina para " . $this->getNombreCompleto($empleado);
                     }
@@ -300,13 +287,10 @@ class NominaController extends Controller
             
             $mensaje = "✅ Se calcularon " . count($resultados) . " nóminas correctamente.";
             if ($duplicados > 0) {
-                $mensaje .= " Se omitieron {$duplicados} empleados que ya tenían nómina en este período.";
+                $mensaje .= " Se omitieron {$duplicados} empleados con nómina existente.";
             }
             if (count($errores) > 0) {
                 $mensaje .= " ⚠️ Errores: " . implode(', ', array_slice($errores, 0, 3));
-                if (count($errores) > 3) {
-                    $mensaje .= " y " . (count($errores) - 3) . " más.";
-                }
             }
             
             return response()->json([
@@ -323,9 +307,7 @@ class NominaController extends Controller
             
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('❌ Error en cálculo de nómina: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
-            ]);
+            Log::error('❌ Error en cálculo de nómina: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
                 'message' => 'Error al calcular nómina: ' . $e->getMessage()
@@ -339,7 +321,6 @@ class NominaController extends Controller
     private function calcularNominaEmpleado($empleado, $periodoInicio, $periodoFin, $periodoTipo)
     {
         try {
-            // Calcular días trabajados
             $diasTrabajados = $this->calcularDiasTrabajados($empleado, $periodoInicio, $periodoFin);
             
             if ($diasTrabajados <= 0) {
@@ -347,14 +328,12 @@ class NominaController extends Controller
                 return null;
             }
             
-            // Obtener sueldo diario
             $sueldoDiario = $this->obtenerSueldoDiario($empleado);
             if ($sueldoDiario <= 0) {
                 Log::warning("⚠️ Empleado sin sueldo definido: " . $this->getNombreCompleto($empleado));
                 return null;
             }
             
-            // Calcular percepciones
             $sueldoBase = $sueldoDiario * $diasTrabajados;
             $bonoAsistencia = $this->calcularBonoAsistencia($empleado, $periodoInicio, $periodoFin);
             $bonoProductividad = $empleado->bono_productividad ?? 0;
@@ -362,7 +341,6 @@ class NominaController extends Controller
             
             $totalPercepciones = $sueldoBase + $bonoAsistencia + $bonoProductividad + $bonoAdministrativo;
             
-            // Calcular deducciones
             $isr = $this->calcularISR($totalPercepciones);
             $imss = $this->calcularIMSS($sueldoBase);
             $infonavit = $this->calcularInfonavit($empleado, $sueldoBase);
@@ -370,16 +348,12 @@ class NominaController extends Controller
             $fonacot = $empleado->fonacot ?? 0;
             
             $totalDeducciones = $isr + $imss + $infonavit + $pensionAlimenticia + $fonacot;
-            
-            // Calcular neto
             $netoPagar = max(0, $totalPercepciones - $totalDeducciones);
             
-            // Generar folio
             $folio = Nomina::generarFolio($periodoTipo, $periodoInicio, $periodoFin, $empleado->plantilla_id);
             $nombreCompleto = $this->getNombreCompleto($empleado);
             $puestoNombre = $empleado->puesto ? $empleado->puesto->nombre : ($empleado->puesto_nombre ?? 'Sin puesto');
             
-            // Crear nómina
             $nomina = Nomina::create([
                 'folio' => $folio,
                 'empleado_id' => $empleado->plantilla_id,
@@ -404,12 +378,6 @@ class NominaController extends Controller
                 'neto_pagar' => $netoPagar,
                 'estatus' => Nomina::ESTATUS_CALCULADA,
                 'calculado_por' => Auth::id()
-            ]);
-            
-            Log::info('✅ Nómina creada:', [
-                'folio' => $folio,
-                'empleado' => $nombreCompleto,
-                'neto' => $netoPagar
             ]);
             
             return $nomina;
@@ -440,12 +408,10 @@ class NominaController extends Controller
     {
         $diasTotales = $periodoInicio->diffInDays($periodoFin) + 1;
         
-        // Si tiene fecha de ingreso después del inicio del período
         if ($empleado->fecha_ingreso && Carbon::parse($empleado->fecha_ingreso) > $periodoInicio) {
             $diasTotales = Carbon::parse($empleado->fecha_ingreso)->diffInDays($periodoFin) + 1;
         }
         
-        // Si tiene fecha de baja antes del fin del período
         if ($empleado->fecha_baja && Carbon::parse($empleado->fecha_baja) < $periodoFin) {
             $diasTotales = $periodoInicio->diffInDays(Carbon::parse($empleado->fecha_baja)) + 1;
         }
@@ -458,7 +424,6 @@ class NominaController extends Controller
      */
     private function obtenerSueldoDiario($empleado)
     {
-        // Prioridad: sueldo_diario > sueldo/30 > sueldo_hora*8
         if ($empleado->sueldo_diario && $empleado->sueldo_diario > 0) {
             return (float) $empleado->sueldo_diario;
         }
@@ -486,7 +451,6 @@ class NominaController extends Controller
         $diasLaborales = $periodoInicio->diffInDays($periodoFin) + 1;
         $sueldoDiario = $this->obtenerSueldoDiario($empleado);
         
-        // Bono de asistencia: 5% del sueldo diario por día trabajado
         return $sueldoDiario * $diasLaborales * 0.05;
     }
     
@@ -495,7 +459,6 @@ class NominaController extends Controller
      */
     private function calcularISR($sueldo)
     {
-        // Escala simplificada de ISR
         if ($sueldo <= 10000) {
             return $sueldo * 0.10;
         } elseif ($sueldo <= 20000) {
@@ -514,7 +477,6 @@ class NominaController extends Controller
      */
     private function calcularIMSS($sueldo)
     {
-        // 5% del sueldo base
         return $sueldo * 0.05;
     }
     
@@ -523,12 +485,10 @@ class NominaController extends Controller
      */
     private function calcularInfonavit($empleado, $sueldoBase)
     {
-        // Si el empleado tiene descuento INFONAVIT configurado
         if (isset($empleado->descuento_infonavit) && $empleado->descuento_infonavit > 0) {
             return $sueldoBase * ($empleado->descuento_infonavit / 100);
         }
         
-        // Si tiene monto diario INFONAVIT
         if ($empleado->monto_diario_infonavit && $empleado->monto_diario_infonavit > 0) {
             return $empleado->monto_diario_infonavit * $this->calcularDiasTrabajados(
                 $empleado,
@@ -573,7 +533,6 @@ class NominaController extends Controller
                 'folio' => $nomina->folio,
                 'estatus_anterior' => $estatusAnterior,
                 'estatus_nuevo' => $nomina->estatus,
-                'usuario' => Auth::id()
             ]);
             
             return response()->json([
@@ -599,41 +558,67 @@ class NominaController extends Controller
     /**
      * Display the specified resource
      */
-    public function show($id)
-    {
-        try {
-            $nomina = Nomina::with('empleado', 'calculadoPor')->findOrFail($id);
-            
-            // Si es petición API, devolver JSON
-            if (request()->wantsJson()) {
-                return response()->json([
-                    'success' => true,
-                    'data' => $nomina
-                ]);
-            }
-            
-            // Si es petición web, devolver vista
-            return view('rh.nomina.detalle', compact('nomina'));
-            
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            if (request()->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Nómina no encontrada'
-                ], 404);
-            }
-            return redirect()->route('nomina.index')->with('error', 'Nómina no encontrada');
-        } catch (\Exception $e) {
-            Log::error('❌ Error en show: ' . $e->getMessage());
-            if (request()->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Error al obtener nómina: ' . $e->getMessage()
-                ], 500);
-            }
-            return redirect()->back()->with('error', 'Nómina no encontrada');
-        }
+    /**
+ * Display the specified resource (JSON para modal)
+ */
+public function show($id)
+{
+    try {
+        $nomina = Nomina::with('empleado')->findOrFail($id);
+        
+        // ✅ Siempre devolver JSON (para el modal)
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'id' => $nomina->id,
+                'folio' => $nomina->folio,
+                'empleado_id' => $nomina->empleado_id,
+                'empleado_nombre' => $nomina->empleado_nombre,
+                'puesto' => $nomina->puesto ?? 'Sin puesto',
+                'periodo_tipo' => ucfirst($nomina->periodo_tipo),
+                'periodo_inicio' => $nomina->periodo_inicio 
+                    ? \Carbon\Carbon::parse($nomina->periodo_inicio)->format('d/m/Y') 
+                    : '-',
+                'periodo_fin' => $nomina->periodo_fin 
+                    ? \Carbon\Carbon::parse($nomina->periodo_fin)->format('d/m/Y') 
+                    : '-',
+                'dias_trabajados' => $nomina->dias_trabajados,
+                'sueldo_diario' => number_format($nomina->sueldo_diario ?? 0, 2),
+                'sueldo_base' => number_format($nomina->sueldo_base ?? 0, 2),
+                'bono_asistencia' => number_format($nomina->bono_asistencia ?? 0, 2),
+                'bono_productividad' => number_format($nomina->bono_productividad ?? 0, 2),
+                'bono_administrativo' => number_format($nomina->bono_administrativo ?? 0, 2),
+                'total_percepciones' => number_format($nomina->total_percepciones ?? 0, 2),
+                'isr' => number_format($nomina->isr ?? 0, 2),
+                'imss' => number_format($nomina->imss ?? 0, 2),
+                'infonavit' => number_format($nomina->infonavit ?? 0, 2),
+                'pension_alimenticia' => number_format($nomina->pension_alimenticia ?? 0, 2),
+                'fonacot' => number_format($nomina->fonacot ?? 0, 2),
+                'total_deducciones' => number_format($nomina->total_deducciones ?? 0, 2),
+                'neto_pagar' => number_format($nomina->neto_pagar ?? 0, 2),
+                'estatus' => $nomina->estatus,
+                'fecha_pago' => $nomina->fecha_pago 
+                    ? \Carbon\Carbon::parse($nomina->fecha_pago)->format('d/m/Y') 
+                    : null,
+                'created_at' => $nomina->created_at 
+                    ? $nomina->created_at->format('d/m/Y H:i') 
+                    : null,
+            ]
+        ]);
+        
+    } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Nómina no encontrada'
+        ], 404);
+    } catch (\Exception $e) {
+        Log::error('❌ Error en show: ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => 'Error al obtener nómina: ' . $e->getMessage()
+        ], 500);
     }
+}
     
     /**
      * Print recibo de nómina
@@ -650,27 +635,26 @@ class NominaController extends Controller
     }
     
     /**
-     * Generate PDF de nómina
+     * Generate PDF de nómina (CON DOMPDF)
      */
     public function generarPDF($id)
     {
         try {
             $nomina = Nomina::with('empleado')->findOrFail($id);
             
-            // Aquí se implementaría la generación de PDF con una librería como DomPDF
-            // Por ahora devolvemos JSON
-            return response()->json([
-                'success' => true,
-                'message' => 'PDF generado correctamente',
-                'data' => $nomina
-            ]);
+            $pdf = Pdf::loadView('rh.nomina.pdf', compact('nomina'));
+            $pdf->setPaper('A4', 'portrait');
             
+            $nombreArchivo = "recibo_{$nomina->folio}_" . now()->format('YmdHis') . ".pdf";
+            
+            return $pdf->download($nombreArchivo);
+            
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            Log::error('❌ Nómina no encontrada para PDF: ' . $id);
+            return redirect()->back()->with('error', 'Nómina no encontrada');
         } catch (\Exception $e) {
             Log::error('❌ Error al generar PDF: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al generar PDF: ' . $e->getMessage()
-            ], 500);
+            return redirect()->back()->with('error', 'Error al generar PDF: ' . $e->getMessage());
         }
     }
     
@@ -692,10 +676,7 @@ class NominaController extends Controller
             $nomina->estatus = 'Cancelada';
             $nomina->save();
             
-            Log::info("🚫 Nómina cancelada", [
-                'folio' => $nomina->folio,
-                'usuario' => Auth::id()
-            ]);
+            Log::info("🚫 Nómina cancelada", ['folio' => $nomina->folio]);
             
             return response()->json([
                 'success' => true,
@@ -765,46 +746,38 @@ class NominaController extends Controller
     }
     
     /**
-     * Exportar nóminas a Excel
+     * Exportar nóminas a Excel (CON MAATWEBSITE/EXCEL)
      */
     public function exportar(Request $request)
     {
         try {
-            $query = Nomina::with('empleado');
+            $filtros = [
+                'periodo_tipo' => $request->get('periodo_tipo'),
+                'estatus' => $request->get('estatus'),
+                'fecha_inicio' => $request->get('fecha_inicio'),
+                'fecha_fin' => $request->get('fecha_fin'),
+                'search' => $request->get('search'),
+            ];
+
+            $nombreArchivo = 'nominas_' . now()->format('Y-m-d_His') . '.xlsx';
             
-            if ($request->filled('periodo_tipo')) {
-                $query->where('periodo_tipo', $request->periodo_tipo);
-            }
+            Log::info('📊 Exportando nóminas a Excel', $filtros);
             
-            if ($request->filled('estatus')) {
-                $query->where('estatus', $request->estatus);
-            }
-            
-            if ($request->filled('fecha_inicio')) {
-                $query->where('periodo_inicio', '>=', $request->fecha_inicio);
-            }
-            
-            if ($request->filled('fecha_fin')) {
-                $query->where('periodo_fin', '<=', $request->fecha_fin);
-            }
-            
-            $nominas = $query->orderBy('periodo_inicio', 'desc')->get();
-            
-            // Aquí se implementaría la exportación a Excel con una librería
-            // Por ahora devolvemos JSON con los datos
-            return response()->json([
-                'success' => true,
-                'message' => 'Exportación preparada',
-                'total_registros' => $nominas->count(),
-                'data' => $nominas
-            ]);
+            return Excel::download(new NominasExport($filtros), $nombreArchivo);
             
         } catch (\Exception $e) {
-            Log::error('❌ Error al exportar: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al exportar: ' . $e->getMessage()
-            ], 500);
+            Log::error('❌ Error al exportar: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString()
+            ]);
+            
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Error al exportar: ' . $e->getMessage()
+                ], 500);
+            }
+            
+            return redirect()->back()->with('error', 'Error al exportar: ' . $e->getMessage());
         }
     }
     
@@ -814,10 +787,8 @@ class NominaController extends Controller
     public function getEmpleadosDisponibles(Request $request)
     {
         try {
-            $query = Plantilla::where('estatus', 'Activo')
-                ->with('puesto');
+            $query = Plantilla::where('estatus', 'Activo')->with('puesto');
             
-            // Búsqueda
             if ($request->filled('search')) {
                 $search = $request->search;
                 $query->where(function($q) use ($search) {
@@ -829,7 +800,6 @@ class NominaController extends Controller
                 });
             }
             
-            // Filtrar por puesto
             if ($request->filled('puesto_id')) {
                 $query->where('cat_puesto_id', $request->puesto_id);
             }
@@ -887,7 +857,6 @@ class NominaController extends Controller
             $periodoInicio = Carbon::parse($nomina->periodo_inicio);
             $periodoFin = Carbon::parse($nomina->periodo_fin);
             
-            // Recalcular
             $diasTrabajados = $this->calcularDiasTrabajados($empleado, $periodoInicio, $periodoFin);
             $sueldoDiario = $this->obtenerSueldoDiario($empleado);
             $sueldoBase = $sueldoDiario * $diasTrabajados;
@@ -907,7 +876,6 @@ class NominaController extends Controller
             $totalDeducciones = $isr + $imss + $infonavit + $pensionAlimenticia + $fonacot;
             $netoPagar = max(0, $totalPercepciones - $totalDeducciones);
             
-            // Actualizar nómina
             $nomina->update([
                 'dias_trabajados' => $diasTrabajados,
                 'sueldo_diario' => $sueldoDiario,
@@ -926,11 +894,7 @@ class NominaController extends Controller
                 'estatus' => Nomina::ESTATUS_CALCULADA
             ]);
             
-            Log::info("🔄 Nómina recalculada", [
-                'folio' => $nomina->folio,
-                'neto_anterior' => $nomina->getOriginal('neto_pagar'),
-                'neto_nuevo' => $netoPagar
-            ]);
+            Log::info("🔄 Nómina recalculada", ['folio' => $nomina->folio]);
             
             return response()->json([
                 'success' => true,
@@ -952,12 +916,14 @@ class NominaController extends Controller
         }
     }
 
+    /**
+     * Vista de pagos
+     */
     public function pagosIndex(Request $request)
     {
         try {
             $query = Nomina::with('empleado');
 
-            // 🔍 Búsqueda
             if ($request->filled('buscar')) {
                 $buscar = $request->buscar;
                 $query->where(function($q) use ($buscar) {
@@ -974,7 +940,6 @@ class NominaController extends Controller
                 });
             }
 
-            // 📅 Filtro por fechas
             if ($request->filled('fecha_inicio')) {
                 $query->whereDate('fecha_pago', '>=', $request->fecha_inicio);
             }
@@ -982,26 +947,21 @@ class NominaController extends Controller
                 $query->whereDate('fecha_pago', '<=', $request->fecha_fin);
             }
 
-            // 📊 Filtro por estatus
             if ($request->filled('estatus')) {
                 $query->where('estatus', $request->estatus);
             }   
 
-            // 📌 Filtro por tipo de período
             if ($request->filled('periodo_tipo')) {
                 $query->where('periodo_tipo', $request->periodo_tipo);
             }
 
-            // ⬆️ Ordenamiento
             $sortBy = $request->get('sort_by', 'created_at');
             $sortOrder = $request->get('sort_order', 'desc');
             $query->orderBy($sortBy, $sortOrder);
 
-            // 📄 Paginación
             $perPage = $request->get('per_page', 15);
             $nominas = $query->paginate($perPage);
 
-            // 📊 Estadísticas
             $estadisticas = [
                 'total' => Nomina::count(),
                 'pagado' => Nomina::where('estatus', 'Pagada')->count(),
@@ -1013,7 +973,6 @@ class NominaController extends Controller
                 'monto_pendiente' => Nomina::where('estatus', 'Pendiente')->sum('neto_pagar'),
             ];
 
-            // 🔄 Si es petición API
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => true,
@@ -1030,7 +989,6 @@ class NominaController extends Controller
                 ]);
             }
 
-            // 📱 Vista web
             return view('rh.nomina.pagos', [
                 'nominas' => $nominas,
                 'estadisticas' => $estadisticas,
@@ -1056,14 +1014,9 @@ class NominaController extends Controller
             return view('rh.nomina.pagos', [
                 'nominas' => collect([]),
                 'estadisticas' => [
-                    'total' => 0,
-                    'pagado' => 0,
-                    'pendiente' => 0,
-                    'cancelado' => 0,
-                    'calculado' => 0,
-                    'total_monto' => 0,
-                    'monto_pagado' => 0,
-                    'monto_pendiente' => 0,
+                    'total' => 0, 'pagado' => 0, 'pendiente' => 0,
+                    'cancelado' => 0, 'calculado' => 0, 'total_monto' => 0,
+                    'monto_pagado' => 0, 'monto_pendiente' => 0,
                 ],
                 'error' => $e->getMessage()
             ]);
@@ -1083,7 +1036,6 @@ class NominaController extends Controller
 
             $query = Nomina::with('empleado');
 
-            // Búsqueda general
             if ($request->filled('search') && $request->search['value']) {
                 $search = $request->search['value'];
                 $query->where(function($q) use ($search) {
@@ -1099,7 +1051,6 @@ class NominaController extends Controller
                 });
             }
 
-            // Filtros adicionales
             if ($request->filled('estatus')) {
                 $query->where('estatus', $request->estatus);
             }
@@ -1174,7 +1125,6 @@ class NominaController extends Controller
                 ], 422);
             }
 
-            // Verificar duplicado
             $existe = Nomina::where('empleado_id', $request->empleado_id)
                 ->where('periodo_inicio', $request->periodo_inicio)
                 ->where('periodo_fin', $request->periodo_fin)
@@ -1191,7 +1141,6 @@ class NominaController extends Controller
             $nombreCompleto = $this->getNombreCompleto($empleado);
             $puestoNombre = $empleado->puesto ? $empleado->puesto->nombre : 'Sin puesto';
 
-            // Generar folio
             $folio = $this->generarFolioPago();
 
             DB::beginTransaction();
@@ -1217,12 +1166,6 @@ class NominaController extends Controller
             ]);
 
             DB::commit();
-
-            Log::info('✅ Pago de nómina creado manualmente', [
-                'folio' => $folio,
-                'empleado' => $nombreCompleto,
-                'usuario' => Auth::id()
-            ]);
 
             return response()->json([
                 'success' => true,
@@ -1272,7 +1215,6 @@ class NominaController extends Controller
 
             $data = $request->only(['estatus', 'fecha_pago', 'observaciones', 'neto_pagar', 'dias_trabajados']);
             
-            // Si se cambia a Pagada y no tiene fecha, asignar hoy
             if ($request->estatus === 'Pagada' && !$request->fecha_pago) {
                 $data['fecha_pago'] = now();
             }
@@ -1280,11 +1222,6 @@ class NominaController extends Controller
             DB::beginTransaction();
             $nomina->update($data);
             DB::commit();
-
-            Log::info('✅ Pago de nómina actualizado', [
-                'folio' => $nomina->folio,
-                'usuario' => Auth::id()
-            ]);
 
             return response()->json([
                 'success' => true,
@@ -1317,7 +1254,6 @@ class NominaController extends Controller
                 ], 404);
             }
 
-            // No permitir eliminar nóminas pagadas
             if ($nomina->estatus === 'Pagada') {
                 return response()->json([
                     'success' => false,
@@ -1328,11 +1264,6 @@ class NominaController extends Controller
             DB::beginTransaction();
             $nomina->delete();
             DB::commit();
-
-            Log::info('🗑️ Pago de nómina eliminado', [
-                'folio' => $nomina->folio,
-                'usuario' => Auth::id()
-            ]);
 
             return response()->json([
                 'success' => true,
@@ -1350,7 +1281,7 @@ class NominaController extends Controller
     }
 
     /**
-     * Generar PDF de un pago de nómina
+     * Generar PDF de un pago de nómina (método legacy)
      */
     public function generarPdfPago($id)
     {
@@ -1364,18 +1295,12 @@ class NominaController extends Controller
                 ], 404);
             }
 
-            // Aquí implementarías la generación del PDF
-            // Por ahora devolvemos un JSON de éxito
-            return response()->json([
-                'success' => true,
-                'message' => 'PDF generado correctamente',
-                'data' => [
-                    'folio' => $nomina->folio,
-                    'empleado' => $nomina->empleado_nombre,
-                    'neto' => number_format($nomina->neto_pagar, 2),
-                    'url_download' => route('nomina.pdf.download', $nomina->id) // Ruta futura
-                ]
-            ]);
+            $pdf = Pdf::loadView('rh.nomina.pdf', compact('nomina'));
+            $pdf->setPaper('A4', 'portrait');
+            
+            $nombreArchivo = "pago_{$nomina->folio}_" . now()->format('YmdHis') . ".pdf";
+            
+            return $pdf->download($nombreArchivo);
 
         } catch (\Exception $e) {
             Log::error('❌ Error en generarPdfPago: ' . $e->getMessage());
@@ -1427,5 +1352,80 @@ class NominaController extends Controller
         ';
     }
 
-    
+    /**
+ * Mostrar datos de un PAGO específico (para modal editar/detalle)
+ * Devuelve fechas RAW (Y-m-d) y montos RAW para los inputs
+ */
+public function showPago($id)
+{
+    try {
+        $nomina = Nomina::with('empleado')->findOrFail($id);
+        
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'id' => $nomina->id,
+                'folio' => $nomina->folio,
+                'empleado_id' => $nomina->empleado_id,
+                'empleado_nombre' => $nomina->empleado_nombre,
+                'puesto' => $nomina->puesto ?? 'Sin puesto',
+                'periodo_tipo' => ucfirst($nomina->periodo_tipo),
+                
+                // ✅ Fechas formateadas para MOSTRAR
+                'periodo_inicio' => $nomina->periodo_inicio 
+                    ? \Carbon\Carbon::parse($nomina->periodo_inicio)->format('d/m/Y') : '-',
+                'periodo_fin' => $nomina->periodo_fin 
+                    ? \Carbon\Carbon::parse($nomina->periodo_fin)->format('d/m/Y') : '-',
+                'fecha_pago' => $nomina->fecha_pago 
+                    ? \Carbon\Carbon::parse($nomina->fecha_pago)->format('d/m/Y') : null,
+                
+                // ✅ Fechas RAW (Y-m-d) para <input type="date">
+                'periodo_inicio_raw' => $nomina->periodo_inicio 
+                    ? \Carbon\Carbon::parse($nomina->periodo_inicio)->format('Y-m-d') : '',
+                'periodo_fin_raw' => $nomina->periodo_fin 
+                    ? \Carbon\Carbon::parse($nomina->periodo_fin)->format('Y-m-d') : '',
+                'fecha_pago_raw' => $nomina->fecha_pago 
+                    ? \Carbon\Carbon::parse($nomina->fecha_pago)->format('Y-m-d') : '',
+                
+                'dias_trabajados' => $nomina->dias_trabajados,
+                
+                // ✅ Montos formateados
+                'sueldo_diario' => number_format($nomina->sueldo_diario ?? 0, 2),
+                'sueldo_base' => number_format($nomina->sueldo_base ?? 0, 2),
+                'bono_asistencia' => number_format($nomina->bono_asistencia ?? 0, 2),
+                'bono_productividad' => number_format($nomina->bono_productividad ?? 0, 2),
+                'bono_administrativo' => number_format($nomina->bono_administrativo ?? 0, 2),
+                'total_percepciones' => number_format($nomina->total_percepciones ?? 0, 2),
+                'isr' => number_format($nomina->isr ?? 0, 2),
+                'imss' => number_format($nomina->imss ?? 0, 2),
+                'infonavit' => number_format($nomina->infonavit ?? 0, 2),
+                'pension_alimenticia' => number_format($nomina->pension_alimenticia ?? 0, 2),
+                'fonacot' => number_format($nomina->fonacot ?? 0, 2),
+                'total_deducciones' => number_format($nomina->total_deducciones ?? 0, 2),
+                'neto_pagar' => number_format($nomina->neto_pagar ?? 0, 2),
+                
+                // ✅ Montos RAW para inputs
+                'sueldo_diario_raw' => (float) ($nomina->sueldo_diario ?? 0),
+                'neto_pagar_raw' => (float) ($nomina->neto_pagar ?? 0),
+                
+                'estatus' => $nomina->estatus,
+                'observaciones' => $nomina->observaciones,
+                'created_at' => $nomina->created_at 
+                    ? $nomina->created_at->format('d/m/Y H:i') : null,
+            ]
+        ]);
+        
+    } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Nómina no encontrada'
+        ], 404);
+    } catch (\Exception $e) {
+        \Log::error('❌ Error en showPago: ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => 'Error al obtener nómina: ' . $e->getMessage()
+        ], 500);
+    }
+}
 }

@@ -55,92 +55,178 @@ class FacturaController extends Controller
      * Obtener datos para la tabla de facturación
      */
     public function getData(Request $request)
-    {
-        try {
-            $query = DB::table('facturas as f')
-                ->leftJoin('contactos as c', 'f.contacto_id', '=', 'c.contacto_id')
-                ->leftJoin('cat_series as cs', 'f.cat_serie_id', '=', 'cs.cat_serie_id')
-                ->leftJoin('proyectos as p', 'f.proyecto_id', '=', 'p.id')
-                ->leftJoin('cfdi as cf', 'f.factura_id', '=', 'cf.factura_id')
-                ->whereNull('f.deleted_at')
-                ->whereIn('f.tipo_comprobante', ['I', 'E'])
-                ->select(
-                    'f.factura_id', 'f.folio', 'f.fecha', 'f.fecha_vencimiento',
-                    'f.estatus', 'f.subtotal', 'f.iva', 'f.total',
-                    'f.cat_monedas_clave as moneda', 'f.tipo_cambio',
-                    'f.observaciones', 'f.tipo_comprobante',
-                    'f.satcat_metodos_pago_clave', 'f.satcat_formas_pago_clave',
-                    'f.satcat_uso_cfdi_clave',
-                    'f.retencion_iva', 'f.retencion_isr', 'f.retencion_garantia',
-                    'f.nota_venta_id', 'f.nota_venta_folio', 'f.factura_origen_id',
-                    'f.created_at',
-                    'cf.timbrefiscaldigitalUUID as uuid',
-                    'cf.timbrefiscaldigitalFechaTimbrado as fecha_timbrado',
-                    'cs.serie',
-                    'c.razon_social as cliente_nombre',
-                    'c.rfc as cliente_rfc',
-                    'p.nombre as projeto_nombre',
-                    'p.codigo as projeto_codigo'
-                );
+{
+    try {
+        // ============================================================
+        // QUERY 1: DATA (columnas + joins)
+        // ============================================================
+        $dataQuery = $this->buildFacturasQuery($request)
+            ->select(
+                'f.factura_id', 'f.folio', 'f.fecha', 'f.fecha_vencimiento',
+                'f.estatus', 'f.subtotal', 'f.iva', 'f.total',
+                'f.cat_monedas_clave as moneda', 'f.tipo_cambio',
+                'f.observaciones', 'f.tipo_comprobante',
+                'f.satcat_metodos_pago_clave', 'f.satcat_formas_pago_clave',
+                'f.satcat_uso_cfdi_clave',
+                'f.retencion_iva', 'f.retencion_isr', 'f.retencion_garantia',
+                'f.nota_venta_id', 'f.nota_venta_folio', 'f.factura_origen_id',
+                'f.contacto_id', 'f.proyecto_id', 'f.created_at',
+                'cf.timbrefiscaldigitalUUID as uuid',
+                'cf.timbrefiscaldigitalFechaTimbrado as fecha_timbrado',
+                'cs.serie',
+                'c.razon_social as cliente_nombre',
+                'c.rfc as cliente_rfc',
+                'p.nombre as projeto_nombre',
+                'p.codigo as projeto_codigo'
+            )
+            ->orderBy('f.fecha', 'desc');
 
-            if ($request->filled('fecha_inicio')) $query->whereDate('f.fecha', '>=', $request->fecha_inicio);
-            if ($request->filled('fecha_fin'))    $query->whereDate('f.fecha', '<=', $request->fecha_fin);
-            if ($request->filled('estatus'))      $query->where('f.estatus', $request->estatus);
+        $facturas = $dataQuery->get();
 
-            if ($request->filled('search')) {
-                $search = trim($request->search);
-                $query->where(function ($q) use ($search) {
-                    $q->where('f.folio', 'like', "%{$search}%")
-                      ->orWhere('c.razon_social', 'like', "%{$search}%")
-                      ->orWhere('c.rfc', 'like', "%{$search}%")
-                      ->orWhere('cf.timbrefiscaldigitalUUID', 'like', "%{$search}%");
-                });
+        // ============================================================
+        // QUERY 2: AGREGADOS (SIN select de columnas)
+        // ============================================================
+        $agg = $this->buildFacturasQuery($request)   // ← query NUEVA, sin select()
+            ->selectRaw('
+                COALESCE(SUM(f.total), 0) AS total_general,
+                COALESCE(SUM(CASE WHEN f.estatus = ' . self::ESTATUS_PENDIENTE . ' THEN f.total ELSE 0 END), 0) AS pendiente,
+                COALESCE(SUM(CASE WHEN f.estatus = ' . self::ESTATUS_TIMBRADA  . ' THEN f.total ELSE 0 END), 0) AS cobrado,
+                COALESCE(SUM(CASE WHEN f.estatus = ' . self::ESTATUS_CANCELADA . ' THEN f.total ELSE 0 END), 0) AS cancelado
+            ')
+            ->first();
+
+        // ============================================================
+        // QUERY 3: SUM simple — facturado del mes
+        // ============================================================
+        $facturadoMes = $this->buildFacturasQuery($request)   // ← query NUEVA
+            ->whereMonth('f.fecha', now()->month)
+            ->whereYear('f.fecha', now()->year)
+            ->sum('f.total');
+
+        // ============================================================
+        // QUERY 4: SUM simple — vencido
+        // ============================================================
+        $vencido = $this->buildFacturasQuery($request)        // ← query NUEVA
+            ->where('f.estatus', self::ESTATUS_PENDIENTE)
+            ->whereDate('f.fecha_vencimiento', '<', now()->toDateString())
+            ->sum('f.total');
+
+        // ============================================================
+        // Normalización por fila
+        // ============================================================
+        $estatusMap = [
+            self::ESTATUS_PENDIENTE => 'pendiente',
+            self::ESTATUS_TIMBRANDO => 'timbrando',
+            self::ESTATUS_TIMBRADA  => 'timbrada',
+            self::ESTATUS_CANCELADA => 'cancelada',
+        ];
+        $tipoMap = ['I' => 'ingreso', 'E' => 'egreso', 'N' => 'nomina', 'P' => 'pago', 'T' => 'traslado'];
+
+        foreach ($facturas as $f) {
+            if (!$f->subtotal && $f->total) $f->subtotal = $f->total / 1.16;
+            if (!$f->iva && $f->subtotal)   $f->iva = $f->subtotal * 0.16;
+
+            $f->total_mxn = ($f->moneda !== 'MXN' && $f->tipo_cambio > 0)
+                ? $f->total * $f->tipo_cambio
+                : $f->total;
+
+            $f->estatus_texto = $estatusMap[$f->estatus] ?? 'pendiente';
+            $f->tipo_texto    = $tipoMap[$f->tipo_comprobante] ?? 'ingreso';
+        }
+
+        $stats = [
+            'total'      => $facturas->count(),
+            'activas'    => $facturas->where('estatus_texto', 'timbrada')->count(),
+            'pagadas'    => 0,
+            'canceladas' => $facturas->where('estatus_texto', 'cancelada')->count(),
+        ];
+
+        return response()->json([
+            'success'    => true,
+            'data'       => $facturas,
+            'stats'      => $stats,
+            'total_rows' => $facturas->count(),
+            'kpis' => [
+                'facturado_mes' => round((float) $facturadoMes, 2),
+                'por_facturar'  => round((float) ($agg->pendiente ?? 0), 2),
+                'cobrado'       => round((float) ($agg->cobrado ?? 0), 2),
+                'vencido'       => round((float) $vencido, 2),
+            ],
+        ]);
+
+    } catch (\Exception $e) {
+        Log::error('Error en getData: ' . $e->getMessage());
+        Log::error('Trace: ' . $e->getTraceAsString());
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+            'data'    => [],
+            'stats'   => ['total' => 0, 'activas' => 0, 'pagadas' => 0, 'canceladas' => 0],
+            'kpis'    => ['facturado_mes' => 0, 'por_facturar' => 0, 'cobrado' => 0, 'vencido' => 0],
+        ], 500);
+    }
+}
+
+/**
+ * Construye una query NUEVA (sin select) con TODOS los filtros aplicados.
+ * Cada llamada crea un builder nuevo desde cero, evitando que el select
+ * de columnas se concatene con el selectRaw de agregados (bug Postgres 42803).
+ */
+private function buildFacturasQuery(Request $request)
+{
+    $q = DB::table('facturas as f')
+        ->leftJoin('contactos as c', 'f.contacto_id', '=', 'c.contacto_id')
+        ->leftJoin('cat_series as cs', 'f.cat_serie_id', '=', 'cs.cat_serie_id')
+        ->leftJoin('proyectos as p', 'f.proyecto_id', '=', 'p.id')
+        ->leftJoin('cfdi as cf', 'f.factura_id', '=', 'cf.factura_id')
+        ->whereNull('f.deleted_at')
+        ->whereIn('f.tipo_comprobante', ['I', 'E']);
+
+    // --- Filtro estado (string → numérico) ---
+    if ($request->filled('estado')) {
+        $map = [
+            'pendiente' => self::ESTATUS_PENDIENTE,
+            'timbrando' => self::ESTATUS_TIMBRANDO,
+            'pagada'    => self::ESTATUS_TIMBRADA,
+            'timbrada'  => self::ESTATUS_TIMBRADA,
+            'cancelada' => self::ESTATUS_CANCELADA,
+            'vencida'   => self::ESTATUS_PENDIENTE,
+        ];
+        if (isset($map[$request->estado])) {
+            $q->where('f.estatus', $map[$request->estado]);
+            if ($request->estado === 'vencida') {
+                $q->whereDate('f.fecha_vencimiento', '<', now()->toDateString());
             }
-
-            $facturas = $query->orderBy('f.fecha', 'desc')->get();
-
-            $estatusMap = [
-                self::ESTATUS_PENDIENTE => 'pendiente',
-                self::ESTATUS_TIMBRANDO => 'timbrando',
-                self::ESTATUS_TIMBRADA  => 'timbrada',
-                self::ESTATUS_CANCELADA => 'cancelada',
-            ];
-
-            foreach ($facturas as $factura) {
-                if (!$factura->subtotal && $factura->total) $factura->subtotal = $factura->total / 1.16;
-                if (!$factura->iva && $factura->subtotal)   $factura->iva = $factura->subtotal * 0.16;
-
-                $factura->total_mxn = ($factura->moneda !== 'MXN' && $factura->tipo_cambio > 0)
-                    ? $factura->total * $factura->tipo_cambio
-                    : $factura->total;
-
-                $factura->estatus_texto = $estatusMap[$factura->estatus] ?? 'pendiente';
-            }
-
-            $stats = [
-                'total'      => $facturas->count(),
-                'activas'    => $facturas->where('estatus_texto', 'timbrada')->count(),
-                'pagadas'    => 0,
-                'canceladas' => $facturas->where('estatus_texto', 'cancelada')->count(),
-            ];
-
-            return response()->json([
-                'success'    => true,
-                'data'       => $facturas,
-                'stats'      => $stats,
-                'total_rows' => $facturas->count(),
-            ]);
-
-        } catch (\Exception $e) {
-            Log::error('Error en getData: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-                'data'    => [],
-                'stats'   => ['total' => 0, 'activas' => 0, 'pagadas' => 0, 'canceladas' => 0],
-            ], 500);
         }
     }
+
+    // --- Filtro estatus crudo (compatibilidad) ---
+    if ($request->filled('estatus')) {
+        $q->where('f.estatus', $request->estatus);
+    }
+
+    // --- Filtros de fecha ---
+    if ($request->filled('fecha_inicio')) $q->whereDate('f.fecha', '>=', $request->fecha_inicio);
+    if ($request->filled('fecha_fin'))    $q->whereDate('f.fecha', '<=', $request->fecha_fin);
+
+    // --- Filtros nuevos (tickets) ---
+    if ($request->filled('tipo'))        $q->where('f.tipo_comprobante', $request->tipo);
+    if ($request->filled('cliente_id'))  $q->where('f.contacto_id', $request->cliente_id);
+    if ($request->filled('proyecto_id')) $q->where('f.proyecto_id', $request->proyecto_id);
+
+    // --- Búsqueda libre ---
+    if ($request->filled('search')) {
+        $search = trim($request->search);
+        $q->where(function ($sub) use ($search) {
+            $sub->where('f.folio', 'like', "%{$search}%")
+                ->orWhere('c.razon_social', 'like', "%{$search}%")
+                ->orWhere('c.rfc', 'like', "%{$search}%")
+                ->orWhere('cf.timbrefiscaldigitalUUID', 'like', "%{$search}%");
+        });
+    }
+
+    return $q;
+}
 
     public function getProyectosActivos()
     {
@@ -1127,4 +1213,255 @@ class FacturaController extends Controller
             return response()->json([]);
         }
     }
+
+
+/**
+ * GET /api/ventas/analisis
+ * Dashboard BI de Análisis de Ventas (basado en facturas de ingreso).
+ */
+public function getAnalisisVentas(Request $request)
+{
+    try {
+        // ---- Rango de fechas ----
+        $fechaInicio = $request->filled('fecha_inicio')
+            ? $request->fecha_inicio
+            : now()->startOfYear()->toDateString();
+        $fechaFin = $request->filled('fecha_fin')
+            ? $request->fecha_fin
+            : now()->endOfMonth()->toDateString();
+
+        // ---- Base query: ventas = facturas de ingreso no canceladas ----
+        $baseQuery = function () use ($request, $fechaInicio, $fechaFin) {
+            $q = DB::table('facturas as f')
+                ->leftJoin('contactos as c', 'f.contacto_id', '=', 'c.contacto_id')
+                ->leftJoin('proyectos as p', 'f.proyecto_id', '=', 'p.id')
+                ->whereNull('f.deleted_at')
+                ->whereIn('f.tipo_comprobante', ['I'])       // solo ingresos
+                ->where('f.estatus', '!=', self::ESTATUS_CANCELADA)
+                ->whereBetween('f.fecha', [$fechaInicio, $fechaFin]);
+
+            if ($request->filled('proyecto_id')) {
+                $q->where('f.proyecto_id', $request->proyecto_id);
+            }
+            if ($request->filled('search')) {
+                $s = trim($request->search);
+                $q->where(function ($sub) use ($s) {
+                    $sub->where('f.folio', 'like', "%{$s}%")
+                        ->orWhere('c.razon_social', 'like', "%{$s}%")
+                        ->orWhere('p.nombre', 'like', "%{$s}%");
+                });
+            }
+            return $q;
+        };
+
+        // ============================================================
+        // 1. KPIs
+        // ============================================================
+        $totalVentas = round((float) $baseQuery()->sum('f.total'), 2);
+        $numFacturas = $baseQuery()->count();
+
+        // Unidades: si tienes facturas_conceptos con cantidad, sumamos
+        $unidades = 0;
+        if (Schema::hasTable('facturas_conceptos')) {
+            $unidades = (int) $baseQuery()
+                ->join('facturas_conceptos as fc', 'fc.factura_id', '=', 'f.factura_id')
+                ->sum('fc.cantidad');
+        }
+        if ($unidades === 0) $unidades = $numFacturas;
+
+        $ticketPromedio = $numFacturas > 0 ? round($totalVentas / $numFacturas, 2) : 0;
+
+        // Tasa de conversión: facturas pagadas / total del rango
+        $facturasPagadas = (clone $baseQuery())->where('f.estatus', self::ESTATUS_TIMBRADA)->count();
+        $tasaConversion  = $numFacturas > 0 ? round(($facturasPagadas / $numFacturas) * 100, 1) : 0;
+
+        $kpis = [
+            'ventas_totales'  => $totalVentas,
+            'unidades'        => $unidades,
+            'ticket_promedio' => $ticketPromedio,
+            'tasa_conversion' => $tasaConversion,
+            'num_facturas'    => $numFacturas,
+            'facturas_pagadas'=> $facturasPagadas,
+        ];
+
+        // ============================================================
+        // 2. Ventas por mes
+        // ============================================================
+        $ventasPorMes = $baseQuery()
+            ->selectRaw("TO_CHAR(f.fecha, 'YYYY-MM') as mes, COALESCE(SUM(f.total), 0) as total")
+            ->whereNotNull('f.fecha')
+            ->groupByRaw("TO_CHAR(f.fecha, 'YYYY-MM')")
+            ->orderBy('mes')
+            ->get();
+
+        // ============================================================
+        // 3. Ventas por proyecto
+        // ============================================================
+        $ventasPorProyecto = $baseQuery()
+            ->select(
+                DB::raw("COALESCE(p.nombre, 'Sin proyecto') as proyecto"),
+                DB::raw('COALESCE(SUM(f.total), 0) as total'),
+                DB::raw('COUNT(*) as facturas')
+            )
+            ->groupBy(DB::raw("COALESCE(p.nombre, 'Sin proyecto')"))
+            ->orderByDesc('total')
+            ->limit(10)
+            ->get();
+
+        // ============================================================
+        // 4. Top clientes
+        // ============================================================
+        $topClientes = $baseQuery()
+            ->select(
+                'c.razon_social as cliente',
+                DB::raw('COALESCE(SUM(f.total), 0) as total'),
+                DB::raw('COUNT(*) as facturas')
+            )
+            ->whereNotNull('c.razon_social')
+            ->groupBy('c.razon_social')
+            ->orderByDesc('total')
+            ->limit(10)
+            ->get();
+
+        // ============================================================
+        // 5. Ventas por estado (timbrada / pendiente)
+        // ============================================================
+        $ventasPorEstado = $baseQuery()
+            ->select('f.estatus', DB::raw('COUNT(*) as total'), DB::raw('COALESCE(SUM(f.total),0) as monto'))
+            ->groupBy('f.estatus')
+            ->get();
+
+        // ============================================================
+        // 6. Tabla detallada de ventas (facturas)
+        // ============================================================
+        $ventas = $baseQuery()
+            ->select(
+                'f.factura_id as id',
+                'f.folio',
+                'f.fecha',
+                'f.total as monto',
+                'f.estatus',
+                'f.proyecto_id',
+                'c.contacto_id as cliente_id',
+                'c.razon_social as cliente',
+                'p.nombre as proyecto'
+            )
+            ->orderByDesc('f.fecha')
+            ->limit(500)
+            ->get();
+
+        // ============================================================
+        // 7. Resumen por estatus (para badges)
+        // ============================================================
+        $estatusMap = [
+            self::ESTATUS_PENDIENTE => 'Pendiente',
+            self::ESTATUS_TIMBRANDO => 'Timbrando',
+            self::ESTATUS_TIMBRADA  => 'Pagada',
+            self::ESTATUS_CANCELADA => 'Cancelada',
+        ];
+        foreach ($ventas as $v) {
+            $v->estatus_texto = $estatusMap[$v->estatus] ?? 'Pendiente';
+        }
+
+        return response()->json([
+            'success' => true,
+            'filtros' => [
+                'fecha_inicio' => $fechaInicio,
+                'fecha_fin'    => $fechaFin,
+                'proyecto_id'  => $request->proyecto_id ?? '',
+                'search'       => $request->search ?? '',
+            ],
+            'kpis'               => $kpis,
+            'ventas_por_mes'     => $ventasPorMes,
+            'ventas_por_proyecto'=> $ventasPorProyecto,
+            'top_clientes'       => $topClientes,
+            'ventas_por_estado'  => $ventasPorEstado,
+            'ventas'             => $ventas,
+        ]);
+
+    } catch (\Exception $e) {
+        Log::error('Error getAnalisisVentas: ' . $e->getMessage());
+        Log::error($e->getTraceAsString());
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+            'kpis'    => ['ventas_totales'=>0,'unidades'=>0,'ticket_promedio'=>0,'tasa_conversion'=>0],
+            'ventas_por_mes' => [],
+            'ventas_por_proyecto' => [],
+            'top_clientes' => [],
+            'ventas_por_estado' => [],
+            'ventas' => [],
+        ], 500);
+    }
+}
+
+/**
+ * GET /api/ventas/analisis/exportar
+ * Exporta CSV de ventas con los filtros aplicados.
+ */
+public function exportarAnalisisVentas(Request $request)
+{
+    try {
+        $fechaInicio = $request->filled('fecha_inicio')
+            ? $request->fecha_inicio
+            : now()->startOfYear()->toDateString();
+        $fechaFin = $request->filled('fecha_fin')
+            ? $request->fecha_fin
+            : now()->endOfMonth()->toDateString();
+
+        $q = DB::table('facturas as f')
+            ->leftJoin('contactos as c', 'f.contacto_id', '=', 'c.contacto_id')
+            ->leftJoin('proyectos as p', 'f.proyecto_id', '=', 'p.id')
+            ->whereNull('f.deleted_at')
+            ->where('f.tipo_comprobante', 'I')
+            ->where('f.estatus', '!=', self::ESTATUS_CANCELADA)
+            ->whereBetween('f.fecha', [$fechaInicio, $fechaFin]);
+
+        if ($request->filled('proyecto_id')) $q->where('f.proyecto_id', $request->proyecto_id);
+        if ($request->filled('search')) {
+            $s = trim($request->search);
+            $q->where(function ($sub) use ($s) {
+                $sub->where('f.folio', 'like', "%{$s}%")
+                    ->orWhere('c.razon_social', 'like', "%{$s}%")
+                    ->orWhere('p.nombre', 'like', "%{$s}%");
+            });
+        }
+
+        $rows = $q->select(
+            'f.fecha', 'f.folio', 'c.razon_social as cliente',
+            'p.nombre as proyecto', 'f.total as monto', 'f.estatus'
+        )->orderByDesc('f.fecha')->get();
+
+        $estatusMap = [
+            self::ESTATUS_PENDIENTE => 'Pendiente',
+            self::ESTATUS_TIMBRANDO => 'Timbrando',
+            self::ESTATUS_TIMBRADA  => 'Pagada',
+            self::ESTATUS_CANCELADA => 'Cancelada',
+        ];
+
+        $filename = 'ventas_' . now()->format('Ymd_His') . '.csv';
+
+        return response()->streamDownload(function () use ($rows, $estatusMap) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Fecha','Folio','Cliente','Proyecto','Monto','Estado']);
+            foreach ($rows as $r) {
+                fputcsv($out, [
+                    $r->fecha ? substr($r->fecha, 0, 10) : '',
+                    $r->folio,
+                    $r->cliente,
+                    $r->proyecto ?? '',
+                    $r->monto,
+                    $estatusMap[$r->estatus] ?? $r->estatus,
+                ]);
+            }
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ]);
+    } catch (\Exception $e) {
+        return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+    }
+}
 }

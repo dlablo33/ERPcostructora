@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use App\Models\Licitacion;
 use App\Models\Facturacion\Contacto;
 use App\Models\Plantilla;
+use Illuminate\Support\Facades\Schema;
 
 class LicitacionController extends Controller
 {
@@ -327,19 +328,20 @@ class LicitacionController extends Controller
             ]);
 
             $licitacion = Licitacion::create([
-                'no_licitacion' => $request->no_licitacion,
-                'nombre' => $request->nombre,
-                'cliente_id' => $request->cliente_id,
-                'responsable_id' => $request->responsable_id,
-                'created_by' => auth()->id(),
-                'fecha_publicacion' => $request->fecha_publicacion,
-                'fecha_cierre' => $request->fecha_cierre,
-                'monto_estimado' => $request->monto_estimado,
-                'moneda' => $request->moneda ?? 'MXN',
-                'observaciones' => $request->observaciones,
-                'estado' => 'En Proceso',
-                'participa' => false
-            ]);
+    'no_licitacion'   => $request->no_licitacion,
+    'nombre'          => $request->nombre,
+    'cliente_id'      => $request->cliente_id,
+    'proyecto_id'     => $request->filled('proyecto_id') ? (int) $request->proyecto_id : null,  // ✅ NUEVO
+    'responsable_id'  => $request->filled('responsable_id') ? (int) $request->responsable_id : null,
+    'created_by'      => auth()->id(),
+    'fecha_publicacion' => $request->fecha_publicacion,
+    'fecha_cierre'      => $request->fecha_cierre,
+    'monto_estimado'    => $request->monto_estimado,
+    'moneda'            => $request->moneda ?? 'MXN',
+    'observaciones'     => $request->observaciones,
+    'estado'            => 'En Proceso',
+    'participa'         => false,
+]);
 
             DB::commit();
 
@@ -369,70 +371,133 @@ class LicitacionController extends Controller
     }
 
     public function show($id)
-    {
-        Log::info('=== LICITACIONES: Mostrando detalle ID: ' . $id);
+{
+    try {
+        $licitacion = DB::table('licitaciones as l')
+            ->leftJoin('contactos as c', 'l.cliente_id', '=', 'c.contacto_id')
+            ->leftJoin('proyectos as p', 'l.proyecto_id', '=', 'p.id')
+            ->leftJoin('users as u', 'l.responsable_id', '=', 'u.id')
+            ->where('l.id', $id)
+            ->whereNull('l.deleted_at')
+            ->select(
+                'l.id',
+                'l.no_licitacion as folio',
+                'l.nombre',
+                'l.descripcion',
+                'l.fecha_publicacion as fecha',
+                'l.fecha_cierre as fecha_limite',
+                'l.fecha_participacion',
+                'l.fecha_adjudicacion',
+                'l.monto_estimado as monto',
+                'l.monto_estimado as monto_estimado',
+                'l.moneda',
+                'l.estado',
+                'l.participa',
+                'l.observaciones',
+                'l.cliente_id',
+                'l.proyecto_id',
+                'l.responsable_id',
+                'c.razon_social as cliente',
+                'c.rfc as cliente_rfc',
+                DB::raw("COALESCE(p.nombre, '(Sin proyecto asignado)') as proyecto"),
+                'p.codigo as proyecto_codigo',
+                'u.name as responsable'
+            )
+            ->first();
 
-        try {
-            $licitacion = Licitacion::with(['cliente', 'responsable', 'creador'])->findOrFail($id);
-
-            return response()->json([
-                'success' => true,
-                'data' => $licitacion
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Licitación no encontrada'
-            ], 404);
+        if (!$licitacion) {
+            return response()->json(['success' => false, 'message' => 'No encontrada'], 404);
         }
+
+        return response()->json(['success' => true, 'data' => $licitacion]);
+
+    } catch (\Exception $e) {
+        Log::error('Error show licitación: ' . $e->getMessage());
+        return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
     }
+}
 
     public function update(Request $request, $id)
-    {
-        Log::info('=== LICITACIONES: Actualizando ID: ' . $id);
-
-        try {
-            $licitacion = Licitacion::findOrFail($id);
-
-            $validated = $request->validate([
-                'no_licitacion' => 'sometimes|string|max:50|unique:licitaciones,no_licitacion,' . $id,
-                'nombre' => 'sometimes|string|max:500',
-                'cliente_id' => 'sometimes|exists:contactos,contacto_id',
-                'fecha_publicacion' => 'sometimes|date',
-                'fecha_cierre' => 'sometimes|date|after_or_equal:fecha_publicacion',
-                'monto_estimado' => 'sometimes|numeric|min:0',
-                'responsable_id' => 'nullable|exists:plantillas,plantilla_id',
-                'estado' => 'sometimes|in:En Proceso,Adjudicada,No Adjudicada,Por Vencer,Vencida,Rechazada,Cancelada',
-                'observaciones' => 'nullable|string'
-            ]);
-
-            $licitacion->update($request->all());
-
-            // Recalcular estado automáticamente según fecha
-            $this->recalcularEstado($licitacion);
-
-            return response()->json([
-                'success' => true,
-                'data' => $licitacion->fresh(['cliente', 'responsable']),
-                'message' => 'Licitación actualizada'
-            ]);
-
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error de validación',
-                'errors' => $e->errors()
-            ], 422);
-
-        } catch (\Exception $e) {
-            Log::error('ERROR al actualizar: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
-            ], 500);
+{
+    try {
+        $licitacion = DB::table('licitaciones')->where('id', $id)->whereNull('deleted_at')->first();
+        if (!$licitacion) {
+            return response()->json(['success' => false, 'message' => 'Licitación no encontrada'], 404);
         }
+
+        // ---- Estados válidos según el CHECK constraint de la BD ----
+        $estadosValidos = ['En Proceso', 'Por Vencer', 'Vencida', 'Adjudicada', 'No Adjudicada'];
+
+        // Normalizar cualquier forma que llegue → valor canónico en BD
+        $estadoMap = [
+            'en proceso'     => 'En Proceso',
+            'en_proceso'     => 'En Proceso',
+            'enproceso'      => 'En Proceso',
+            'por vencer'     => 'Por Vencer',
+            'por_vencer'     => 'Por Vencer',
+            'porvencer'      => 'Por Vencer',
+            'vencida'        => 'Vencida',
+            'adjudicada'     => 'Adjudicada',
+            'no adjudicada'  => 'No Adjudicada',
+            'no_adjudicada'  => 'No Adjudicada',
+            'noadjudicada'   => 'No Adjudicada',
+        ];
+
+        $data = $request->only([
+            'no_licitacion', 'nombre', 'descripcion', 'cliente_id', 'proyecto_id',
+            'responsable_id', 'fecha_publicacion', 'fecha_cierre',
+            'monto_estimado', 'moneda', 'estado', 'observaciones',
+        ]);
+
+        // Normalizar estado si viene
+        if (array_key_exists('estado', $data) && $data['estado'] !== null && $data['estado'] !== '') {
+            $raw = trim($data['estado']);
+            $key = strtolower($raw);
+
+            if (isset($estadoMap[$key])) {
+                $data['estado'] = $estadoMap[$key];
+            } elseif (in_array($raw, $estadosValidos, true)) {
+                $data['estado'] = $raw;  // ya viene en forma canónica
+            } else {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Estado '{$raw}' no válido. Permitidos: " . implode(', ', $estadosValidos),
+                ], 422);
+            }
+        }
+
+        // Normalizar nulos / vacíos
+        if (array_key_exists('proyecto_id', $data) && $data['proyecto_id'] === '') {
+            $data['proyecto_id'] = null;
+        }
+        if (array_key_exists('monto_estimado', $data) && $data['monto_estimado'] === '') {
+            $data['monto_estimado'] = 0;
+        }
+        if (array_key_exists('fecha_cierre', $data) && empty($data['fecha_cierre'])) {
+            $data['fecha_cierre'] = null;
+        }
+        if (array_key_exists('fecha_publicacion', $data) && empty($data['fecha_publicacion'])) {
+            $data['fecha_publicacion'] = null;
+        }
+
+        $data['updated_at'] = now();
+
+        DB::table('licitaciones')->where('id', $id)->update($data);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Licitación actualizada correctamente',
+            'data'    => DB::table('licitaciones')->where('id', $id)->first(),
+        ]);
+
+    } catch (\Exception $e) {
+        Log::error('Error update licitación #' . $id . ': ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => 'Error al guardar: ' . $e->getMessage(),
+        ], 500);
     }
+}
 
     public function destroy($id)
     {
@@ -645,72 +710,7 @@ class LicitacionController extends Controller
     /**
      * Exportar respetando filtros aplicados
      */
-    public function exportar(Request $request)
-    {
-        Log::info('=== LICITACIONES: Exportando datos ===');
-
-        try {
-            $query = Licitacion::with(['cliente', 'responsable']);
-
-            // Reutilizamos la misma lógica de filtros
-            if ($request->filled('busqueda')) {
-                $busqueda = trim($request->busqueda);
-                $query->where(function ($q) use ($busqueda) {
-                    $q->where('no_licitacion', 'LIKE', "%{$busqueda}%")
-                      ->orWhere('nombre', 'LIKE', "%{$busqueda}%")
-                      ->orWhereHas('cliente', function ($cq) use ($busqueda) {
-                          $cq->where('razon_social', 'LIKE', "%{$busqueda}%");
-                      });
-                });
-            }
-
-            if ($request->filled('estado')) {
-                $estados = is_array($request->estado) ? $request->estado : explode(',', $request->estado);
-                $query->whereIn('estado', $estados);
-            }
-
-            if ($request->filled('fecha_inicio')) {
-                $query->whereDate('fecha_publicacion', '>=', $request->fecha_inicio);
-            }
-
-            if ($request->filled('fecha_fin')) {
-                $query->whereDate('fecha_publicacion', '<=', $request->fecha_fin);
-            }
-
-            $licitaciones = $query->orderBy('created_at', 'desc')->get();
-
-            // Formatear datos para exportación
-            $data = $licitaciones->map(function ($l) {
-                return [
-                    'id' => $l->id,
-                    'no_licitacion' => $l->no_licitacion,
-                    'nombre' => $l->nombre,
-                    'nombre_cliente' => $l->nombre_cliente ?? ($l->cliente->razon_social ?? '-'),
-                    'nombre_responsable' => $l->nombre_responsable ?? ($l->responsable->nombre ?? '-'),
-                    'fecha_publicacion' => $l->fecha_publicacion,
-                    'fecha_cierre' => $l->fecha_cierre,
-                    'dias_restantes' => $l->dias_restantes,
-                    'monto_estimado' => $l->monto_estimado,
-                    'moneda' => $l->moneda,
-                    'estado' => $l->estado,
-                    'participa' => $l->participa,
-                ];
-            });
-
-            return response()->json([
-                'success' => true,
-                'data' => $data,
-                'count' => $data->count()
-            ]);
-
-        } catch (\Exception $e) {
-            Log::error('ERROR al exportar: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
-            ], 500);
-        }
-    }
+    
 
     public function eliminarDocumento($id, $index)
     {
@@ -790,4 +790,561 @@ class LicitacionController extends Controller
             ];
         }
     }
+
+    // ============================================================
+// GET /proyectos/licitaciones/data — endpoint para el dashboard BI
+// ============================================================
+public function getData(Request $request)
+{
+    try {
+        $q = DB::table('licitaciones as l')
+            ->leftJoin('contactos as c', 'l.cliente_id', '=', 'c.contacto_id')
+            ->leftJoin('proyectos as p', 'l.proyecto_id', '=', 'p.id')
+            ->leftJoin('users as u', 'l.responsable_id', '=', 'u.id')
+            ->whereNull('l.deleted_at');
+
+        // ---- Filtros ----
+        if ($request->filled('estado')) {
+            $q->where('l.estado', $request->estado);
+        }
+        if ($request->filled('proyecto_id')) {
+            $q->where('l.proyecto_id', $request->proyecto_id);
+        }
+        if ($request->filled('fecha_inicio')) {
+            $q->whereDate('l.fecha_publicacion', '>=', $request->fecha_inicio);
+        }
+        if ($request->filled('fecha_fin')) {
+            $q->whereDate('l.fecha_publicacion', '<=', $request->fecha_fin);
+        }
+        if ($request->filled('search')) {
+            $s = trim($request->search);
+            $q->where(function ($sub) use ($s) {
+                $sub->where('l.no_licitacion', 'like', "%{$s}%")
+                    ->orWhere('l.nombre', 'like', "%{$s}%")
+                    ->orWhere('c.razon_social', 'like', "%{$s}%")
+                    ->orWhere('p.nombre', 'like', "%{$s}%");
+            });
+        }
+
+        // ---- Copia para KPIs (sin select) ----
+        $kpiQ = clone $q;
+
+        // ---- Data ----
+        $data = $q
+            ->select(
+                'l.id',
+                'l.no_licitacion as folio',
+                'l.nombre',
+                'l.descripcion',
+                'l.fecha_publicacion as fecha',
+                'l.fecha_cierre as fecha_limite',
+                'l.fecha_participacion',
+                'l.fecha_adjudicacion',
+                'l.monto_estimado as monto',
+                'l.moneda',
+                'l.estado',
+                'l.participa',
+                'l.observaciones',
+                'l.cliente_id',
+                'l.proyecto_id',
+                'l.responsable_id',
+                'c.razon_social as cliente',
+                'c.rfc as cliente_rfc',
+                // ✅ fallback: si no hay proyecto, mostramos marcador descriptivo
+                DB::raw("COALESCE(p.nombre, '(Sin proyecto asignado)') as proyecto"),
+                'p.codigo as proyecto_codigo',
+                'u.name as responsable'
+            )
+            ->orderByDesc('l.fecha_publicacion')
+            ->orderByDesc('l.id')
+            ->get();
+
+        // ---- KPIs ----
+        $activas = (clone $kpiQ)
+            ->whereIn('l.estado', ['borrador', 'enviada', 'negociacion', 'en proceso', 'en_proceso'])
+            ->count();
+
+        $montoCotizado = (clone $kpiQ)->sum('l.monto_estimado');
+
+        $total   = (clone $kpiQ)->count();
+        $ganadas = (clone $kpiQ)
+            ->whereIn('l.estado', ['ganada', 'adjudicada'])
+            ->count();
+
+        $tasaExito = $total > 0 ? round(($ganadas / $total) * 100, 1) : 0;
+
+        $promDias = (clone $kpiQ)
+            ->whereIn('l.estado', ['ganada', 'adjudicada'])
+            ->whereNotNull('l.fecha_adjudicacion')
+            ->whereNotNull('l.fecha_publicacion')
+            ->selectRaw("AVG(EXTRACT(EPOCH FROM (l.fecha_adjudicacion::timestamp - l.fecha_publicacion::timestamp)) / 86400) as dias")
+            ->value('dias') ?? 0;
+
+        // ---- Charts ----
+        $porEstado = (clone $kpiQ)
+            ->select('l.estado', DB::raw('COUNT(*) as total'), DB::raw('COALESCE(SUM(l.monto_estimado),0) as monto'))
+            ->groupBy('l.estado')
+            ->get();
+
+        $porProyecto = (clone $kpiQ)
+            ->select(DB::raw("COALESCE(p.nombre, '(Sin proyecto asignado)') as proyecto"), DB::raw('COUNT(*) as total'))
+            ->groupBy(DB::raw("COALESCE(p.nombre, '(Sin proyecto asignado)')"))
+            ->orderByDesc('total')
+            ->limit(5)
+            ->get();
+
+        $porMes = (clone $kpiQ)
+            ->selectRaw("TO_CHAR(l.fecha_publicacion, 'YYYY-MM') as mes, COUNT(*) as total")
+            ->whereNotNull('l.fecha_publicacion')
+            ->groupByRaw("TO_CHAR(l.fecha_publicacion, 'YYYY-MM')")
+            ->orderBy('mes')
+            ->get();
+
+        $proximosVencer = (clone $kpiQ)
+            ->whereIn('l.estado', ['enviada', 'negociacion', 'en proceso', 'en_proceso', 'por vencer'])
+            ->whereNotNull('l.fecha_cierre')
+            ->whereBetween('l.fecha_cierre', [now()->toDateString(), now()->addDays(7)->toDateString()])
+            ->select(
+                'l.id',
+                'l.no_licitacion as folio',
+                'l.fecha_cierre as fecha_limite',
+                'l.monto_estimado as monto',
+                DB::raw("COALESCE(p.nombre, '(Sin proyecto asignado)') as proyecto")
+            )
+            ->orderBy('l.fecha_cierre')
+            ->limit(5)
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data'    => $data,
+            'kpis'    => [
+                'activas'          => $activas,
+                'monto_cotizado'   => round((float) $montoCotizado, 2),
+                'tasa_exito'       => $tasaExito,
+                'tiempo_respuesta' => round((float) $promDias, 1),
+                'total'            => $total,
+                'ganadas'          => $ganadas,
+            ],
+            'charts' => [
+                'por_estado'      => $porEstado,
+                'por_proyecto'    => $porProyecto,
+                'por_mes'         => $porMes,
+                'proximos_vencer' => $proximosVencer,
+            ],
+            'total_rows' => $data->count(),
+        ]);
+
+    } catch (\Exception $e) {
+        Log::error('Error getData licitaciones: ' . $e->getMessage());
+        Log::error($e->getTraceAsString());
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+            'data'    => [],
+            'kpis'    => ['activas'=>0,'monto_cotizado'=>0,'tasa_exito'=>0,'tiempo_respuesta'=>0,'total'=>0,'ganadas'=>0],
+            'charts'  => ['por_estado'=>[],'por_proyecto'=>[],'por_mes'=>[],'proximos_vencer'=>[]],
+        ], 500);
+    }
+}
+
+/**
+ * Devuelve la primera columna de la lista que exista en $cols, o null.
+ */
+private function firstCol(array $cols, array $candidates): ?string
+{
+    foreach ($candidates as $c) {
+        if (in_array($c, $cols, true)) return $c;
+    }
+    return null;
+}
+
+// ============================================================
+// GET /proyectos/licitaciones/{id}/pdf — botón PDF (TICKET)
+// ============================================================
+public function pdf($id)
+{
+    try {
+        $licitacion = DB::table('licitaciones as l')
+            ->leftJoin('contactos as c', 'l.cliente_id', '=', 'c.contacto_id')
+            ->leftJoin('proyectos as p', 'l.proyecto_id', '=', 'p.id')
+            ->leftJoin('users as u', 'l.responsable_id', '=', 'u.id')
+            ->where('l.id', $id)
+            ->whereNull('l.deleted_at')
+            ->select(
+                'l.id',
+                'l.no_licitacion as folio',
+                'l.nombre',
+                'l.descripcion',
+                'l.fecha_publicacion as fecha',
+                'l.fecha_cierre as fecha_limite',
+                'l.monto_estimado as monto_estimado',
+                'l.monto_estimado as monto',
+                'l.moneda',
+                'l.estado',
+                'l.observaciones',
+                'c.razon_social as cliente',
+                'c.rfc as cliente_rfc',
+                DB::raw("COALESCE(p.nombre, '(Sin proyecto asignado)') as proyecto"),
+                'u.name as responsable'
+            )
+            ->first();
+
+        if (!$licitacion) {
+            abort(404, 'Cotización no encontrada');
+        }
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdfs.licitacion', [
+            'licitacion' => $licitacion,
+        ])->setPaper('letter', 'portrait');
+
+        $nombreArchivo = 'Cotizacion_' . preg_replace('/[^A-Za-z0-9_-]/', '', (string) $licitacion->folio) . '.pdf';
+
+        return $pdf->stream($nombreArchivo);
+
+    } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+        throw $e;
+    } catch (\Exception $e) {
+        Log::error('Error PDF licitación #' . $id . ': ' . $e->getMessage());
+        abort(500, 'Error al generar PDF: ' . $e->getMessage());
+    }
+}
+
+// ============================================================
+// GET /proyectos/licitaciones/{id}/editar — botón Editar (TICKET)
+// ============================================================
+public function edit($id)
+{
+    try {
+        $licitacion = DB::table('licitaciones')->where('id', $id)->whereNull('deleted_at')->first();
+        if (!$licitacion) return response()->json(['success'=>false,'message'=>'No encontrada'], 404);
+        return response()->json(['success'=>true,'data'=>$licitacion]);
+    } catch (\Exception $e) {
+        return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
+    }
+}
+
+public function exportar(Request $request)
+{
+    try {
+        $q = DB::table('licitaciones as l')
+            ->leftJoin('contactos as c', 'l.cliente_id', '=', 'c.contacto_id')
+            ->leftJoin('proyectos as p', 'l.proyecto_id', '=', 'p.id')
+            ->whereNull('l.deleted_at');
+
+        if ($request->filled('estado'))       $q->where('l.estado', $request->estado);
+        if ($request->filled('proyecto_id'))  $q->where('l.proyecto_id', $request->proyecto_id);
+        if ($request->filled('fecha_inicio')) $q->whereDate('l.fecha_publicacion', '>=', $request->fecha_inicio);
+        if ($request->filled('fecha_fin'))    $q->whereDate('l.fecha_publicacion', '<=', $request->fecha_fin);
+        if ($request->filled('search')) {
+            $s = trim($request->search);
+            $q->where(function ($sub) use ($s) {
+                $sub->where('l.no_licitacion', 'like', "%{$s}%")
+                    ->orWhere('l.nombre', 'like', "%{$s}%")
+                    ->orWhere('c.razon_social', 'like', "%{$s}%");
+            });
+        }
+
+        $rows = $q->select(
+            'l.no_licitacion as folio',
+            'l.nombre',
+            'l.fecha_publicacion',
+            'l.fecha_cierre',
+            'l.monto_estimado',
+            'l.moneda',
+            'l.estado',
+            'c.razon_social as cliente',
+            'c.rfc as cliente_rfc',
+            DB::raw("COALESCE(p.nombre, '') as proyecto"),
+            'u.name as responsable'
+        )
+        ->leftJoin('users as u', 'l.responsable_id', '=', 'u.id')
+        ->orderByDesc('l.fecha_publicacion')
+        ->get();
+
+        $filename = 'licitaciones_' . now()->format('Ymd_His') . '.csv';
+
+        // Usamos un callback para streamear y añadimos BOM UTF-8 para que Excel respete acentos
+        $callback = function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            // BOM UTF-8 → Excel lo detecta y abre con acentos correctos
+            fwrite($out, "\xEF\xBB\xBF");
+
+            fputcsv($out, [
+                'Folio',
+                'Nombre',
+                'Cliente',
+                'RFC Cliente',
+                'Proyecto',
+                'Responsable',
+                'Fecha Publicación',
+                'Fecha Cierre',
+                'Monto',
+                'Moneda',
+                'Estado',
+            ]);
+
+            foreach ($rows as $r) {
+                fputcsv($out, [
+                    $r->folio,
+                    $r->nombre,
+                    $r->cliente,
+                    $r->cliente_rfc,
+                    $r->proyecto,
+                    $r->responsable,
+                    $r->fecha_publicacion ? substr($r->fecha_publicacion, 0, 10) : '',
+                    $r->fecha_cierre ? substr($r->fecha_cierre, 0, 10) : '',
+                    $r->monto_estimado,
+                    $r->moneda,
+                    $r->estado,
+                ]);
+            }
+            fclose($out);
+        };
+
+        return response()->streamDownload($callback, $filename, [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Cache-Control'       => 'no-store, no-cache',
+            'Pragma'              => 'no-cache',
+        ]);
+
+    } catch (\Exception $e) {
+        Log::error('Error exportar licitaciones: ' . $e->getMessage());
+        return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+    }
+}
+
+/**
+ * GET /proyectos/licitaciones/dashboard-data
+ * Devuelve TODA la información que el dashboard BI necesita en una sola llamada.
+ */
+public function getDashboardData(Request $request)
+{
+    try {
+        // ---- Rango de fechas (por defecto mes actual) ----
+        $fechaInicio = $request->filled('fecha_inicio')
+            ? $request->fecha_inicio
+            : now()->startOfMonth()->toDateString();
+        $fechaFin = $request->filled('fecha_fin')
+            ? $request->fecha_fin
+            : now()->endOfMonth()->toDateString();
+
+        // ---- Query base ----
+        $baseQuery = function () use ($request, $fechaInicio, $fechaFin) {
+            $q = DB::table('licitaciones as l')
+                ->leftJoin('contactos as c', 'l.cliente_id', '=', 'c.contacto_id')
+                ->leftJoin('proyectos as p', 'l.proyecto_id', '=', 'p.id')
+                ->leftJoin('users as u', 'l.responsable_id', '=', 'u.id')
+                ->whereNull('l.deleted_at')
+                ->whereBetween('l.fecha_publicacion', [$fechaInicio, $fechaFin]);
+
+            if ($request->filled('estado')) {
+                $q->where('l.estado', $request->estado);
+            }
+            if ($request->filled('proyecto_id')) {
+                $q->where('l.proyecto_id', $request->proyecto_id);
+            }
+            if ($request->filled('search')) {
+                $s = trim($request->search);
+                $q->where(function ($sub) use ($s) {
+                    $sub->where('l.no_licitacion', 'like', "%{$s}%")
+                        ->orWhere('l.nombre', 'like', "%{$s}%")
+                        ->orWhere('c.razon_social', 'like', "%{$s}%");
+                });
+            }
+            return $q;
+        };
+
+        // ============================================================
+        // 1. KPIs GLOBALES
+        // ============================================================
+        $kpis = [
+            'total_licitaciones' => $baseQuery()->count(),
+            'monto_total'        => round((float) $baseQuery()->sum('l.monto_estimado'), 2),
+            'activas'            => $baseQuery()->whereIn('l.estado', ['En Proceso', 'Por Vencer'])->count(),
+            'en_proceso'         => $baseQuery()->where('l.estado', 'En Proceso')->count(),
+            'por_vencer'         => $baseQuery()->where('l.estado', 'Por Vencer')->count(),
+            'adjudicadas'        => $baseQuery()->where('l.estado', 'Adjudicada')->count(),
+            'no_adjudicadas'     => $baseQuery()->where('l.estado', 'No Adjudicada')->count(),
+            'vencidas'           => $baseQuery()->where('l.estado', 'Vencida')->count(),
+        ];
+
+        $resueltas = $kpis['adjudicadas'] + $kpis['no_adjudicadas'];
+        $kpis['tasa_exito'] = $resueltas > 0
+            ? round(($kpis['adjudicadas'] / $resueltas) * 100, 1)
+            : 0;
+
+        $kpis['monto_ganado'] = round((float)
+            $baseQuery()->where('l.estado', 'Adjudicada')->sum('l.monto_estimado'), 2);
+
+        // ============================================================
+        // 2. LICITACIONES ACTIVAS (todas, para tabla/cards)
+        // ============================================================
+        $activas = $baseQuery()
+            ->whereIn('l.estado', ['En Proceso', 'Por Vencer'])
+            ->select(
+                'l.id',
+                'l.no_licitacion as folio',
+                'l.nombre',
+                'l.fecha_publicacion',
+                'l.fecha_cierre',
+                'l.monto_estimado',
+                'l.estado',
+                'l.moneda',
+                'c.razon_social as cliente',
+                DB::raw("COALESCE(p.nombre, 'Sin asignar') as proyecto"),
+                'u.name as responsable'
+            )
+            ->orderBy('l.fecha_cierre', 'asc')
+            ->limit(50)
+            ->get();
+
+        // ============================================================
+        // 3. PRÓXIMOS CIERRES (próximos 15 días desde HOY, dentro del rango)
+        // ============================================================
+        $proximosCierres = $baseQuery()
+            ->whereIn('l.estado', ['En Proceso', 'Por Vencer'])
+            ->whereNotNull('l.fecha_cierre')
+            ->whereBetween('l.fecha_cierre', [now()->toDateString(), now()->addDays(15)->toDateString()])
+            ->select(
+                'l.id',
+                'l.no_licitacion as folio',
+                'l.nombre',
+                'l.fecha_cierre',
+                'l.monto_estimado',
+                'l.estado',
+                'c.razon_social as cliente',
+                DB::raw("(l.fecha_cierre::date - CURRENT_DATE) as dias_restantes")
+            )
+            ->orderBy('l.fecha_cierre', 'asc')
+            ->get();
+
+        // ============================================================
+        // 4. HISTORIAL (adjudicadas + no adjudicadas)
+        // ============================================================
+        $historial = $baseQuery()
+            ->whereIn('l.estado', ['Adjudicada', 'No Adjudicada', 'Vencida'])
+            ->select(
+                'l.id',
+                'l.no_licitacion as folio',
+                'l.nombre',
+                'l.fecha_publicacion',
+                'l.fecha_adjudicacion',
+                'l.monto_estimado',
+                'l.estado',
+                'c.razon_social as cliente'
+            )
+            ->orderByDesc('l.fecha_publicacion')
+            ->limit(50)
+            ->get();
+
+        // ============================================================
+        // 5. TOP CLIENTES
+        // ============================================================
+        $topClientes = $baseQuery()
+            ->select(
+                'c.razon_social as cliente',
+                DB::raw('COUNT(*) as total_licitaciones'),
+                DB::raw('COALESCE(SUM(l.monto_estimado), 0) as monto_total'),
+                DB::raw("SUM(CASE WHEN l.estado = 'Adjudicada' THEN 1 ELSE 0 END) as ganadas")
+            )
+            ->whereNotNull('c.razon_social')
+            ->groupBy('c.razon_social')
+            ->orderByDesc('monto_total')
+            ->limit(10)
+            ->get();
+
+        // ============================================================
+        // 6. DISTRIBUCIÓN POR ESTADO
+        // ============================================================
+        $porEstado = $baseQuery()
+            ->select(
+                'l.estado',
+                DB::raw('COUNT(*) as total'),
+                DB::raw('COALESCE(SUM(l.monto_estimado), 0) as monto')
+            )
+            ->groupBy('l.estado')
+            ->get();
+
+        // ============================================================
+        // 7. MONTOS POR MES
+        // ============================================================
+        $montosPorMes = $baseQuery()
+            ->selectRaw("TO_CHAR(l.fecha_publicacion, 'YYYY-MM') as mes,
+                         COUNT(*) as total_licitaciones,
+                         COALESCE(SUM(l.monto_estimado), 0) as monto_total,
+                         SUM(CASE WHEN l.estado = 'Adjudicada' THEN 1 ELSE 0 END) as ganadas")
+            ->whereNotNull('l.fecha_publicacion')
+            ->groupByRaw("TO_CHAR(l.fecha_publicacion, 'YYYY-MM')")
+            ->orderBy('mes')
+            ->get();
+
+        // ============================================================
+        // 8. PIPELINE POR ESTADO
+        // ============================================================
+        $pipeline = [
+            ['estado' => 'En Proceso',    'label' => 'En Proceso'],
+            ['estado' => 'Por Vencer',    'label' => 'Por Vencer'],
+            ['estado' => 'Adjudicada',    'label' => 'Adjudicada'],
+            ['estado' => 'No Adjudicada', 'label' => 'No Adjudicada'],
+            ['estado' => 'Vencida',       'label' => 'Vencida'],
+        ];
+        $pipelineData = [];
+        $maxMonto = 0;
+        foreach ($pipeline as $p) {
+            $row = $baseQuery()
+                ->where('l.estado', $p['estado'])
+                ->select(DB::raw('COUNT(*) as total'), DB::raw('COALESCE(SUM(l.monto_estimado),0) as monto'))
+                ->first();
+            $monto = (float) ($row->monto ?? 0);
+            if ($monto > $maxMonto) $maxMonto = $monto;
+            $pipelineData[] = [
+                'label' => $p['label'],
+                'estado' => $p['estado'],
+                'total' => (int) ($row->total ?? 0),
+                'monto' => round($monto, 2),
+            ];
+        }
+        foreach ($pipelineData as &$pd) {
+            $pd['pct'] = $maxMonto > 0 ? round(($pd['monto'] / $maxMonto) * 100, 1) : 0;
+        }
+        unset($pd);
+
+        return response()->json([
+            'success' => true,
+            'filtros' => [
+                'fecha_inicio' => $fechaInicio,
+                'fecha_fin'    => $fechaFin,
+                'estado'       => $request->estado ?? '',
+                'proyecto_id'  => $request->proyecto_id ?? '',
+            ],
+            'kpis'          => $kpis,
+            'activas'       => $activas,
+            'proximos'      => $proximosCierres,
+            'historial'     => $historial,
+            'top_clientes'  => $topClientes,
+            'por_estado'    => $porEstado,
+            'montos_mes'    => $montosPorMes,
+            'pipeline'      => $pipelineData,
+        ]);
+
+    } catch (\Exception $e) {
+        Log::error('Error getDashboardData licitaciones: ' . $e->getMessage());
+        Log::error($e->getTraceAsString());
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+            'kpis' => [],
+            'activas' => [],
+            'proximos' => [],
+            'historial' => [],
+            'top_clientes' => [],
+            'por_estado' => [],
+            'montos_mes' => [],
+            'pipeline' => [],
+        ], 500);
+    }
+}
+
 }

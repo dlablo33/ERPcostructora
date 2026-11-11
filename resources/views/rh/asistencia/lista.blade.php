@@ -15,28 +15,24 @@
                 <!-- Barra de herramientas -->
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;" id="grupoAgrupacion">
-                        <i class="fas fa-layer-group" style="color: var(--color-primary); font-size: 14px; cursor: pointer;" title="Arrastrar columnas para agrupar"></i>
-                        <span style="color: #6c757d; font-size: 12px; font-style: italic;" id="textoAgrupar">arrastra una columna aquí para agrupar</span>
                         <div id="grupoColumnas" style="display: flex; gap: 5px; flex-wrap: wrap;"></div>
                     </div>
-                    
+
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <div>
-                            <button id="btnExcel" 
+                            <button id="btnExcel"
                                     style="background-color: white; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 5px; color: var(--color-primary);">
                                 <i class="fas fa-file-excel"></i>
-                                
                             </button>
                         </div>
 
                         <div style="position: relative;">
-                            <button id="btnColumnas" 
+                            <button id="btnColumnas"
                                     style="background-color: white; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 5px; color: var(--color-primary);"
                                     onclick="toggleColumnSelector()">
                                 <i class="fas fa-columns"></i>
-                                
                             </button>
-                            
+
                             <div id="columnSelector" style="display: none; position: absolute; right: 0; top: 40px; background-color: white; border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); z-index: 9999; min-width: 250px; max-height: 350px; overflow-y: auto;">
                                 <div style="padding: 10px; border-bottom: 1px solid #dee2e6; background-color: #f8f9fa; display: flex; justify-content: space-between;">
                                     <strong style="color: var(--color-primary); font-size: 13px;">Seleccionar Columnas</strong>
@@ -55,11 +51,11 @@
 
                 <!-- Tabla -->
                 <div class="table-container" style="border: 1px solid #dee2e6; border-radius: 4px; overflow-x: auto; background-color: white; width: 100%;">
-                    <table class="table" style="width: 100%; border-collapse: collapse; font-size: 12px; min-width: 800px;">
+                    <table class="table" id="tablaAsistencia" style="width: 100%; border-collapse: collapse; font-size: 12px; min-width: 800px;">
                         <thead style="background-color: var(--color-primary);">
                             <tr>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;">Fecha</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;">Resumen</th>
+                                <th data-columna="fecha" style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;">Fecha</th>
+                                <th data-columna="resumen" style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;">Resumen</th>
                                 <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; position: sticky; right: 0; z-index: 35;">Acciones</th>
                             </tr>
                         </thead>
@@ -73,14 +69,14 @@
                                     $retardos = $lista->retardos;
                                     $ausentes = $lista->ausentes;
                                     $fechaFormateada = \Carbon\Carbon::parse($fecha)->format('d/m/Y');
-                                    $nombreDia = \Carbon\Carbon::parse($fecha)->translatedFormat('l');
+                                    $nombreDia = \Carbon\Carbon::parse($fecha)->locale('es')->translatedFormat('l');
                                 @endphp
                                 <tr>
-                                    <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">
+                                    <td data-columna="fecha" style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">
                                         <strong>{{ $fechaFormateada }}</strong><br>
                                         <small style="color: #6c757d;">{{ $nombreDia }}</small>
                                     </td>
-                                    <td style="padding: 10px 8px; border: 1px solid #dee2e6;">
+                                    <td data-columna="resumen" style="padding: 10px 8px; border: 1px solid #dee2e6;">
                                         <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;">
                                             <span style="background-color: #e9ecef; padding: 2px 8px; border-radius: 3px;">Total: {{ $total }}</span>
                                             <span style="background-color: #d4edda; color: #155724; padding: 2px 8px; border-radius: 3px;">Presentes: {{ $presentes }}</span>
@@ -90,7 +86,8 @@
                                     </td>
                                     <td style="padding: 10px 8px; border: 1px solid #dee2e6; position: sticky; right: 0; background-color: white; text-align: center;">
                                         <i class="fas fa-eye" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" onclick="verDetalleDia('{{ $fecha }}')" title="Ver detalle"></i>
-                                        <i class="fas fa-file-pdf" style="color: #dc3545; margin: 0 5px; cursor: pointer;" onclick="generarPDFDia('{{ $fecha }}')" title="Generar PDF"></i>
+                                        <i class="fas fa-file-pdf" style="color: #dc3545; margin: 0 5px; cursor: pointer;" onclick="generarPDFDia('{{ $fecha }}', this)" title="Generar PDF"></i>
+                                        <i class="fas fa-file-excel" style="color: #28a745; margin: 0 5px; cursor: pointer;" onclick="generarExcelDia('{{ $fecha }}', this)" title="Generar Excel"></i>
                                     </td>
                                 </tr>
                                 @endforeach
@@ -102,7 +99,7 @@
                         </tbody>
                         <tfoot style="background-color: #f8f9fa;">
                             <tr>
-                                <td colspan="2" style="padding: 10px; border: 1px solid #dee2e6; text-align: center; font-weight: bold;" id="totalRegistros">
+                                <td data-columna="fecha" colspan="2" style="padding: 10px; border: 1px solid #dee2e6; text-align: center; font-weight: bold;" id="totalRegistros">
                                     Total Días: {{ isset($listas) ? $listas->count() : 0 }}
                                 </td>
                                 <td style="padding: 10px; border: 1px solid #dee2e6; position: sticky; right: 0; background-color: #f8f9fa;"></td>
@@ -110,7 +107,7 @@
                         </tfoot>
                     </table>
                 </div>
-                
+
                 <!-- Crear filtro -->
                 <div style="margin-top: 15px; display: flex; justify-content: flex-start;">
                     <button id="btnCrearFiltro" style="background: transparent; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 25px; cursor: pointer; color: var(--color-primary); font-size: 13px; display: flex; align-items: center; gap: 8px;">
@@ -133,8 +130,11 @@
             <div id="detalleAsistenciaContent"></div>
             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
                 <button onclick="cerrarModalDetalle()" style="padding: 8px 20px; border: 1px solid #ced4da; border-radius: 4px; background: white; cursor: pointer;">Cerrar</button>
-                <button id="btnExportarDetalle" style="padding: 8px 20px; border: none; border-radius: 4px; background: var(--color-primary); color: white; cursor: pointer;">
-                    <i class="fas fa-file-excel"></i> Exportar
+                <button id="btnExportarDetallePDF" style="padding: 8px 20px; border: none; border-radius: 4px; background: #dc3545; color: white; cursor: pointer;">
+                    <i class="fas fa-file-pdf"></i> PDF
+                </button>
+                <button id="btnExportarDetalleExcel" style="padding: 8px 20px; border: none; border-radius: 4px; background: #28a745; color: white; cursor: pointer;">
+                    <i class="fas fa-file-excel"></i> Excel
                 </button>
             </div>
         </div>
@@ -151,34 +151,38 @@
         cursor: pointer;
         font-size: 14px;
     }
-    
+
     .table td:last-child i:hover {
         transform: scale(1.2);
     }
-    
+
     .table td:last-child i.fa-eye {
         color: var(--color-primary);
     }
-    
+
     .table td:last-child i.fa-file-pdf {
         color: #dc3545;
     }
-    
+
+    .table td:last-child i.fa-file-excel {
+        color: #28a745;
+    }
+
     tbody tr:nth-child(even) {
         background-color: #f8f9fa;
     }
-    
+
     tbody tr:hover {
         background-color: #e8f0fe;
     }
-    
+
     .table-container {
         border: 1px solid #dee2e6;
         border-radius: 4px;
         overflow-x: auto;
         background-color: white;
     }
-    
+
     .columna-agrupada {
         display: inline-flex;
         align-items: center;
@@ -190,19 +194,19 @@
         border: 1px solid var(--color-primary);
         margin-right: 5px;
     }
-    
+
     .columna-agrupada .remover {
         margin-left: 5px;
         cursor: pointer;
         font-weight: bold;
     }
-    
+
     .tabla-detalle {
         width: 100%;
         border-collapse: collapse;
         font-size: 12px;
     }
-    
+
     .tabla-detalle th {
         background-color: #e9ecef;
         padding: 10px 8px;
@@ -210,36 +214,42 @@
         text-align: center;
         font-weight: 600;
     }
-    
+
     .tabla-detalle td {
         padding: 8px;
         border: 1px solid #dee2e6;
         text-align: center;
         vertical-align: middle;
     }
-    
+
     .tabla-detalle tr:hover {
         background-color: #f8f9fa;
     }
-    
+
     .estado-presente {
         color: #28a745;
         font-weight: 600;
     }
-    
+
     .estado-retardo {
         color: #fd7e14;
         font-weight: 600;
     }
-    
+
     .estado-ausente {
         color: #dc3545;
         font-weight: 600;
     }
-    
+
     .estado-justificado {
         color: #17a2b8;
         font-weight: 600;
+    }
+
+    .icono-pdf-cargando,
+    .icono-excel-cargando {
+        opacity: 0.4;
+        pointer-events: none;
     }
 </style>
 
@@ -248,27 +258,80 @@
 
 <script>
 let listas = @json($listas ?? []);
+let fechaDetalleActiva = null;
 
+/* ============================================================
+   FORMATEO DE FECHAS Y HORAS
+   ============================================================ */
 function formatearFecha(fechaISO) {
     if (!fechaISO) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fechaISO)) {
+        const [y, m, d] = fechaISO.split('-');
+        return `${d}/${m}/${y}`;
+    }
     const f = new Date(fechaISO);
+    if (isNaN(f.getTime())) return fechaISO;
     return `${f.getDate().toString().padStart(2,'0')}/${(f.getMonth()+1).toString().padStart(2,'0')}/${f.getFullYear()}`;
 }
 
+/**
+ * Formatea la hora a formato 12h (HH:MM AM/PM).
+ * Acepta: "08:30", "08:30:00", "2024-01-15 08:30:00", ISO datetime, null.
+ */
 function formatearHora(hora) {
     if (!hora) return '---';
-    return hora;
+
+    const horaStr = String(hora).trim();
+
+    // Caso 1: "HH:MM" o "HH:MM:SS"
+    const matchSimple = horaStr.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    if (matchSimple) {
+        const h = parseInt(matchSimple[1], 10);
+        const m = parseInt(matchSimple[2], 10);
+        const periodo = h >= 12 ? 'PM' : 'AM';
+        const h12 = h % 12 === 0 ? 12 : h % 12;
+        return `${String(h12).padStart(2,'0')}:${String(m).padStart(2,'0')} ${periodo}`;
+    }
+
+    // Caso 2: datetime "YYYY-MM-DD HH:MM:SS"
+    const matchDatetime = horaStr.match(/^\d{4}-\d{2}-\d{2}[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (matchDatetime) {
+        const h = parseInt(matchDatetime[1], 10);
+        const m = parseInt(matchDatetime[2], 10);
+        const periodo = h >= 12 ? 'PM' : 'AM';
+        const h12 = h % 12 === 0 ? 12 : h % 12;
+        return `${String(h12).padStart(2,'0')}:${String(m).padStart(2,'0')} ${periodo}`;
+    }
+
+    // Caso 3: ISO con "T" y/o "Z"
+    const d = new Date(horaStr);
+    if (!isNaN(d.getTime())) {
+        let h = d.getHours();
+        const m = d.getMinutes();
+        const periodo = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 === 0 ? 12 : h % 12;
+        return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')} ${periodo}`;
+    }
+
+    return horaStr;
 }
 
+/* ============================================================
+   VER DETALLE DEL DÍA (modal)
+   ============================================================ */
 async function verDetalleDia(fecha) {
     try {
-        const response = await fetch(`/rh/lista/${fecha}`);
+        const response = await fetch(`/rh/lista/${encodeURIComponent(fecha)}`, {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        });
         const data = await response.json();
-        
+
         if (data.success) {
+            fechaDetalleActiva = data.fecha;
+
             const fechaFormateada = formatearFecha(data.fecha);
             document.getElementById('modalDetalleTitulo').innerHTML = `Detalle de Asistencia - ${fechaFormateada} (Folio: ${data.folio})`;
-            
+
             const content = document.getElementById('detalleAsistenciaContent');
             content.innerHTML = `
                 <div style="margin-bottom: 15px; padding: 10px; background-color: #f8f9fa; border-radius: 4px;">
@@ -301,7 +364,7 @@ async function verDetalleDia(fecha) {
                     </tbody>
                 </table>
             `;
-            
+
             document.getElementById('modalDetalleDia').style.display = 'flex';
             document.body.style.overflow = 'hidden';
         } else {
@@ -316,14 +379,165 @@ async function verDetalleDia(fecha) {
 function cerrarModalDetalle() {
     document.getElementById('modalDetalleDia').style.display = 'none';
     document.body.style.overflow = 'auto';
+    fechaDetalleActiva = null;
 }
 
-function generarPDFDia(fecha) {
-    const fechaFormateada = formatearFecha(fecha);
-    alert(`Generando reporte PDF para el día ${fechaFormateada}`);
+/* ============================================================
+   DESCARGA GENÉRICA DE ARCHIVOS (PDF / Excel)
+   ============================================================ */
+async function descargarArchivo(url, tipoMime, nombreFallback) {
+    const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+            'Accept': tipoMime,
+            'X-Requested-With': 'XMLHttpRequest',
+        },
+        credentials: 'same-origin',
+    });
+
+    if (!response.ok) {
+        let mensaje = 'No se pudo generar el archivo (HTTP ' + response.status + ')';
+        try {
+            const err = await response.json();
+            if (err && err.message) mensaje = err.message;
+        } catch (_) {}
+        throw new Error(mensaje);
+    }
+
+    // Intentar leer el nombre del archivo del header Content-Disposition
+    let nombreArchivo = nombreFallback;
+    const cd = response.headers.get('Content-Disposition');
+    if (cd) {
+        const match = cd.match(/filename="?([^"]+)"?/i);
+        if (match && match[1]) nombreArchivo = match[1];
+    }
+
+    const blob = await response.blob();
+
+    if (blob.type.includes('text/html')) {
+        throw new Error('La sesión expiró o la ruta no es válida. Recarga la página.');
+    }
+
+    const blobUrl = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = nombreArchivo;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(blobUrl);
 }
 
-// Buscador
+/* ============================================================
+   PDF POR DÍA
+   ============================================================ */
+async function generarPDFDia(fecha, icono) {
+    if (!fecha) {
+        alert('Fecha inválida');
+        return;
+    }
+
+    if (icono) icono.classList.add('icono-pdf-cargando');
+
+    try {
+        await descargarArchivo(
+            `/rh/lista/${encodeURIComponent(fecha)}/pdf`,
+            'application/pdf',
+            `Asistencia_${fecha}.pdf`
+        );
+    } catch (err) {
+        console.error('Error al generar PDF:', err);
+        alert('Error al descargar el PDF: ' + err.message);
+    } finally {
+        if (icono) icono.classList.remove('icono-pdf-cargando');
+    }
+}
+
+/* ============================================================
+   EXCEL POR DÍA
+   ============================================================ */
+async function generarExcelDia(fecha, icono) {
+    if (!fecha) {
+        alert('Fecha inválida');
+        return;
+    }
+
+    if (icono) icono.classList.add('icono-excel-cargando');
+
+    try {
+        await descargarArchivo(
+            `/rh/lista/${encodeURIComponent(fecha)}/excel`,
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            `Asistencia_${fecha}.xlsx`
+        );
+    } catch (err) {
+        console.error('Error al generar Excel:', err);
+        alert('Error al descargar el Excel: ' + err.message);
+    } finally {
+        if (icono) icono.classList.remove('icono-excel-cargando');
+    }
+}
+
+/* ============================================================
+   SELECTOR DE COLUMNAS
+   ============================================================ */
+const COLUMNAS_DISPONIBLES = [
+    { key: 'fecha',   label: 'FECHA'   },
+    { key: 'resumen', label: 'RESUMEN' },
+];
+
+let columnasOcultas = new Set();
+
+function aplicarVisibilidadColumnas() {
+    COLUMNAS_DISPONIBLES.forEach(col => {
+        const visible = !columnasOcultas.has(col.key);
+        document.querySelectorAll(`[data-columna="${col.key}"]`).forEach(el => {
+            el.style.display = visible ? '' : 'none';
+        });
+    });
+}
+
+window.toggleColumnSelector = function() {
+    const selector = document.getElementById('columnSelector');
+    selector.style.display = selector.style.display === 'none' ? 'block' : 'none';
+
+    if (selector.style.display === 'block') {
+        const lista = document.getElementById('columnasLista');
+        lista.innerHTML = COLUMNAS_DISPONIBLES.map(col => {
+            const checked = !columnasOcultas.has(col.key) ? 'checked' : '';
+            return `
+                <div style="padding: 6px 0; display: flex; align-items: center;">
+                    <input type="checkbox" class="chk-columna"
+                           id="chk_${col.key}" data-columna="${col.key}" ${checked}
+                           style="margin-right: 8px; cursor: pointer;">
+                    <label for="chk_${col.key}" style="font-size: 12px; cursor: pointer; user-select: none;">
+                        ${col.label}
+                    </label>
+                </div>
+            `;
+        }).join('');
+
+        lista.querySelectorAll('.chk-columna').forEach(chk => {
+            chk.addEventListener('change', function() {
+                const col = this.dataset.columna;
+                if (this.checked) {
+                    columnasOcultas.delete(col);
+                } else {
+                    columnasOcultas.add(col);
+                }
+                aplicarVisibilidadColumnas();
+            });
+        });
+    }
+};
+
+window.cerrarColumnSelector = function() {
+    document.getElementById('columnSelector').style.display = 'none';
+};
+
+/* ============================================================
+   Buscador
+   ============================================================ */
 document.getElementById('buscador')?.addEventListener('input', function(e) {
     const term = e.target.value.toLowerCase();
     const rows = document.querySelectorAll('#tablaBody tr');
@@ -342,18 +556,20 @@ document.getElementById('buscador')?.addEventListener('input', function(e) {
     document.getElementById('totalRegistros').innerHTML = `Total Días: ${count}`;
 });
 
-// Drag & drop y columnas
+/* ============================================================
+   Listeners globales
+   ============================================================ */
 document.addEventListener('DOMContentLoaded', function() {
     let columnasAgrupadas = [];
-    
+
     function actualizarGrupoColumnas() {
         const container = document.getElementById('grupoColumnas');
         const texto = document.getElementById('textoAgrupar');
         container.innerHTML = '';
         if (columnasAgrupadas.length === 0) {
-            texto.style.display = 'inline';
+            if (texto) texto.style.display = 'inline';
         } else {
-            texto.style.display = 'none';
+            if (texto) texto.style.display = 'none';
             columnasAgrupadas.forEach(col => {
                 const chip = document.createElement('span');
                 chip.className = 'columna-agrupada';
@@ -362,18 +578,18 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
     }
-    
+
     window.removerColumna = function(columna) {
         columnasAgrupadas = columnasAgrupadas.filter(c => c !== columna);
         actualizarGrupoColumnas();
     };
-    
+
     document.addEventListener('dragstart', (e) => {
         if (e.target.tagName === 'TH' && e.target.draggable) {
             e.dataTransfer.setData('text/plain', e.target.dataset.columna);
         }
     });
-    
+
     const grupoAgrupacion = document.getElementById('grupoAgrupacion');
     if (grupoAgrupacion) {
         grupoAgrupacion.addEventListener('dragover', (e) => e.preventDefault());
@@ -386,35 +602,89 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
-    
-    window.toggleColumnSelector = function() {
-        const selector = document.getElementById('columnSelector');
-        selector.style.display = selector.style.display === 'none' ? 'block' : 'none';
-        if (selector.style.display === 'block') {
-            const columnas = ['fecha', 'resumen'];
-            const lista = document.getElementById('columnasLista');
-            lista.innerHTML = columnas.map(col => `
-                <div style="padding: 5px 0; display: flex; align-items: center;">
-                    <input type="checkbox" id="chk_${col}" data-columna="${col}" checked style="margin-right: 8px;">
-                    <label style="font-size: 12px;">${col.toUpperCase()}</label>
-                </div>
-            `).join('');
-        }
-    };
-    
-    window.cerrarColumnSelector = function() {
-        document.getElementById('columnSelector').style.display = 'none';
-    };
-    
+
     document.addEventListener('click', function(e) {
         if (!e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector')) {
-            document.getElementById('columnSelector').style.display = 'none';
+            const selector = document.getElementById('columnSelector');
+            if (selector) selector.style.display = 'none';
         }
     });
-    
-    document.getElementById('btnExcel')?.addEventListener('click', () => alert('Exportar a Excel'));
+
+    /* -------- Botón Excel del LISTADO GENERAL -------- */
+    document.getElementById('btnExcel')?.addEventListener('click', async function () {
+        const btn = this;
+        const htmlOriginal = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+        try {
+            await descargarArchivo(
+                `{{ route('rh.lista.excel') }}`,
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                `Listas_Asistencia_${new Date().toISOString().slice(0,10)}.xlsx`
+            );
+        } catch (err) {
+            console.error('Error al exportar Excel:', err);
+            alert('Error al descargar el Excel: ' + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = htmlOriginal;
+        }
+    });
+
     document.getElementById('btnCrearFiltro')?.addEventListener('click', () => alert('Funcionalidad de filtro en desarrollo'));
-    document.getElementById('btnExportarDetalle')?.addEventListener('click', () => alert('Exportar detalle a Excel'));
+
+    /* -------- Botón Exportar PDF (modal) -------- */
+    document.getElementById('btnExportarDetallePDF')?.addEventListener('click', async function () {
+        if (!fechaDetalleActiva) {
+            alert('No hay un día seleccionado');
+            return;
+        }
+        const btn = this;
+        const htmlOriginal = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+        try {
+            await descargarArchivo(
+                `/rh/lista/${encodeURIComponent(fechaDetalleActiva)}/pdf`,
+                'application/pdf',
+                `Asistencia_${fechaDetalleActiva}.pdf`
+            );
+        } catch (err) {
+            console.error('Error al exportar PDF:', err);
+            alert('Error al descargar el PDF: ' + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = htmlOriginal;
+        }
+    });
+
+    /* -------- Botón Exportar Excel (modal) -------- */
+    document.getElementById('btnExportarDetalleExcel')?.addEventListener('click', async function () {
+        if (!fechaDetalleActiva) {
+            alert('No hay un día seleccionado');
+            return;
+        }
+        const btn = this;
+        const htmlOriginal = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+        try {
+            await descargarArchivo(
+                `/rh/lista/${encodeURIComponent(fechaDetalleActiva)}/excel`,
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                `Asistencia_${fechaDetalleActiva}.xlsx`
+            );
+        } catch (err) {
+            console.error('Error al exportar Excel:', err);
+            alert('Error al descargar el Excel: ' + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = htmlOriginal;
+        }
+    });
 });
 
 document.addEventListener('keydown', function(e) {

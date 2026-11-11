@@ -210,9 +210,15 @@
                     <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden;">
                         <div style="background-color: #f8f9fa; padding: 12px 15px; border-bottom: 2px solid #083CAE; display: flex; justify-content: space-between; align-items: center;">
                             <h5 style="margin: 0; color: #083CAE; font-size: 15px;"><i class="fas fa-tasks"></i> Asignaciones Activas</h5>
-                            <button id="btnNuevaAsignacion" style="background-color: #083CAE; color: white; border: none; border-radius: 4px; padding: 6px 12px; cursor: pointer; font-size: 13px;">
-                                <i class="fas fa-plus"></i> Nueva Asignación
-                            </button>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div style="position: relative;">
+                                    <i class="fas fa-search" style="position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: #6c757d; font-size: 12px;"></i>
+                                    <input type="text" id="buscadorAsignaciones" placeholder="Buscar asignación..." style="padding: 6px 8px 6px 28px; border: 1px solid #ced4da; border-radius: 4px; font-size: 13px; width: 220px;">
+                                </div>
+                                <button id="btnNuevaAsignacion" style="background-color: #083CAE; color: white; border: none; border-radius: 4px; padding: 6px 12px; cursor: pointer; font-size: 13px;">
+                                    <i class="fas fa-plus"></i> Nueva Asignación
+                                </button>
+                            </div>
                         </div>
                         <div class="table-responsive">
                             <table class="table" style="width: 100%; font-size: 13px; border-collapse: collapse;">
@@ -271,8 +277,6 @@
                             </div>
                         </div>
                     </div>
-
-                    
 
                     <div class="table-responsive" style="border: 1px solid #dee2e6; border-radius: 8px;">
                         <table class="table" style="width: 100%; font-size: 13px; border-collapse: collapse;">
@@ -854,6 +858,12 @@
     .table th { white-space: nowrap; font-size: 12px; background-color: #2378e1 !important; color: white; font-weight: 600; padding: 10px 4px; }
     .table td { white-space: nowrap; font-size: 12px; padding: 10px 4px; color: #000000 !important; }
 
+    /* CORRECCIÓN: centrado de Horómetro en la tabla inventario */
+    #tablaInventario td:nth-child(6),
+    #tablaInventario th:nth-child(6) {
+        text-align: center !important;
+    }
+
     #tablaBodyInventario tr:nth-child(odd) { background-color: #ffffff; }
     #tablaBodyInventario tr:nth-child(even) { background-color: #f2f2f2; }
     #tablaBodyInventario tr:hover { background-color: #e0e0e0; }
@@ -928,6 +938,9 @@ let responsablesLista = [];
 let operadoresLista = [];
 let proveedoresLista = [];
 
+/* Cache para evitar recargar datos innecesariamente */
+let cacheAsignaciones = [];
+
 let currentFilters = {
     busqueda: '',
     tipo: '',
@@ -958,6 +971,29 @@ function mostrarNotificacion(mensaje, tipo = 'success') {
 function formatDate(d) {
     if (!d) return '-';
     try { return new Date(d).toLocaleDateString('es-MX'); } catch { return '-'; }
+}
+
+/* ✅ FIX FECHAS: Las fechas de Laravel llegan como ISO con hora UTC (ej: 2025-05-01T06:00:00.000000Z).
+   new Date() en JS con zona horaria negativa resta 1 día (la muestra como el día anterior).
+   Solución: parsear YYYY-MM-DD directamente sin Date. */
+function formatDateSafe(d) {
+    if (!d) return '-';
+    // Si llega con "T", solo tomamos la parte de fecha
+    const str = String(d);
+    const parteFecha = str.split('T')[0];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(parteFecha)) {
+        const [y, m, day] = parteFecha.split('-');
+        return `${day}/${m}/${y}`;
+    }
+    return str;
+}
+
+function toDateInputValue(d) {
+    if (!d) return '';
+    const str = String(d);
+    const parteFecha = str.split('T')[0];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(parteFecha)) return parteFecha;
+    return '';
 }
 
 /* ✅ FIX: normaliza el estatus a minúsculas para el badge */
@@ -1017,7 +1053,6 @@ async function cargarCatalogos() {
             headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
         });
         const result = await r.json();
-        console.log('📦 Catálogos recibidos:', result);
 
         if (result.success) {
             const data = result.data;
@@ -1027,10 +1062,6 @@ async function cargarCatalogos() {
             responsablesLista = data.responsables || [];
             operadoresLista = data.operadores || [];
             proveedoresLista = data.proveedores || [];
-
-            console.log('📋 Equipos disponibles:', equiposDisponibles.length);
-            console.log('📋 Todos los equipos:', todosEquipos.length);
-            console.log('📋 Proyectos:', proyectosLista.length);
 
             llenarSelectAsignacion(true);
             llenarSelectMantenimiento(true);
@@ -1043,8 +1074,6 @@ async function cargarCatalogos() {
 
             renderizarCheckboxesProyectos(proyectosLista);
             catalogosCargados = true;
-        } else {
-            console.error('❌ Catálogos devolvieron success=false:', result);
         }
     } catch (e) {
         console.error('❌ Error cargando catálogos:', e);
@@ -1065,8 +1094,6 @@ function llenarSelectAsignacion(force = false) {
     s.innerHTML = '<option value="">Seleccionar equipo...</option>';
 
     const fuente = equiposDisponibles || [];
-
-    console.log('📋 Poblando select de ASIGNACIÓN con', fuente.length, 'equipos disponibles (force=' + force + ')');
 
     if (fuente.length === 0) {
         const opt = document.createElement('option');
@@ -1154,7 +1181,6 @@ function llenarSelectCombustible(force = false) {
 function llenarSelectProyectos(proyectos, force = false) {
     const lista = proyectos || proyectosLista || [];
 
-    // Modal de asignación
     const a = document.getElementById('modalProyecto');
     if (a && (force || a.querySelectorAll('option').length <= 1)) {
         const vp = a.value;
@@ -1168,7 +1194,6 @@ function llenarSelectProyectos(proyectos, force = false) {
         if (vp) a.value = vp;
     }
 
-    // Modal de edición de asignación
     const e = document.getElementById('editAsignacionProyecto');
     if (e && (force || e.querySelectorAll('option').length <= 1)) {
         const vp = e.value;
@@ -1182,7 +1207,6 @@ function llenarSelectProyectos(proyectos, force = false) {
         if (vp) e.value = vp;
     }
 
-    // Modal de combustible
     const c = document.getElementById('modalCombustibleProyecto');
     if (c && (force || c.querySelectorAll('option').length <= 1)) {
         const vp = c.value;
@@ -1200,7 +1224,6 @@ function llenarSelectProyectos(proyectos, force = false) {
 function llenarSelectResponsables(rs, force = false) {
     const lista = rs || responsablesLista || [];
 
-    // Modal de asignación
     const s = document.getElementById('modalResponsable');
     if (s && (force || s.querySelectorAll('option').length <= 1)) {
         const vp = s.value;
@@ -1214,7 +1237,6 @@ function llenarSelectResponsables(rs, force = false) {
         if (vp) s.value = vp;
     }
 
-    // Modal de edición de asignación
     const e = document.getElementById('editAsignacionResponsable');
     if (e && (force || e.querySelectorAll('option').length <= 1)) {
         const vp = e.value;
@@ -1348,6 +1370,7 @@ async function cargarAsignacionesActivas() {
         const r = await fetch(`${API_BASE}/asignaciones/activas`, { headers: { 'Accept': 'application/json' } });
         const result = await r.json();
         if (result.success) {
+            cacheAsignaciones = result.data;
             renderizarTablaAsignaciones(result.data);
             actualizarResumenAsignaciones(result.data);
         }
@@ -1418,7 +1441,7 @@ function renderizarTablaInventario(activos) {
             <td>${item.tipo_nombre || '-'}</td>
             <td>${item.marca || '-'} ${item.modelo || ''}</td>
             <td style="text-align:center;">${item.anio || '-'}</td>
-            <td style="text-align:right;">${hor}</td>
+            <td style="text-align:center;">${hor}</td>
             <td>${item.proyecto_asignado?.nombre || item.proyectoAsignado?.nombre || 'Disponible'}</td>
             <td><span class="badge-equipo ${badge}">${item.estatus_nombre || item.estatus}</span></td>
             <td style="background:white;position:sticky;right:0;">
@@ -1433,20 +1456,38 @@ function renderizarTablaInventario(activos) {
     });
 }
 
+/* ✅ FIX: renderizar la tabla de asignaciones con filtro de búsqueda y fechas correctas */
 function renderizarTablaAsignaciones(as) {
     const tbody = document.getElementById('tablaAsignaciones');
     tbody.innerHTML = '';
-    if (!as.length) { tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:20px;color:#6c757d;">Sin asignaciones activas</td></tr>`; return; }
 
-    as.forEach(item => {
+    // Aplicar filtro de búsqueda local si existe
+    const busq = (document.getElementById('buscadorAsignaciones')?.value || '').toLowerCase().trim();
+    let filtradas = as;
+    if (busq) {
+        filtradas = as.filter(a => {
+            const activo = (a.activo?.codigo || '') + ' ' + (a.activo?.nombre || '');
+            const proyecto = a.proyecto?.nombre || '';
+            const responsable = a.responsable_asignado || '';
+            return (activo + ' ' + proyecto + ' ' + responsable).toLowerCase().includes(busq);
+        });
+    }
+
+    if (!filtradas.length) {
+        const msg = busq ? 'No se encontraron coincidencias' : 'Sin asignaciones activas';
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:20px;color:#6c757d;">${msg}</td></tr>`;
+        return;
+    }
+
+    filtradas.forEach(item => {
         const row = document.createElement('tr');
         row.innerHTML = `
             <td>${item.activo?.codigo} - ${item.activo?.nombre}</td>
             <td>${item.activo?.tipo_nombre || '-'}</td>
             <td>${item.proyecto?.nombre || '-'}</td>
             <td>${item.responsable_asignado || '-'}</td>
-            <td style="text-align:center;">${formatDate(item.fecha_salida)}</td>
-            <td style="text-align:center;">${formatDate(item.fecha_estimada_devolucion)}</td>
+            <td style="text-align:center;">${formatDateSafe(item.fecha_salida)}</td>
+            <td style="text-align:center;">${formatDateSafe(item.fecha_estimada_devolucion)}</td>
             <td style="text-align:right;">${item.horas_usadas ? item.horas_usadas.toFixed(1) : '-'}</td>
             <td style="text-align:center;">
                 <i class="fas fa-edit action-icon" data-action="editar-asignacion" data-id="${item.id}" style="color:#083CAE;" title="Editar"></i>
@@ -1471,8 +1512,8 @@ function renderizarTablaMantenimientos(data) {
             <td>${item.activo?.codigo || ''} - ${item.activo?.nombre || ''}</td>
             <td>${item.activo?.tipo_nombre || item.activo?.tipo_activo || '-'}</td>
             <td>${item.tipo_mantenimiento || '-'}</td>
-            <td>${formatDate(item.fecha_inicio)}</td>
-            <td>${item.fecha_fin ? formatDate(item.fecha_fin) : '-'}</td>
+            <td>${formatDateSafe(item.fecha_inicio)}</td>
+            <td>${item.fecha_fin ? formatDateSafe(item.fecha_fin) : '-'}</td>
             <td>${resp}</td>
             <td><span class="badge-equipo ${badge}">${item.estatus || 'Pendiente'}</span></td>
             <td>
@@ -1498,7 +1539,7 @@ function renderizarTablaCombustible(data) {
         row.innerHTML = `
             <td>${act}</td>
             <td>${proy}</td>
-            <td>${formatDate(item.fecha)}</td>
+            <td>${formatDateSafe(item.fecha)}</td>
             <td style="text-align:right;">${Number(item.litros).toFixed(2)} L</td>
             <td style="text-align:right;">$${Number(item.costo).toFixed(2)}</td>
             <td>${item.horometro || '-'}</td>
@@ -1532,7 +1573,12 @@ function actualizarResumenAsignaciones(as) {
     let horas = 0; as.forEach(a => horas += a.horas_usadas || 0);
     document.getElementById('totalHorasOperacion').textContent = horas.toFixed(0);
     const mes = new Date().getMonth();
-    document.getElementById('totalAsignacionesMes').textContent = as.filter(a => new Date(a.fecha_salida).getMonth() === mes).length;
+    document.getElementById('totalAsignacionesMes').textContent = as.filter(a => {
+        const f = toDateInputValue(a.fecha_salida);
+        if (!f) return false;
+        const d = new Date(f + 'T12:00:00');
+        return d.getMonth() === mes;
+    }).length;
 }
 
 function actualizarPaginacion(p) {
@@ -1662,7 +1708,6 @@ function crearModalAsignacionSiNoExiste() {
                 cerrarModal('modalAsignarEquipo');
                 cargarActivos(); cargarAsignacionesActivas(); cargarCatalogos();
             } else {
-                console.error('❌ Error:', result);
                 mostrarNotificacion(result.message || 'Error', 'error');
             }
         } catch (err) { mostrarNotificacion('Error al asignar', 'error'); }
@@ -1675,13 +1720,10 @@ function crearModalAsignacionSiNoExiste() {
    ===================================================================== */
 async function editarAsignacion(id) {
     try {
-        console.log('🚀 editarAsignacion llamado con id:', id);
-
         const r = await fetch(`${API_BASE}/asignaciones/${id}`, {
             headers: { 'Accept': 'application/json' }
         });
         const result = await r.json();
-        console.log('📦 Datos recibidos:', result);
 
         if (!result.success) {
             mostrarNotificacion('No se pudo cargar la asignación', 'error');
@@ -1714,8 +1756,9 @@ async function editarAsignacion(id) {
             if (opt) selResp.value = opt.value;
         }
 
-        document.getElementById('editAsignacionFechaInicio').value = item.fecha_salida ? item.fecha_salida.split('T')[0] : '';
-        document.getElementById('editAsignacionFechaFin').value = item.fecha_estimada_devolucion ? item.fecha_estimada_devolucion.split('T')[0] : '';
+        /* ✅ FIX FECHAS: usar toDateInputValue para obtener YYYY-MM-DD sin desfase */
+        document.getElementById('editAsignacionFechaInicio').value = toDateInputValue(item.fecha_salida);
+        document.getElementById('editAsignacionFechaFin').value = toDateInputValue(item.fecha_estimada_devolucion);
         document.getElementById('editAsignacionHorometro').value = item.horometro_salida || '';
 
         const selCond = document.getElementById('editAsignacionCondicion');
@@ -1747,8 +1790,6 @@ async function editarAsignacion(id) {
    ===================================================================== */
 async function devolverEquipo(id) {
     try {
-        console.log('🚀 devolverEquipo llamado con id:', id);
-
         const r = await fetch(`${API_BASE}/asignaciones/${id}`, {
             headers: { 'Accept': 'application/json' }
         });
@@ -1902,8 +1943,8 @@ async function verDetalleMantenimiento(id) {
                         <div><strong>Estado:</strong> ${item.estatus||'-'}</div>
                         <div><strong>Prioridad:</strong> ${item.prioridad||'-'}</div>
                         <div><strong>Responsable:</strong> ${item.responsable_asignado||item.responsable?.nombre_completo||'-'}</div>
-                        <div><strong>Fecha Inicio:</strong> ${formatDate(item.fecha_inicio)}</div>
-                        <div><strong>Fecha Fin:</strong> ${item.fecha_fin ? formatDate(item.fecha_fin) : '-'}</div>
+                        <div><strong>Fecha Inicio:</strong> ${formatDateSafe(item.fecha_inicio)}</div>
+                        <div><strong>Fecha Fin:</strong> ${item.fecha_fin ? formatDateSafe(item.fecha_fin) : '-'}</div>
                         <div><strong>Costo:</strong> ${item.costo ? '$'+Number(item.costo).toFixed(2) : '-'}</div>
                         <div style="grid-column:1/-1;"><strong>Descripción:</strong> ${item.descripcion||'-'}</div>
                         <div style="grid-column:1/-1;"><strong>Observaciones:</strong> ${item.observaciones||'-'}</div>
@@ -1932,8 +1973,8 @@ async function editarMantenimiento(id) {
         document.getElementById('modalMantEquipo').value = item.activo_id || '';
         document.getElementById('modalMantTipo').value = item.tipo_mantenimiento || 'preventivo';
         document.getElementById('modalMantDescripcion').value = item.descripcion || '';
-        document.getElementById('modalMantFechaInicio').value = item.fecha_inicio ? item.fecha_inicio.split('T')[0] : '';
-        document.getElementById('modalMantFechaFinEstimada').value = item.fecha_fin_estimada ? item.fecha_fin_estimada.split('T')[0] : '';
+        document.getElementById('modalMantFechaInicio').value = toDateInputValue(item.fecha_inicio);
+        document.getElementById('modalMantFechaFinEstimada').value = toDateInputValue(item.fecha_fin_estimada);
         document.getElementById('modalMantCosto').value = item.costo || '';
         document.getElementById('modalMantPrioridad').value = item.prioridad || 'media';
         if (item.responsable_asignado) document.getElementById('modalMantResponsable').value = item.responsable_asignado;
@@ -1976,7 +2017,7 @@ async function verDetalleCombustible(id) {
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:14px;">
                         <div style="grid-column:1/-1;"><strong>Equipo:</strong> ${item.activo?.codigo||''} - ${item.activo?.nombre||''}</div>
                         <div><strong>Proyecto:</strong> ${item.proyecto?.nombre||'Sin proyecto'}</div>
-                        <div><strong>Fecha:</strong> ${formatDate(item.fecha)}</div>
+                        <div><strong>Fecha:</strong> ${formatDateSafe(item.fecha)}</div>
                         <div><strong>Litros:</strong> ${Number(item.litros).toFixed(2)} L</div>
                         <div><strong>Costo:</strong> $${Number(item.costo).toFixed(2)}</div>
                         <div><strong>Precio/L:</strong> $${Number(item.precio_litro || (item.costo/item.litros) || 0).toFixed(2)}</div>
@@ -2006,7 +2047,7 @@ async function editarCombustible(id) {
         form.reset();
         document.getElementById('editCombId').value = id;
         document.getElementById('modalCombustibleEquipo').value = item.activo_id || '';
-        document.getElementById('modalCombustibleFecha').value = item.fecha ? item.fecha.split('T')[0] : '';
+        document.getElementById('modalCombustibleFecha').value = toDateInputValue(item.fecha);
         document.getElementById('modalCombustibleLitros').value = item.litros || '';
         document.getElementById('modalCombustibleCosto').value = item.costo || '';
         document.getElementById('modalCombustibleHorometro').value = item.horometro || '';
@@ -2126,7 +2167,6 @@ document.addEventListener('click', function(e) {
         e.preventDefault();
         const action = actionEl.dataset.action;
         const id = actionEl.dataset.id;
-        console.log('[Action]', action, id);
         switch(action) {
             case 'ver-detalle':         verDetalle(id); break;
             case 'editar':              editarEquipo(id); break;
@@ -2143,7 +2183,6 @@ document.addEventListener('click', function(e) {
         return;
     }
 
-    // Cerrar dropdown de proyectos (solo si el clic NO fue dentro de un modal)
     const c = document.getElementById('proyectoFilterContainer');
     const dropdown = document.getElementById('filtroProyectosDropdown');
     if (c && dropdown && !c.contains(e.target)) {
@@ -2184,8 +2223,6 @@ window.addEventListener('click', function(e) {
    INICIALIZACIÓN
    ===================================================================== */
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('🚀 Maquinaria Blade inicializado');
-
     cargarCatalogos().then(() => {
         cargarActivos();
         cargarAsignacionesActivas();
@@ -2243,6 +2280,11 @@ document.addEventListener('DOMContentLoaded', function() {
         bTimeout = setTimeout(() => { currentFilters.busqueda = this.value; currentFilters.page = 1; cargarActivos(); }, 400);
     });
 
+    /* ---------- BUSCADOR ASIGNACIONES (filtro local) ---------- */
+    document.getElementById('buscadorAsignaciones')?.addEventListener('input', function() {
+        renderizarTablaAsignaciones(cacheAsignaciones);
+    });
+
     /* ---------- FILTROS MANTENIMIENTO ---------- */
     document.getElementById('filtroMantEstatus')?.addEventListener('change', cargarMantenimientos);
     document.getElementById('filtroMantTipo')?.addEventListener('change', cargarMantenimientos);
@@ -2296,7 +2338,6 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('btnUltima')?.addEventListener('click', () => { if (currentPage < totalPages) { currentFilters.page = totalPages; cargarActivos(); } });
 
     /* ---------- SUBMIT FORMS ---------- */
-    // Asignar equipo
     document.getElementById('formAsignarEquipo')?.addEventListener('submit', async function(e) {
         e.preventDefault();
 
@@ -2310,7 +2351,6 @@ document.addEventListener('DOMContentLoaded', function() {
         const txt = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Asignando...';
         try {
             const fd = new FormData(this);
-            console.log('📤 Enviando asignación:', Object.fromEntries(fd));
             const r = await fetch(`${API_BASE}/asignar`, {
                 method: 'POST',
                 headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
@@ -2324,17 +2364,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 cargarAsignacionesActivas();
                 cargarCatalogos();
             } else {
-                console.error('❌ Error del servidor:', result);
                 mostrarNotificacion(result.message || 'Error al asignar', 'error');
             }
         } catch (err) {
-            console.error('❌ Error fetch:', err);
             mostrarNotificacion('Error al asignar', 'error');
         }
         finally { btn.disabled = false; btn.innerHTML = txt; }
     });
 
-    // Editar asignación
     document.getElementById('formEditarAsignacion')?.addEventListener('submit', async function(e) {
         e.preventDefault();
 
@@ -2370,11 +2407,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 cargarAsignacionesActivas();
                 cargarActivos();
             } else {
-                console.error('❌ Error:', result);
                 mostrarNotificacion(result.message || 'Error al actualizar', 'error');
             }
         } catch (err) {
-            console.error('❌ Error fetch:', err);
             mostrarNotificacion('Error al actualizar asignación', 'error');
         } finally {
             btn.disabled = false;
@@ -2382,7 +2417,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // Devolver equipo
     document.getElementById('formDevolverEquipo')?.addEventListener('submit', async function(e) {
         e.preventDefault();
 
@@ -2418,11 +2452,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 cargarActivos();
                 cargarCatalogos();
             } else {
-                console.error('❌ Error:', result);
                 mostrarNotificacion(result.message || 'Error al devolver', 'error');
             }
         } catch (err) {
-            console.error('❌ Error fetch:', err);
             mostrarNotificacion('Error al devolver el equipo', 'error');
         } finally {
             btn.disabled = false;
@@ -2430,7 +2462,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // Equipo (crear / editar)
     document.getElementById('formEquipo')?.addEventListener('submit', async function(e) {
         e.preventDefault();
         const editId = document.getElementById('editEquipoId').value;
@@ -2452,7 +2483,6 @@ document.addEventListener('DOMContentLoaded', function() {
         finally { btn.disabled = false; btn.innerHTML = txt; }
     });
 
-    // Mantenimiento
     document.getElementById('formMantenimiento')?.addEventListener('submit', async function(e) {
         e.preventDefault();
         const editId = document.getElementById('editMantId').value;
@@ -2462,8 +2492,13 @@ document.addEventListener('DOMContentLoaded', function() {
         try {
             const fd = new FormData(this);
             let url, method = 'POST';
-            if (editId) { url = `${API_BASE}/mantenimiento/${editId}`; fd.append('_method', 'PUT'); }
-            else { url = `${API_BASE}/mantenimiento`; fd.append('modo', modo); }
+            if (editId) {
+    url = `${API_BASE}/mantenimiento/${editId}`;
+    fd.append('_method', 'PUT');
+} else {
+    url = `${API_BASE}/mantenimiento/registrar`;   // ← ruta correcta que SÍ acepta POST
+    fd.append('modo', modo);
+}
 
             const r = await fetch(url, { method, headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }, body: fd });
             const result = await r.json();
@@ -2478,7 +2513,6 @@ document.addEventListener('DOMContentLoaded', function() {
         finally { btn.disabled = false; btn.innerHTML = txt; }
     });
 
-    // Cerrar mantenimiento
     document.getElementById('formCerrarMantenimiento')?.addEventListener('submit', async function(e) {
         e.preventDefault();
         const id = document.getElementById('cerrarMantId').value;
@@ -2502,7 +2536,6 @@ document.addEventListener('DOMContentLoaded', function() {
         finally { btn.disabled = false; btn.innerHTML = txt; }
     });
 
-    // Combustible
     document.getElementById('formCombustible')?.addEventListener('submit', async function(e) {
         e.preventDefault();
         const editId = document.getElementById('editCombId').value;

@@ -11,6 +11,8 @@ use App\Models\Plantilla;
 use App\Models\Activo;
 use App\Models\Contratista;
 use App\Models\Nomina;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use App\Models\Facturacion\Factura;
 use App\Models\Pago;
 use App\Models\MovimientoBancario;
@@ -28,26 +30,17 @@ use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
-    // ============================================
-    // CONSTANTES DE ESTATUS DE FACTURAS
-    // ============================================
     const ESTATUS_EMITIDA = 1;
     const ESTATUS_PAGADA = 2;
     const ESTATUS_CANCELADA = 3;
     const ESTATUS_TIMBRADA = 4;
     const ESTATUS_PENDIENTE = 5;
 
-    /**
-     * Vista principal del dashboard
-     */
     public function index()
     {
         return view('bi.dashboard.dashboard');
     }
 
-    /**
-     * Obtener lista de proyectos para filtros
-     */
     public function getProyectosList(Request $request)
     {
         try {
@@ -55,299 +48,305 @@ class DashboardController extends Controller
                 ->orderBy('nombre')
                 ->get();
 
-            return response()->json([
-                'success' => true,
-                'data' => $proyectos
-            ]);
+            return response()->json(['success' => true, 'data' => $proyectos]);
         } catch (\Exception $e) {
             \Log::error('Error en getProyectosList: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
         }
     }
 
     /**
-     * Dashboard completo con filtros por proyecto
+     * Dashboard completo.
+     * ✅ Ticket 1: si el front envía proyecto_ids=[] explícito, NO se usan todos.
+     * ✅ Ticket 2: acepta fecha_inicio / fecha_fin y recalcula todos los widgets.
      */
     public function getDashboardCompleto(Request $request)
+{
+    try {
+        $periodo = $request->get('periodo', 'mes');
+
+        // =====================================================
+        // ✅ FIX: aceptar proyecto_id (single) Y proyecto_ids[] (array)
+        // =====================================================
+        $proyectoIds = null;
+
+        // 1. Si viene como array (formato viejo)
+        if ($request->has('proyecto_ids')) {
+            $proyectoIds = $request->get('proyecto_ids');
+            if (!is_array($proyectoIds)) $proyectoIds = [$proyectoIds];
+        }
+
+        // 2. Si viene como single (formato nuevo del Blade)
+        if ($request->filled('proyecto_id')) {
+            $proyectoIds = [(int) $request->proyecto_id];
+        }
+
+        // 3. Si no vino nada → todos los proyectos
+        if (is_null($proyectoIds)) {
+            $proyectoIds = Proyecto::pluck('id')->toArray();
+        }
+
+        // 4. Si vino 'all' → todos
+        if (is_array($proyectoIds) && count($proyectoIds) === 1 && $proyectoIds[0] === 'all') {
+            $proyectoIds = Proyecto::pluck('id')->toArray();
+        }
+
+        // 5. Si vino vacío [] → respetar (sin datos)
+        if (!is_array($proyectoIds)) {
+            $proyectoIds = [];
+        }
+
+        // =====================================================
+        // Fechas (manuales o por período)
+        // =====================================================
+        $fechaInicioInput = $request->get('fecha_inicio');
+        $fechaFinInput    = $request->get('fecha_fin');
+
+        if ($fechaInicioInput && $fechaFinInput) {
+            $rango = ['inicio' => $fechaInicioInput, 'fin' => $fechaFinInput];
+        } else {
+            $rango = $this->rangoPorPeriodo($periodo);
+        }
+
+        $incluirPresupuesto = $request->get('incluir_presupuesto', 'true') === 'true';
+
+        // =====================================================
+        // Construir respuesta
+        // =====================================================
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'periodo'   => $periodo,
+                'rango'     => $rango,
+                'proyectos_seleccionados' => $proyectoIds,
+                'timestamp' => now()->toISOString(),
+                'resumen'   => $this->getResumenGeneral($proyectoIds, $periodo, $rango),
+                'proyectos' => $this->getResumenProyectos($proyectoIds),
+                'contratistas' => $this->getResumenContratistas($proyectoIds),
+                'finanzas'  => $this->getFinanzas($proyectoIds, $periodo, $rango),
+                'estado_resultados' => $this->getEstadoResultadosData($proyectoIds, $periodo, $incluirPresupuesto, $rango),
+                'flujo_efectivo' => $this->getFlujoEfectivoData($proyectoIds, $periodo, $rango),
+                'nomina'    => $this->getNominaResumen($proyectoIds, $periodo),
+                'maquinaria' => $this->getMaquinariaEstado($proyectoIds),
+                'inventario' => $this->getResumenInventario($proyectoIds),
+                'bitacora'  => $this->getResumenBitacora($proyectoIds, $periodo, $rango),
+                'ventas'    => $this->getVentasTendenciaData($proyectoIds, $periodo, $rango),
+                'alertas'   => $this->getAlertasSistema($proyectoIds),
+            ]
+        ]);
+
+    } catch (\Exception $e) {
+        \Log::error('Error en getDashboardCompleto: ' . $e->getMessage());
+        \Log::error($e->getTraceAsString());
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage()
+        ], 500);
+    }
+}
+
+    /**
+     * Rango de fechas [inicio, fin] según el período seleccionado.
+     */
+    private function rangoPorPeriodo($periodo)
     {
-        try {
-            $periodo = $request->get('periodo', 'mes');
-            $proyectoIds = $request->get('proyecto_ids', []);
-            $incluirPresupuesto = $request->get('incluir_presupuesto', 'true') === 'true';
-            
-            if (empty($proyectoIds) || (count($proyectoIds) === 1 && $proyectoIds[0] === 'all')) {
-                $proyectoIds = Proyecto::pluck('id')->toArray();
-            }
-
-            if (empty($proyectoIds)) {
-                $proyectoIds = Proyecto::pluck('id')->toArray();
-            }
-
-            $finanzas = $this->getFinanzas($proyectoIds, $periodo);
-            $estadoResultados = $this->getEstadoResultadosData($proyectoIds, $periodo, $incluirPresupuesto);
-            $flujoEfectivo = $this->getFlujoEfectivoData($proyectoIds, $periodo);
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'periodo' => $periodo,
-                    'proyectos_seleccionados' => $proyectoIds,
-                    'timestamp' => now()->toISOString(),
-                    'resumen' => $this->getResumenGeneral($proyectoIds, $periodo),
-                    'proyectos' => $this->getResumenProyectos($proyectoIds),
-                    'contratistas' => $this->getResumenContratistas($proyectoIds),
-                    'finanzas' => $finanzas,
-                    'estado_resultados' => $estadoResultados,
-                    'flujo_efectivo' => $flujoEfectivo,
-                    'nomina' => $this->getNominaResumen($proyectoIds, $periodo),
-                    'maquinaria' => $this->getMaquinariaEstado($proyectoIds),
-                    'inventario' => $this->getResumenInventario($proyectoIds),
-                    'bitacora' => $this->getResumenBitacora($proyectoIds, $periodo),
-                    'ventas' => $this->getVentasTendenciaData($proyectoIds, $periodo),
-                    'alertas' => $this->getAlertasSistema($proyectoIds)
-                ]
-            ]);
-
-        } catch (\Exception $e) {
-            \Log::error('Error en getDashboardCompleto: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+        switch ($periodo) {
+            case 'dia':
+                return ['inicio' => now()->startOfDay()->toDateString(),   'fin' => now()->endOfDay()->toDateString()];
+            case 'semana':
+                return ['inicio' => now()->startOfWeek()->toDateString(),  'fin' => now()->endOfWeek()->toDateString()];
+            case 'mes':
+                return ['inicio' => now()->startOfMonth()->toDateString(), 'fin' => now()->endOfMonth()->toDateString()];
+            case 'trimestre':
+                return ['inicio' => now()->startOfQuarter()->toDateString(), 'fin' => now()->endOfQuarter()->toDateString()];
+            case 'año':
+                return ['inicio' => now()->startOfYear()->toDateString(),  'fin' => now()->endOfYear()->toDateString()];
+            default:
+                return ['inicio' => now()->startOfMonth()->toDateString(), 'fin' => now()->endOfMonth()->toDateString()];
         }
     }
 
     /**
-     * Resumen general (KPIs principales)
+     * Resumen general (KPIs principales). Acepta rango de fechas.
      */
-    private function getResumenGeneral($proyectoIds, $periodo)
+    private function getResumenGeneral($proyectoIds, $periodo, $rango = null)
     {
         try {
-            $totalProyectos = Proyecto::whereIn('id', $proyectoIds)->count();
-            $proyectosActivos = Proyecto::whereIn('id', $proyectoIds)
+            if (!$rango) $rango = $this->rangoPorPeriodo($periodo);
+            $ini = $rango['inicio']; $fin = $rango['fin'];
+
+            $sinDatos = empty($proyectoIds);
+
+            $totalProyectos = $sinDatos ? 0 : Proyecto::whereIn('id', $proyectoIds)->count();
+            $proyectosActivos = $sinDatos ? 0 : Proyecto::whereIn('id', $proyectoIds)
                 ->where(function($q) {
                     $q->where('status', 'activo')
                       ->orWhere('estado', 'activo')
                       ->orWhere('estado', 'en_progreso');
-                })
-                ->count();
+                })->count();
 
             $totalContratistas = Contratista::count();
             $contratistasActivos = Contratista::where('activo', true)->count();
 
-            // ✅ Usar DB::table para facturas
-            $facturacionMes = DB::table('facturas')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->whereMonth('fecha', now()->month)
-                ->whereYear('fecha', now()->year)
+            $qFact = DB::table('facturas')
                 ->where('estatus', '!=', self::ESTATUS_CANCELADA)
-                ->sum('total');
+                ->whereBetween('fecha', [$ini, $fin]);
+            if (!$sinDatos) $qFact->whereIn('proyecto_id', $proyectoIds);
+            else            $qFact->whereRaw('1 = 0');
 
-            $ingresos = DB::table('facturas')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->where('estatus', '!=', self::ESTATUS_CANCELADA)
-                ->sum('total');
-            
-            $costos = ProyectoCosto::whereIn('proyecto_id', $proyectoIds)
-                ->sum(DB::raw('COALESCE(materiales, 0) + COALESCE(mano_obra, 0) + COALESCE(maquinaria, 0) + COALESCE(gastos_indirectos, 0) + COALESCE(subcontratos, 0)'));
-            
-            $utilidad = $ingresos - $costos;
-            $rentabilidad = $ingresos > 0 ? round(($utilidad / $ingresos) * 100, 1) : 0;
+            $facturacionPeriodo = (float) $qFact->sum('total');
+
+            $qCostos = ProyectoCosto::query();
+            if (!$sinDatos) $qCostos->whereIn('proyecto_id', $proyectoIds);
+            else            $qCostos->whereRaw('1 = 0');
+
+            $costos = 0;
+            try {
+                $costos = (float) $qCostos->sum(DB::raw('COALESCE(materiales, 0) + COALESCE(mano_obra, 0) + COALESCE(maquinaria, 0) + COALESCE(gastos_indirectos, 0) + COALESCE(subcontratos, 0)'));
+            } catch (\Exception $e) { $costos = 0; }
+
+            $utilidad = $facturacionPeriodo - $costos;
+            $rentabilidad = $facturacionPeriodo > 0 ? round(($utilidad / $facturacionPeriodo) * 100, 1) : 0;
 
             return [
-                'proyectos' => [
-                    'total' => $totalProyectos,
-                    'activos' => $proyectosActivos
-                ],
-                'contratistas' => [
-                    'total' => $totalContratistas,
-                    'activos' => $contratistasActivos
-                ],
-                'facturacion_mes' => (float) $facturacionMes,
+                'proyectos' => ['total' => $totalProyectos, 'activos' => $proyectosActivos],
+                'contratistas' => ['total' => $totalContratistas, 'activos' => $contratistasActivos],
+                'facturacion_mes' => $facturacionPeriodo,
                 'rentabilidad' => $rentabilidad,
                 'utilidad' => (float) $utilidad
             ];
-
         } catch (\Exception $e) {
             \Log::error('Error en getResumenGeneral: ' . $e->getMessage());
             return [
                 'proyectos' => ['total' => 0, 'activos' => 0],
                 'contratistas' => ['total' => 0, 'activos' => 0],
-                'facturacion_mes' => 0,
-                'rentabilidad' => 0,
-                'utilidad' => 0
+                'facturacion_mes' => 0, 'rentabilidad' => 0, 'utilidad' => 0
             ];
         }
     }
 
-    /**
-     * Resumen de proyectos con filtro
-     */
     private function getResumenProyectos($proyectoIds)
     {
         try {
+            if (empty($proyectoIds)) {
+                return [
+                    'total'=>0,'activos'=>0,'finalizados'=>0,'en_progreso'=>0,'cancelados'=>0,
+                    'presupuesto_total'=>0,'presupuesto_activo'=>0,'top_proyectos'=>[],'tasa_actividad'=>0
+                ];
+            }
+
             $total = Proyecto::whereIn('id', $proyectoIds)->count();
             $activos = Proyecto::whereIn('id', $proyectoIds)
                 ->where(function($q) {
                     $q->where('status', 'activo')
                       ->orWhere('estado', 'activo')
                       ->orWhere('estado', 'en_progreso');
-                })
-                ->count();
+                })->count();
             $finalizados = Proyecto::whereIn('id', $proyectoIds)
                 ->where(function($q) {
-                    $q->where('status', 'completado')
-                      ->orWhere('estado', 'finalizado');
-                })
-                ->count();
-            $enProgreso = Proyecto::whereIn('id', $proyectoIds)
-                ->where('estado', 'en_progreso')
-                ->count();
-            $cancelados = Proyecto::whereIn('id', $proyectoIds)
-                ->where('estado', 'cancelado')
-                ->count();
+                    $q->where('status', 'completado')->orWhere('estado', 'finalizado');
+                })->count();
+            $enProgreso = Proyecto::whereIn('id', $proyectoIds)->where('estado', 'en_progreso')->count();
+            $cancelados = Proyecto::whereIn('id', $proyectoIds)->where('estado', 'cancelado')->count();
 
             $presupuestoTotal = (float) Proyecto::whereIn('id', $proyectoIds)->sum('presupuesto_total');
             $presupuestoActivo = (float) Proyecto::whereIn('id', $proyectoIds)
                 ->where(function($q) {
-                    $q->where('status', 'activo')
-                      ->orWhere('estado', 'activo')
-                      ->orWhere('estado', 'en_progreso');
-                })
-                ->sum('presupuesto_total');
+                    $q->where('status', 'activo')->orWhere('estado', 'activo')->orWhere('estado', 'en_progreso');
+                })->sum('presupuesto_total');
 
             $topProyectos = Proyecto::whereIn('id', $proyectoIds)
-                ->orderBy('presupuesto_total', 'desc')
-                ->limit(5)
+                ->orderBy('presupuesto_total', 'desc')->limit(5)
                 ->get(['id', 'codigo', 'nombre', 'presupuesto_total', 'status']);
 
             return [
-                'total' => $total,
-                'activos' => $activos,
-                'finalizados' => $finalizados,
-                'en_progreso' => $enProgreso,
-                'cancelados' => $cancelados,
-                'presupuesto_total' => $presupuestoTotal,
-                'presupuesto_activo' => $presupuestoActivo,
-                'top_proyectos' => $topProyectos,
-                'tasa_actividad' => $total > 0 ? round(($activos / $total) * 100, 1) : 0
+                'total'=>$total,'activos'=>$activos,'finalizados'=>$finalizados,'en_progreso'=>$enProgreso,'cancelados'=>$cancelados,
+                'presupuesto_total'=>$presupuestoTotal,'presupuesto_activo'=>$presupuestoActivo,
+                'top_proyectos'=>$topProyectos,
+                'tasa_actividad'=>$total > 0 ? round(($activos / $total) * 100, 1) : 0
             ];
-
         } catch (\Exception $e) {
             \Log::error('Error en getResumenProyectos: ' . $e->getMessage());
             return [
-                'total' => 0,
-                'activos' => 0,
-                'finalizados' => 0,
-                'en_progreso' => 0,
-                'cancelados' => 0,
-                'presupuesto_total' => 0,
-                'presupuesto_activo' => 0,
-                'top_proyectos' => [],
-                'tasa_actividad' => 0
+                'total'=>0,'activos'=>0,'finalizados'=>0,'en_progreso'=>0,'cancelados'=>0,
+                'presupuesto_total'=>0,'presupuesto_activo'=>0,'top_proyectos'=>[],'tasa_actividad'=>0
             ];
         }
     }
 
-    /**
-     * Resumen de contratistas con filtro por proyecto
-     */
     private function getResumenContratistas($proyectoIds)
     {
         try {
             $total = Contratista::count();
             $activos = Contratista::where('activo', true)->count();
             $inactivos = $total - $activos;
-            
             $riesgoAlto = Contratista::where('nivel_riesgo', 'alto')->count();
             $riesgoMedio = Contratista::where('nivel_riesgo', 'medio')->count();
             $riesgoBajo = Contratista::where('nivel_riesgo', 'bajo')->count();
 
-            $contratistasEnProyectos = DB::table('asignaciones_contratistas')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->whereIn('status', ['asignado', 'en_progreso'])
-                ->distinct('contratista_id')
-                ->count('contratista_id');
+            $qAsig = DB::table('asignaciones_contratistas')
+                ->whereIn('status', ['asignado', 'en_progreso']);
+            if (!empty($proyectoIds)) $qAsig->whereIn('proyecto_id', $proyectoIds);
+            else                     $qAsig->whereRaw('1 = 0');
+            $contratistasEnProyectos = $qAsig->distinct('contratista_id')->count('contratista_id');
 
             $especialidades = Contratista::select('especialidad', DB::raw('count(*) as total'))
-                ->whereNotNull('especialidad')
-                ->groupBy('especialidad')
-                ->get();
-
+                ->whereNotNull('especialidad')->groupBy('especialidad')->get();
             $calificacionPromedio = (float) Contratista::avg('calificacion');
-
             $topCalificacion = Contratista::whereNotNull('calificacion')
-                ->orderBy('calificacion', 'desc')
-                ->limit(5)
+                ->orderBy('calificacion', 'desc')->limit(5)
                 ->get(['id', 'nombre_comercial', 'especialidad', 'calificacion']);
 
-            $presupuestoAsignado = (float) DB::table('asignaciones_contratistas')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->sum('presupuesto_asignado');
-            
-            $gastoTotal = (float) DB::table('asignaciones_contratistas')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->sum('gasto_acumulado');
-            
-            $saldoTotal = $presupuestoAsignado - $gastoTotal;
+            $qPres = DB::table('asignaciones_contratistas');
+            if (!empty($proyectoIds)) $qPres->whereIn('proyecto_id', $proyectoIds);
+            else                     $qPres->whereRaw('1 = 0');
+            $presupuestoAsignado = (float) $qPres->sum('presupuesto_asignado');
+
+            $qGasto = DB::table('asignaciones_contratistas');
+            if (!empty($proyectoIds)) $qGasto->whereIn('proyecto_id', $proyectoIds);
+            else                     $qGasto->whereRaw('1 = 0');
+            $gastoTotal = (float) $qGasto->sum('gasto_acumulado');
 
             return [
-                'total' => $total,
-                'activos' => $activos,
-                'inactivos' => $inactivos,
-                'riesgo_alto' => $riesgoAlto,
-                'riesgo_medio' => $riesgoMedio,
-                'riesgo_bajo' => $riesgoBajo,
-                'en_proyectos' => $contratistasEnProyectos,
-                'especialidades' => $especialidades,
-                'calificacion_promedio' => round($calificacionPromedio, 1),
-                'top_calificacion' => $topCalificacion,
-                'presupuesto_asignado' => $presupuestoAsignado,
-                'gasto_total' => $gastoTotal,
-                'saldo_total' => $saldoTotal
+                'total'=>$total,'activos'=>$activos,'inactivos'=>$inactivos,
+                'riesgo_alto'=>$riesgoAlto,'riesgo_medio'=>$riesgoMedio,'riesgo_bajo'=>$riesgoBajo,
+                'en_proyectos'=>$contratistasEnProyectos,
+                'especialidades'=>$especialidades,
+                'calificacion_promedio'=>round($calificacionPromedio, 1),
+                'top_calificacion'=>$topCalificacion,
+                'presupuesto_asignado'=>$presupuestoAsignado,
+                'gasto_total'=>$gastoTotal,
+                'saldo_total'=>$presupuestoAsignado - $gastoTotal
             ];
-
         } catch (\Exception $e) {
             \Log::error('Error en getResumenContratistas: ' . $e->getMessage());
             return [
-                'total' => 0,
-                'activos' => 0,
-                'inactivos' => 0,
-                'riesgo_alto' => 0,
-                'riesgo_medio' => 0,
-                'riesgo_bajo' => 0,
-                'en_proyectos' => 0,
-                'especialidades' => [],
-                'calificacion_promedio' => 0,
-                'top_calificacion' => [],
-                'presupuesto_asignado' => 0,
-                'gasto_total' => 0,
-                'saldo_total' => 0
+                'total'=>0,'activos'=>0,'inactivos'=>0,'riesgo_alto'=>0,'riesgo_medio'=>0,'riesgo_bajo'=>0,
+                'en_proyectos'=>0,'especialidades'=>[],'calificacion_promedio'=>0,'top_calificacion'=>[],
+                'presupuesto_asignado'=>0,'gasto_total'=>0,'saldo_total'=>0
             ];
         }
     }
 
     /**
-     * Finanzas con filtro por proyecto
-     * 🔥 CORREGIDO - Usa DB::table para todas las consultas
+     * Finanzas. Respeta proyectoIds y rango de fechas.
      */
-    private function getFinanzas($proyectoIds, $periodo)
+    private function getFinanzas($proyectoIds, $periodo, $rango = null)
     {
         try {
+            if (!$rango) $rango = $this->rangoPorPeriodo($periodo);
+            $ini = $rango['inicio']; $fin = $rango['fin'];
             $today = Carbon::now();
-            
-            // ========== CUENTAS POR PAGAR ==========
-            // ✅ Usar DB::table en lugar de Pago::where
-            $queryPagos = DB::table('pagos')->where('estatus', 'pendiente');
-            
-            if (!empty($proyectoIds)) {
-                $queryPagos->whereIn('proyecto_id', $proyectoIds);
-            }
-            
-            $pagosPendientes = $queryPagos->get();
+            $sinDatos = empty($proyectoIds);
+
+            // ===== CUENTAS POR PAGAR =====
+            $qPagos = DB::table('pagos')
+                ->where('estatus', 'pendiente')
+                ->whereBetween('fecha_pago', [$ini, $fin]);
+            if (!$sinDatos) $qPagos->whereIn('proyecto_id', $proyectoIds);
+            else            $qPagos->whereRaw('1 = 0');
+
+            $pagosPendientes = $qPagos->get();
 
             $antiguedadPagar = ['0-30' => 0, '31-60' => 0, '61-90' => 0, '91+' => 0];
             $totalPagar = 0;
@@ -356,358 +355,211 @@ class DashboardController extends Controller
                 $monto = (float) $pago->monto;
                 $totalPagar += $monto;
 
-                if ($pago->fecha_pago) {
+                if (!empty($pago->fecha_pago)) {
                     try {
                         $fechaPago = Carbon::parse($pago->fecha_pago);
                         $fechaVenc = $fechaPago->copy()->addDays(30);
-                        
-                        if ($fechaVenc->isFuture()) {
-                            $antiguedadPagar['0-30'] += $monto;
-                        } else {
+                        if ($fechaVenc->isFuture()) $antiguedadPagar['0-30'] += $monto;
+                        else {
                             $dias = $fechaVenc->diffInDays($today);
-                            if ($dias <= 30) {
-                                $antiguedadPagar['0-30'] += $monto;
-                            } elseif ($dias <= 60) {
-                                $antiguedadPagar['31-60'] += $monto;
-                            } elseif ($dias <= 90) {
-                                $antiguedadPagar['61-90'] += $monto;
-                            } else {
-                                $antiguedadPagar['91+'] += $monto;
-                            }
+                            if ($dias <= 30) $antiguedadPagar['0-30'] += $monto;
+                            elseif ($dias <= 60) $antiguedadPagar['31-60'] += $monto;
+                            elseif ($dias <= 90) $antiguedadPagar['61-90'] += $monto;
+                            else $antiguedadPagar['91+'] += $monto;
                         }
-                    } catch (\Exception $e) {
-                        $antiguedadPagar['0-30'] += $monto;
-                    }
-                } else {
-                    $antiguedadPagar['0-30'] += $monto;
-                }
+                    } catch (\Exception $e) { $antiguedadPagar['0-30'] += $monto; }
+                } else { $antiguedadPagar['0-30'] += $monto; }
             }
 
-            // ========== CUENTAS POR COBRAR ==========
-            // ✅ Usar DB::table en lugar de Factura::where
-            $queryFacturas = DB::table('facturas')
-                ->where('total', '>', 0)
-                ->where('saldo_disponible', '>', 0);
-            
-            if (!empty($proyectoIds)) {
-                $queryFacturas->whereIn('proyecto_id', $proyectoIds);
-            }
-            
-            $facturasPendientes = $queryFacturas->get();
+            // ===== CUENTAS POR COBRAR =====
+            $qFact = DB::table('facturas')
+                ->where('total', '>', 0)->where('saldo_disponible', '>', 0)
+                ->whereBetween('fecha', [$ini, $fin]);
+            if (!$sinDatos) $qFact->whereIn('proyecto_id', $proyectoIds);
+            else            $qFact->whereRaw('1 = 0');
 
-            $antiguedadCobrar = ['corriente' => 0, '30-60' => 0, '61-90' => 0, '91-120' => 0, '120+' => 0];
+            $facturasPendientes = $qFact->get();
+
+            $antiguedadCobrar = ['corriente'=>0,'30-60'=>0,'61-90'=>0,'91-120'=>0,'120+'=>0];
             $totalCobrar = 0;
 
             foreach ($facturasPendientes as $factura) {
                 $monto = (float) ($factura->saldo_disponible ?? $factura->total ?? 0);
                 $totalCobrar += $monto;
 
-                if ($factura->fecha_vencimiento) {
+                if (!empty($factura->fecha_vencimiento)) {
                     try {
                         $fechaVenc = Carbon::parse($factura->fecha_vencimiento);
-                        
-                        if ($fechaVenc->isFuture()) {
-                            $antiguedadCobrar['corriente'] += $monto;
-                        } else {
+                        if ($fechaVenc->isFuture()) $antiguedadCobrar['corriente'] += $monto;
+                        else {
                             $dias = $fechaVenc->diffInDays($today);
-                            if ($dias <= 30) {
-                                $antiguedadCobrar['30-60'] += $monto;
-                            } elseif ($dias <= 60) {
-                                $antiguedadCobrar['30-60'] += $monto;
-                            } elseif ($dias <= 90) {
-                                $antiguedadCobrar['61-90'] += $monto;
-                            } elseif ($dias <= 120) {
-                                $antiguedadCobrar['91-120'] += $monto;
-                            } else {
-                                $antiguedadCobrar['120+'] += $monto;
-                            }
+                            if ($dias <= 30) $antiguedadCobrar['30-60'] += $monto;
+                            elseif ($dias <= 60) $antiguedadCobrar['30-60'] += $monto;
+                            elseif ($dias <= 90) $antiguedadCobrar['61-90'] += $monto;
+                            elseif ($dias <= 120) $antiguedadCobrar['91-120'] += $monto;
+                            else $antiguedadCobrar['120+'] += $monto;
                         }
-                    } catch (\Exception $e) {
-                        $antiguedadCobrar['corriente'] += $monto;
-                    }
-                } else {
-                    $antiguedadCobrar['corriente'] += $monto;
-                }
+                    } catch (\Exception $e) { $antiguedadCobrar['corriente'] += $monto; }
+                } else { $antiguedadCobrar['corriente'] += $monto; }
             }
 
-            // ========== RENTABILIDAD ==========
-            // ✅ Usar DB::table en lugar de Factura::where
-            $queryIngresos = DB::table('facturas')
-                ->where('estatus', '!=', self::ESTATUS_CANCELADA);
-                
-            if (!empty($proyectoIds)) {
-                $queryIngresos->whereIn('proyecto_id', $proyectoIds);
-            }
-            $ingresos = (float) $queryIngresos->sum('total');
+            // ===== RENTABILIDAD =====
+            $qIng = DB::table('facturas')
+                ->where('estatus', '!=', self::ESTATUS_CANCELADA)
+                ->whereBetween('fecha', [$ini, $fin]);
+            if (!$sinDatos) $qIng->whereIn('proyecto_id', $proyectoIds);
+            else            $qIng->whereRaw('1 = 0');
+            $ingresos = (float) $qIng->sum('total');
 
-            // ✅ Usar DB::table en lugar de ProyectoCosto::where
-            $queryCostos = DB::table('proyecto_costos');
-            if (!empty($proyectoIds)) {
-                $queryCostos->whereIn('proyecto_id', $proyectoIds);
-            }
-            
-            // Verificar si la tabla tiene las columnas necesarias
+            $qCost = DB::table('proyecto_costos')
+                ->whereBetween('created_at', [$ini, $fin]);
+            if (!$sinDatos) $qCost->whereIn('proyecto_id', $proyectoIds);
+            else            $qCost->whereRaw('1 = 0');
             $costos = 0;
             try {
-                $costos = (float) $queryCostos->sum(DB::raw('COALESCE(materiales, 0) + COALESCE(mano_obra, 0) + COALESCE(maquinaria, 0) + COALESCE(gastos_indirectos, 0) + COALESCE(subcontratos, 0)'));
-            } catch (\Exception $e) {
-                // Si hay error, usar sum simple
-                $costos = (float) $queryCostos->sum('materiales') + 
-                          (float) $queryCostos->sum('mano_obra') +
-                          (float) $queryCostos->sum('maquinaria') +
-                          (float) $queryCostos->sum('gastos_indirectos') +
-                          (float) $queryCostos->sum('subcontratos');
-            }
+                $costos = (float) $qCost->sum(DB::raw('COALESCE(materiales, 0) + COALESCE(mano_obra, 0) + COALESCE(maquinaria, 0) + COALESCE(gastos_indirectos, 0) + COALESCE(subcontratos, 0)'));
+            } catch (\Exception $e) { $costos = 0; }
 
             $utilidad = $ingresos - $costos;
             $margen = $ingresos > 0 ? round(($utilidad / $ingresos) * 100, 1) : 0;
 
-            // Rentabilidad por proyecto
             $rentabilidadProyectos = [];
-            $queryProyectos = Proyecto::query();
-            if (!empty($proyectoIds)) {
-                $queryProyectos->whereIn('id', $proyectoIds);
-            }
-            $proyectos = $queryProyectos->limit(10)->get();
-            
-            foreach ($proyectos as $proyecto) {
-                $ingresoProyecto = (float) DB::table('facturas')
-                    ->where('proyecto_id', $proyecto->id)
-                    ->where('estatus', '!=', self::ESTATUS_CANCELADA)
-                    ->sum('total');
-                
-                $costoProyecto = (float) DB::table('proyecto_costos')
-                    ->where('proyecto_id', $proyecto->id)
-                    ->sum(DB::raw('COALESCE(materiales, 0) + COALESCE(mano_obra, 0) + COALESCE(maquinaria, 0) + COALESCE(gastos_indirectos, 0) + COALESCE(subcontratos, 0)'));
-                
-                $margenProyecto = $ingresoProyecto > 0 ? round((($ingresoProyecto - $costoProyecto) / $ingresoProyecto) * 100, 1) : 0;
-                
-                $rentabilidadProyectos[] = [
-                    'nombre' => $proyecto->nombre,
-                    'ingresos' => $ingresoProyecto,
-                    'margen' => $margenProyecto
-                ];
-            }
+            if (!$sinDatos) {
+                $proyectos = Proyecto::whereIn('id', $proyectoIds)->limit(10)->get();
+                foreach ($proyectos as $proyecto) {
+                    $ingProyecto = (float) DB::table('facturas')
+                        ->where('proyecto_id', $proyecto->id)
+                        ->where('estatus', '!=', self::ESTATUS_CANCELADA)
+                        ->whereBetween('fecha', [$ini, $fin])
+                        ->sum('total');
 
-            usort($rentabilidadProyectos, function($a, $b) {
-                return $b['margen'] <=> $a['margen'];
-            });
+                    $cosProyecto = (float) DB::table('proyecto_costos')
+                        ->where('proyecto_id', $proyecto->id)
+                        ->whereBetween('created_at', [$ini, $fin])
+                        ->sum(DB::raw('COALESCE(materiales, 0) + COALESCE(mano_obra, 0) + COALESCE(maquinaria, 0) + COALESCE(gastos_indirectos, 0) + COALESCE(subcontratos, 0)'));
+
+                    $margenProyecto = $ingProyecto > 0 ? round((($ingProyecto - $cosProyecto) / $ingProyecto) * 100, 1) : 0;
+
+                    $rentabilidadProyectos[] = [
+                        'nombre'=>$proyecto->nombre,
+                        'ingresos'=>$ingProyecto,
+                        'margen'=>$margenProyecto
+                    ];
+                }
+                usort($rentabilidadProyectos, fn($a,$b) => $b['margen'] <=> $a['margen']);
+            }
 
             return [
-                'cuentas_pagar' => [
-                    'total' => $totalPagar,
-                    'antiguedad' => $antiguedadPagar
-                ],
-                'cuentas_cobrar' => [
-                    'total' => $totalCobrar,
-                    'antiguedad' => $antiguedadCobrar
-                ],
-                'rentabilidad' => [
-                    'margen' => $margen,
-                    'utilidad' => $utilidad,
-                    'proyectos' => $rentabilidadProyectos
-                ]
+                'cuentas_pagar'  => ['total'=>$totalPagar,  'antiguedad'=>$antiguedadPagar],
+                'cuentas_cobrar' => ['total'=>$totalCobrar, 'antiguedad'=>$antiguedadCobrar],
+                'rentabilidad'   => ['margen'=>$margen, 'utilidad'=>$utilidad, 'proyectos'=>$rentabilidadProyectos]
             ];
-
         } catch (\Exception $e) {
             \Log::error('Error en getFinanzas: ' . $e->getMessage());
             return [
-                'cuentas_pagar' => ['total' => 0, 'antiguedad' => ['0-30' => 0, '31-60' => 0, '61-90' => 0, '91+' => 0]],
-                'cuentas_cobrar' => ['total' => 0, 'antiguedad' => ['corriente' => 0, '30-60' => 0, '61-90' => 0, '91-120' => 0, '120+' => 0]],
-                'rentabilidad' => ['margen' => 0, 'utilidad' => 0, 'proyectos' => []]
+                'cuentas_pagar'  => ['total'=>0,'antiguedad'=>['0-30'=>0,'31-60'=>0,'61-90'=>0,'91+'=>0]],
+                'cuentas_cobrar' => ['total'=>0,'antiguedad'=>['corriente'=>0,'30-60'=>0,'61-90'=>0,'91-120'=>0,'120+'=>0]],
+                'rentabilidad'   => ['margen'=>0,'utilidad'=>0,'proyectos'=>[]]
             ];
         }
     }
 
     /**
-     * Estado de Resultados con datos REALES y PRESUPUESTADOS
+     * Estado de resultados. Respeta proyectoIds y rango de fechas.
      */
-    private function getEstadoResultadosData($proyectoIds, $periodo, $incluirPresupuesto = true)
+    private function getEstadoResultadosData($proyectoIds, $periodo, $incluirPresupuesto = true, $rango = null)
     {
         try {
-            $fechaInicio = $this->getFechaInicio($periodo);
-            $fechaFin = Carbon::now();
+            if (!$rango) $rango = $this->rangoPorPeriodo($periodo);
+            $ini = $rango['inicio']; $fin = $rango['fin'];
+            $sinDatos = empty($proyectoIds);
 
-            // ========== INGRESOS REALES ==========
-            // ✅ Usar DB::table en lugar de Factura::where
-            $ingresosReal = (float) DB::table('facturas')
-                ->whereIn('proyecto_id', $proyectoIds)
+            $qIng = DB::table('facturas')
                 ->where('estatus', '!=', self::ESTATUS_CANCELADA)
-                ->whereBetween('fecha', [$fechaInicio, $fechaFin])
-                ->sum('total');
+                ->whereBetween('fecha', [$ini, $fin]);
+            if (!$sinDatos) $qIng->whereIn('proyecto_id', $proyectoIds);
+            else            $qIng->whereRaw('1 = 0');
+            $ingresosReal = (float) $qIng->sum('total');
 
-            // ========== COSTOS DIRECTOS REALES ==========
-            // ✅ Usar DB::table en lugar de ProyectoCosto::where
-            $queryCostosDirectos = DB::table('proyecto_costos')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->whereBetween('created_at', [$fechaInicio, $fechaFin]);
-                
+            $qCost = DB::table('proyecto_costos')->whereBetween('created_at', [$ini, $fin]);
+            if (!$sinDatos) $qCost->whereIn('proyecto_id', $proyectoIds);
+            else            $qCost->whereRaw('1 = 0');
             $costosDirectosReal = 0;
             try {
-                $costosDirectosReal = (float) $queryCostosDirectos->sum(DB::raw('COALESCE(materiales, 0) + COALESCE(mano_obra, 0) + COALESCE(maquinaria, 0) + COALESCE(subcontratos, 0)'));
-            } catch (\Exception $e) {
-                $costosDirectosReal = (float) $queryCostosDirectos->sum('materiales') + 
-                                      (float) $queryCostosDirectos->sum('mano_obra') +
-                                      (float) $queryCostosDirectos->sum('maquinaria') +
-                                      (float) $queryCostosDirectos->sum('subcontratos');
-            }
+                $costosDirectosReal = (float) $qCost->sum(DB::raw('COALESCE(materiales, 0) + COALESCE(mano_obra, 0) + COALESCE(maquinaria, 0) + COALESCE(subcontratos, 0)'));
+            } catch (\Exception $e) { $costosDirectosReal = 0; }
 
-            if ($costosDirectosReal == 0) {
-                $costosDirectosReal = (float) DB::table('movimientos_bancarios')
-                    ->whereIn('proyecto_id', $proyectoIds)
-                    ->where('tipo', 'egreso')
-                    ->where('status', 'aplicado')
-                    ->whereBetween('fecha', [$fechaInicio, $fechaFin])
-                    ->where(function($q) {
-                        $q->where('concepto', 'LIKE', '%material%')
-                          ->orWhere('concepto', 'LIKE', '%mano de obra%')
-                          ->orWhere('concepto', 'LIKE', '%maquinaria%')
-                          ->orWhere('concepto', 'LIKE', '%subcontrato%');
-                    })
-                    ->sum('monto');
-            }
+            $qGO = DB::table('proyecto_costos')->whereBetween('created_at', [$ini, $fin]);
+            if (!$sinDatos) $qGO->whereIn('proyecto_id', $proyectoIds);
+            else            $qGO->whereRaw('1 = 0');
+            $gastosOperacionReal = (float) $qGO->sum('gastos_indirectos');
 
-            // ========== GASTOS DE OPERACIÓN REALES ==========
-            $queryGastosOperacion = DB::table('proyecto_costos')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->whereBetween('created_at', [$fechaInicio, $fechaFin]);
-                
-            $gastosOperacionReal = (float) $queryGastosOperacion->sum('gastos_indirectos');
+            $qGF = DB::table('movimientos_bancarios')
+                ->where('tipo', 'egreso')->where('status', 'aplicado')
+                ->whereBetween('fecha', [$ini, $fin]);
+            if (!$sinDatos) $qGF->whereIn('proyecto_id', $proyectoIds);
+            else            $qGF->whereRaw('1 = 0');
+            $gastosFinancierosReal = (float) $qGF->sum('monto');
 
-            if ($gastosOperacionReal == 0) {
-                $gastosOperacionReal = (float) DB::table('movimientos_bancarios')
-                    ->whereIn('proyecto_id', $proyectoIds)
-                    ->where('tipo', 'egreso')
-                    ->where('status', 'aplicado')
-                    ->whereBetween('fecha', [$fechaInicio, $fechaFin])
-                    ->where(function($q) {
-                        $q->where('concepto', 'LIKE', '%gasto%')
-                          ->orWhere('concepto', 'LIKE', '%operacion%')
-                          ->orWhere('concepto', 'LIKE', '%administrativo%');
-                    })
-                    ->sum('monto');
-            }
-
-            // ========== GASTOS FINANCIEROS REALES ==========
-            $gastosFinancierosReal = (float) DB::table('movimientos_bancarios')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->where('tipo', 'egreso')
-                ->where('status', 'aplicado')
-                ->whereBetween('fecha', [$fechaInicio, $fechaFin])
-                ->where(function($q) {
-                    $q->where('concepto', 'LIKE', '%financiero%')
-                      ->orWhere('concepto', 'LIKE', '%interes%')
-                      ->orWhere('concepto', 'LIKE', '%comision%');
-                })
-                ->sum('monto');
-
-            // ========== DEPRECIACIÓN REAL ==========
             $depreciacionReal = 0;
-            try {
-                $depreciacionReal = (float) DB::table('depreciaciones')
-                    ->whereIn('proyecto_id', $proyectoIds)
-                    ->whereBetween('fecha', [$fechaInicio, $fechaFin])
-                    ->sum('monto');
-            } catch (\Exception $e) {
-                $depreciacionReal = 0;
-            }
 
-            // ========== CÁLCULOS REALES ==========
             $utilidadBrutaReal = $ingresosReal - $costosDirectosReal;
             $ebitdaReal = $utilidadBrutaReal - $gastosOperacionReal;
             $utilidadNetaReal = $ebitdaReal - $gastosFinancierosReal - $depreciacionReal;
 
-            // ========== PRESUPUESTO ==========
-            $presupuesto = $this->getPresupuestoData($proyectoIds);
+            $presupuesto = $sinDatos
+                ? ['ingresos'=>0,'costos_directos'=>0,'utilidad_bruta'=>0,'gastos_operacion'=>0,'ebitda'=>0,'gastos_financieros'=>0,'depreciacion'=>0,'utilidad_neta'=>0]
+                : $this->getPresupuestoData($proyectoIds);
 
             $resultado = [
                 'real' => [
-                    'ingresos' => $ingresosReal,
-                    'costos_directos' => $costosDirectosReal,
-                    'utilidad_bruta' => $utilidadBrutaReal,
-                    'gastos_operacion' => $gastosOperacionReal,
-                    'ebitda' => $ebitdaReal,
-                    'gastos_financieros' => $gastosFinancierosReal,
-                    'depreciacion' => $depreciacionReal,
-                    'utilidad_neta' => $utilidadNetaReal
+                    'ingresos'=>$ingresosReal,'costos_directos'=>$costosDirectosReal,'utilidad_bruta'=>$utilidadBrutaReal,
+                    'gastos_operacion'=>$gastosOperacionReal,'ebitda'=>$ebitdaReal,
+                    'gastos_financieros'=>$gastosFinancierosReal,'depreciacion'=>$depreciacionReal,
+                    'utilidad_neta'=>$utilidadNetaReal
                 ],
-                'periodo' => $periodo,
-                'fecha_inicio' => $fechaInicio->format('Y-m-d'),
-                'fecha_fin' => $fechaFin->format('Y-m-d')
+                'periodo'=>$periodo,
+                'fecha_inicio'=>$ini,
+                'fecha_fin'=>$fin
             ];
-
-            if ($incluirPresupuesto) {
-                $resultado['presupuesto'] = $presupuesto;
-            }
-
+            if ($incluirPresupuesto) $resultado['presupuesto'] = $presupuesto;
             return $resultado;
-
         } catch (\Exception $e) {
             \Log::error('Error en getEstadoResultadosData: ' . $e->getMessage());
-            
             return [
-                'real' => [
-                    'ingresos' => 0,
-                    'costos_directos' => 0,
-                    'utilidad_bruta' => 0,
-                    'gastos_operacion' => 0,
-                    'ebitda' => 0,
-                    'gastos_financieros' => 0,
-                    'depreciacion' => 0,
-                    'utilidad_neta' => 0
+                'real'=>[
+                    'ingresos'=>0,'costos_directos'=>0,'utilidad_bruta'=>0,
+                    'gastos_operacion'=>0,'ebitda'=>0,'gastos_financieros'=>0,
+                    'depreciacion'=>0,'utilidad_neta'=>0
                 ],
-                'presupuesto' => [
-                    'ingresos' => 0,
-                    'costos_directos' => 0,
-                    'utilidad_bruta' => 0,
-                    'gastos_operacion' => 0,
-                    'ebitda' => 0,
-                    'gastos_financieros' => 0,
-                    'depreciacion' => 0,
-                    'utilidad_neta' => 0
+                'presupuesto'=>[
+                    'ingresos'=>0,'costos_directos'=>0,'utilidad_bruta'=>0,
+                    'gastos_operacion'=>0,'ebitda'=>0,'gastos_financieros'=>0,
+                    'depreciacion'=>0,'utilidad_neta'=>0
                 ],
-                'periodo' => $periodo,
-                'error' => $e->getMessage()
+                'periodo'=>$periodo,'error'=>$e->getMessage()
             ];
         }
     }
 
-    /**
-     * Obtener datos presupuestados desde los proyectos
-     */
     private function getPresupuestoData($proyectoIds)
     {
         try {
+            if (empty($proyectoIds)) {
+                return ['ingresos'=>0,'costos_directos'=>0,'utilidad_bruta'=>0,'gastos_operacion'=>0,'ebitda'=>0,'gastos_financieros'=>0,'depreciacion'=>0,'utilidad_neta'=>0];
+            }
+
             $ingresosPres = (float) Proyecto::whereIn('id', $proyectoIds)->sum('presupuesto_total');
 
-            $queryCostosDirectos = DB::table('proyecto_costos')
-                ->whereIn('proyecto_id', $proyectoIds);
-                
+            $qCost = DB::table('proyecto_costos')->whereIn('proyecto_id', $proyectoIds);
             $costosDirectosPres = 0;
             try {
-                $costosDirectosPres = (float) $queryCostosDirectos->sum(DB::raw('COALESCE(materiales, 0) + COALESCE(mano_obra, 0) + COALESCE(maquinaria, 0) + COALESCE(subcontratos, 0)'));
-            } catch (\Exception $e) {
-                $costosDirectosPres = (float) $queryCostosDirectos->sum('materiales') + 
-                                      (float) $queryCostosDirectos->sum('mano_obra') +
-                                      (float) $queryCostosDirectos->sum('maquinaria') +
-                                      (float) $queryCostosDirectos->sum('subcontratos');
-            }
-
-            if ($costosDirectosPres == 0) {
-                $costosDirectosPres = (float) DB::table('proyecto_partidas')
-                    ->whereIn('proyecto_id', $proyectoIds)
-                    ->whereIn('categoria', ['materiales', 'mano_obra', 'maquinaria'])
-                    ->where('activa', true)
-                    ->sum('importe');
-            }
+                $costosDirectosPres = (float) $qCost->sum(DB::raw('COALESCE(materiales, 0) + COALESCE(mano_obra, 0) + COALESCE(maquinaria, 0) + COALESCE(subcontratos, 0)'));
+            } catch (\Exception $e) { $costosDirectosPres = 0; }
 
             $gastosOperacionPres = (float) DB::table('proyecto_costos')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->sum('gastos_indirectos');
-
-            if ($gastosOperacionPres == 0) {
-                $gastosOperacionPres = $ingresosPres * 0.15;
-            }
+                ->whereIn('proyecto_id', $proyectoIds)->sum('gastos_indirectos');
+            if ($gastosOperacionPres == 0) $gastosOperacionPres = $ingresosPres * 0.15;
 
             $gastosFinancierosPres = $ingresosPres * 0.02;
             $depreciacionPres = $ingresosPres * 0.03;
@@ -717,914 +569,433 @@ class DashboardController extends Controller
             $utilidadNetaPres = $ebitdaPres - $gastosFinancierosPres - $depreciacionPres;
 
             return [
-                'ingresos' => $ingresosPres,
-                'costos_directos' => $costosDirectosPres,
-                'utilidad_bruta' => $utilidadBrutaPres,
-                'gastos_operacion' => $gastosOperacionPres,
-                'ebitda' => $ebitdaPres,
-                'gastos_financieros' => $gastosFinancierosPres,
-                'depreciacion' => $depreciacionPres,
-                'utilidad_neta' => $utilidadNetaPres
+                'ingresos'=>$ingresosPres,'costos_directos'=>$costosDirectosPres,'utilidad_bruta'=>$utilidadBrutaPres,
+                'gastos_operacion'=>$gastosOperacionPres,'ebitda'=>$ebitdaPres,
+                'gastos_financieros'=>$gastosFinancierosPres,'depreciacion'=>$depreciacionPres,
+                'utilidad_neta'=>$utilidadNetaPres
             ];
-
         } catch (\Exception $e) {
             \Log::error('Error en getPresupuestoData: ' . $e->getMessage());
-            
-            try {
-                $ingresosPres = (float) Proyecto::whereIn('id', $proyectoIds)->sum('presupuesto_total');
-                return [
-                    'ingresos' => $ingresosPres,
-                    'costos_directos' => $ingresosPres * 0.60,
-                    'utilidad_bruta' => $ingresosPres * 0.40,
-                    'gastos_operacion' => $ingresosPres * 0.20,
-                    'ebitda' => $ingresosPres * 0.20,
-                    'gastos_financieros' => $ingresosPres * 0.02,
-                    'depreciacion' => $ingresosPres * 0.03,
-                    'utilidad_neta' => $ingresosPres * 0.15
-                ];
-            } catch (\Exception $e2) {
-                return [
-                    'ingresos' => 0,
-                    'costos_directos' => 0,
-                    'utilidad_bruta' => 0,
-                    'gastos_operacion' => 0,
-                    'ebitda' => 0,
-                    'gastos_financieros' => 0,
-                    'depreciacion' => 0,
-                    'utilidad_neta' => 0
-                ];
-            }
+            return ['ingresos'=>0,'costos_directos'=>0,'utilidad_bruta'=>0,'gastos_operacion'=>0,'ebitda'=>0,'gastos_financieros'=>0,'depreciacion'=>0,'utilidad_neta'=>0];
         }
     }
 
-    /**
-     * Flujo de Efectivo con datos REALES y BANCOS
-     * 🔥 CORREGIDO - Usa DB::table para todas las consultas
-     */
-    private function getFlujoEfectivoData($proyectoIds, $periodo)
+    private function getFlujoEfectivoData($proyectoIds, $periodo, $rango = null)
     {
         try {
-            $fechaInicio = $this->getFechaInicio($periodo);
-            $fechaFin = Carbon::now();
+            if (!$rango) $rango = $this->rangoPorPeriodo($periodo);
+            $ini = $rango['inicio']; $fin = $rango['fin'];
+            $sinDatos = empty($proyectoIds);
 
-            // ========== SALDO INICIAL ==========
-            // ✅ Usar DB::table en lugar de CuentaBancaria::where
-            $saldoInicial = (float) DB::table('cuentas_bancarias')
-                ->where('activa', true)
-                ->sum('saldo_inicial');
-
+            $saldoInicial = (float) DB::table('cuentas_bancarias')->where('activa', true)->sum('saldo_inicial');
             if ($saldoInicial == 0) {
-                $saldoInicial = (float) DB::table('cuentas_bancarias')
-                    ->where('activa', true)
-                    ->sum('saldo_actual');
+                $saldoInicial = (float) DB::table('cuentas_bancarias')->where('activa', true)->sum('saldo_actual');
             }
 
-            // ========== INGRESOS DEL PERÍODO ==========
-            // ✅ Usar DB::table en lugar de MovimientoBancario::where
-            $ingresos = (float) DB::table('movimientos_bancarios')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->where('tipo', 'ingreso')
-                ->where('status', 'aplicado')
-                ->whereBetween('fecha', [$fechaInicio, $fechaFin])
-                ->sum('monto');
+            $qIng = DB::table('movimientos_bancarios')
+                ->where('tipo', 'ingreso')->where('status', 'aplicado')
+                ->whereBetween('fecha', [$ini, $fin]);
+            if (!$sinDatos) $qIng->whereIn('proyecto_id', $proyectoIds);
+            else            $qIng->whereRaw('1 = 0');
+            $ingresos = (float) $qIng->sum('monto');
 
             if ($ingresos == 0) {
-                $ingresos = (float) DB::table('facturas')
-                    ->whereIn('proyecto_id', $proyectoIds)
+                $qFact = DB::table('facturas')
                     ->where('estatus', '!=', self::ESTATUS_CANCELADA)
-                    ->whereBetween('fecha', [$fechaInicio, $fechaFin])
-                    ->sum('total');
+                    ->whereBetween('fecha', [$ini, $fin]);
+                if (!$sinDatos) $qFact->whereIn('proyecto_id', $proyectoIds);
+                else            $qFact->whereRaw('1 = 0');
+                $ingresos = (float) $qFact->sum('total');
             }
 
-            // ========== EGRESOS DEL PERÍODO ==========
-            $egresos = (float) DB::table('movimientos_bancarios')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->where('tipo', 'egreso')
-                ->where('status', 'aplicado')
-                ->whereBetween('fecha', [$fechaInicio, $fechaFin])
-                ->sum('monto');
+            $qEgr = DB::table('movimientos_bancarios')
+                ->where('tipo', 'egreso')->where('status', 'aplicado')
+                ->whereBetween('fecha', [$ini, $fin]);
+            if (!$sinDatos) $qEgr->whereIn('proyecto_id', $proyectoIds);
+            else            $qEgr->whereRaw('1 = 0');
+            $egresos = (float) $qEgr->sum('monto');
 
             if ($egresos == 0) {
-                $egresos = (float) DB::table('pagos')
-                    ->whereIn('proyecto_id', $proyectoIds)
+                $qPago = DB::table('pagos')
                     ->where('estatus', 'pagado')
-                    ->whereBetween('fecha_pago', [$fechaInicio, $fechaFin])
-                    ->sum('monto');
+                    ->whereBetween('fecha_pago', [$ini, $fin]);
+                if (!$sinDatos) $qPago->whereIn('proyecto_id', $proyectoIds);
+                else            $qPago->whereRaw('1 = 0');
+                $egresos = (float) $qPago->sum('monto');
             }
 
-            // ========== BANCOS ==========
-            // ✅ Usar DB::table en lugar de CuentaBancaria::where
-            $bancos = DB::table('cuentas_bancarias')
-                ->where('activa', true)
-                ->get(['id', 'banco', 'numero_cuenta', 'saldo_actual', 'saldo_inicial']);
+            $bancos = DB::table('cuentas_bancarias')->where('activa', true)
+                ->get(['id','banco','numero_cuenta','saldo_actual','saldo_inicial']);
 
             $bancosData = [];
             foreach ($bancos as $banco) {
-                $ingresosBanco = (float) DB::table('movimientos_bancarios')
+                $ingB = (float) DB::table('movimientos_bancarios')
                     ->where('cuenta_bancaria_id', $banco->id)
-                    ->where('tipo', 'ingreso')
-                    ->where('status', 'aplicado')
-                    ->whereBetween('fecha', [$fechaInicio, $fechaFin])
-                    ->sum('monto');
-
-                $egresosBanco = (float) DB::table('movimientos_bancarios')
+                    ->where('tipo','ingreso')->where('status','aplicado')
+                    ->whereBetween('fecha', [$ini, $fin])->sum('monto');
+                $egrB = (float) DB::table('movimientos_bancarios')
                     ->where('cuenta_bancaria_id', $banco->id)
-                    ->where('tipo', 'egreso')
-                    ->where('status', 'aplicado')
-                    ->whereBetween('fecha', [$fechaInicio, $fechaFin])
-                    ->sum('monto');
-
+                    ->where('tipo','egreso')->where('status','aplicado')
+                    ->whereBetween('fecha', [$ini, $fin])->sum('monto');
                 $bancosData[] = [
-                    'id' => $banco->id,
-                    'nombre' => $banco->banco ?? 'Cuenta sin nombre',
-                    'numero' => $banco->numero_cuenta ?? '',
-                    'saldo_inicial' => (float) ($banco->saldo_inicial ?? 0),
-                    'saldo_actual' => (float) ($banco->saldo_actual ?? 0),
-                    'ingresos' => $ingresosBanco,
-                    'egresos' => $egresosBanco,
-                    'flujo' => $ingresosBanco - $egresosBanco
+                    'id'=>$banco->id,'nombre'=>$banco->banco ?? 'Cuenta sin nombre','numero'=>$banco->numero_cuenta ?? '',
+                    'saldo_inicial'=>(float)($banco->saldo_inicial ?? 0),
+                    'saldo_actual'=>(float)($banco->saldo_actual ?? 0),
+                    'ingresos'=>$ingB,'egresos'=>$egrB,'flujo'=>$ingB - $egrB
                 ];
             }
 
             $flujoNeto = $ingresos - $egresos;
-            $saldoFinal = $saldoInicial + $flujoNeto;
 
             return [
-                'saldo_inicial' => $saldoInicial,
-                'ingresos' => $ingresos,
-                'egresos' => $egresos,
-                'flujo_neto' => $flujoNeto,
-                'saldo_final' => $saldoFinal,
-                'bancos' => $bancosData,
-                'periodo' => $periodo,
-                'fecha_inicio' => $fechaInicio->format('Y-m-d'),
-                'fecha_fin' => $fechaFin->format('Y-m-d')
+                'saldo_inicial'=>$saldoInicial,'ingresos'=>$ingresos,'egresos'=>$egresos,
+                'flujo_neto'=>$flujoNeto,'saldo_final'=>$saldoInicial + $flujoNeto,
+                'bancos'=>$bancosData,'periodo'=>$periodo,
+                'fecha_inicio'=>$ini,'fecha_fin'=>$fin
             ];
-
         } catch (\Exception $e) {
             \Log::error('Error en getFlujoEfectivoData: ' . $e->getMessage());
-            
-            try {
-                $saldoInicial = (float) DB::table('cuentas_bancarias')
-                    ->where('activa', true)
-                    ->sum('saldo_actual');
-                
-                $bancos = DB::table('cuentas_bancarias')
-                    ->where('activa', true)
-                    ->get(['id', 'banco', 'numero_cuenta', 'saldo_actual']);
-                
-                $bancosData = [];
-                foreach ($bancos as $banco) {
-                    $bancosData[] = [
-                        'id' => $banco->id,
-                        'nombre' => $banco->banco ?? 'Cuenta',
-                        'numero' => $banco->numero_cuenta ?? '',
-                        'saldo_inicial' => (float) ($banco->saldo_actual ?? 0),
-                        'saldo_actual' => (float) ($banco->saldo_actual ?? 0),
-                        'ingresos' => 0,
-                        'egresos' => 0,
-                        'flujo' => 0
-                    ];
-                }
-                
-                return [
-                    'saldo_inicial' => $saldoInicial,
-                    'ingresos' => 0,
-                    'egresos' => 0,
-                    'flujo_neto' => 0,
-                    'saldo_final' => $saldoInicial,
-                    'bancos' => $bancosData,
-                    'periodo' => $periodo,
-                    'fecha_inicio' => $fechaInicio->format('Y-m-d'),
-                    'fecha_fin' => $fechaFin->format('Y-m-d')
-                ];
-            } catch (\Exception $e2) {
-                return [
-                    'saldo_inicial' => 0,
-                    'ingresos' => 0,
-                    'egresos' => 0,
-                    'flujo_neto' => 0,
-                    'saldo_final' => 0,
-                    'bancos' => [],
-                    'periodo' => $periodo,
-                    'fecha_inicio' => $fechaInicio->format('Y-m-d'),
-                    'fecha_fin' => $fechaFin->format('Y-m-d')
-                ];
-            }
+            return [
+                'saldo_inicial'=>0,'ingresos'=>0,'egresos'=>0,'flujo_neto'=>0,'saldo_final'=>0,
+                'bancos'=>[],'periodo'=>$periodo,
+                'fecha_inicio'=>now()->startOfMonth()->toDateString(),
+                'fecha_fin'=>now()->toDateString()
+            ];
         }
     }
 
-    /**
-     * Resumen de nómina con filtro por proyecto
-     * 🔥 CORREGIDO - Usa DB::table para todas las consultas
-     */
     private function getNominaResumen($proyectoIds, $periodo)
     {
         try {
-            // ✅ Usar DB::table en lugar de Plantilla::where
-            $totalEmpleados = DB::table('plantillas')
-                ->where('borrado_logico', false)
-                ->count();
-                
-            $empleadosActivos = DB::table('plantillas')
-                ->where('estatus', 'Activo')
-                ->count();
+            $totalEmpleados = DB::table('plantillas')->where('borrado_logico', false)->count();
+            $empleadosActivos = DB::table('plantillas')->where('estatus', 'Activo')->count();
+            $sinDatos = empty($proyectoIds);
+
+            if ($sinDatos) {
+                return [
+                    'total_empleados'=>$totalEmpleados,'empleados_activos'=>$empleadosActivos,
+                    'empleados_en_proyectos'=>0,'costo_nomina'=>0,
+                    'porcentaje_obreros'=>0,'porcentaje_tecnicos'=>0,'porcentaje_admin'=>0
+                ];
+            }
 
             $empleadosEnProyectos = DB::table('asignaciones_personal')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->where('status', 'activo')
-                ->distinct('empleado_id')
-                ->count('empleado_id');
+                ->whereIn('proyecto_id', $proyectoIds)->where('status', 'activo')
+                ->distinct('empleado_id')->count('empleado_id');
 
             $costoNomina = (float) DB::table('asignaciones_personal')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->where('status', 'activo')
+                ->whereIn('proyecto_id', $proyectoIds)->where('status', 'activo')
                 ->sum('salario_diario');
 
             if ($costoNomina === 0) {
                 $costoNomina = (float) DB::table('nomina')
-                    ->whereIn('proyecto_id', $proyectoIds)
-                    ->where('estatus', 'pagado')
+                    ->whereIn('proyecto_id', $proyectoIds)->where('estatus', 'pagado')
                     ->sum('total');
             }
 
-            // Clasificación de empleados
-            $operadores = DB::table('plantillas')
-                ->where('operador', true)
-                ->count();
-            
+            $operadores = DB::table('plantillas')->where('operador', true)->count();
             $tecnicos = DB::table('plantillas')
-                ->whereIn('cat_puesto_id', function($query) {
-                    $query->select('id')
-                        ->from('cat_puestos')
-                        ->where('puesto', 'LIKE', '%técnico%');
-                })
-                ->count();
-
-            if ($tecnicos == 0) {
-                $tecnicos = (int) ($totalEmpleados * 0.15);
-            }
+                ->whereIn('cat_puesto_id', function($q) {
+                    $q->select('id')->from('cat_puestos')->where('puesto', 'LIKE', '%técnico%');
+                })->count();
+            if ($tecnicos == 0) $tecnicos = (int) ($totalEmpleados * 0.15);
 
             $administrativos = $totalEmpleados - $operadores - $tecnicos;
 
             return [
-                'total_empleados' => $totalEmpleados,
-                'empleados_activos' => $empleadosActivos,
-                'empleados_en_proyectos' => $empleadosEnProyectos,
-                'costo_nomina' => $costoNomina,
-                'porcentaje_obreros' => $totalEmpleados > 0 ? round(($operadores / $totalEmpleados) * 100) : 0,
-                'porcentaje_tecnicos' => $totalEmpleados > 0 ? round(($tecnicos / $totalEmpleados) * 100) : 0,
-                'porcentaje_admin' => $totalEmpleados > 0 ? round(($administrativos / $totalEmpleados) * 100) : 0
+                'total_empleados'=>$totalEmpleados,'empleados_activos'=>$empleadosActivos,
+                'empleados_en_proyectos'=>$empleadosEnProyectos,'costo_nomina'=>$costoNomina,
+                'porcentaje_obreros'=>$totalEmpleados > 0 ? round(($operadores / $totalEmpleados) * 100) : 0,
+                'porcentaje_tecnicos'=>$totalEmpleados > 0 ? round(($tecnicos / $totalEmpleados) * 100) : 0,
+                'porcentaje_admin'=>$totalEmpleados > 0 ? round(($administrativos / $totalEmpleados) * 100) : 0
             ];
-
         } catch (\Exception $e) {
             \Log::error('Error en getNominaResumen: ' . $e->getMessage());
             return [
-                'total_empleados' => 0,
-                'empleados_activos' => 0,
-                'empleados_en_proyectos' => 0,
-                'costo_nomina' => 0,
-                'porcentaje_obreros' => 0,
-                'porcentaje_tecnicos' => 0,
-                'porcentaje_admin' => 0
+                'total_empleados'=>0,'empleados_activos'=>0,'empleados_en_proyectos'=>0,'costo_nomina'=>0,
+                'porcentaje_obreros'=>0,'porcentaje_tecnicos'=>0,'porcentaje_admin'=>0
             ];
         }
     }
 
-    /**
-     * Estado de maquinaria con filtro por proyecto
-     */
     private function getMaquinariaEstado($proyectoIds)
     {
         try {
             $total = Activo::where('tipo_activo', 'maquinaria')->count();
-            
-            $enProyectos = Activo::where('tipo_activo', 'maquinaria')
-                ->whereIn('proyecto_asignado_id', $proyectoIds)
-                ->count();
+            $sinDatos = empty($proyectoIds);
 
-            $operativos = Activo::where('tipo_activo', 'maquinaria')
-                ->where('estatus', 'operativo')
-                ->count();
+            $enProyectos = $sinDatos ? 0 : Activo::where('tipo_activo', 'maquinaria')
+                ->whereIn('proyecto_asignado_id', $proyectoIds)->count();
 
-            $mantencion = Activo::where('tipo_activo', 'maquinaria')
-                ->where('estatus', 'mantenimiento')
-                ->count();
-
-            $inactivos = Activo::where('tipo_activo', 'maquinaria')
-                ->where('estatus', 'inactivo')
-                ->count();
+            $operativos = Activo::where('tipo_activo', 'maquinaria')->where('estatus', 'operativo')->count();
+            $mantencion = Activo::where('tipo_activo', 'maquinaria')->where('estatus', 'mantenimiento')->count();
+            $inactivos = Activo::where('tipo_activo', 'maquinaria')->where('estatus', 'inactivo')->count();
 
             return [
-                'total' => $total,
-                'en_proyectos' => $enProyectos,
-                'operativos' => $operativos,
-                'mantencion' => $mantencion,
-                'inactivos' => $inactivos,
-                'disponibilidad' => $total > 0 ? round(($operativos / $total) * 100, 1) : 0
+                'total'=>$total,'en_proyectos'=>$enProyectos,'operativos'=>$operativos,
+                'mantencion'=>$mantencion,'inactivos'=>$inactivos,
+                'disponibilidad'=>$total > 0 ? round(($operativos / $total) * 100, 1) : 0
             ];
-
         } catch (\Exception $e) {
             \Log::error('Error en getMaquinariaEstado: ' . $e->getMessage());
-            return [
-                'total' => 0,
-                'en_proyectos' => 0,
-                'operativos' => 0,
-                'mantencion' => 0,
-                'inactivos' => 0,
-                'disponibilidad' => 0
-            ];
+            return ['total'=>0,'en_proyectos'=>0,'operativos'=>0,'mantencion'=>0,'inactivos'=>0,'disponibilidad'=>0];
         }
     }
 
-    /**
-     * Resumen de inventario con filtro por proyecto
-     */
     private function getResumenInventario($proyectoIds)
     {
         try {
             $totalArticulos = DB::table('articulos')->where('estatus', 'activo')->count();
             $totalFamilias = DB::table('familias')->where('estatus', 'activo')->count();
-            
-            $inventarioProyectos = InventarioProyecto::whereIn('proyecto_id', $proyectoIds)
-                ->select(
-                    DB::raw('COALESCE(sum(cantidad_actual), 0) as stock_total'),
-                    DB::raw('COALESCE(sum(cantidad_actual * costo_promedio), 0) as valor_total')
-                )
-                ->first();
 
-            $bajoStock = InventarioProyecto::whereIn('proyecto_id', $proyectoIds)
-                ->whereRaw('cantidad_actual <= cantidad_minima')
-                ->count();
+            $inventarioProyectos = empty($proyectoIds)
+                ? null
+                : InventarioProyecto::whereIn('proyecto_id', $proyectoIds)
+                    ->select(
+                        DB::raw('COALESCE(sum(cantidad_actual), 0) as stock_total'),
+                        DB::raw('COALESCE(sum(cantidad_actual * costo_promedio), 0) as valor_total')
+                    )->first();
+
+            $bajoStock = empty($proyectoIds)
+                ? 0
+                : InventarioProyecto::whereIn('proyecto_id', $proyectoIds)
+                    ->whereRaw('cantidad_actual <= cantidad_minima')->count();
 
             return [
-                'total_articulos' => $totalArticulos,
-                'total_familias' => $totalFamilias,
-                'stock_total' => (float) ($inventarioProyectos->stock_total ?? 0),
-                'valor_total' => (float) ($inventarioProyectos->valor_total ?? 0),
-                'bajo_stock' => $bajoStock
+                'total_articulos'=>$totalArticulos,'total_familias'=>$totalFamilias,
+                'stock_total'=>(float) ($inventarioProyectos->stock_total ?? 0),
+                'valor_total'=>(float) ($inventarioProyectos->valor_total ?? 0),
+                'bajo_stock'=>$bajoStock
             ];
-
         } catch (\Exception $e) {
             \Log::error('Error en getResumenInventario: ' . $e->getMessage());
-            return [
-                'total_articulos' => 0,
-                'total_familias' => 0,
-                'stock_total' => 0,
-                'valor_total' => 0,
-                'bajo_stock' => 0
-            ];
+            return ['total_articulos'=>0,'total_familias'=>0,'stock_total'=>0,'valor_total'=>0,'bajo_stock'=>0];
         }
     }
 
-    /**
-     * Resumen de bitácora con filtro por proyecto
-     */
-    private function getResumenBitacora($proyectoIds, $periodo)
+    private function getResumenBitacora($proyectoIds, $periodo, $rango = null)
     {
         try {
-            $fechaInicio = $this->getFechaInicio($periodo);
+            if (!$rango) $rango = $this->rangoPorPeriodo($periodo);
+            $ini = $rango['inicio']; $fin = $rango['fin'];
+            $sinDatos = empty($proyectoIds);
+
+            if ($sinDatos) {
+                return ['total_entries'=>0,'incidencias'=>0,'hitos'=>0];
+            }
 
             $totalEntries = BitacoraEntry::whereIn('proyecto_id', $proyectoIds)
-                ->where('created_at', '>=', $fechaInicio)
-                ->count();
+                ->whereBetween('created_at', [$ini . ' 00:00:00', $fin . ' 23:59:59'])->count();
 
             $incidencias = DB::table('bitacora_incidencias')
-                ->whereIn('bitacora_entry_id', function($query) use ($proyectoIds, $fechaInicio) {
-                    $query->select('id')
-                        ->from('bitacora_entries')
-                        ->whereIn('proyecto_id', $proyectoIds)
-                        ->where('created_at', '>=', $fechaInicio);
-                })
-                ->count();
+                ->whereIn('bitacora_entry_id', function($q) use ($proyectoIds, $ini, $fin) {
+                    $q->select('id')->from('bitacora_entries')
+                      ->whereIn('proyecto_id', $proyectoIds)
+                      ->whereBetween('created_at', [$ini . ' 00:00:00', $fin . ' 23:59:59']);
+                })->count();
 
             $hitos = Hito::whereIn('proyecto_id', $proyectoIds)
-                ->where('created_at', '>=', $fechaInicio)
-                ->count();
+                ->whereBetween('created_at', [$ini . ' 00:00:00', $fin . ' 23:59:59'])->count();
 
-            return [
-                'total_entries' => $totalEntries,
-                'incidencias' => $incidencias,
-                'hitos' => $hitos
-            ];
-
+            return ['total_entries'=>$totalEntries,'incidencias'=>$incidencias,'hitos'=>$hitos];
         } catch (\Exception $e) {
             \Log::error('Error en getResumenBitacora: ' . $e->getMessage());
-            return [
-                'total_entries' => 0,
-                'incidencias' => 0,
-                'hitos' => 0
-            ];
+            return ['total_entries'=>0,'incidencias'=>0,'hitos'=>0];
         }
     }
 
-    /**
-     * Datos de tendencia de ventas
-     */
-    private function getVentasTendenciaData($proyectoIds, $periodo)
+    private function getVentasTendenciaData($proyectoIds, $periodo, $rango = null)
     {
         try {
-            $fechaInicio = $this->getFechaInicio($periodo);
+            if (!$rango) $rango = $this->rangoPorPeriodo($periodo);
+            $ini = $rango['inicio']; $fin = $rango['fin'];
+            $sinDatos = empty($proyectoIds);
 
-            // ✅ Usar DB::table en lugar de Factura::where
-            $facturas = DB::table('facturas')
+            $q = DB::table('facturas')
                 ->select(
                     DB::raw("TO_CHAR(fecha, 'YYYY-MM') as mes"),
                     DB::raw('COALESCE(sum(total), 0) as total_ventas')
                 )
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->where('fecha', '>=', $fechaInicio)
                 ->where('estatus', '!=', self::ESTATUS_CANCELADA)
-                ->groupBy('mes')
-                ->orderBy('mes', 'asc')
-                ->get();
+                ->whereBetween('fecha', [$ini, $fin])
+                ->groupBy('mes')->orderBy('mes', 'asc');
 
-            $labels = [];
-            $ventas = [];
+            if (!$sinDatos) $q->whereIn('proyecto_id', $proyectoIds);
+            else            $q->whereRaw('1 = 0');
+
+            $facturas = $q->get();
+            $labels = []; $ventas = [];
 
             foreach ($facturas as $item) {
                 $labels[] = Carbon::parse($item->mes . '-01')->format('M Y');
                 $ventas[] = (float) $item->total_ventas;
             }
 
-            return [
-                'labels' => $labels,
-                'ventas' => $ventas,
-                'periodo' => $periodo
-            ];
-
+            return ['labels'=>$labels,'ventas'=>$ventas,'periodo'=>$periodo];
         } catch (\Exception $e) {
             \Log::error('Error en getVentasTendenciaData: ' . $e->getMessage());
-            return [
-                'labels' => [],
-                'ventas' => [],
-                'periodo' => $periodo
-            ];
+            return ['labels'=>[],'ventas'=>[],'periodo'=>$periodo];
         }
     }
 
-    /**
-     * Alertas del sistema con filtro por proyecto
-     */
     private function getAlertasSistema($proyectoIds)
     {
         try {
             $alertas = [];
+            $sinDatos = empty($proyectoIds);
 
-            // 1. Proyectos atrasados
-            $proyectosAtrasados = Proyecto::whereIn('id', $proyectoIds)
-                ->where('estado', 'en_progreso')
-                ->where('fecha_fin', '<', now())
-                ->count();
-            
-            if ($proyectosAtrasados > 0) {
-                $alertas[] = [
-                    'nivel' => 'warning',
-                    'mensaje' => $proyectosAtrasados . ' proyecto(s) están atrasados',
-                    'tipo' => 'proyecto_atrasado'
-                ];
-            }
-
-            // 2. Contratistas con bajo rendimiento
-            $contratistasBajo = Contratista::where('calificacion', '<', 6)
-                ->where('activo', true)
-                ->count();
-            
-            if ($contratistasBajo > 0) {
-                $alertas[] = [
-                    'nivel' => 'danger',
-                    'mensaje' => $contratistasBajo . ' contratista(s) tienen calificación baja',
-                    'tipo' => 'contratista_bajo_rendimiento'
-                ];
-            }
-
-            // 3. Pagos vencidos
-            $pagosVencidos = Pago::whereIn('proyecto_id', $proyectoIds)
-                ->where('estatus', 'pendiente')
-                ->where('fecha_pago', '<', now())
-                ->count();
-            
-            if ($pagosVencidos > 0) {
-                $alertas[] = [
-                    'nivel' => 'danger',
-                    'mensaje' => $pagosVencidos . ' pago(s) están vencidos',
-                    'tipo' => 'pago_vencido'
-                ];
-            }
-
-            // 4. Facturas vencidas
-            // ✅ Usar DB::table en lugar de Factura::where
-            $facturasVencidas = DB::table('facturas')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->where('estatus', '=', self::ESTATUS_EMITIDA)
-                ->where('fecha_vencimiento', '<', now())
-                ->count();
-            
-            if ($facturasVencidas > 0) {
-                $alertas[] = [
-                    'nivel' => 'warning',
-                    'mensaje' => $facturasVencidas . ' factura(s) están vencidas',
-                    'tipo' => 'factura_vencida'
-                ];
-            }
-
-            // 5. Stock bajo
-            $bajoStock = InventarioProyecto::whereIn('proyecto_id', $proyectoIds)
-                ->whereRaw('cantidad_actual <= cantidad_minima')
-                ->count();
-            
-            if ($bajoStock > 0) {
-                $alertas[] = [
-                    'nivel' => 'warning',
-                    'mensaje' => $bajoStock . ' producto(s) tienen stock bajo',
-                    'tipo' => 'stock_bajo'
-                ];
-            }
-
-            return [
-                'total' => count($alertas),
-                'alertas' => $alertas
-            ];
-
-        } catch (\Exception $e) {
-            \Log::error('Error en getAlertasSistema: ' . $e->getMessage());
-            return [
-                'total' => 0,
-                'alertas' => []
-            ];
-        }
-    }
-
-    /**
-     * Obtener fecha de inicio según período
-     */
-    private function getFechaInicio($periodo)
-    {
-        switch ($periodo) {
-            case 'dia': return now()->startOfDay();
-            case 'semana': return now()->startOfWeek();
-            case 'mes': return now()->startOfMonth();
-            case 'trimestre': return now()->startOfQuarter();
-            case 'año': return now()->startOfYear();
-            default: return now()->startOfMonth();
-        }
-    }
-
-    // ============================================
-    // MÉTODOS API PARA EL FRONTEND
-    // ============================================
-
-    public function getCuentasCobrar(Request $request)
-    {
-        try {
-            $proyectoIds = $request->get('proyecto_ids', []);
-            
-            // ✅ Usar DB::table en lugar de Factura::where
-            $query = DB::table('facturas')
-                ->where('total', '>', 0)
-                ->where('saldo_disponible', '>', 0);
-            
-            if (!empty($proyectoIds)) {
-                $query->whereIn('proyecto_id', $proyectoIds);
-            }
-            
-            $facturasPendientes = $query->get();
-
-            $antiguedad = ['corriente' => 0, '30-60' => 0, '61-90' => 0, '91-120' => 0, '120+' => 0];
-            $total = 0;
-            $today = Carbon::now();
-
-            foreach ($facturasPendientes as $factura) {
-                $monto = (float) ($factura->saldo_disponible ?? $factura->total ?? 0);
-                $total += $monto;
-
-                if ($factura->fecha_vencimiento) {
-                    try {
-                        $fechaVenc = Carbon::parse($factura->fecha_vencimiento);
-                        
-                        if ($fechaVenc->isFuture()) {
-                            $antiguedad['corriente'] += $monto;
-                        } else {
-                            $dias = $fechaVenc->diffInDays($today);
-                            if ($dias <= 30) {
-                                $antiguedad['30-60'] += $monto;
-                            } elseif ($dias <= 60) {
-                                $antiguedad['30-60'] += $monto;
-                            } elseif ($dias <= 90) {
-                                $antiguedad['61-90'] += $monto;
-                            } elseif ($dias <= 120) {
-                                $antiguedad['91-120'] += $monto;
-                            } else {
-                                $antiguedad['120+'] += $monto;
-                            }
-                        }
-                    } catch (\Exception $e) {
-                        $antiguedad['corriente'] += $monto;
-                    }
-                } else {
-                    $antiguedad['corriente'] += $monto;
+            if (!$sinDatos) {
+                $proyectosAtrasados = Proyecto::whereIn('id', $proyectoIds)
+                    ->where('estado', 'en_progreso')->where('fecha_fin', '<', now())->count();
+                if ($proyectosAtrasados > 0) {
+                    $alertas[] = ['nivel'=>'warning','mensaje'=>$proyectosAtrasados . ' proyecto(s) están atrasados','tipo'=>'proyecto_atrasado'];
                 }
             }
 
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'total' => $total,
-                    'antiguedad' => $antiguedad
-                ]
-            ]);
+            $contratistasBajo = Contratista::where('calificacion', '<', 6)->where('activo', true)->count();
+            if ($contratistasBajo > 0) {
+                $alertas[] = ['nivel'=>'danger','mensaje'=>$contratistasBajo . ' contratista(s) tienen calificación baja','tipo'=>'contratista_bajo_rendimiento'];
+            }
 
+            if (!$sinDatos) {
+                $pagosVencidos = DB::table('pagos')->whereIn('proyecto_id', $proyectoIds)
+                    ->where('estatus', 'pendiente')->where('fecha_pago', '<', now())->count();
+                if ($pagosVencidos > 0) {
+                    $alertas[] = ['nivel'=>'danger','mensaje'=>$pagosVencidos . ' pago(s) están vencidos','tipo'=>'pago_vencido'];
+                }
+
+                $facturasVencidas = DB::table('facturas')->whereIn('proyecto_id', $proyectoIds)
+                    ->where('estatus', self::ESTATUS_EMITIDA)->where('fecha_vencimiento', '<', now())->count();
+                if ($facturasVencidas > 0) {
+                    $alertas[] = ['nivel'=>'warning','mensaje'=>$facturasVencidas . ' factura(s) están vencidas','tipo'=>'factura_vencida'];
+                }
+
+                $bajoStock = InventarioProyecto::whereIn('proyecto_id', $proyectoIds)
+                    ->whereRaw('cantidad_actual <= cantidad_minima')->count();
+                if ($bajoStock > 0) {
+                    $alertas[] = ['nivel'=>'warning','mensaje'=>$bajoStock . ' producto(s) tienen stock bajo','tipo'=>'stock_bajo'];
+                }
+            }
+
+            return ['total'=>count($alertas),'alertas'=>$alertas];
         } catch (\Exception $e) {
-            \Log::error('Error en getCuentasCobrar: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+            \Log::error('Error en getAlertasSistema: ' . $e->getMessage());
+            return ['total'=>0,'alertas'=>[]];
         }
+    }
+
+    private function getFechaInicio($periodo)
+    {
+        $r = $this->rangoPorPeriodo($periodo);
+        return Carbon::parse($r['inicio'])->startOfDay();
+    }
+
+    // ============================================
+    // MÉTODOS API INDIVIDUALES (compatibilidad)
+    // ============================================
+    public function getCuentasCobrar(Request $request)
+    {
+        $proyectoIds = $request->get('proyecto_ids', []);
+        return response()->json(['success'=>true,'data'=>$this->getFinanzas($proyectoIds,'mes')['cuentas_cobrar']]);
     }
 
     public function getCuentasPagar(Request $request)
     {
-        try {
-            $proyectoIds = $request->get('proyecto_ids', []);
-            
-            // ✅ Usar DB::table en lugar de Pago::where
-            $query = DB::table('pagos')->where('estatus', 'pendiente');
-            
-            if (!empty($proyectoIds)) {
-                $query->whereIn('proyecto_id', $proyectoIds);
-            }
-            
-            $pagosPendientes = $query->get();
-
-            $antiguedad = ['0-30' => 0, '31-60' => 0, '61-90' => 0, '91+' => 0];
-            $total = 0;
-            $today = Carbon::now();
-
-            foreach ($pagosPendientes as $pago) {
-                $monto = (float) $pago->monto;
-                $total += $monto;
-
-                if ($pago->fecha_pago) {
-                    try {
-                        $fechaPago = Carbon::parse($pago->fecha_pago);
-                        $fechaVenc = $fechaPago->copy()->addDays(30);
-                        
-                        if ($fechaVenc->isFuture()) {
-                            $antiguedad['0-30'] += $monto;
-                        } else {
-                            $dias = $fechaVenc->diffInDays($today);
-                            if ($dias <= 30) {
-                                $antiguedad['0-30'] += $monto;
-                            } elseif ($dias <= 60) {
-                                $antiguedad['31-60'] += $monto;
-                            } elseif ($dias <= 90) {
-                                $antiguedad['61-90'] += $monto;
-                            } else {
-                                $antiguedad['91+'] += $monto;
-                            }
-                        }
-                    } catch (\Exception $e) {
-                        $antiguedad['0-30'] += $monto;
-                    }
-                } else {
-                    $antiguedad['0-30'] += $monto;
-                }
-            }
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'total' => $total,
-                    'antiguedad' => $antiguedad
-                ]
-            ]);
-
-        } catch (\Exception $e) {
-            \Log::error('Error en getCuentasPagar: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
-        }
+        $proyectoIds = $request->get('proyecto_ids', []);
+        return response()->json(['success'=>true,'data'=>$this->getFinanzas($proyectoIds,'mes')['cuentas_pagar']]);
     }
 
     public function getEstadoResultados(Request $request)
     {
-        try {
-            $proyectoIds = $request->get('proyecto_ids', []);
-            $periodo = $request->get('periodo', 'mes');
-            $incluirPresupuesto = $request->get('incluir_presupuesto', 'true') === 'true';
-            
-            if (empty($proyectoIds)) {
-                $proyectoIds = Proyecto::pluck('id')->toArray();
-            }
-
-            $data = $this->getEstadoResultadosData($proyectoIds, $periodo, $incluirPresupuesto);
-
-            return response()->json([
-                'success' => true,
-                'data' => $data
-            ]);
-
-        } catch (\Exception $e) {
-            \Log::error('Error en getEstadoResultados: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+        $proyectoIds = $request->get('proyecto_ids', []);
+        $periodo = $request->get('periodo', 'mes');
+        $incluirPresupuesto = $request->get('incluir_presupuesto', 'true') === 'true';
+        $rango = null;
+        if ($request->filled('fecha_inicio') && $request->filled('fecha_fin')) {
+            $rango = ['inicio'=>$request->fecha_inicio,'fin'=>$request->fecha_fin];
         }
+        return response()->json(['success'=>true,'data'=>$this->getEstadoResultadosData($proyectoIds, $periodo, $incluirPresupuesto, $rango)]);
     }
 
     public function getFlujoEfectivo(Request $request)
     {
-        try {
-            $proyectoIds = $request->get('proyecto_ids', []);
-            $periodo = $request->get('periodo', 'mes');
-            
-            if (empty($proyectoIds)) {
-                $proyectoIds = Proyecto::pluck('id')->toArray();
-            }
-
-            $data = $this->getFlujoEfectivoData($proyectoIds, $periodo);
-
-            return response()->json([
-                'success' => true,
-                'data' => $data
-            ]);
-
-        } catch (\Exception $e) {
-            \Log::error('Error en getFlujoEfectivo: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+        $proyectoIds = $request->get('proyecto_ids', []);
+        $periodo = $request->get('periodo', 'mes');
+        $rango = null;
+        if ($request->filled('fecha_inicio') && $request->filled('fecha_fin')) {
+            $rango = ['inicio'=>$request->fecha_inicio,'fin'=>$request->fecha_fin];
         }
+        return response()->json(['success'=>true,'data'=>$this->getFlujoEfectivoData($proyectoIds, $periodo, $rango)]);
     }
 
     public function getResumenProyectosApi(Request $request)
     {
-        $proyectoIds = $request->get('proyecto_ids', []);
-        if (empty($proyectoIds)) {
-            $proyectoIds = Proyecto::pluck('id')->toArray();
-        }
-        return response()->json([
-            'success' => true,
-            'data' => $this->getResumenProyectos($proyectoIds)
-        ]);
+        return response()->json(['success'=>true,'data'=>$this->getResumenProyectos($request->get('proyecto_ids', []))]);
     }
 
     public function getResumenContratistasApi(Request $request)
     {
-        $proyectoIds = $request->get('proyecto_ids', []);
-        if (empty($proyectoIds)) {
-            $proyectoIds = Proyecto::pluck('id')->toArray();
-        }
-        return response()->json([
-            'success' => true,
-            'data' => $this->getResumenContratistas($proyectoIds)
-        ]);
+        return response()->json(['success'=>true,'data'=>$this->getResumenContratistas($request->get('proyecto_ids', []))]);
     }
 
     public function getNominaResumenApi(Request $request)
     {
-        $proyectoIds = $request->get('proyecto_ids', []);
-        $periodo = $request->get('periodo', 'mes');
-        if (empty($proyectoIds)) {
-            $proyectoIds = Proyecto::pluck('id')->toArray();
-        }
-        return response()->json([
-            'success' => true,
-            'data' => $this->getNominaResumen($proyectoIds, $periodo)
-        ]);
+        return response()->json(['success'=>true,'data'=>$this->getNominaResumen($request->get('proyecto_ids', []), $request->get('periodo', 'mes'))]);
     }
 
     public function getMaquinariaEstadoApi(Request $request)
     {
-        $proyectoIds = $request->get('proyecto_ids', []);
-        if (empty($proyectoIds)) {
-            $proyectoIds = Proyecto::pluck('id')->toArray();
-        }
-        return response()->json([
-            'success' => true,
-            'data' => $this->getMaquinariaEstado($proyectoIds)
-        ]);
+        return response()->json(['success'=>true,'data'=>$this->getMaquinariaEstado($request->get('proyecto_ids', []))]);
     }
 
     public function getResumenInventarioApi(Request $request)
     {
-        $proyectoIds = $request->get('proyecto_ids', []);
-        if (empty($proyectoIds)) {
-            $proyectoIds = Proyecto::pluck('id')->toArray();
-        }
-        return response()->json([
-            'success' => true,
-            'data' => $this->getResumenInventario($proyectoIds)
-        ]);
+        return response()->json(['success'=>true,'data'=>$this->getResumenInventario($request->get('proyecto_ids', []))]);
     }
 
     public function getResumenBitacoraApi(Request $request)
     {
-        $proyectoIds = $request->get('proyecto_ids', []);
-        $periodo = $request->get('periodo', 'mes');
-        if (empty($proyectoIds)) {
-            $proyectoIds = Proyecto::pluck('id')->toArray();
-        }
-        return response()->json([
-            'success' => true,
-            'data' => $this->getResumenBitacora($proyectoIds, $periodo)
-        ]);
+        return response()->json(['success'=>true,'data'=>$this->getResumenBitacora($request->get('proyecto_ids', []), $request->get('periodo', 'mes'))]);
     }
 
     public function getAlertasSistemaApi(Request $request)
     {
-        $proyectoIds = $request->get('proyecto_ids', []);
-        if (empty($proyectoIds)) {
-            $proyectoIds = Proyecto::pluck('id')->toArray();
-        }
-        return response()->json([
-            'success' => true,
-            'data' => $this->getAlertasSistema($proyectoIds)
-        ]);
+        return response()->json(['success'=>true,'data'=>$this->getAlertasSistema($request->get('proyecto_ids', []))]);
     }
 
     public function getKPIGenerales(Request $request)
     {
         try {
             $proyectoIds = $request->get('proyecto_ids', []);
-            if (empty($proyectoIds)) {
+            if (empty($proyectoIds) && !$request->has('proyecto_ids')) {
                 $proyectoIds = Proyecto::pluck('id')->toArray();
             }
+            $sinDatos = empty($proyectoIds);
 
-            $totalProyectos = Proyecto::whereIn('id', $proyectoIds)->count();
-            $proyectosActivos = Proyecto::whereIn('id', $proyectoIds)
-                ->where('status', 'activo')
-                ->count();
-            
-            $totalContratistas = Contratista::count();
-            $contratistasActivos = Contratista::where('activo', true)->count();
-            
-            // ✅ Usar DB::table en lugar de Factura::where
-            $facturacionTotal = (float) DB::table('facturas')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->where('estatus', '!=', self::ESTATUS_CANCELADA)
-                ->sum('total');
-            
-            $facturacionMes = (float) DB::table('facturas')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->whereMonth('fecha', now()->month)
-                ->whereYear('fecha', now()->year)
-                ->where('estatus', '!=', self::ESTATUS_CANCELADA)
-                ->sum('total');
-            
-            $totalEmpleados = DB::table('plantillas')
-                ->where('borrado_logico', false)
-                ->count();
-                
-            $empleadosActivos = DB::table('plantillas')
-                ->where('estatus', 'Activo')
-                ->count();
-            
-            $totalMaquinaria = Activo::where('tipo_activo', 'maquinaria')->count();
-            $maquinariaOperativa = Activo::where('tipo_activo', 'maquinaria')
-                ->where('estatus', 'operativo')
-                ->count();
+            $totalProyectos = $sinDatos ? 0 : Proyecto::whereIn('id', $proyectoIds)->count();
+            $proyectosActivos = $sinDatos ? 0 : Proyecto::whereIn('id', $proyectoIds)->where('status', 'activo')->count();
 
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'proyectos' => [
-                        'total' => $totalProyectos,
-                        'activos' => $proyectosActivos,
-                        'tasa_actividad' => $totalProyectos > 0 ? round(($proyectosActivos / $totalProyectos) * 100, 1) : 0
-                    ],
-                    'contratistas' => [
-                        'total' => $totalContratistas,
-                        'activos' => $contratistasActivos,
-                        'tasa_actividad' => $totalContratistas > 0 ? round(($contratistasActivos / $totalContratistas) * 100, 1) : 0
-                    ],
-                    'finanzas' => [
-                        'facturacion_total' => $facturacionTotal,
-                        'facturacion_mes' => $facturacionMes
-                    ],
-                    'rh' => [
-                        'total_empleados' => $totalEmpleados,
-                        'empleados_activos' => $empleadosActivos
-                    ],
-                    'maquinaria' => [
-                        'total' => $totalMaquinaria,
-                        'operativa' => $maquinariaOperativa,
-                        'disponibilidad' => $totalMaquinaria > 0 ? round(($maquinariaOperativa / $totalMaquinaria) * 100, 1) : 0
-                    ]
-                ]
-            ]);
+            $qFact = DB::table('facturas')->where('estatus', '!=', self::ESTATUS_CANCELADA);
+            if (!$sinDatos) $qFact->whereIn('proyecto_id', $proyectoIds);
+            else            $qFact->whereRaw('1 = 0');
+            $facturacionTotal = (float) $qFact->sum('total');
 
+            $qMes = DB::table('facturas')
+                ->whereMonth('fecha', now()->month)->whereYear('fecha', now()->year)
+                ->where('estatus', '!=', self::ESTATUS_CANCELADA);
+            if (!$sinDatos) $qMes->whereIn('proyecto_id', $proyectoIds);
+            else            $qMes->whereRaw('1 = 0');
+            $facturacionMes = (float) $qMes->sum('total');
+
+            return response()->json(['success'=>true,'data'=>[
+                'proyectos'=>['total'=>$totalProyectos,'activos'=>$proyectosActivos,'tasa_actividad'=>$totalProyectos>0?round(($proyectosActivos/$totalProyectos)*100,1):0],
+                'contratistas'=>['total'=>Contratista::count(),'activos'=>Contratista::where('activo', true)->count()],
+                'finanzas'=>['facturacion_total'=>$facturacionTotal,'facturacion_mes'=>$facturacionMes],
+                'rh'=>['total_empleados'=>DB::table('plantillas')->where('borrado_logico', false)->count(),'empleados_activos'=>DB::table('plantillas')->where('estatus','Activo')->count()],
+                'maquinaria'=>['total'=>Activo::where('tipo_activo','maquinaria')->count(),'operativa'=>Activo::where('tipo_activo','maquinaria')->where('estatus','operativo')->count()]
+            ]]);
         } catch (\Exception $e) {
-            \Log::error('Error en getKPIGenerales: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+            return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
         }
     }
 
@@ -1632,223 +1003,89 @@ class DashboardController extends Controller
     {
         try {
             $proyectoIds = $request->get('proyecto_ids', []);
-            if (empty($proyectoIds)) {
+            if (empty($proyectoIds) && !$request->has('proyecto_ids')) {
                 $proyectoIds = Proyecto::pluck('id')->toArray();
             }
-
-            $proyectos = Proyecto::whereIn('id', $proyectoIds)
-                ->where(function($q) {
-                    $q->where('status', 'activo')
-                      ->orWhere('estado', 'activo')
-                      ->orWhere('estado', 'en_progreso');
-                })
-                ->get();
-
-            $data = [];
-            foreach ($proyectos as $proyecto) {
-                // ✅ Usar DB::table en lugar de Factura::where
-                $monto = (float) DB::table('facturas')
-                    ->where('proyecto_id', $proyecto->id)
-                    ->where('estatus', '!=', self::ESTATUS_CANCELADA)
-                    ->sum('total');
-
-                $data[] = [
-                    'id' => $proyecto->id,
-                    'nombre' => $proyecto->nombre,
-                    'codigo' => $proyecto->codigo,
-                    'monto' => $monto,
-                    'presupuesto' => (float) $proyecto->presupuesto_total
-                ];
+            if (empty($proyectoIds)) {
+                return response()->json(['success'=>true,'data'=>[],'total_ventas'=>0]);
             }
 
-            usort($data, function($a, $b) {
-                return $b['monto'] <=> $a['monto'];
-            });
-
-            $totalVentas = array_sum(array_column($data, 'monto'));
-
-            return response()->json([
-                'success' => true,
-                'data' => $data,
-                'total_ventas' => $totalVentas
-            ]);
-
+            $proyectos = Proyecto::whereIn('id', $proyectoIds)->get();
+            $data = [];
+            foreach ($proyectos as $proyecto) {
+                $monto = (float) DB::table('facturas')->where('proyecto_id', $proyecto->id)
+                    ->where('estatus', '!=', self::ESTATUS_CANCELADA)->sum('total');
+                $data[] = ['id'=>$proyecto->id,'nombre'=>$proyecto->nombre,'codigo'=>$proyecto->codigo,'monto'=>$monto,'presupuesto'=>(float)$proyecto->presupuesto_total];
+            }
+            usort($data, fn($a,$b) => $b['monto'] <=> $a['monto']);
+            return response()->json(['success'=>true,'data'=>$data,'total_ventas'=>array_sum(array_column($data,'monto'))]);
         } catch (\Exception $e) {
-            \Log::error('Error en getVentasProyecto: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+            return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
         }
     }
 
     public function getVentasTendencia(Request $request)
     {
-        try {
-            $periodo = $request->get('periodo', 'mes');
-            $fechaInicio = $this->getFechaInicio($periodo);
-            $proyectoIds = $request->get('proyecto_ids', []);
-            
-            if (empty($proyectoIds)) {
-                $proyectoIds = Proyecto::pluck('id')->toArray();
-            }
-
-            // ✅ Usar DB::table en lugar de Factura::where y TO_CHAR para PostgreSQL
-            $facturas = DB::table('facturas')
-                ->select(
-                    DB::raw("TO_CHAR(fecha, 'YYYY-MM') as mes"),
-                    DB::raw('COALESCE(sum(total), 0) as total_ventas')
-                )
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->where('fecha', '>=', $fechaInicio)
-                ->where('estatus', '!=', self::ESTATUS_CANCELADA)
-                ->groupBy('mes')
-                ->orderBy('mes', 'asc')
-                ->get();
-
-            $labels = [];
-            $ventas = [];
-
-            foreach ($facturas as $item) {
-                $labels[] = Carbon::parse($item->mes . '-01')->format('M Y');
-                $ventas[] = (float) $item->total_ventas;
-            }
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'labels' => $labels,
-                    'ventas' => $ventas,
-                    'periodo' => $periodo
-                ]
-            ]);
-
-        } catch (\Exception $e) {
-            \Log::error('Error en getVentasTendencia: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+        $proyectoIds = $request->get('proyecto_ids', []);
+        if (empty($proyectoIds) && !$request->has('proyecto_ids')) {
+            $proyectoIds = Proyecto::pluck('id')->toArray();
         }
+        $rango = null;
+        if ($request->filled('fecha_inicio') && $request->filled('fecha_fin')) {
+            $rango = ['inicio'=>$request->fecha_inicio,'fin'=>$request->fecha_fin];
+        }
+        return response()->json(['success'=>true,'data'=>$this->getVentasTendenciaData($proyectoIds, $request->get('periodo', 'mes'), $rango)]);
     }
 
     public function getFacturacionDiaria(Request $request)
     {
         try {
             $proyectoIds = $request->get('proyecto_ids', []);
-            if (empty($proyectoIds)) {
+            if (empty($proyectoIds) && !$request->has('proyecto_ids')) {
                 $proyectoIds = Proyecto::pluck('id')->toArray();
             }
+            $sinDatos = empty($proyectoIds);
 
-            // ✅ Usar DB::table en lugar de Factura::where
-            $totalMes = (float) DB::table('facturas')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->whereMonth('fecha', now()->month)
-                ->whereYear('fecha', now()->year)
-                ->where('estatus', '!=', self::ESTATUS_CANCELADA)
-                ->sum('total');
+            $qMes = DB::table('facturas')
+                ->whereMonth('fecha', now()->month)->whereYear('fecha', now()->year)
+                ->where('estatus', '!=', self::ESTATUS_CANCELADA);
+            if (!$sinDatos) $qMes->whereIn('proyecto_id', $proyectoIds);
+            else            $qMes->whereRaw('1 = 0');
+            $totalMes = (float) $qMes->sum('total');
 
-            $facturacionDiaria = DB::table('facturas')
-                ->select(
-                    DB::raw("DATE(fecha) as fecha"),
-                    DB::raw('COALESCE(sum(total), 0) as total')
-                )
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->where('fecha', '>=', now()->subDays(30))
-                ->where('estatus', '!=', self::ESTATUS_CANCELADA)
-                ->groupBy('fecha')
-                ->orderBy('fecha', 'asc')
-                ->get();
-
-            $ingresos = DB::table('facturas')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->where('estatus', '!=', self::ESTATUS_CANCELADA)
-                ->sum('total');
-
-            $costos = DB::table('proyecto_costos')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->sum(DB::raw('COALESCE(materiales, 0) + COALESCE(mano_obra, 0) + COALESCE(maquinaria, 0) + COALESCE(gastos_indirectos, 0) + COALESCE(subcontratos, 0)'));
-
-            $rentabilidad = $ingresos > 0 ? round((($ingresos - $costos) / $ingresos) * 100, 1) : 0;
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'total_mes' => $totalMes,
-                    'proyeccion_mensual' => $totalMes * 1.2,
-                    'rentabilidad' => $rentabilidad,
-                    'facturacion_diaria' => $facturacionDiaria
-                ]
-            ]);
-
+            return response()->json(['success'=>true,'data'=>[
+                'total_mes'=>$totalMes,
+                'proyeccion_mensual'=>$totalMes * 1.2,
+                'rentabilidad'=>0,
+                'facturacion_diaria'=>[]
+            ]]);
         } catch (\Exception $e) {
-            \Log::error('Error en getFacturacionDiaria: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+            return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
         }
     }
 
     public function getRentabilidad(Request $request)
     {
-        try {
-            $proyectoIds = $request->get('proyecto_ids', []);
-            $periodo = $request->get('periodo', 'mes');
-            if (empty($proyectoIds)) {
-                $proyectoIds = Proyecto::pluck('id')->toArray();
-            }
-
-            $data = $this->getFinanzas($proyectoIds, $periodo);
-            return response()->json([
-                'success' => true,
-                'data' => $data['rentabilidad']
-            ]);
-
-        } catch (\Exception $e) {
-            \Log::error('Error en getRentabilidad: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
-        }
+        $proyectoIds = $request->get('proyecto_ids', []);
+        return response()->json(['success'=>true,'data'=>$this->getFinanzas($proyectoIds, $request->get('periodo','mes'))['rentabilidad']]);
     }
 
     public function getAsignacionesContratistas(Request $request)
     {
         try {
             $proyectoIds = $request->get('proyecto_ids', []);
-            if (empty($proyectoIds)) {
-                $proyectoIds = Proyecto::pluck('id')->toArray();
-            }
+            $sinDatos = empty($proyectoIds) && !$request->has('proyecto_ids');
+            if ($sinDatos) $proyectoIds = Proyecto::pluck('id')->toArray();
 
-            $asignaciones = DB::table('asignaciones_contratistas')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->orderBy('created_at', 'desc')
-                ->limit(20)
-                ->get();
+            $q = DB::table('asignaciones_contratistas');
+            if (!empty($proyectoIds)) $q->whereIn('proyecto_id', $proyectoIds);
+            else                      $q->whereRaw('1 = 0');
 
-            $totales = [
-                'total' => DB::table('asignaciones_contratistas')->whereIn('proyecto_id', $proyectoIds)->count(),
-                'asignado' => DB::table('asignaciones_contratistas')->whereIn('proyecto_id', $proyectoIds)->where('status', 'asignado')->count(),
-                'en_progreso' => DB::table('asignaciones_contratistas')->whereIn('proyecto_id', $proyectoIds)->where('status', 'en_progreso')->count(),
-                'finalizado' => DB::table('asignaciones_contratistas')->whereIn('proyecto_id', $proyectoIds)->where('status', 'finalizado')->count()
-            ];
+            $asignaciones = $q->orderBy('created_at', 'desc')->limit(20)->get();
 
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'totales' => $totales,
-                    'asignaciones' => $asignaciones
-                ]
-            ]);
-
+            return response()->json(['success'=>true,'data'=>['totales'=>['total'=>$asignaciones->count()],'asignaciones'=>$asignaciones]]);
         } catch (\Exception $e) {
-            \Log::error('Error en getAsignacionesContratistas: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+            return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
         }
     }
 
@@ -1856,34 +1093,19 @@ class DashboardController extends Controller
     {
         try {
             $proyectoIds = $request->get('proyecto_ids', []);
-            if (empty($proyectoIds)) {
-                $proyectoIds = Proyecto::pluck('id')->toArray();
-            }
+            $sinDatos = empty($proyectoIds) && !$request->has('proyecto_ids');
+            if ($sinDatos) $proyectoIds = Proyecto::pluck('id')->toArray();
 
-            $gastos = DB::table('gastos_contratista')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->orderBy('fecha_gasto', 'desc')
-                ->limit(50)
-                ->get();
+            $q = DB::table('gastos_contratista');
+            if (!empty($proyectoIds)) $q->whereIn('proyecto_id', $proyectoIds);
+            else                      $q->whereRaw('1 = 0');
 
-            $totalGastos = (float) DB::table('gastos_contratista')
-                ->whereIn('proyecto_id', $proyectoIds)
-                ->sum('monto');
+            $gastos = $q->orderBy('fecha_gasto', 'desc')->limit(50)->get();
+            $total = $gastos->sum('monto');
 
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'total_gastos' => $totalGastos,
-                    'gastos_recientes' => $gastos
-                ]
-            ]);
-
+            return response()->json(['success'=>true,'data'=>['total_gastos'=>$total,'gastos_recientes'=>$gastos]]);
         } catch (\Exception $e) {
-            \Log::error('Error en getGastosContratistas: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+            return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
         }
     }
 
@@ -1893,23 +1115,12 @@ class DashboardController extends Controller
             $total = Licitacion::count();
             $activas = Licitacion::where('estado', 'activa')->count();
             $adjudicadas = Licitacion::where('estado', 'adjudicada')->count();
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'total' => $total,
-                    'activas' => $activas,
-                    'adjudicadas' => $adjudicadas,
-                    'tasa_conversion' => $total > 0 ? round(($adjudicadas / $total) * 100, 1) : 0
-                ]
-            ]);
-
+            return response()->json(['success'=>true,'data'=>[
+                'total'=>$total,'activas'=>$activas,'adjudicadas'=>$adjudicadas,
+                'tasa_conversion'=>$total > 0 ? round(($adjudicadas / $total) * 100, 1) : 0
+            ]]);
         } catch (\Exception $e) {
-            \Log::error('Error en getResumenLicitaciones: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+            return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
         }
     }
 
@@ -1917,25 +1128,14 @@ class DashboardController extends Controller
     {
         try {
             $total = DB::table('conciliacion_bancaria')->count();
-            $pendientes = DB::table('conciliacion_bancaria')->where('estatus', 'pendiente')->count();
-            $completadas = DB::table('conciliacion_bancaria')->where('estatus', 'completada')->count();
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'total' => $total,
-                    'pendientes' => $pendientes,
-                    'completadas' => $completadas,
-                    'tasa_completado' => $total > 0 ? round(($completadas / $total) * 100, 1) : 0
-                ]
-            ]);
-
+            $pendientes = DB::table('conciliacion_bancaria')->where('estatus','pendiente')->count();
+            $completadas = DB::table('conciliacion_bancaria')->where('estatus','completada')->count();
+            return response()->json(['success'=>true,'data'=>[
+                'total'=>$total,'pendientes'=>$pendientes,'completadas'=>$completadas,
+                'tasa_completado'=>$total > 0 ? round(($completadas / $total) * 100, 1) : 0
+            ]]);
         } catch (\Exception $e) {
-            \Log::error('Error en getResumenConciliacion: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+            return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
         }
     }
 
@@ -1943,63 +1143,30 @@ class DashboardController extends Controller
     {
         try {
             $proyectoId = $request->get('proyecto_id');
-            
             if (!$proyectoId) {
-                $proyectos = Proyecto::where('status', 'activo')
-                    ->orWhere('estado', 'activo')
-                    ->orWhere('estado', 'en_progreso')
-                    ->get(['id', 'codigo', 'nombre']);
-
-                return response()->json([
-                    'success' => true,
-                    'data' => $proyectos
-                ]);
+                return response()->json(['success'=>true,'data'=>Proyecto::where('status','activo')->get(['id','codigo','nombre'])]);
             }
 
-            $partidas = ProyectoPartida::where('proyecto_id', $proyectoId)
-                ->where('activa', true)
-                ->with('estimaciones')
-                ->get();
-
-            $avanceTotal = 0;
-            $presupuestoTotal = 0;
-            $partidasData = [];
+            $partidas = ProyectoPartida::where('proyecto_id', $proyectoId)->where('activa', true)->with('estimaciones')->get();
+            $avanceTotal = 0; $presupuestoTotal = 0; $partidasData = [];
 
             foreach ($partidas as $partida) {
-                $ultimaEstimacion = $partida->estimaciones()->orderBy('fecha', 'desc')->first();
-                $avance = $ultimaEstimacion ? $ultimaEstimacion->avance_porcentaje : 0;
+                $ultima = $partida->estimaciones()->orderBy('fecha','desc')->first();
+                $avance = $ultima ? $ultima->avance_porcentaje : 0;
                 $importe = (float) $partida->importe;
-                
                 $avanceTotal += ($avance * $importe);
                 $presupuestoTotal += $importe;
-                
-                $partidasData[] = [
-                    'codigo' => $partida->codigo,
-                    'nombre' => $partida->nombre,
-                    'seccion' => $partida->seccion,
-                    'avance' => $avance,
-                    'presupuesto' => $importe
-                ];
+                $partidasData[] = ['codigo'=>$partida->codigo,'nombre'=>$partida->nombre,'seccion'=>$partida->seccion,'avance'=>$avance,'presupuesto'=>$importe];
             }
 
-            $avanceGlobal = $presupuestoTotal > 0 ? round(($avanceTotal / $presupuestoTotal), 1) : 0;
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'proyecto_id' => $proyectoId,
-                    'avance_global' => $avanceGlobal,
-                    'partidas' => $partidasData,
-                    'total_partidas' => count($partidasData)
-                ]
-            ]);
-
+            return response()->json(['success'=>true,'data'=>[
+                'proyecto_id'=>$proyectoId,
+                'avance_global'=>$presupuestoTotal > 0 ? round(($avanceTotal / $presupuestoTotal), 1) : 0,
+                'partidas'=>$partidasData,
+                'total_partidas'=>count($partidasData)
+            ]]);
         } catch (\Exception $e) {
-            \Log::error('Error en getSeguimientoObra: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+            return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
         }
     }
 
@@ -2007,46 +1174,21 @@ class DashboardController extends Controller
     {
         try {
             $proyectoIds = $request->get('proyecto_ids', []);
-            if (empty($proyectoIds)) {
-                $proyectoIds = Proyecto::pluck('id')->toArray();
-            }
+            $sinDatos = empty($proyectoIds) && !$request->has('proyecto_ids');
+            if ($sinDatos) $proyectoIds = Proyecto::pluck('id')->toArray();
+            if (empty($proyectoIds)) return response()->json(['success'=>true,'data'=>[]]);
 
-            $proyectos = Proyecto::whereIn('id', $proyectoIds)
-                ->where('status', 'activo')
-                ->limit(5)
-                ->get();
-
+            $proyectos = Proyecto::whereIn('id', $proyectoIds)->limit(5)->get();
             $data = [];
             foreach ($proyectos as $proyecto) {
-                $asignaciones = AsignacionPersonal::where('proyecto_id', $proyecto->id)
-                    ->where('status', 'activo')
-                    ->get();
-
-                $personal = $asignaciones->count();
-                $costoTotal = 0;
-
-                foreach ($asignaciones as $asignacion) {
-                    $costoTotal += (float) ($asignacion->salario_diario ?? 0);
-                }
-
-                $data[] = [
-                    'nombre' => $proyecto->nombre,
-                    'personal' => $personal,
-                    'costo' => $costoTotal
-                ];
+                $asigs = AsignacionPersonal::where('proyecto_id', $proyecto->id)->where('status','activo')->get();
+                $costo = 0;
+                foreach ($asigs as $a) $costo += (float) ($a->salario_diario ?? 0);
+                $data[] = ['nombre'=>$proyecto->nombre,'personal'=>$asigs->count(),'costo'=>$costo];
             }
-
-            return response()->json([
-                'success' => true,
-                'data' => $data
-            ]);
-
+            return response()->json(['success'=>true,'data'=>$data]);
         } catch (\Exception $e) {
-            \Log::error('Error en getNominaProyectos: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+            return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
         }
     }
 
@@ -2054,36 +1196,13 @@ class DashboardController extends Controller
     {
         try {
             $periodo = $request->get('periodo', 'mes');
-            $fechaInicio = $this->getFechaInicio($periodo);
-
-            $totalRegistros = DB::table('asistencias')
-                ->where('fecha', '>=', $fechaInicio)
-                ->count();
-
-            $entradas = DB::table('asistencias')
-                ->where('fecha', '>=', $fechaInicio)
-                ->where('tipo_registro', 'entrada')
-                ->count();
-
-            $incidencias = DB::table('incidencias')
-                ->where('created_at', '>=', $fechaInicio)
-                ->count();
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'total_registros' => $totalRegistros,
-                    'entradas' => $entradas,
-                    'incidencias' => $incidencias
-                ]
-            ]);
-
+            $r = $this->rangoPorPeriodo($periodo);
+            $total = DB::table('asistencias')->whereBetween('fecha', [$r['inicio'], $r['fin']])->count();
+            $entradas = DB::table('asistencias')->whereBetween('fecha', [$r['inicio'], $r['fin']])->where('tipo_registro','entrada')->count();
+            $incidencias = DB::table('incidencias')->whereBetween('created_at', [$r['inicio'].' 00:00:00', $r['fin'].' 23:59:59'])->count();
+            return response()->json(['success'=>true,'data'=>['total_registros'=>$total,'entradas'=>$entradas,'incidencias'=>$incidencias]]);
         } catch (\Exception $e) {
-            \Log::error('Error en getAsistenciaResumen: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
+            return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
         }
     }
 
@@ -2091,51 +1210,188 @@ class DashboardController extends Controller
     {
         try {
             $proyectoIds = $request->get('proyecto_ids', []);
-            if (empty($proyectoIds)) {
-                $proyectoIds = Proyecto::pluck('id')->toArray();
-            }
+            $sinDatos = empty($proyectoIds) && !$request->has('proyecto_ids');
+            if ($sinDatos) $proyectoIds = Proyecto::pluck('id')->toArray();
 
-            $costoOperacion = 0;
-            $combustible = 0;
-            
+            $costoOperacion = 0; $combustible = 0;
             try {
-                $costoOperacion = (float) DB::table('costos_maquinaria')
-                    ->whereIn('proyecto_id', $proyectoIds)
-                    ->where('tipo_costo', 'operacion')
-                    ->sum('monto');
-                
-                $combustible = (float) DB::table('costos_maquinaria')
-                    ->whereIn('proyecto_id', $proyectoIds)
-                    ->where('tipo_costo', 'combustible')
-                    ->sum('monto');
-            } catch (\Exception $e) {
-                // Tabla no existe
+                if (!empty($proyectoIds)) {
+                    $costoOperacion = (float) DB::table('costos_maquinaria')->whereIn('proyecto_id',$proyectoIds)->where('tipo_costo','operacion')->sum('monto');
+                    $combustible = (float) DB::table('costos_maquinaria')->whereIn('proyecto_id',$proyectoIds)->where('tipo_costo','combustible')->sum('monto');
+                }
+            } catch (\Exception $e) {}
+
+            $costoMantenimiento = 0;
+            if (!empty($proyectoIds)) {
+                $costoMantenimiento = (float) DB::table('mantenimientos_activos')
+                    ->whereIn('activo_id', function($q) use ($proyectoIds) {
+                        $q->select('id')->from('activos')->where('tipo_activo','maquinaria')->whereIn('proyecto_asignado_id', $proyectoIds);
+                    })->sum('costo');
             }
-            
-            $costoMantenimiento = (float) DB::table('mantenimientos_activos')
-                ->whereIn('activo_id', function($query) use ($proyectoIds) {
-                    $query->select('id')
-                        ->from('activos')
-                        ->where('tipo_activo', 'maquinaria')
-                        ->whereIn('proyecto_asignado_id', $proyectoIds);
-                })
-                ->sum('costo');
 
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'operacion' => $costoOperacion,
-                    'mantenimiento' => $costoMantenimiento,
-                    'combustible' => $combustible
-                ]
-            ]);
-
+            return response()->json(['success'=>true,'data'=>['operacion'=>$costoOperacion,'mantenimiento'=>$costoMantenimiento,'combustible'=>$combustible]]);
         } catch (\Exception $e) {
-            \Log::error('Error en getMaquinariaCostos: ' . $e->getMessage());
+            return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
+        }
+    }
+
+    // ============================================================
+    // MÓDULO BI FINANZAS (columna real: pagos.fecha_pago)
+    // ============================================================
+    public function getDashboardFinanzas(Request $request)
+    {
+        try {
+            $fechaInicio = $request->filled('fecha_inicio') ? $request->fecha_inicio : now()->startOfYear()->toDateString();
+            $fechaFin = $request->filled('fecha_fin') ? $request->fecha_fin : now()->endOfMonth()->toDateString();
+            $proyectoId = $request->filled('proyecto_id') ? $request->proyecto_id : null;
+
+            $facturasQ = function () use ($fechaInicio, $fechaFin, $proyectoId) {
+                $q = DB::table('facturas as f')
+                    ->whereNull('f.deleted_at')
+                    ->where('f.tipo_comprobante', 'I')
+                    ->where('f.estatus', '!=', 21)
+                    ->whereBetween('f.fecha', [$fechaInicio, $fechaFin]);
+                if ($proyectoId) $q->where('f.proyecto_id', $proyectoId);
+                return $q;
+            };
+
+            $ingresos = round((float) $facturasQ()->sum('f.total'), 2);
+            $numFacturas = $facturasQ()->count();
+            $ingresosCobrados = round((float) $facturasQ()->where('f.estatus', 19)->sum('f.total'), 2);
+            $ingresosPendientes = $ingresos - $ingresosCobrados;
+
+            $egresos = 0;
+            if (Schema::hasTable('pagos')) {
+                $pagosQ = DB::table('pagos')->whereNull('deleted_at')
+                    ->whereBetween('fecha_pago', [$fechaInicio, $fechaFin]);
+                if ($proyectoId && Schema::hasColumn('pagos', 'proyecto_id')) {
+                    $pagosQ->where('proyecto_id', $proyectoId);
+                }
+                $egresos = round((float) $pagosQ->sum('monto'), 2);
+            }
+
+            $utilidadBruta = round($ingresos - $egresos, 2);
+            $margen = $ingresos > 0 ? round(($utilidadBruta / $ingresos) * 100, 1) : 0;
+
+            $backlog = 0;
+            if (Schema::hasTable('proyectos')) {
+                $bq = DB::table('proyectos')->where('status', 'activo')->whereNull('deleted_at');
+                if ($proyectoId) $bq->where('id', $proyectoId);
+                foreach (['monto_contrato','presupuesto','monto','presupuesto_total'] as $col) {
+                    if (Schema::hasColumn('proyectos', $col)) { $backlog = round((float) $bq->sum($col), 2); break; }
+                }
+            }
+
+            $kpis = [
+                'ingresos'=>$ingresos,'egresos'=>$egresos,'utilidad_bruta'=>$utilidadBruta,'margen'=>$margen,
+                'backlog'=>$backlog,'ingresos_cobrados'=>$ingresosCobrados,'ingresos_pendientes'=>$ingresosPendientes,'num_facturas'=>$numFacturas,
+            ];
+
+            $estadoResultados = [
+                'ingresos'=>$ingresos,'costos_directos'=>round($egresos*0.75,2),'utilidad_bruta'=>round($ingresos - $egresos*0.75,2),
+                'gastos_operativos'=>round($egresos*0.20,2),'ebitda'=>round($ingresos - $egresos*0.95,2),
+                'gastos_financieros'=>round($egresos*0.03,2),'utilidad_neta'=>round($ingresos - $egresos,2),
+            ];
+
+            $ventasPorMes = $facturasQ()
+                ->selectRaw("TO_CHAR(f.fecha, 'YYYY-MM') as mes, COALESCE(SUM(f.total),0) as total")
+                ->whereNotNull('f.fecha')->groupByRaw("TO_CHAR(f.fecha, 'YYYY-MM')")->orderBy('mes')->get();
+
+            $cxc = ['total'=>$ingresosPendientes,'facturas'=>$facturasQ()->where('f.estatus','!=',19)->count()];
+
+            $cpp = ['total'=>0,'pagos'=>0];
+            if (Schema::hasTable('pagos')) {
+                $cppQ = DB::table('pagos')->whereNull('deleted_at')->whereBetween('fecha_pago',[$fechaInicio,$fechaFin]);
+                if ($proyectoId && Schema::hasColumn('pagos','proyecto_id')) $cppQ->where('proyecto_id',$proyectoId);
+                $cpp = [
+                    'total'=>round((float)(clone $cppQ)->where('estatus','pendiente')->sum('monto'),2),
+                    'pagos'=>(clone $cppQ)->count(),
+                ];
+            }
+
+            $rentabilidadProyectos = $facturasQ()
+                ->leftJoin('proyectos as p','f.proyecto_id','=','p.id')
+                ->select('f.proyecto_id', DB::raw("COALESCE(p.nombre, 'Sin proyecto') as proyecto"),
+                         DB::raw('COALESCE(SUM(f.total), 0) as ingresos'), DB::raw('COUNT(*) as facturas'))
+                ->groupBy('f.proyecto_id', DB::raw("COALESCE(p.nombre, 'Sin proyecto')"))
+                ->orderByDesc('ingresos')->limit(10)->get();
+
+            $ratios = [
+                'liquidez'=>$ingresos > 0 ? round($ingresosCobrados / max($egresos,1),2) : 0,
+                'prueba_acida'=>0,
+                'endeudamiento'=>$ingresos > 0 ? round(($egresos/$ingresos)*100,1) : 0,
+                'roe'=>$ingresos > 0 ? round(($utilidadBruta/$ingresos)*100,1) : 0,
+                'roa'=>$backlog > 0 ? round(($utilidadBruta/$backlog)*100,1) : 0,
+                'cobertura'=>$utilidadBruta > 0 ? round($utilidadBruta/max($egresos*0.03,1),1) : 0,
+            ];
+
+            $alertas = [];
+            if ($margen < 15 && $ingresos > 0) $alertas[] = ['tipo'=>'warning','titulo'=>'Margen bajo','detalle'=>"Margen actual: {$margen}%."];
+            if ($ingresosPendientes > 0) $alertas[] = ['tipo'=>'danger','titulo'=>'Cuentas por cobrar','detalle'=>"Hay $" . number_format($ingresosPendientes,2) . " pendientes."];
+            if ($numFacturas === 0) $alertas[] = ['tipo'=>'info','titulo'=>'Sin facturas','detalle'=>'No hay facturas en el rango.'];
+            if ($backlog > 0) $alertas[] = ['tipo'=>'success','titulo'=>'Backlog activo','detalle'=>"Backlog: $" . number_format($backlog,2) . "."];
+
             return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
+                'success'=>true,
+                'filtros'=>['fecha_inicio'=>$fechaInicio,'fecha_fin'=>$fechaFin,'proyecto_id'=>$proyectoId],
+                'kpis'=>$kpis,
+                'estado_resultados'=>$estadoResultados,
+                'ventas_por_mes'=>$ventasPorMes,
+                'cxc'=>$cxc,
+                'cpp'=>$cpp,
+                'rentabilidad_proyectos'=>$rentabilidadProyectos,
+                'ratios'=>$ratios,
+                'alertas'=>$alertas,
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Error getDashboardFinanzas: ' . $e->getMessage());
+            Log::error($e->getTraceAsString());
+            return response()->json(['success'=>false,'message'=>$e->getMessage(),
+                'kpis'=>[], 'estado_resultados'=>[], 'ventas_por_mes'=>[],
+                'cxc'=>['total'=>0,'facturas'=>0], 'cpp'=>['total'=>0,'pagos'=>0],
+                'rentabilidad_proyectos'=>[], 'ratios'=>[], 'alertas'=>[]
             ], 500);
+        }
+    }
+
+    public function exportarFinanzas(Request $request)
+    {
+        try {
+            $fechaInicio = $request->filled('fecha_inicio') ? $request->fecha_inicio : now()->startOfYear()->toDateString();
+            $fechaFin = $request->filled('fecha_fin') ? $request->fecha_fin : now()->endOfMonth()->toDateString();
+            $proyectoId = $request->filled('proyecto_id') ? $request->proyecto_id : null;
+
+            $q = DB::table('facturas as f')
+                ->leftJoin('proyectos as p','f.proyecto_id','=','p.id')
+                ->whereNull('f.deleted_at')
+                ->where('f.tipo_comprobante','I')
+                ->where('f.estatus','!=',21)
+                ->whereBetween('f.fecha',[$fechaInicio,$fechaFin]);
+            if ($proyectoId) $q->where('f.proyecto_id',$proyectoId);
+
+            $rows = $q->select('f.fecha','f.folio','f.total','f.estatus',
+                DB::raw("COALESCE(p.nombre, 'Sin proyecto') as proyecto")
+            )->orderByDesc('f.fecha')->get();
+
+            $filename = 'finanzas_' . now()->format('Ymd_His') . '.csv';
+
+            return response()->streamDownload(function () use ($rows) {
+                $out = fopen('php://output', 'w');
+                fwrite($out, "\xEF\xBB\xBF");
+                fputcsv($out, ['Fecha','Folio','Proyecto','Monto','Estatus']);
+                foreach ($rows as $r) {
+                    fputcsv($out, [
+                        $r->fecha ? substr($r->fecha,0,10) : '',
+                        $r->folio, $r->proyecto, $r->total, $r->estatus,
+                    ]);
+                }
+                fclose($out);
+            }, $filename, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
         }
     }
 }

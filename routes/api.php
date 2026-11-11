@@ -19,6 +19,12 @@ use App\Http\Controllers\CuentaContableController;
 use App\Http\Controllers\ChequeTransferenciaController;
 use App\Http\Controllers\PresupuestoProyectoController;
 use App\Http\Controllers\EstadoResultadosController;
+use App\Http\Controllers\NotificationController;
+
+// NUEVOS: Controladores de RH
+use App\Http\Controllers\RH\RolController;
+use App\Http\Controllers\RH\PuestoController;
+
 use App\Models\Proyecto;
 use App\Models\ProyectoPartida;
 
@@ -151,6 +157,29 @@ Route::get('/categorias-gasto/{id}', [CategoriaGastoController::class, 'show']);
 Route::put('/categorias-gasto/{id}', [CategoriaGastoController::class, 'update']);
 Route::delete('/categorias-gasto/{id}', [CategoriaGastoController::class, 'destroy']);
 
+// ==========================================
+// ROLES Y PUESTOS API
+// ==========================================
+// NOTA: Estas rutas están FUERA de auth:sanctum porque el front
+// las consume con CSRF de sesión web (no con token Bearer).
+// El orden importa: las rutas específicas (permisos) van ANTES
+// del apiResource para que no las capture {role}/{id}.
+
+// Permisos disponibles y permisos por rol
+Route::get('/roles/permisos', [RolController::class, 'getPermisos']);
+Route::get('/roles/{id}/permisos', [RolController::class, 'getPermisosByRol']);
+
+// CRUD de roles y puestos
+Route::apiResource('roles', RolController::class);
+Route::apiResource('puestos', PuestoController::class);
+
+// Puestos por área (para selects dependientes)
+Route::get('/puestos-por-area', [PuestoController::class, 'getByArea']);
+
+// Ruta para el selector de cuentas contables
+Route::get('/cuentas-contables', [AreaController::class, 'cuentasContables'])
+    ->name('api.cuentas-contables');
+
 // ==================== RUTAS CON AUTENTICACIÓN ====================
 Route::middleware('auth:sanctum')->group(function () {
     
@@ -194,22 +223,24 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/cuentas-bancarias/actualizar-todos-saldos', [CuentaBancariaController::class, 'actualizarTodosSaldos']);
 
     // ==================== CHEQUES Y TRANSFERENCIAS ====================
-    Route::get('/api/cheques-transferencias', [ChequeTransferenciaController::class, 'getData']);
-    Route::post('/api/cheques-transferencias', [ChequeTransferenciaController::class, 'store']);
-    Route::get('/api/cheques-transferencias/{id}', [ChequeTransferenciaController::class, 'show']);
-    Route::put('/api/cheques-transferencias/{id}', [ChequeTransferenciaController::class, 'update']);
-    Route::delete('/api/cheques-transferencias/{id}', [ChequeTransferenciaController::class, 'destroy']);
-    Route::post('/api/cheques-transferencias/{id}/aplicar', [ChequeTransferenciaController::class, 'aplicar']);
+    // NOTA: se quitó el prefijo /api/ duplicado (antes generaba /api/api/...)
+    // La ruta con /data va ANTES de /{id} para evitar que "data" se interprete como ID.
+    Route::get('/cheques-transferencias/data', [ChequeTransferenciaController::class, 'getData']);
     Route::get('/cheques-transferencias', [ChequeTransferenciaController::class, 'index'])->name('cheques.transferencias');
+    Route::post('/cheques-transferencias', [ChequeTransferenciaController::class, 'store']);
+    Route::get('/cheques-transferencias/{id}', [ChequeTransferenciaController::class, 'show']);
+    Route::put('/cheques-transferencias/{id}', [ChequeTransferenciaController::class, 'update']);
+    Route::delete('/cheques-transferencias/{id}', [ChequeTransferenciaController::class, 'destroy']);
+    Route::post('/cheques-transferencias/{id}/aplicar', [ChequeTransferenciaController::class, 'aplicar']);
 
-     Route::prefix('notifications')->group(function () {
-        Route::get('/unread', [App\Http\Controllers\NotificationController::class, 'unread']);
-        Route::get('/', [App\Http\Controllers\NotificationController::class, 'index']);
-        Route::post('/{id}/read', [App\Http\Controllers\NotificationController::class, 'markAsRead']);
-        Route::post('/mark-all-read', [App\Http\Controllers\NotificationController::class, 'markAllRead']);
-        Route::delete('/clear-all', [App\Http\Controllers\NotificationController::class, 'clearAll']);
-        Route::delete('/{id}', [App\Http\Controllers\NotificationController::class, 'destroy']);
+    // ==================== NOTIFICACIONES ====================
+    Route::prefix('notifications')->group(function () {
+        Route::get('/unread', [NotificationController::class, 'unread']);
+        Route::get('/', [NotificationController::class, 'index']);
+        Route::post('/{id}/read', [NotificationController::class, 'markAsRead']);
+        Route::post('/mark-all-read', [NotificationController::class, 'markAllRead']);
+        Route::delete('/clear-all', [NotificationController::class, 'clearAll']);
+        Route::delete('/{id}', [NotificationController::class, 'destroy']);
     });
 
-    
 });

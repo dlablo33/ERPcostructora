@@ -205,6 +205,7 @@ class AsistenciaCuadrillaController extends Controller
 
     /**
      * Obtiene una cuadrilla específica CON DETALLE DE INTEGRANTES
+     * ✅ FIX: eliminado 'puesto' del select (no existe en plantillas)
      */
     public function showCuadrilla($id)
     {
@@ -220,13 +221,14 @@ class AsistenciaCuadrillaController extends Controller
             $integrantesDetalle = [];
             if (!empty($integrantesIds)) {
                 $integrantesDetalle = Plantilla::whereIn('plantilla_id', $integrantesIds)
+                    ->select('plantilla_id as id', 'numero_empleado_interno', 'nombre', 'apellido_paterno', 'apellido_materno')
                     ->get()
                     ->map(function ($p) {
                         return [
-                            'id' => $p->plantilla_id,
-                            'numero_empleado' => $p->numero_empleado_interno ?? $p->plantilla_id,
+                            'id' => $p->id,
+                            'numero_empleado' => $p->numero_empleado_interno ?? $p->id,
                             'nombre_completo' => trim(($p->nombre ?? '') . ' ' . ($p->apellido_paterno ?? '') . ' ' . ($p->apellido_materno ?? '')),
-                            'puesto' => $p->puesto ?? null,
+                            'puesto' => null,
                         ];
                     })->toArray();
             }
@@ -423,7 +425,6 @@ class AsistenciaCuadrillaController extends Controller
 
     /**
      * Crea una nueva cuadrilla
-     * CORREGIDO: Maneja integrantes como array o JSON string
      */
     public function storeCuadrilla(Request $request)
     {
@@ -431,11 +432,9 @@ class AsistenciaCuadrillaController extends Controller
         Log::info('Datos recibidos:', $request->all());
         
         try {
-            // Normalizar integrantes (puede llegar como string JSON desde FormData)
             $this->sincronizarSecuenciaCuadrillas();
             $integrantes = $this->normalizarIntegrantes($request->input('integrantes'));
             
-            // Crear request modificado para validar
             $request->merge(['integrantes' => $integrantes]);
             
             $validator = Validator::make($request->all(), [
@@ -458,7 +457,6 @@ class AsistenciaCuadrillaController extends Controller
 
             DB::beginTransaction();
 
-            // Generar código si no viene
             $codigo = $request->codigo;
             if (empty($codigo)) {
                 $ultimoId = Cuadrilla::max('id') ?? 0;
@@ -499,7 +497,6 @@ class AsistenciaCuadrillaController extends Controller
 
     /**
      * Actualiza una cuadrilla
-     * CORREGIDO: Maneja integrantes como array o JSON string
      */
     public function updateCuadrilla(Request $request, $id)
     {
@@ -509,7 +506,6 @@ class AsistenciaCuadrillaController extends Controller
         try {
             $cuadrilla = Cuadrilla::findOrFail($id);
             
-            // Normalizar integrantes
             $integrantes = $request->has('integrantes') 
                 ? $this->normalizarIntegrantes($request->input('integrantes'))
                 : $cuadrilla->integrantes;
@@ -563,7 +559,6 @@ class AsistenciaCuadrillaController extends Controller
 
     /**
      * Elimina una cuadrilla
-     * CORREGIDO: Verifica relaciones antes de eliminar y maneja errores
      */
     public function destroyCuadrilla($id)
     {
@@ -574,10 +569,8 @@ class AsistenciaCuadrillaController extends Controller
             
             $cuadrilla = Cuadrilla::findOrFail($id);
             
-            // Verificar si tiene asistencias asociadas
             $tieneAsistencias = Asistencia::where('cuadrilla_id', $id)->exists();
             if ($tieneAsistencias) {
-                // Opción: desvincular asistencias en lugar de bloquear
                 Asistencia::where('cuadrilla_id', $id)->update(['cuadrilla_id' => null]);
                 Log::info('Asistencias desvinculadas de la cuadrilla ID: ' . $id);
             }
@@ -626,6 +619,7 @@ class AsistenciaCuadrillaController extends Controller
 
     /**
      * Obtiene reporte mensual de asistencia
+     * ✅ FIX: dias_laborales ahora es entero (días del mes: 28, 29, 30 o 31)
      */
     public function reporteMensual(Request $request)
     {
@@ -707,7 +701,8 @@ class AsistenciaCuadrillaController extends Controller
                 'success' => true,
                 'data' => [
                     'periodo' => $fechaInicio->format('F Y'),
-                    'dias_laborales' => $fechaInicio->diffInDays($fechaFin) + 1,
+                    // ✅ FIX: días reales del mes como entero (28, 29, 30 o 31)
+                    'dias_laborales' => (int) $fechaInicio->daysInMonth,
                     'total_registros' => $asistencias->count(),
                     'total_horas' => $asistencias->sum('horas_trabajadas'),
                     'resumen_proyectos' => $resumenProyectos,
@@ -840,7 +835,7 @@ class AsistenciaCuadrillaController extends Controller
 
     /**
      * Obtiene personal de una cuadrilla para tomar asistencia
-     * CORREGIDO: Maneja integrantes como array o JSON
+     * ✅ FIX: eliminado 'puesto' del select (no existe en plantillas)
      */
     public function personalPorCuadrilla($cuadrillaId)
     {
@@ -851,21 +846,20 @@ class AsistenciaCuadrillaController extends Controller
                 ? $cuadrilla->integrantes 
                 : (json_decode($cuadrilla->integrantes, true) ?? []);
             
-            // Asegurar que son enteros
             $integrantesIds = array_map('intval', $integrantesIds);
             
             $integrantes = [];
             
             if (!empty($integrantesIds)) {
                 $integrantes = Plantilla::whereIn('plantilla_id', $integrantesIds)
-                    ->select('plantilla_id as id', 'numero_empleado_interno', 'nombre', 'apellido_paterno', 'apellido_materno', 'puesto')
+                    ->select('plantilla_id as id', 'numero_empleado_interno', 'nombre', 'apellido_paterno', 'apellido_materno')
                     ->get()
                     ->map(function($item) {
                         return [
                             'id' => $item->id,
                             'numero_empleado' => $item->numero_empleado_interno ?? $item->id,
                             'nombre_completo' => trim($item->nombre . ' ' . ($item->apellido_paterno ?? '') . ' ' . ($item->apellido_materno ?? '')),
-                            'puesto' => $item->puesto
+                            'puesto' => null,
                         ];
                     })
                     ->toArray();
@@ -881,7 +875,7 @@ class AsistenciaCuadrillaController extends Controller
                             'id' => $encargado->plantilla_id,
                             'numero_empleado' => $encargado->numero_empleado_interno ?? $encargado->plantilla_id,
                             'nombre_completo' => trim($encargado->nombre . ' ' . ($encargado->apellido_paterno ?? '') . ' ' . ($encargado->apellido_materno ?? '')) . ' (Encargado)',
-                            'puesto' => $encargado->puesto ?? 'Encargado'
+                            'puesto' => 'Encargado',
                         ]);
                     }
                 }
@@ -1109,13 +1103,11 @@ class AsistenciaCuadrillaController extends Controller
             return [];
         }
         
-        // Si es string JSON
         if (is_string($integrantes)) {
             $decoded = json_decode($integrantes, true);
             if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
                 $integrantes = $decoded;
             } else {
-                // Puede ser "1,2,3"
                 $integrantes = array_filter(explode(',', $integrantes));
             }
         }
@@ -1124,7 +1116,6 @@ class AsistenciaCuadrillaController extends Controller
             return [];
         }
         
-        // Convertir a enteros y filtrar vacíos
         return array_values(array_filter(array_map('intval', $integrantes)));
     }
 
@@ -1282,24 +1273,23 @@ class AsistenciaCuadrillaController extends Controller
     }
 
     /**
- * Sincroniza la secuencia de la tabla cuadrillas (para PostgreSQL)
- */
-private function sincronizarSecuenciaCuadrillas()
-{
-    try {
-        // Solo para PostgreSQL
-        if (DB::getDriverName() === 'pgsql') {
-            DB::statement("
-                SELECT setval(
-                    pg_get_serial_sequence('cuadrillas', 'id'),
-                    COALESCE((SELECT MAX(id) FROM cuadrillas), 0) + 1,
-                    false
-                )
-            ");
-            Log::info('Secuencia de cuadrillas sincronizada');
+     * Sincroniza la secuencia de la tabla cuadrillas (para PostgreSQL)
+     */
+    private function sincronizarSecuenciaCuadrillas()
+    {
+        try {
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement("
+                    SELECT setval(
+                        pg_get_serial_sequence('cuadrillas', 'id'),
+                        COALESCE((SELECT MAX(id) FROM cuadrillas), 0) + 1,
+                        false
+                    )
+                ");
+                Log::info('Secuencia de cuadrillas sincronizada');
+            }
+        } catch (\Exception $e) {
+            Log::warning('No se pudo sincronizar la secuencia: ' . $e->getMessage());
         }
-    } catch (\Exception $e) {
-        Log::warning('No se pudo sincronizar la secuencia: ' . $e->getMessage());
     }
-}
 }

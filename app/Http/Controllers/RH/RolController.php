@@ -4,7 +4,8 @@ namespace App\Http\Controllers\RH;
 
 use App\Models\Rol;
 use App\Models\Puesto;
-use App\Models\Area; // IMPORTANTE: Agregar el modelo Area
+use App\Models\Area;
+use App\Models\Permiso; // NUEVO
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RH\RolRequest;
@@ -20,19 +21,19 @@ class RolController extends Controller
     public function index(Request $request)
     {
         try {
-            // Obtener roles (solo los que no están eliminados soft delete)
-            $roles = Rol::whereNull('deleted_at')->get();
+            $roles = Rol::with('permisos')
+                        ->whereNull('deleted_at')
+                        ->get();
+
             $totalRoles = $roles->count();
             $rolesActivos = $roles->where('estatus', 'Activo')->count();
             $rolesInactivos = $roles->where('estatus', 'Inactivo')->count();
 
-            // Obtener puestos con sus áreas relacionadas
             $puestos = Puesto::with('area')
                             ->whereNull('deleted_at')
                             ->orderBy('nombre')
                             ->get();
-            
-            // Formatear puestos para incluir el nombre del área
+
             $puestosFormateados = $puestos->map(function($puesto) {
                 return [
                     'id' => $puesto->id,
@@ -51,18 +52,23 @@ class RolController extends Controller
             $puestosActivos = $puestos->where('estatus', 'Activo')->count();
             $puestosInactivos = $puestos->where('estatus', 'Inactivo')->count();
 
-            // Obtener áreas para el select del modal
             $areas = Area::whereNull('deleted_at')
                         ->orderBy('nombre')
                         ->get(['id', 'nombre', 'folio']);
 
+            // Permisos disponibles para el modal de crear/editar rol
+            $permisos = Permiso::whereNull('deleted_at')
+                        ->orderBy('modulo')
+                        ->orderBy('nombre')
+                        ->get(['id', 'nombre', 'slug', 'modulo', 'descripcion']);
+
             \Log::info('RolController@index - Datos cargados', [
                 'roles_count' => $roles->count(),
                 'puestos_count' => $puestos->count(),
-                'areas_count' => $areas->count()
+                'areas_count' => $areas->count(),
+                'permisos_count' => $permisos->count()
             ]);
 
-            // Si es petición API
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => true,
@@ -75,27 +81,28 @@ class RolController extends Controller
                         'totalPuestos' => $totalPuestos,
                         'puestosActivos' => $puestosActivos,
                         'puestosInactivos' => $puestosInactivos,
-                        'areas' => $areas // Enviar áreas para el select
+                        'areas' => $areas,
+                        'permisos' => $permisos // NUEVO
                     ]
                 ]);
             }
 
-            // Si es vista web
             return view('rh.catalogos.roles', compact(
-                'roles', 
-                'totalRoles', 
-                'rolesActivos', 
+                'roles',
+                'totalRoles',
+                'rolesActivos',
                 'rolesInactivos',
                 'puestos',
                 'totalPuestos',
                 'puestosActivos',
                 'puestosInactivos',
-                'areas' // Pasar áreas a la vista
+                'areas',
+                'permisos' // NUEVO
             ));
 
         } catch (\Exception $e) {
             \Log::error('Error en RolController@index: ' . $e->getMessage());
-            
+
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,
@@ -112,7 +119,12 @@ class RolController extends Controller
      */
     public function create()
     {
-        return view('rh.catalogos.roles-create');
+        $permisos = Permiso::whereNull('deleted_at')
+                    ->orderBy('modulo')
+                    ->orderBy('nombre')
+                    ->get();
+
+        return view('rh.catalogos.roles-create', compact('permisos'));
     }
 
     /**
@@ -122,10 +134,27 @@ class RolController extends Controller
     {
         try {
             \Log::info('Intentando crear rol con datos:', $request->validated());
-            
-            $rol = Rol::create($request->validated());
 
-            \Log::info('Rol creado exitosamente:', ['id' => $rol->id, 'folio' => $rol->folio]);
+            $data = $request->validated();
+
+            // Separar permisos del resto de campos del rol
+            $permisosIds = $data['permisos'] ?? [];
+            unset($data['permisos']);
+
+            $rol = Rol::create($data);
+
+            // Sincronizar permisos (relación many-to-many)
+            if (!empty($permisosIds)) {
+                $rol->permisos()->sync($permisosIds);
+            }
+
+            $rol->load('permisos');
+
+            \Log::info('Rol creado exitosamente:', [
+                'id' => $rol->id,
+                'folio' => $rol->folio,
+                'permisos_asignados' => count($permisosIds)
+            ]);
 
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
@@ -137,10 +166,10 @@ class RolController extends Controller
 
             return redirect()->route('roles.index')
                 ->with('success', 'Rol creado exitosamente');
-                
+
         } catch (\Illuminate\Validation\ValidationException $e) {
             \Log::warning('Error de validación al crear rol:', $e->errors());
-            
+
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,
@@ -150,10 +179,10 @@ class RolController extends Controller
             }
 
             return back()->withErrors($e->errors())->withInput();
-            
+
         } catch (\Exception $e) {
             \Log::error('Error al crear rol: ' . $e->getMessage());
-            
+
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,
@@ -168,27 +197,34 @@ class RolController extends Controller
 
     /**
      * Display the specified resource.
+     *
+     * TICKET #1 RESUELTO:
+     * - Para peticiones API devuelve JSON con los permisos del rol.
+     * - Para peticiones web redirige a la vista unificada 'roles'
+     *   con un parámetro que indica abrir el modal de detalle,
+     *   así la vista es la MISMA que las demás del sistema.
      */
     public function show($id, Request $request)
     {
         try {
             \Log::info('Mostrando rol ID: ' . $id);
-            
-            $rol = Rol::find($id);
-            
+
+            $rol = Rol::with('permisos')->find($id);
+
             if (!$rol) {
                 \Log::error('Rol no encontrado con ID: ' . $id);
-                
+
                 if ($request->wantsJson() || $request->is('api/*')) {
                     return response()->json([
                         'success' => false,
                         'message' => 'Rol no encontrado'
                     ], 404);
                 }
-                
-                return abort(404, 'Rol no encontrado');
+
+                return redirect()->route('roles.index')
+                    ->with('error', 'Rol no encontrado');
             }
-            
+
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => true,
@@ -196,11 +232,13 @@ class RolController extends Controller
                 ]);
             }
 
-            return view('rh.catalogos.roles-show', compact('rol'));
-            
+            // Cambio clave: redirigir a la MISMA vista del listado
+            // abriendo el modal de detalle (mismo estilo que el resto del sistema).
+            return redirect()->route('roles.index', ['ver' => $rol->id]);
+
         } catch (\Exception $e) {
             \Log::error('Error al mostrar rol: ' . $e->getMessage());
-            
+
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,
@@ -208,7 +246,8 @@ class RolController extends Controller
                 ], 500);
             }
 
-            return back()->with('error', 'Error al cargar el rol: ' . $e->getMessage());
+            return redirect()->route('roles.index')
+                ->with('error', 'Error al cargar el rol: ' . $e->getMessage());
         }
     }
 
@@ -217,7 +256,13 @@ class RolController extends Controller
      */
     public function edit(Rol $rol)
     {
-        return view('rh.catalogos.roles-edit', compact('rol'));
+        $rol->load('permisos');
+        $permisos = Permiso::whereNull('deleted_at')
+                    ->orderBy('modulo')
+                    ->orderBy('nombre')
+                    ->get();
+
+        return view('rh.catalogos.roles-edit', compact('rol', 'permisos'));
     }
 
     /**
@@ -228,36 +273,40 @@ class RolController extends Controller
         try {
             \Log::info('=== INICIO ACTUALIZACIÓN ROL ===');
             \Log::info('ID recibido en URL: ' . $id);
-            \Log::info('Tipo de ID: ' . gettype($id));
-            \Log::info('¿Es numérico? ' . (is_numeric($id) ? 'SÍ' : 'NO'));
-            \Log::info('Datos recibidos:', $request->all());
-            
-            // Convertir a entero si es numérico
+
             if (is_numeric($id)) {
                 $id = (int) $id;
-                \Log::info('ID convertido a entero: ' . $id);
             }
-            
-            // Buscar el rol
+
             $rol = Rol::find($id);
-            
+
             if (!$rol) {
                 \Log::error('Rol no encontrado con ID: ' . $id);
-                
+
                 if ($request->wantsJson() || $request->is('api/*')) {
                     return response()->json([
                         'success' => false,
                         'message' => 'Rol no encontrado'
                     ], 404);
                 }
-                
+
                 return back()->with('error', 'Rol no encontrado');
             }
-            
+
             \Log::info('Rol encontrado:', ['folio_actual' => $rol->folio]);
-            
-            // Actualizar el rol
-            $rol->update($request->validated());
+
+            $data = $request->validated();
+            $permisosIds = $data['permisos'] ?? null;
+            unset($data['permisos']);
+
+            $rol->update($data);
+
+            // Sincronizar permisos si se enviaron
+            if (!is_null($permisosIds)) {
+                $rol->permisos()->sync($permisosIds);
+            }
+
+            $rol->load('permisos');
 
             \Log::info('Rol actualizado exitosamente');
 
@@ -271,10 +320,10 @@ class RolController extends Controller
 
             return redirect()->route('roles.index')
                 ->with('success', 'Rol actualizado exitosamente');
-                
+
         } catch (\Illuminate\Validation\ValidationException $e) {
             \Log::warning('Error de validación al actualizar rol:', $e->errors());
-            
+
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,
@@ -284,11 +333,11 @@ class RolController extends Controller
             }
 
             return back()->withErrors($e->errors())->withInput();
-            
+
         } catch (\Exception $e) {
             \Log::error('Error al actualizar rol: ' . $e->getMessage());
             \Log::error('Stack trace: ' . $e->getTraceAsString());
-            
+
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,
@@ -309,15 +358,13 @@ class RolController extends Controller
         try {
             \Log::info('=== INICIO ELIMINACIÓN ROL ===');
             \Log::info('ID recibido: ' . $id);
-            
-            // Convertir a entero si es numérico
+
             if (is_numeric($id)) {
                 $id = (int) $id;
             }
-            
-            // Buscar el rol manualmente
+
             $rol = Rol::find($id);
-            
+
             if (!$rol) {
                 \Log::error('Rol no encontrado con ID: ' . $id);
                 return response()->json([
@@ -325,30 +372,18 @@ class RolController extends Controller
                     'message' => 'Rol no encontrado'
                 ], 404);
             }
-            
-            \Log::info('Folio: ' . $rol->folio);
-            \Log::info('Nombre: ' . $rol->nombre);
-            
-            // Verificar si el rol ya está eliminado (soft delete)
+
+            // Desvincular permisos antes de eliminar
+            $rol->permisos()->detach();
+
             if ($rol->trashed()) {
-                \Log::info('El rol ya estaba eliminado (soft delete)');
-                
-                // Forzar eliminación física
                 $rol->forceDelete();
                 \Log::info('Eliminación física forzada realizada');
             } else {
-                // Intentar eliminar (soft delete)
                 $deleted = $rol->delete();
                 \Log::info('Resultado de delete(): ' . ($deleted ? 'true' : 'false'));
             }
-            
-            // Verificar después de la eliminación
-            $existeDespues = Rol::withTrashed()->find($id);
-            \Log::info('¿Existe después? ' . ($existeDespues ? 'SÍ' : 'NO'));
-            if ($existeDespues) {
-                \Log::info('deleted_at: ' . $existeDespues->deleted_at);
-            }
-            
+
             \Log::info('=== FIN ELIMINACIÓN ROL ===');
 
             if ($request->wantsJson() || $request->is('api/*')) {
@@ -360,11 +395,11 @@ class RolController extends Controller
 
             return redirect()->route('roles.index')
                 ->with('success', 'Rol eliminado exitosamente');
-            
+
         } catch (\Exception $e) {
             \Log::error('Error al eliminar rol: ' . $e->getMessage());
             \Log::error('Stack trace: ' . $e->getTraceAsString());
-            
+
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,
@@ -377,18 +412,86 @@ class RolController extends Controller
     }
 
     /**
+     * NUEVO: Listar permisos disponibles para el modal de rol.
+     * GET /api/roles/permisos
+     */
+    public function getPermisos(Request $request)
+    {
+        try {
+            $permisos = Permiso::whereNull('deleted_at')
+                        ->orderBy('modulo')
+                        ->orderBy('nombre')
+                        ->get(['id', 'nombre', 'slug', 'modulo', 'descripcion']);
+
+            // Agrupar por módulo para facilitar el render en el front
+            $agrupados = $permisos->groupBy('modulo')->map(function ($items, $modulo) {
+                return [
+                    'modulo' => $modulo ?: 'General',
+                    'permisos' => $items->values()
+                ];
+            })->values();
+
+            return response()->json([
+                'success' => true,
+                'data' => $permisos,
+                'agrupados' => $agrupados
+            ]);
+
+        } catch (\Exception $e) {
+            \Log::error('Error al obtener permisos: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al cargar permisos: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * NUEVO: Obtener permisos asignados a un rol específico.
+     * GET /api/roles/{id}/permisos
+     */
+    public function getPermisosByRol($id, Request $request)
+    {
+        try {
+            $rol = Rol::with('permisos')->find($id);
+
+            if (!$rol) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Rol no encontrado'
+                ], 404);
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'rol' => $rol,
+                    'permisos_ids' => $rol->permisos->pluck('id')->values(),
+                    'permisos' => $rol->permisos
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            \Log::error('Error al obtener permisos del rol: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al cargar permisos del rol: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
      * Export to Excel
      */
     public function exportExcel(Request $request)
     {
         try {
             $buscar = $request->buscar;
-            
+
             \Log::info('Exportando roles a Excel', ['buscar' => $buscar]);
-            
+
             $nombreArchivo = 'roles_' . date('Y-m-d_His') . '.xlsx';
-            
-            // Para peticiones API, devolver JSON
+
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => true,
@@ -396,13 +499,12 @@ class RolController extends Controller
                     'download_url' => route('roles.export.download', ['buscar' => $buscar])
                 ]);
             }
-            
-            // Para peticiones web, devolver el archivo directamente
+
             return Excel::download(new RolesExport($buscar), $nombreArchivo);
-            
+
         } catch (\Exception $e) {
             \Log::error('Error al exportar roles: ' . $e->getMessage());
-            
+
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,
@@ -422,9 +524,9 @@ class RolController extends Controller
         try {
             $buscar = $request->buscar;
             $nombreArchivo = 'roles_' . date('Y-m-d_His') . '.xlsx';
-            
+
             return Excel::download(new RolesExport($buscar), $nombreArchivo);
-            
+
         } catch (\Exception $e) {
             \Log::error('Error al descargar Excel: ' . $e->getMessage());
             return back()->with('error', 'Error al descargar: ' . $e->getMessage());

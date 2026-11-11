@@ -32,21 +32,23 @@ class CostoDirecto extends Model
         'total',
         'fecha_pago',
         'estatus_pago',
+        'forma_pago',          // ✅ NUEVO
+        'referencia_pago',     // ✅ NUEVO
         'observaciones',
         'created_by'
     ];
 
     protected $casts = [
-        'cantidad' => 'decimal:4',
-        'precio_unitario' => 'decimal:2',
-        'subtotal' => 'decimal:2',
-        'iva' => 'decimal:2',
-        'total' => 'decimal:2',
-        'fecha' => 'date',
-        'fecha_pago' => 'date',
-        'created_at' => 'datetime',
-        'updated_at' => 'datetime',
-        'deleted_at' => 'datetime'
+        'cantidad'         => 'decimal:4',
+        'precio_unitario'  => 'decimal:2',
+        'subtotal'         => 'decimal:2',
+        'iva'              => 'decimal:2',
+        'total'            => 'decimal:2',
+        'fecha'            => 'date',
+        'fecha_pago'       => 'date',
+        'created_at'       => 'datetime',
+        'updated_at'       => 'datetime',
+        'deleted_at'       => 'datetime',
     ];
 
     protected $appends = [
@@ -56,54 +58,65 @@ class CostoDirecto extends Model
         'subtotal_formateado',
         'iva_formateado',
         'total_formateado',
-        'precio_unitario_formateado'
+        'precio_unitario_formateado',
+        'nombre_proveedor',
+        'forma_pago_nombre',   // ✅ NUEVO
     ];
 
     // ==================== CATÁLOGOS ====================
 
     const CATEGORIAS = [
-        'materiales' => 'Materiales',
-        'mano_obra' => 'Mano de Obra',
-        'maquinaria' => 'Maquinaria',
+        'materiales'   => 'Materiales',
+        'mano_obra'    => 'Mano de Obra',
+        'maquinaria'   => 'Maquinaria',
         'subcontratos' => 'Subcontratos',
-        'equipos' => 'Equipos'
+        'equipos'      => 'Equipos',
     ];
 
     const CATEGORIAS_ICONOS = [
-        'materiales' => 'fa-box',
-        'mano_obra' => 'fa-users',
-        'maquinaria' => 'fa-tractor',
+        'materiales'   => 'fa-box',
+        'mano_obra'    => 'fa-users',
+        'maquinaria'   => 'fa-tractor',
         'subcontratos' => 'fa-handshake',
-        'equipos' => 'fa-tools'
+        'equipos'      => 'fa-tools',
     ];
 
     const CATEGORIAS_COLORES = [
-        'materiales' => '#0d6efd',
-        'mano_obra' => '#28a745',
-        'maquinaria' => '#ffc107',
+        'materiales'   => '#0d6efd',
+        'mano_obra'    => '#28a745',
+        'maquinaria'   => '#ffc107',
         'subcontratos' => '#dc3545',
-        'equipos' => '#6c757d'
+        'equipos'      => '#6c757d',
     ];
 
     const ESTADOS_PAGO = [
-        'pagado' => 'Pagado',
-        'pendiente' => 'Pendiente',
+        'pagado'     => 'Pagado',
+        'pendiente'  => 'Pendiente',
         'programado' => 'Programado',
-        'vencido' => 'Vencido'
+        'vencido'    => 'Vencido',
     ];
 
     const ESTADOS_BADGE = [
-        'pagado' => 'badge-pagado',
-        'pendiente' => 'badge-pendiente',
+        'pagado'     => 'badge-pagado',
+        'pendiente'  => 'badge-pendiente',
         'programado' => 'badge-programado',
-        'vencido' => 'badge-vencido'
+        'vencido'    => 'badge-vencido',
     ];
 
     const ESTADOS_COLORES = [
-        'pagado' => '#28a745',
-        'pendiente' => '#ffc107',
+        'pagado'     => '#28a745',
+        'pendiente'  => '#ffc107',
         'programado' => '#17a2b8',
-        'vencido' => '#dc3545'
+        'vencido'    => '#dc3545',
+    ];
+
+    // ✅ NUEVO: catálogo de formas de pago
+    const FORMAS_PAGO = [
+        'efectivo'      => 'Efectivo',
+        'transferencia' => 'Transferencia',
+        'cheque'        => 'Cheque',
+        'tarjeta'       => 'Tarjeta',
+        'credito'       => 'Crédito',
     ];
 
     // ==================== RELACIONES ====================
@@ -185,10 +198,22 @@ class CostoDirecto extends Model
         return '$' . number_format($this->precio_unitario, 2);
     }
 
+    /**
+     * ✅ Nombre del proveedor con fallback en cascada:
+     *    1. Relación (proveedor_id → proveedores.nombre)
+     *    2. Texto libre (proveedor_nombre)
+     *    3. '-'
+     */
     public function getNombreProveedorAttribute(): string
     {
-        if ($this->proveedor) {
+        if ($this->relationLoaded('proveedor') && $this->proveedor) {
             return $this->proveedor->nombre;
+        }
+        if ($this->proveedor_id && !$this->relationLoaded('proveedor')) {
+            $prov = Proveedor::find($this->proveedor_id);
+            if ($prov) {
+                return $prov->nombre;
+            }
         }
         return $this->proveedor_nombre ?? '-';
     }
@@ -199,6 +224,17 @@ class CostoDirecto extends Model
             return trim($this->empleado->nombre . ' ' . ($this->empleado->apellido_paterno ?? ''));
         }
         return '-';
+    }
+
+    /**
+     * ✅ NUEVO: nombre legible de la forma de pago
+     */
+    public function getFormaPagoNombreAttribute(): ?string
+    {
+        if (!$this->forma_pago) {
+            return null;
+        }
+        return self::FORMAS_PAGO[$this->forma_pago] ?? $this->forma_pago;
     }
 
     public function getEstaVencidoAttribute(): bool
@@ -225,8 +261,6 @@ class CostoDirecto extends Model
 
     public function setSubtotalAttribute($value)
     {
-        // Este campo se calcula automáticamente, no se debe asignar manualmente
-        // pero lo permitimos por si viene del frontend
         $this->attributes['subtotal'] = $value ?? 0;
     }
 
@@ -238,13 +272,13 @@ class CostoDirecto extends Model
 
     private function recalcularTotales(): void
     {
-        $cantidad = $this->attributes['cantidad'] ?? 1;
+        $cantidad       = $this->attributes['cantidad'] ?? 1;
         $precioUnitario = $this->attributes['precio_unitario'] ?? 0;
-        $iva = $this->attributes['iva'] ?? 0;
-        
+        $iva            = $this->attributes['iva'] ?? 0;
+
         $subtotal = $cantidad * $precioUnitario;
         $this->attributes['subtotal'] = $subtotal;
-        $this->attributes['total'] = $subtotal + $iva;
+        $this->attributes['total']    = $subtotal + $iva;
     }
 
     // ==================== SCOPES ====================
@@ -281,15 +315,36 @@ class CostoDirecto extends Model
         return $query;
     }
 
+    /**
+     * ✅ NUEVO: filtro por forma de pago
+     */
+    public function scopeByFormaPago($query, $formaPago)
+    {
+        if ($formaPago) {
+            return $query->where('forma_pago', $formaPago);
+        }
+        return $query;
+    }
+
+    /**
+     * ✅ NUEVO: solo registros con referencia de pago capturada
+     */
+    public function scopeConReferencia($query)
+    {
+        return $query->whereNotNull('referencia_pago')
+                     ->where('referencia_pago', '!=', '');
+    }
+
     public function scopeBuscar($query, $termino)
     {
         if ($termino) {
-            return $query->where(function($q) use ($termino) {
+            return $query->where(function ($q) use ($termino) {
                 $q->where('concepto', 'LIKE', "%{$termino}%")
                   ->orWhere('proveedor_nombre', 'LIKE', "%{$termino}%")
                   ->orWhere('factura', 'LIKE', "%{$termino}%")
                   ->orWhere('rfc', 'LIKE', "%{$termino}%")
-                  ->orWhereHas('proyecto', function($sub) use ($termino) {
+                  ->orWhere('referencia_pago', 'LIKE', "%{$termino}%")   // ✅ NUEVO
+                  ->orWhereHas('proyecto', function ($sub) use ($termino) {
                       $sub->where('nombre', 'LIKE', "%{$termino}%")
                           ->orWhere('codigo', 'LIKE', "%{$termino}%");
                   });
@@ -337,7 +392,8 @@ class CostoDirecto extends Model
 
     public function esVencido(): bool
     {
-        return $this->estatus_pago === 'vencido' || ($this->fecha_pago && Carbon::parse($this->fecha_pago)->isPast() && $this->estatus_pago !== 'pagado');
+        return $this->estatus_pago === 'vencido'
+            || ($this->fecha_pago && Carbon::parse($this->fecha_pago)->isPast() && $this->estatus_pago !== 'pagado');
     }
 
     public function cambiarEstatusPago(string $nuevoEstatus): bool
@@ -345,14 +401,13 @@ class CostoDirecto extends Model
         if (!array_key_exists($nuevoEstatus, self::ESTADOS_PAGO)) {
             return false;
         }
-        
+
         $this->estatus_pago = $nuevoEstatus;
-        
-        // Si se marca como pagado, registrar fecha de pago si no tiene
+
         if ($nuevoEstatus === 'pagado' && !$this->fecha_pago) {
             $this->fecha_pago = now();
         }
-        
+
         return $this->save();
     }
 
@@ -365,13 +420,14 @@ class CostoDirecto extends Model
     public function getResumen(): array
     {
         return [
-            'id' => $this->id,
-            'concepto' => $this->concepto,
+            'id'        => $this->id,
+            'concepto'  => $this->concepto,
             'categoria' => $this->categoria_nombre,
-            'total' => $this->total,
-            'estatus' => $this->estatus_nombre,
-            'fecha' => $this->fecha?->format('d/m/Y'),
-            'proyecto' => $this->proyecto?->nombre
+            'total'     => $this->total,
+            'estatus'   => $this->estatus_nombre,
+            'fecha'     => $this->fecha?->format('d/m/Y'),
+            'proyecto'  => $this->proyecto?->nombre,
+            'forma_pago' => $this->forma_pago_nombre,   // ✅ NUEVO
         ];
     }
 
@@ -380,19 +436,20 @@ class CostoDirecto extends Model
     protected static function booted()
     {
         static::creating(function ($costo) {
-            // Establecer created_by si no está definido
             if (!$costo->created_by) {
                 $costo->created_by = auth()->id();
             }
-            
+
             // Recalcular totales antes de crear
             $costo->recalcularTotales();
-            
-            // Si proveedor_id está presente, copiar nombre
-            if ($costo->proveedor_id && !$costo->proveedor_nombre) {
-                $proveedor = Proveedor::find($costo->proveedor_id);
-                if ($proveedor) {
-                    $costo->proveedor_nombre = $proveedor->nombre;
+
+            // Resolver proveedor_nombre en cascada
+            if (!$costo->proveedor_nombre) {
+                if ($costo->proveedor_id) {
+                    $proveedor = Proveedor::find($costo->proveedor_id);
+                    if ($proveedor) {
+                        $costo->proveedor_nombre = $proveedor->nombre;
+                    }
                 }
             }
         });
@@ -400,10 +457,27 @@ class CostoDirecto extends Model
         static::updating(function ($costo) {
             // Recalcular totales antes de actualizar
             $costo->recalcularTotales();
+
+            // Si cambió el proveedor_id pero no hay nombre, resolverlo
+            if ($costo->isDirty('proveedor_id') && !$costo->proveedor_nombre) {
+                if ($costo->proveedor_id) {
+                    $proveedor = Proveedor::find($costo->proveedor_id);
+                    if ($proveedor) {
+                        $costo->proveedor_nombre = $proveedor->nombre;
+                    }
+                }
+            }
+
+            // ✅ NUEVO: Si la forma de pago es 'pagado' y no hay fecha, asignarla
+            if ($costo->isDirty('estatus_pago')
+                && $costo->estatus_pago === 'pagado'
+                && !$costo->fecha_pago) {
+                $costo->fecha_pago = now();
+            }
         });
 
         static::saving(function ($costo) {
-            // Recalcular totales siempre
+            // Recalcular totales siempre (por si algún mutator no se disparó)
             $costo->recalcularTotales();
         });
 
@@ -411,7 +485,7 @@ class CostoDirecto extends Model
             // Actualizar costo acumulado en el proyecto
             if ($costo->proyecto_id) {
                 $totalCostos = self::where('proyecto_id', $costo->proyecto_id)->sum('total');
-                $costo->proyecto->update(['costo_directo_acumulado' => $totalCostos]);
+                $costo->proyecto?->update(['costo_directo_acumulado' => $totalCostos]);
             }
         });
 
@@ -419,7 +493,15 @@ class CostoDirecto extends Model
             // Actualizar costo acumulado en el proyecto al eliminar
             if ($costo->proyecto_id) {
                 $totalCostos = self::where('proyecto_id', $costo->proyecto_id)->sum('total');
-                $costo->proyecto->update(['costo_directo_acumulado' => $totalCostos]);
+                $costo->proyecto?->update(['costo_directo_acumulado' => $totalCostos]);
+            }
+        });
+
+        // ✅ NUEVO: restaurar costo acumulado al restaurar (soft delete)
+        static::restored(function ($costo) {
+            if ($costo->proyecto_id) {
+                $totalCostos = self::where('proyecto_id', $costo->proyecto_id)->sum('total');
+                $costo->proyecto?->update(['costo_directo_acumulado' => $totalCostos]);
             }
         });
     }

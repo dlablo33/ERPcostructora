@@ -38,4 +38,11 @@ class Rol extends Model
         }
         return $query;
     }
+
+    // En App\Models\Rol
+public function permisos()
+{
+    return $this->belongsToMany(Permiso::class, 'rol_permiso', 'rol_id', 'permiso_id')
+                ->withTimestamps();
+}
 }

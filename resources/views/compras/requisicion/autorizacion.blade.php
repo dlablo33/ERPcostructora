@@ -78,16 +78,16 @@
                 </div>
 
                 <!-- Tabla de Autorización de Requisiciones -->
-                <div class="table-container" style="border: 1px solid #dee2e6; border-radius: 4px; overflow-x: auto; background-color: white; width: 100%;">
+                <div class="table-container" style="border: 1px solid #dee2e6; border-radius: 4px; overflow: auto; background-color: white; width: 100%;">
                     <table class="table" id="tablaAutorizacionRequisiciones" style="width: 100%; border-collapse: collapse; font-size: 12px; min-width: 800px;">
-                        <thead style="background-color: var(--color-primary); position: sticky; top: 0; z-index: 20;">
+                        <thead style="background-color: var(--color-primary);">
                             <tr>
                                 <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 10%;" draggable="true" data-columna="estatus">Estatus</th>
                                 <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 15%;" draggable="true" data-columna="requisicion">Requisición</th>
                                 <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 15%;" draggable="true" data-columna="fecha">Fecha Requisición</th>
                                 <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 20%;" draggable="true" data-columna="solicitante">Solicitante</th>
                                 <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 10%;" draggable="true" data-columna="cotizadas">Cotizadas</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; position: sticky; right: 0; z-index: 30; box-shadow: -2px 0 5px rgba(0,0,0,0.1); width: 10%;">Acciones</th>
+                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 10%;">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tablaBody">
@@ -104,13 +104,6 @@
                             </tr>
                         </tfoot>
                     </table>
-                </div>
-                
-                <!-- Botón Crear filtro -->
-                <div style="margin-top: 15px; display: flex; justify-content: flex-start;">
-                    <button id="btnCrearFiltro" style="background: transparent; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 25px; cursor: pointer; color: var(--color-primary); font-size: 13px; display: flex; align-items: center; gap: 8px;">
-                        <i class="fas fa-filter"></i> Crear filtro
-                    </button>
                 </div>
             </div>
         </div>
@@ -269,11 +262,10 @@
     .table-container {
         border: 1px solid #dee2e6;
         border-radius: 4px;
-        overflow-x: auto;
+        overflow: auto;
         background-color: white;
         width: 100%;
         max-height: 500px;
-        overflow-y: auto;
         box-shadow: 0 2px 4px rgba(0,0,0,0.05);
         scrollbar-width: thin;
     }
@@ -284,7 +276,17 @@
         font-size: 12px;
     }
 
-    .table th {
+    /* ===== THEAD STICKY ===== */
+    .table thead {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+    }
+
+    .table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 21;
         background-color: var(--color-primary) !important;
         color: white;
         padding: 12px 8px;
@@ -294,7 +296,35 @@
         text-align: center;
         font-weight: 600;
     }
-    
+
+    /* Header última columna (Acciones): sticky top + right */
+    .table thead th:last-child {
+        position: sticky !important;
+        top: 0 !important;
+        right: 0 !important;
+        z-index: 30 !important;
+        background-color: var(--color-primary) !important;
+        box-shadow: -2px 0 5px rgba(0,0,0,0.1), 0 -2px 5px rgba(0,0,0,0.05) !important;
+    }
+
+    /* Celdas body en última columna: sticky right */
+    .table tbody td:last-child {
+        position: sticky !important;
+        right: 0 !important;
+        z-index: 10 !important;
+        background-color: white !important;
+        text-align: center !important;
+        box-shadow: -2px 0 5px rgba(0,0,0,0.1) !important;
+    }
+
+    .table tbody tr:nth-child(even) td:last-child {
+        background-color: #f8f9fa !important;
+    }
+
+    .table tbody tr:hover td:last-child {
+        background-color: #e8f0fe !important;
+    }
+
     .table td {
         padding: 10px 8px;
         border: 1px solid #dee2e6;
@@ -308,31 +338,6 @@
     
     tbody tr:hover {
         background-color: #e8f0fe;
-    }
-    
-    .table th:last-child,
-    .table td:last-child {
-        position: sticky !important;
-        right: 0 !important;
-        z-index: 35 !important;
-        box-shadow: -2px 0 5px rgba(0, 0, 0, 0.1) !important;
-    }
-    
-    .table th:last-child {
-        background-color: var(--color-primary) !important;
-    }
-    
-    .table td:last-child {
-        background-color: white !important;
-        text-align: center !important;
-    }
-    
-    tbody tr:nth-child(even) td:last-child {
-        background-color: #f8f9fa !important;
-    }
-    
-    tbody tr:hover td:last-child {
-        background-color: #e8f0fe !important;
     }
     
     .table td:last-child i {
@@ -417,6 +422,15 @@
         min-width: 30px;
         text-align: center;
     }
+
+    /* Fila de encabezado de grupo (agrupación) */
+    .grupo-header td {
+        background-color: #e8f0fe !important;
+        color: var(--color-primary) !important;
+        font-weight: 700;
+        padding: 10px 12px !important;
+        border: 1px solid #dee2e6;
+    }
     
     [draggable="true"] {
         cursor: grab;
@@ -472,6 +486,16 @@
             transform: translateY(0);
         }
     }
+
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    @keyframes slideInUp {
+        from { opacity: 0; transform: translateY(30px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
     
     @media (max-width: 768px) {
         .hide-mobile {
@@ -526,16 +550,26 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
 <script>
-// Variable global para almacenar el ID de requisición seleccionada
+// ========== VARIABLES GLOBALES ==========
 let requisicionSeleccionadaId = null;
 let requisicionSeleccionadaFolio = null;
+let columnasAgrupadas = [];
+window._datosRequisiciones = [];
 
+// ========== INICIALIZACIÓN ==========
 document.addEventListener('DOMContentLoaded', function() {
+    // Asegurar valores default en fechas si están vacíos
+    const fi = document.getElementById('fechaInicio');
+    const ff = document.getElementById('fechaFin');
+    if (fi && !fi.value) fi.value = '{{ date("Y-m-01") }}';
+    if (ff && !ff.value) ff.value = '{{ date("Y-m-d") }}';
+
     cargarRequisiciones();
     configurarEventos();
+    aplicarVisibilidadColumnas();
 });
 
-// Cargar requisiciones vía AJAX
+// ========== CARGA DE DATOS ==========
 function cargarRequisiciones() {
     const fechaInicio = document.getElementById('fechaInicio')?.value || '';
     const fechaFin = document.getElementById('fechaFin')?.value || '';
@@ -566,7 +600,7 @@ function cargarRequisiciones() {
     });
 }
 
-// Renderizar tabla
+// ========== RENDERIZADO DE TABLA ==========
 function renderizarTabla(data) {
     const tbody = document.getElementById('tablaBody');
     if (!tbody) return;
@@ -576,63 +610,105 @@ function renderizarTabla(data) {
         return;
     }
     
+    window._datosRequisiciones = data;
     tbody.innerHTML = '';
     
-    data.forEach((item, index) => {
-        const row = document.createElement('tr');
-        if (index % 2 === 1) row.style.backgroundColor = '#f8f9fa';
+    // Si hay agrupación activa, renderizar por grupos
+    if (columnasAgrupadas.length > 0) {
+        const col = columnasAgrupadas[0];
+        const grupos = {};
         
-        let estatusBadge = '';
-        let acciones = '';
+        data.forEach(item => {
+            let valorGrupo = '';
+            switch(col) {
+                case 'estatus': valorGrupo = item.estatus || 'Sin estatus'; break;
+                case 'requisicion': valorGrupo = item.folio || 'Sin folio'; break;
+                case 'fecha': valorGrupo = item.fecha_requerimiento || 'Sin fecha'; break;
+                case 'solicitante': valorGrupo = item.solicitante || 'Sin solicitante'; break;
+                case 'cotizadas': valorGrupo = item.cotizadas_texto || '0'; break;
+                default: valorGrupo = 'Otros';
+            }
+            if (!grupos[valorGrupo]) grupos[valorGrupo] = [];
+            grupos[valorGrupo].push(item);
+        });
         
-        switch (item.estatus) {
-            case 'Pendiente':
-                estatusBadge = '<span class="badge-pendiente">Pendiente</span>';
-                acciones = `
-                    <i class="fas fa-check-circle" onclick="autorizarRequisicion(${item.id}, '${item.folio}')" title="Autorizar"></i>
-                    <i class="fas fa-times-circle" onclick="rechazarRequisicion(${item.id}, '${item.folio}')" title="Rechazar"></i>
-                    <i class="fas fa-eye" onclick="verDetalle(${item.id})" title="Ver detalle"></i>
-                `;
-                break;
-            case 'Activo':
-                estatusBadge = '<span class="badge-activo">Autorizada</span>';
-                acciones = `
-                    <i class="fas fa-undo-alt" onclick="revertirAutorizacion(${item.id}, '${item.folio}')" title="Revertir autorización"></i>
-                    <i class="fas fa-eye" onclick="verDetalle(${item.id})" title="Ver detalle"></i>
-                `;
-                break;
-            case 'Cancelado':
-                estatusBadge = '<span class="badge-cancelado">Rechazada</span>';
-                acciones = `
-                    <i class="fas fa-redo-alt" onclick="reabrirRequisicion(${item.id}, '${item.folio}')" title="Reabrir"></i>
-                    <i class="fas fa-eye" onclick="verDetalle(${item.id})" title="Ver detalle"></i>
-                `;
-                break;
-            default:
-                estatusBadge = `<span class="badge-pendiente">${item.estatus || 'Pendiente'}</span>`;
-                acciones = `<i class="fas fa-eye" onclick="verDetalle(${item.id})" title="Ver detalle"></i>`;
-        }
-        
-        let cotizadasBadge = '';
-        if (item.cotizadas > 0) {
-            cotizadasBadge = `<span class="badge-cotizadas">${item.cotizadas_texto || item.cotizadas}</span>`;
-        } else {
-            cotizadasBadge = `<span class="badge-sin-cotizar">0</span>`;
-        }
-        
-        row.innerHTML = `
-            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">${estatusBadge}</td>
-            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center; font-weight: 500;">${escapeHtml(item.folio)}</td>
-            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">${item.fecha_requerimiento}</td>
-            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">${escapeHtml(item.solicitante)}</td>
-            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">${cotizadasBadge}</td>
-            <td style="padding: 10px 8px; border: 1px solid #dee2e6; position: sticky; right: 0; background-color: ${index % 2 === 1 ? '#f8f9fa' : 'white'}; box-shadow: -2px 0 5px rgba(0,0,0,0.1); text-align: center;">
-                ${acciones}
-            </td>
-        `;
-        
-        tbody.appendChild(row);
-    });
+        Object.entries(grupos).forEach(([valorGrupo, items]) => {
+            const grupoRow = document.createElement('tr');
+            grupoRow.className = 'grupo-header';
+            grupoRow.innerHTML = `
+                <td colspan="6">
+                    <i class="fas fa-folder-open"></i> ${escapeHtml(valorGrupo)}
+                    <span style="background: var(--color-primary); color: white; padding: 2px 8px; border-radius: 10px; font-size: 11px; margin-left: 8px;">
+                        ${items.length} registro(s)
+                    </span>
+                </td>
+            `;
+            tbody.appendChild(grupoRow);
+            
+            items.forEach((item, index) => {
+                tbody.appendChild(crearFilaRequisicion(item, index));
+            });
+        });
+    } else {
+        data.forEach((item, index) => {
+            tbody.appendChild(crearFilaRequisicion(item, index));
+        });
+    }
+    
+    aplicarVisibilidadColumnas();
+}
+
+function crearFilaRequisicion(item, index) {
+    const row = document.createElement('tr');
+    if (index % 2 === 1) row.style.backgroundColor = '#f8f9fa';
+    
+    let estatusBadge = '';
+    let acciones = '';
+    
+    switch (item.estatus) {
+        case 'Pendiente':
+            estatusBadge = '<span class="badge-pendiente">Pendiente</span>';
+            acciones = `
+                <i class="fas fa-check-circle" onclick="autorizarRequisicion(${item.id}, '${item.folio}')" title="Autorizar"></i>
+                <i class="fas fa-times-circle" onclick="rechazarRequisicion(${item.id}, '${item.folio}')" title="Rechazar"></i>
+                <i class="fas fa-eye" onclick="verDetalle(${item.id})" title="Ver detalle"></i>
+            `;
+            break;
+        case 'Activo':
+            estatusBadge = '<span class="badge-activo">Autorizada</span>';
+            acciones = `
+                <i class="fas fa-undo-alt" onclick="revertirAutorizacion(${item.id}, '${item.folio}')" title="Revertir autorización"></i>
+                <i class="fas fa-eye" onclick="verDetalle(${item.id})" title="Ver detalle"></i>
+            `;
+            break;
+        case 'Cancelado':
+            estatusBadge = '<span class="badge-cancelado">Rechazada</span>';
+            acciones = `
+                <i class="fas fa-redo-alt" onclick="reabrirRequisicion(${item.id}, '${item.folio}')" title="Reabrir"></i>
+                <i class="fas fa-eye" onclick="verDetalle(${item.id})" title="Ver detalle"></i>
+            `;
+            break;
+        default:
+            estatusBadge = `<span class="badge-pendiente">${item.estatus || 'Pendiente'}</span>`;
+            acciones = `<i class="fas fa-eye" onclick="verDetalle(${item.id})" title="Ver detalle"></i>`;
+    }
+    
+    let cotizadasBadge = item.cotizadas > 0
+        ? `<span class="badge-cotizadas">${item.cotizadas_texto || item.cotizadas}</span>`
+        : `<span class="badge-sin-cotizar">0</span>`;
+    
+    row.innerHTML = `
+        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">${estatusBadge}</td>
+        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center; font-weight: 500;">${escapeHtml(item.folio)}</td>
+        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">${item.fecha_requerimiento}</td>
+        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">${escapeHtml(item.solicitante)}</td>
+        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">${cotizadasBadge}</td>
+        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">
+            ${acciones}
+        </td>
+    `;
+    
+    return row;
 }
 
 function escapeHtml(text) {
@@ -649,7 +725,7 @@ function actualizarTotal(total) {
             <tr>
                 <td colspan="6" style="padding: 10px; border: 1px solid #dee2e6; text-align: center; font-size: 13px;">
                     Total Requisiciones: ${total}
-                 </td>
+                </td>
             </tr>
         `;
     }
@@ -657,24 +733,38 @@ function actualizarTotal(total) {
 
 function mostrarError(mensaje) {
     console.error(mensaje);
-    // Puedes implementar un toast notification aquí
     if (!mensaje.includes('No hay requisiciones')) {
         alert('Error: ' + mensaje);
     }
 }
 
+// ========== EVENTOS ==========
 function configurarEventos() {
     const buscador = document.getElementById('buscador');
     if (buscador) {
-        buscador.addEventListener('input', debounce(function() {
-            cargarRequisiciones();
-        }, 500));
+        buscador.addEventListener('input', debounce(() => cargarRequisiciones(), 500));
+        buscador.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                cargarRequisiciones();
+            }
+        });
     }
     
     const fechaInicio = document.getElementById('fechaInicio');
     const fechaFin = document.getElementById('fechaFin');
-    if (fechaInicio) fechaInicio.addEventListener('change', () => cargarRequisiciones());
-    if (fechaFin) fechaFin.addEventListener('change', () => cargarRequisiciones());
+    if (fechaInicio) {
+        fechaInicio.addEventListener('change', () => cargarRequisiciones());
+        fechaInicio.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); cargarRequisiciones(); }
+        });
+    }
+    if (fechaFin) {
+        fechaFin.addEventListener('change', () => cargarRequisiciones());
+        fechaFin.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); cargarRequisiciones(); }
+        });
+    }
 }
 
 function debounce(func, wait) {
@@ -689,8 +779,7 @@ function debounce(func, wait) {
     };
 }
 
-// ========== FUNCIONES DE MODALES ==========
-
+// ========== MODALES ==========
 window.abrirModalRequisicion = function() {
     document.getElementById('modalRequisicion').style.display = 'flex';
     document.body.style.overflow = 'hidden';
@@ -798,9 +887,8 @@ window.confirmarRechazarRequisicion = function() {
     });
 };
 
-// =====================================================================
+// ========== DETALLE ==========
 window.verDetalle = function(id) {
-    // Mostrar loading
     const loadingMsg = document.createElement('div');
     loadingMsg.id = 'detalleLoading';
     loadingMsg.innerHTML = `
@@ -821,9 +909,7 @@ window.verDetalle = function(id) {
     })
     .then(response => response.json())
     .then(response => {
-        // Remover loading
         document.getElementById('detalleLoading')?.remove();
-        
         if (response.success) {
             mostrarModalDetalle(response.data);
         } else {
@@ -837,9 +923,7 @@ window.verDetalle = function(id) {
     });
 };
 
-// Función para mostrar modal de detalle con estilos
 function mostrarModalDetalle(data) {
-    // Crear modal
     const modal = document.createElement('div');
     modal.id = 'modalDetalleRequisicion';
     modal.style.cssText = `
@@ -856,33 +940,23 @@ function mostrarModalDetalle(data) {
         animation: fadeIn 0.3s ease;
     `;
     
-    // Determinar color según estatus
     let estatusColor = '';
     let estatusIcono = '';
     let estatusBg = '';
     switch (data.estatus) {
         case 'Pendiente':
-            estatusColor = '#ffc107';
-            estatusIcono = 'fa-clock';
-            estatusBg = '#fff3cd';
+            estatusColor = '#ffc107'; estatusIcono = 'fa-clock'; estatusBg = '#fff3cd';
             break;
         case 'Activo':
-            estatusColor = '#28a745';
-            estatusIcono = 'fa-check-circle';
-            estatusBg = '#d4edda';
+            estatusColor = '#28a745'; estatusIcono = 'fa-check-circle'; estatusBg = '#d4edda';
             break;
         case 'Cancelado':
-            estatusColor = '#dc3545';
-            estatusIcono = 'fa-times-circle';
-            estatusBg = '#f8d7da';
+            estatusColor = '#dc3545'; estatusIcono = 'fa-times-circle'; estatusBg = '#f8d7da';
             break;
         default:
-            estatusColor = '#6c757d';
-            estatusIcono = 'fa-question-circle';
-            estatusBg = '#e9ecef';
+            estatusColor = '#6c757d'; estatusIcono = 'fa-question-circle'; estatusBg = '#e9ecef';
     }
     
-    // Construir HTML de artículos
     let articulosHtml = '';
     data.articulos.forEach((art, idx) => {
         articulosHtml += `
@@ -907,7 +981,6 @@ function mostrarModalDetalle(data) {
     
     modal.innerHTML = `
         <div style="background-color: white; border-radius: 12px; width: 95%; max-width: 700px; max-height: 85vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.3); animation: slideInUp 0.3s ease;">
-            <!-- Header -->
             <div style="background: linear-gradient(135deg, var(--color-primary), #052c6e); padding: 20px 25px; border-radius: 12px 12px 0 0; color: white;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <div>
@@ -924,9 +997,7 @@ function mostrarModalDetalle(data) {
                 </div>
             </div>
             
-            <!-- Body -->
             <div style="padding: 20px 25px;">
-                <!-- Información general -->
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px;">
                     <div style="background-color: #f8f9fa; padding: 12px; border-radius: 8px; border-left: 4px solid var(--color-primary);">
                         <div style="font-size: 11px; color: #6c757d; text-transform: uppercase;">Solicitante</div>
@@ -950,7 +1021,6 @@ function mostrarModalDetalle(data) {
                     </div>
                 </div>
                 
-                <!-- Observaciones generales -->
                 ${data.observaciones ? `
                 <div style="background-color: #e8f0fe; padding: 12px; border-radius: 8px; margin-bottom: 20px;">
                     <div style="font-size: 12px; font-weight: 600; color: var(--color-primary); margin-bottom: 5px;">
@@ -960,7 +1030,6 @@ function mostrarModalDetalle(data) {
                 </div>
                 ` : ''}
                 
-                <!-- Artículos -->
                 <div style="margin-bottom: 20px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                         <h4 style="color: var(--color-primary); margin: 0; font-size: 16px;">
@@ -975,7 +1044,6 @@ function mostrarModalDetalle(data) {
                     </div>
                 </div>
                 
-                <!-- Información de autorización -->
                 ${data.fecha_aprobacion ? `
                 <div style="background-color: #d4edda; padding: 12px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #28a745;">
                     <div style="font-size: 12px; font-weight: 600; color: #155724; margin-bottom: 5px;">
@@ -988,7 +1056,6 @@ function mostrarModalDetalle(data) {
                 </div>
                 ` : ''}
                 
-                <!-- Motivo de rechazo -->
                 ${data.motivo_rechazo ? `
                 <div style="background-color: #f8d7da; padding: 12px; border-radius: 8px; border-left: 4px solid #dc3545;">
                     <div style="font-size: 12px; font-weight: 600; color: #721c24; margin-bottom: 5px;">
@@ -999,7 +1066,6 @@ function mostrarModalDetalle(data) {
                 ` : ''}
             </div>
             
-            <!-- Footer -->
             <div style="padding: 15px 25px; border-top: 1px solid #dee2e6; background-color: #f8f9fa; border-radius: 0 0 12px 12px; display: flex; justify-content: flex-end;">
                 <button onclick="cerrarModalDetalle()" style="padding: 8px 20px; border: none; border-radius: 6px; background-color: var(--color-primary); color: white; cursor: pointer; font-size: 13px;">
                     <i class="fas fa-times"></i> Cerrar
@@ -1012,7 +1078,6 @@ function mostrarModalDetalle(data) {
     document.body.style.overflow = 'hidden';
 }
 
-// Función para cerrar modal de detalle
 function cerrarModalDetalle() {
     const modal = document.getElementById('modalDetalleRequisicion');
     if (modal) {
@@ -1020,8 +1085,8 @@ function cerrarModalDetalle() {
         document.body.style.overflow = 'auto';
     }
 }
-// =====================================================================
 
+// ========== REVERTIR / REABRIR ==========
 window.revertirAutorizacion = function(id, folio) {
     if (confirm(`¿Está seguro de revertir la autorización de la requisición ${folio}?\nEsta acción la regresará a estado PENDIENTE.`)) {
         fetch(`/compras/autorizacion-requisiciones/${id}/revertir`, {
@@ -1074,7 +1139,7 @@ window.reabrirRequisicion = function(id, folio) {
     }
 };
 
-// Funciones de UI adicionales
+// ========== AGREGAR ARTÍCULO ==========
 document.getElementById('btnAgregarArticulo')?.addEventListener('click', function() {
     const tbody = document.getElementById('tablaArticulosRequisicion');
     if (tbody) {
@@ -1097,15 +1162,17 @@ document.getElementById('btnAgregarArticulo')?.addEventListener('click', functio
     }
 });
 
+// ========== EXPORTAR EXCEL (con filtros actuales) ==========
 document.getElementById('btnExcel')?.addEventListener('click', () => {
-    window.location.href = "{{ route('compras.autorizacion.exportar') }}";
+    const fi = document.getElementById('fechaInicio')?.value || '';
+    const ff = document.getElementById('fechaFin')?.value || '';
+    const search = document.getElementById('buscador')?.value || '';
+    
+    const url = `{{ route('compras.autorizacion.exportar') }}?fecha_inicio=${encodeURIComponent(fi)}&fecha_fin=${encodeURIComponent(ff)}&search=${encodeURIComponent(search)}`;
+    window.location.href = url;
 });
 
-document.getElementById('btnCrearFiltro')?.addEventListener('click', () => {
-    alert('Funcionalidad de filtro avanzado en desarrollo');
-});
-
-// Funciones de agrupación y selector de columnas
+// ========== AGRUPACIÓN DE COLUMNAS ==========
 function actualizarGrupoColumnas() {
     const container = document.getElementById('grupoColumnas');
     const texto = document.getElementById('textoAgrupar');
@@ -1127,11 +1194,13 @@ function actualizarGrupoColumnas() {
     }
 }
 
-let columnasAgrupadas = [];
-
 window.removerColumna = function(columna) {
     columnasAgrupadas = columnasAgrupadas.filter(c => c !== columna);
     actualizarGrupoColumnas();
+    // Re-renderizar con los datos actuales (sin volver a llamar al backend)
+    if (window._datosRequisiciones && window._datosRequisiciones.length > 0) {
+        renderizarTabla(window._datosRequisiciones);
+    }
 };
 
 // Drag & drop
@@ -1143,65 +1212,112 @@ document.addEventListener('dragstart', (e) => {
 
 const grupoAgrupacion = document.getElementById('grupoAgrupacion');
 if (grupoAgrupacion) {
-    grupoAgrupacion.addEventListener('dragover', (e) => e.preventDefault());
+    grupoAgrupacion.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        grupoAgrupacion.style.backgroundColor = '#e8f0fe';
+    });
+    grupoAgrupacion.addEventListener('dragleave', () => {
+        grupoAgrupacion.style.backgroundColor = '';
+    });
     grupoAgrupacion.addEventListener('drop', (e) => {
         e.preventDefault();
+        grupoAgrupacion.style.backgroundColor = '';
         const columna = e.dataTransfer.getData('text/plain');
         if (columna && !columnasAgrupadas.includes(columna)) {
             columnasAgrupadas.push(columna);
             actualizarGrupoColumnas();
-            alert('Agrupando por: ' + columna);
+            // Re-renderizar con agrupación
+            if (window._datosRequisiciones && window._datosRequisiciones.length > 0) {
+                renderizarTabla(window._datosRequisiciones);
+            }
         }
     });
 }
 
-// Selector de columnas
+// ========== SELECTOR DE COLUMNAS ==========
 window.toggleColumnSelector = function() {
     const selector = document.getElementById('columnSelector');
-    if (selector) {
-        selector.style.display = selector.style.display === 'none' ? 'block' : 'none';
+    if (!selector) return;
+    
+    const isOpen = selector.style.display === 'block';
+    selector.style.display = isOpen ? 'none' : 'block';
+    
+    if (!isOpen) {
+        const columnas = [
+            { field: 'estatus', caption: 'Estatus' },
+            { field: 'requisicion', caption: 'Requisición' },
+            { field: 'fecha', caption: 'Fecha Requisición' },
+            { field: 'solicitante', caption: 'Solicitante' },
+            { field: 'cotizadas', caption: 'Cotizadas' }
+        ];
         
-        if (selector.style.display === 'block') {
-            const columnas = [
-                { field: 'estatus', caption: 'Estatus' },
-                { field: 'requisicion', caption: 'Requisición' },
-                { field: 'fecha', caption: 'Fecha Requisición' },
-                { field: 'solicitante', caption: 'Solicitante' },
-                { field: 'cotizadas', caption: 'Cotizadas' }
-            ];
-            
-            const lista = document.getElementById('columnasLista');
-            if (lista) {
-                lista.innerHTML = columnas.map(col => `
-                    <div style="padding: 5px 0; display: flex; align-items: center;">
-                        <input type="checkbox" 
-                               id="chk_${col.field}"
-                               data-columna="${col.field}"
-                               checked
-                               style="margin-right: 8px; accent-color: var(--color-primary);">
-                        <label for="chk_${col.field}" style="font-size: 12px;">${col.caption}</label>
-                    </div>
-                `).join('');
-            }
+        const ocultas = JSON.parse(localStorage.getItem('columnasOcultas') || '[]');
+        
+        const lista = document.getElementById('columnasLista');
+        if (lista) {
+            lista.innerHTML = columnas.map(col => `
+                <div style="padding: 5px 0; display: flex; align-items: center;">
+                    <input type="checkbox" 
+                           id="chk_${col.field}"
+                           data-columna="${col.field}"
+                           ${ocultas.includes(col.field) ? '' : 'checked'}
+                           style="margin-right: 8px; accent-color: var(--color-primary); cursor: pointer;"
+                           onchange="toggleColumna('${col.field}', this.checked)">
+                    <label for="chk_${col.field}" style="font-size: 12px; cursor: pointer;">${col.caption}</label>
+                </div>
+            `).join('');
         }
     }
 };
+
+window.toggleColumna = function(columna, visible) {
+    let ocultas = JSON.parse(localStorage.getItem('columnasOcultas') || '[]');
+    
+    if (visible) {
+        ocultas = ocultas.filter(c => c !== columna);
+    } else {
+        if (!ocultas.includes(columna)) ocultas.push(columna);
+    }
+    
+    localStorage.setItem('columnasOcultas', JSON.stringify(ocultas));
+    aplicarVisibilidadColumnas();
+};
+
+function aplicarVisibilidadColumnas() {
+    const ocultas = JSON.parse(localStorage.getItem('columnasOcultas') || '[]');
+    const tabla = document.getElementById('tablaAutorizacionRequisiciones');
+    if (!tabla) return;
+    
+    const mapaColumnas = {
+        'estatus': 0,
+        'requisicion': 1,
+        'fecha': 2,
+        'solicitante': 3,
+        'cotizadas': 4
+    };
+    
+    Object.entries(mapaColumnas).forEach(([columna, indice]) => {
+        const visible = !ocultas.includes(columna);
+        const celdas = tabla.querySelectorAll(`tr > *:nth-child(${indice + 1})`);
+        celdas.forEach(celda => {
+            celda.style.display = visible ? '' : 'none';
+        });
+    });
+}
 
 window.cerrarColumnSelector = function() {
     const selector = document.getElementById('columnSelector');
     if (selector) selector.style.display = 'none';
 };
 
-// Cerrar selector al hacer clic fuera
 document.addEventListener('click', function(e) {
-    const btnColumnas = document.getElementById('btnColumnas');
     const columnSelector = document.getElementById('columnSelector');
     if (!e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector') && columnSelector) {
         columnSelector.style.display = 'none';
     }
 });
 
-// Cerrar modales con Escape
+// ========== CERRAR MODALES CON ESCAPE / CLICK FUERA ==========
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         cerrarModalRequisicion();
@@ -1210,7 +1326,6 @@ document.addEventListener('keydown', function(e) {
     }
 });
 
-// Cerrar modales al hacer clic fuera
 document.getElementById('modalRequisicion')?.addEventListener('click', function(e) {
     if (e.target === this) cerrarModalRequisicion();
 });

@@ -96,10 +96,10 @@
                                     <span class="{{ $badgeClass }}">{{ $vacacion->estatus }}</span>
                                 </td>
                                 <td style="padding: 10px 8px; border: 1px solid #dee2e6; position: sticky; right: 0; background-color: white; box-shadow: -2px 0 5px rgba(0,0,0,0.1); text-align: center;">
-                                    <i class="fas fa-eye" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" onclick="verVacacion({{ $vacacion->id }})"></i>
-                                    <i class="fas fa-edit" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" onclick="editarVacacion({{ $vacacion->id }})"></i>
-                                    <i class="fas fa-trash" style="color: #dc3545; margin: 0 5px; cursor: pointer;" onclick="eliminarVacacion({{ $vacacion->id }})"></i>
-                                    <i class="fas fa-file-pdf" style="color: #dc3545; margin: 0 5px; cursor: pointer;" onclick="generarPDF({{ $vacacion->id }})"></i>
+                                    <i class="fas fa-eye" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" title="Ver registro" onclick="verVacacion({{ $vacacion->id }})"></i>
+                                    <i class="fas fa-edit" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" title="Editar" onclick="editarVacacion({{ $vacacion->id }})"></i>
+                                    <i class="fas fa-trash" style="color: #dc3545; margin: 0 5px; cursor: pointer;" title="Eliminar" onclick="eliminarVacacion({{ $vacacion->id }})"></i>
+                                    <i class="fas fa-file-pdf" style="color: #dc3545; margin: 0 5px; cursor: pointer;" title="Generar PDF" onclick="generarPDF({{ $vacacion->id }})"></i>
                                 </td>
                             </tr>
                             @empty
@@ -199,6 +199,27 @@
     </div>
 </div>
 
+<!-- MODAL PARA VER VACACIONES (SOLO LECTURA) -->
+<div id="modalVerVacacion" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 100001; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 560px; max-height: 90vh; overflow-y: auto; position: relative; animation: slideIn 0.3s ease;">
+        <div style="background: var(--color-primary); padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="color: white; margin: 0; font-size: 18px;">Detalle del Registro de Vacaciones</h3>
+            <button onclick="cerrarModalVerVacacion()" style="background: none; border: none; color: white; font-size: 20px; cursor: pointer;">✕</button>
+        </div>
+        <div style="padding: 20px;">
+            <div id="verContenido">
+                <p style="text-align:center; color:#6c757d;">Cargando...</p>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                <button type="button" onclick="cerrarModalVerVacacion()" style="padding: 8px 20px; border: 1px solid #ced4da; border-radius: 4px; background: white; cursor: pointer;">Cerrar</button>
+                <button type="button" id="btnVerPdf" style="padding: 8px 20px; border: none; border-radius: 4px; background: var(--color-primary); color: white; cursor: pointer;">
+                    <i class="fas fa-file-pdf"></i> Descargar PDF
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <style>
     :root {
         --color-primary: #083CAE;
@@ -226,8 +247,13 @@
     .columna-agrupada { display: inline-flex; align-items: center; padding: 4px 12px; background-color: #e8f0fe; border-radius: 4px; color: var(--color-primary); font-size: 11px; border: 1px solid var(--color-primary); }
     .columna-agrupada .remover { margin-left: 5px; cursor: pointer; font-size: 12px; font-weight: bold; color: var(--color-primary); }
     
-    #modalVacaciones { display: none; align-items: center; justify-content: center; }
+    #modalVacaciones, #modalVerVacacion { display: none; align-items: center; justify-content: center; }
     @keyframes slideIn { from { opacity: 0; transform: translateY(-50px); } to { opacity: 1; transform: translateY(0); } }
+
+    .detalle-fila { display: flex; padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+    .detalle-fila:last-child { border-bottom: none; }
+    .detalle-fila .etiqueta { font-weight: 600; color: var(--color-primary); width: 40%; }
+    .detalle-fila .valor { color: #333; width: 60%; }
     
     @media (max-width: 768px) { .hide-mobile { display: none !important; } .table-container { max-height: 500px; } .table td { padding: 8px 4px; font-size: 11px; } }
 </style>
@@ -326,7 +352,9 @@ async function guardarVacacion() {
 
 async function cargarVacacion(id) {
     try {
-        const response = await fetch(`/rh/vacaciones/${id}`);
+        const response = await fetch(`/rh/vacaciones/${id}`, {
+            headers: { 'Accept': 'application/json' }
+        });
         const vacacion = await response.json();
         
         document.getElementById('vacacion_id').value = vacacion.id;
@@ -343,8 +371,64 @@ async function cargarVacacion(id) {
     }
 }
 
-function verVacacion(id) {
-    window.open(`/rh/vacaciones/${id}`, '_blank');
+/* ============================================================
+   VER VACACIÓN: modal de solo lectura (NO abre pestaña nueva)
+   ============================================================ */
+async function verVacacion(id) {
+    const modal = document.getElementById('modalVerVacacion');
+    const contenedor = document.getElementById('verContenido');
+    contenedor.innerHTML = '<p style="text-align:center; color:#6c757d;">Cargando...</p>';
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+
+    try {
+        const response = await fetch(`/rh/vacaciones/${id}`, {
+            headers: { 'Accept': 'application/json' }
+        });
+
+        if (!response.ok) throw new Error('No se pudo obtener el registro');
+
+        const v = await response.json();
+
+        const formatoFecha = (f) => {
+            if (!f) return '-';
+            const d = new Date(f);
+            return d.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        };
+
+        const nombreEmpleado = v.nombre_empleado
+            || v.empleado?.nombre_completo
+            || v.empleado?.nombre || 'N/D';
+
+        const estatusClass = {
+            'Programado': 'badge-programado',
+            'En curso': 'badge-curso',
+            'Finalizado': 'badge-finalizado',
+            'Cancelado': 'badge-cancelado'
+        }[v.estatus] || 'badge-programado';
+
+        contenedor.innerHTML = `
+            <div class="detalle-fila"><span class="etiqueta">Folio:</span><span class="valor">${v.folio ?? '-'}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Empleado:</span><span class="valor">${nombreEmpleado}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Fecha Inicio:</span><span class="valor">${formatoFecha(v.fecha_inicio)}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Fecha Fin:</span><span class="valor">${formatoFecha(v.fecha_fin)}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Días:</span><span class="valor"><strong>${v.dias ?? '-'}</strong></span></div>
+            <div class="detalle-fila"><span class="etiqueta">Estatus:</span><span class="valor"><span class="${estatusClass}">${v.estatus ?? '-'}</span></span></div>
+            <div class="detalle-fila"><span class="etiqueta">Observaciones:</span><span class="valor">${v.observaciones ?? 'Sin observaciones'}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Fecha de Registro:</span><span class="valor">${v.created_at ? new Date(v.created_at).toLocaleString('es-MX') : '-'}</span></div>
+        `;
+
+        document.getElementById('btnVerPdf').onclick = () => generarPDF(v.id);
+
+    } catch (error) {
+        console.error('Error:', error);
+        contenedor.innerHTML = '<p style="text-align:center; color:#dc3545;">Error al cargar el registro.</p>';
+    }
+}
+
+function cerrarModalVerVacacion() {
+    document.getElementById('modalVerVacacion').style.display = 'none';
+    document.body.style.overflow = 'auto';
 }
 
 function editarVacacion(id) {
@@ -411,7 +495,13 @@ document.getElementById('btnExcel')?.addEventListener('click', async () => {
     }
 });
 
-document.addEventListener('keydown', function(e) { if (e.key === 'Escape') cerrarModalVacaciones(); });
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        cerrarModalVacaciones();
+        cerrarModalVerVacacion();
+    }
+});
 document.getElementById('modalVacaciones')?.addEventListener('click', function(e) { if (e.target === this) cerrarModalVacaciones(); });
+document.getElementById('modalVerVacacion')?.addEventListener('click', function(e) { if (e.target === this) cerrarModalVerVacacion(); });
 </script>
 @endsection

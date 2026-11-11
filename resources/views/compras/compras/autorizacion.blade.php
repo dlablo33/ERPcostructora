@@ -37,9 +37,12 @@
                             <option value="Cotizada">Ya Autorizadas</option>
                         </select>
                     </div>
-                    <div style="display: flex; align-items: flex-end;">
-                        <button id="btnActualizar" class="btn btn-primary" style="background-color: var(--color-primary); color: white; border: none; padding: 8px 20px; border-radius: 4px; width: 100%;">
+                    <div style="display: flex; align-items: flex-end; gap: 8px;">
+                        <button id="btnActualizar" class="btn btn-primary" style="background-color: var(--color-primary); color: white; border: none; padding: 8px 20px; border-radius: 4px; flex: 1;">
                             <i class="fas fa-sync-alt"></i> Actualizar
+                        </button>
+                        <button id="btnLimpiarFiltros" class="btn btn-light" style="background-color: #f8f9fa; color: #495057; border: 1px solid #ced4da; padding: 8px 15px; border-radius: 4px; cursor: pointer;" title="Limpiar filtros y ver todos">
+                            <i class="fas fa-eraser"></i>
                         </button>
                     </div>
                 </div>
@@ -157,46 +160,113 @@
 let currentRequisicionId = null;
 
 document.addEventListener('DOMContentLoaded', function() {
+    hidratarFiltrosDesdeURL();   // ✅ restaura filtros al recargar
     configurarEventos();
 });
 
+/* ============================================================
+ *  HIDRATAR FILTROS DESDE LA URL
+ *  (para que al recargar con ?folio=... los inputs se rellenen)
+ * ============================================================ */
+function hidratarFiltrosDesdeURL() {
+    const params = new URLSearchParams(window.location.search);
+
+    const folio = params.get('folio') || '';
+    const proyecto = params.get('proyecto') || '';
+    const estatus = params.get('estatus_cotizacion') || '';
+
+    const inputFolio = document.getElementById('filtroFolio');
+    const selectProyecto = document.getElementById('filtroProyecto');
+    const selectEstatus = document.getElementById('filtroEstatus');
+
+    if (inputFolio) inputFolio.value = folio;
+    if (selectProyecto) selectProyecto.value = proyecto;
+    if (selectEstatus) selectEstatus.value = estatus;
+}
+
+/* ============================================================
+ *  EVENTOS
+ * ============================================================ */
 function configurarEventos() {
-    document.getElementById('btnActualizar')?.addEventListener('click', function() {
+    // Botón Actualizar → aplica filtros
+    document.getElementById('btnActualizar')?.addEventListener('click', function(e) {
+        e.preventDefault();
         aplicarFiltros();
     });
-    
-    document.getElementById('filtroFolio')?.addEventListener('keyup', aplicarFiltros);
+
+    // Botón Limpiar filtros → regresa al default (sin query params)
+    document.getElementById('btnLimpiarFiltros')?.addEventListener('click', function(e) {
+        e.preventDefault();
+        limpiarFiltros();
+    });
+
+    // Input de Folio: Enter aplica filtros SIN recargar por submit implícito
+    const inputFolio = document.getElementById('filtroFolio');
+    inputFolio?.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();   // ✅ evita recarga que borra el filtro
+            aplicarFiltros();
+        }
+    });
+    // (opcional) Enter en los selects también aplica filtros
+    document.getElementById('filtroProyecto')?.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); aplicarFiltros(); }
+    });
+    document.getElementById('filtroEstatus')?.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); aplicarFiltros(); }
+    });
+
+    // Change en selects → aplica inmediatamente
     document.getElementById('filtroProyecto')?.addEventListener('change', aplicarFiltros);
     document.getElementById('filtroEstatus')?.addEventListener('change', aplicarFiltros);
-    
+
+    // Botones de la tabla
     document.querySelectorAll('.btn-autorizar').forEach(btn => {
         btn.addEventListener('click', function() {
-            const requisicionId = this.dataset.id;
-            const folio = this.dataset.folio;
-            abrirModalSeleccionar(requisicionId, folio);
+            abrirModalSeleccionar(this.dataset.id, this.dataset.folio);
         });
     });
-    
+
     document.querySelectorAll('.btn-ver-historial').forEach(btn => {
         btn.addEventListener('click', function() {
-            const requisicionId = this.dataset.id;
-            const folio = this.dataset.folio;
-            verHistorialRequisicion(requisicionId, folio);
+            verHistorialRequisicion(this.dataset.id, this.dataset.folio);
         });
     });
 }
 
+/* ============================================================
+ *  APLICAR FILTROS (limpieza real de parámetros viejos)
+ * ============================================================ */
 function aplicarFiltros() {
-    const folio = document.getElementById('filtroFolio')?.value || '';
+    const folio = (document.getElementById('filtroFolio')?.value || '').trim();
     const proyecto = document.getElementById('filtroProyecto')?.value || '';
     const estatus = document.getElementById('filtroEstatus')?.value || '';
-    
+
     const url = new URL(window.location.href);
-    if (folio) url.searchParams.set('folio', folio);
-    if (proyecto) url.searchParams.set('proyecto', proyecto);
-    if (estatus) url.searchParams.set('estatus_cotizacion', estatus);
-    
+
+    // ✅ SIEMPRE set o delete — nunca dejar parámetros viejos colgando
+    if (folio)        url.searchParams.set('folio', folio);
+    else              url.searchParams.delete('folio');
+
+    if (proyecto)     url.searchParams.set('proyecto', proyecto);
+    else              url.searchParams.delete('proyecto');
+
+    if (estatus)      url.searchParams.set('estatus_cotizacion', estatus);
+    else              url.searchParams.delete('estatus_cotizacion');
+
     window.location.href = url.toString();
+}
+
+/* ============================================================
+ *  LIMPIAR FILTROS → volver al listado default (todos)
+ * ============================================================ */
+function limpiarFiltros() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('folio');
+    url.searchParams.delete('proyecto');
+    url.searchParams.delete('estatus_cotizacion');
+    // Redirige a la URL base SIN query params (estado default)
+    window.location.href = url.pathname;
 }
 
 // ==================== MODAL SELECTOR DE COTIZACIONES ====================
@@ -204,16 +274,16 @@ async function abrirModalSeleccionar(requisicionId, folio) {
     currentRequisicionId = requisicionId;
     const modal = document.getElementById('modalSeleccionarCotizacion');
     const contenido = document.getElementById('contenidoSeleccionar');
-    
+
     document.getElementById('modalTituloSeleccionar').innerHTML = `Seleccionar Cotizaciones - Requisición ${folio}`;
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
     contenido.innerHTML = '<div style="text-align: center;"><i class="fas fa-spinner fa-spin"></i> Cargando artículos...</div>';
-    
+
     try {
         const response = await fetch(`/compras/cotizaciones/articulos/${requisicionId}`);
         const result = await response.json();
-        
+
         if (result.success && result.data) {
             renderizarSelector(result.data);
         } else {
@@ -227,12 +297,12 @@ async function abrirModalSeleccionar(requisicionId, folio) {
 
 function renderizarSelector(data) {
     const contenido = document.getElementById('contenidoSeleccionar');
-    
+
     if (!data.articulos || data.articulos.length === 0) {
         contenido.innerHTML = '<div style="text-align: center;">No hay artículos en esta requisición</div>';
         return;
     }
-    
+
     let html = `
         <div style="margin-bottom: 15px; text-align: right;">
             <button id="btnConfirmarTodas" class="btn btn-success" style="background-color: #28a745; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer;">
@@ -240,11 +310,11 @@ function renderizarSelector(data) {
             </button>
         </div>
     `;
-    
+
     data.articulos.forEach(articulo => {
         const tieneCotizaciones = articulo.cotizaciones.length > 0;
         const yaSeleccionada = articulo.cotizacion_seleccionada !== null;
-        
+
         html += `
             <div style="margin-bottom: 25px; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden;">
                 <div style="background-color: #e9ecef; padding: 10px 15px;">
@@ -258,7 +328,7 @@ function renderizarSelector(data) {
                 </div>
                 <div style="padding: 15px; overflow-x: auto;">
         `;
-        
+
         if (!tieneCotizaciones) {
             html += `<p style="color: #6c757d; text-align: center;">No hay cotizaciones para este artículo</p>`;
         } else {
@@ -278,16 +348,15 @@ function renderizarSelector(data) {
                     </thead>
                     <tbody>
             `;
-            
+
             articulo.cotizaciones.forEach(cot => {
-                // Convertir valores a números
                 const precioUnitario = parseFloat(cot.precio_unitario) || 0;
                 const cantidad = parseFloat(articulo.cantidad) || 0;
                 const subtotal = precioUnitario * cantidad;
                 const iva = subtotal * 0.16;
                 const total = subtotal + iva;
                 const isSelected = articulo.cotizacion_seleccionada && articulo.cotizacion_seleccionada.id === cot.id;
-                
+
                 html += `
                     <tr style="${isSelected ? 'background-color: #d4edda;' : ''}">
                         <td style="text-align: center;">
@@ -300,21 +369,21 @@ function renderizarSelector(data) {
                         <td style="text-align: right; font-weight: bold;">$${total.toFixed(2)}</td>
                         <td style="text-align: center;">${cot.tiempo_entrega_dias || '-'} días</td>
                         <td style="text-align: center;">${cot.condiciones_pago || '-'}</td>
-                    </table>
+                    </tr>
                 `;
             });
-            
+
             html += `
                     </tbody>
                 </table>
             `;
         }
-        
+
         html += `</div></div>`;
     });
-    
+
     contenido.innerHTML = html;
-    
+
     document.getElementById('btnConfirmarTodas')?.addEventListener('click', function() {
         confirmarTodasSelecciones();
     });
@@ -323,23 +392,23 @@ function renderizarSelector(data) {
 function confirmarTodasSelecciones() {
     const selecciones = [];
     const radios = document.querySelectorAll('#contenidoSeleccionar input[type="radio"]:checked');
-    
+
     radios.forEach(radio => {
         selecciones.push({
             cotizacion_id: radio.value,
             proveedor: radio.dataset.proveedor
         });
     });
-    
+
     if (selecciones.length === 0) {
         alert('❌ No ha seleccionado ninguna cotización');
         return;
     }
-    
+
     if (!confirm(`¿Confirmar ${selecciones.length} cotización(es) seleccionada(s) y autorizar la requisición?`)) {
         return;
     }
-    
+
     procesarSelecciones(selecciones);
 }
 
@@ -348,11 +417,10 @@ async function procesarSelecciones(selecciones) {
     const textoOriginal = btnConfirmar.innerHTML;
     btnConfirmar.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Procesando selecciones...';
     btnConfirmar.disabled = true;
-    
+
     let successCount = 0;
     let errorCount = 0;
-    
-    // Primero seleccionar todas las cotizaciones
+
     for (const seleccion of selecciones) {
         try {
             const response = await fetch(`/compras/cotizaciones/seleccionar/${seleccion.cotizacion_id}`, {
@@ -362,9 +430,9 @@ async function procesarSelecciones(selecciones) {
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
                 }
             });
-            
+
             const result = await response.json();
-            
+
             if (result.success) {
                 successCount++;
             } else {
@@ -376,17 +444,16 @@ async function procesarSelecciones(selecciones) {
             errorCount++;
         }
     }
-    
+
     if (successCount === 0) {
         alert(`❌ Error: No se pudo seleccionar ninguna cotización`);
         btnConfirmar.innerHTML = textoOriginal;
         btnConfirmar.disabled = false;
         return;
     }
-    
-    // Luego autorizar la requisición completa
+
     btnConfirmar.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Autorizando requisición...';
-    
+
     try {
         const response = await fetch(`/compras/cotizaciones/autorizar-todas/${currentRequisicionId}`, {
             method: 'POST',
@@ -395,9 +462,9 @@ async function procesarSelecciones(selecciones) {
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
             }
         });
-        
+
         const result = await response.json();
-        
+
         if (result.success) {
             alert(`✅ Éxito:\n- ${successCount} cotizaciones seleccionadas\n- Requisición autorizada correctamente`);
             cerrarModalSeleccionar();
@@ -409,7 +476,7 @@ async function procesarSelecciones(selecciones) {
         console.error('Error:', error);
         alert(`⚠️ Parcial:\n- ${successCount} cotizaciones seleccionadas\n- ❌ Error al autorizar requisición`);
     }
-    
+
     btnConfirmar.innerHTML = textoOriginal;
     btnConfirmar.disabled = false;
 }
@@ -418,16 +485,16 @@ async function procesarSelecciones(selecciones) {
 async function verHistorialRequisicion(requisicionId, folio) {
     const modal = document.getElementById('modalSeleccionarCotizacion');
     const contenido = document.getElementById('contenidoSeleccionar');
-    
+
     document.getElementById('modalTituloSeleccionar').innerHTML = `Historial de Cotizaciones - Requisición ${folio}`;
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
     contenido.innerHTML = '<div style="text-align: center;"><i class="fas fa-spinner fa-spin"></i> Cargando historial...</div>';
-    
+
     try {
         const response = await fetch(`/compras/cotizaciones/articulos/${requisicionId}`);
         const result = await response.json();
-        
+
         if (result.success && result.data) {
             renderizarHistorial(result.data);
         } else {
@@ -441,14 +508,14 @@ async function verHistorialRequisicion(requisicionId, folio) {
 
 function renderizarHistorial(data) {
     const contenido = document.getElementById('contenidoSeleccionar');
-    
+
     if (!data.articulos || data.articulos.length === 0) {
         contenido.innerHTML = '<div style="text-align: center;">No hay artículos en esta requisición</div>';
         return;
     }
-    
+
     let html = '<div style="text-align: right; margin-bottom: 15px;"><button onclick="cerrarModalSeleccionar()" class="btn btn-secondary" style="padding: 6px 12px; border: 1px solid #ced4da; border-radius: 4px; background: white; cursor: pointer;">Cerrar</button></div>';
-    
+
     data.articulos.forEach(articulo => {
         html += `
             <div style="margin-bottom: 25px; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden;">
@@ -461,7 +528,7 @@ function renderizarHistorial(data) {
                 </div>
                 <div style="padding: 15px; overflow-x: auto;">
         `;
-        
+
         if (articulo.cotizaciones.length === 0) {
             html += `<p style="text-align: center;">No hay cotizaciones para este artículo</p>`;
         } else {
@@ -482,30 +549,29 @@ function renderizarHistorial(data) {
                     </thead>
                     <tbody>
             `;
-            
+
             articulo.cotizaciones.forEach(cot => {
-                // Convertir valores a números de forma segura
                 let precioUnitario = 0;
                 if (cot.precio_unitario !== null && cot.precio_unitario !== undefined) {
                     precioUnitario = parseFloat(cot.precio_unitario);
                     if (isNaN(precioUnitario)) precioUnitario = 0;
                 }
-                
+
                 let cantidad = 0;
                 if (articulo.cantidad !== null && articulo.cantidad !== undefined) {
                     cantidad = parseFloat(articulo.cantidad);
                     if (isNaN(cantidad)) cantidad = 0;
                 }
-                
+
                 const subtotal = precioUnitario * cantidad;
                 const iva = subtotal * 0.16;
                 const total = subtotal + iva;
-                
+
                 let estatusBadge = '';
                 if (cot.estatus == 'Seleccionada') estatusBadge = '<span class="badge" style="background-color: #28a745; color: white;">SELECCIONADA</span>';
                 else if (cot.estatus == 'Pendiente') estatusBadge = '<span class="badge" style="background-color: #ffc107; color: #212529;">Pendiente</span>';
                 else estatusBadge = '<span class="badge" style="background-color: #dc3545; color: white;">Rechazada</span>';
-                
+
                 html += `
                     <tr>
                         <td><strong>${cot.proveedor_nombre || '-'}</strong></td>
@@ -520,13 +586,13 @@ function renderizarHistorial(data) {
                     </tr>
                 `;
             });
-            
+
             html += `
                     </tbody>
                 </table>
             `;
         }
-        
+
         if (articulo.cotizacion_seleccionada) {
             const sel = articulo.cotizacion_seleccionada;
             let precioSel = 0;
@@ -538,10 +604,10 @@ function renderizarHistorial(data) {
                 <strong>✓ Cotización Seleccionada:</strong> ${sel.proveedor_nombre || '-'} - $${precioSel.toFixed(2)}
             </div>`;
         }
-        
+
         html += `</div></div>`;
     });
-    
+
     contenido.innerHTML = html;
 }
 

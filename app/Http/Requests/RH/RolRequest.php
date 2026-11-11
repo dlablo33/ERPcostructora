@@ -6,84 +6,31 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class RolRequest extends FormRequest
 {
-    public function authorize()
+    public function authorize(): bool
     {
         return true;
     }
 
-    public function rules()
+    public function rules(): array
     {
-        $rules = [
-            'nombre' => 'required|string|max:255',
+        $rolId = $this->route('role') ?? $this->route('rol') ?? $this->route('id');
+
+        return [
+            'folio' => 'required|string|max:50|unique:roles,folio' . ($rolId ? ",$rolId" : ''),
+            'nombre' => 'required|string|max:150',
             'descripcion' => 'nullable|string',
-            'estatus' => 'required|in:Activo,Inactivo'
+            'estatus' => 'required|in:Activo,Inactivo',
+            // NUEVO: permisos opcionales (array de IDs existentes)
+            'permisos' => 'nullable|array',
+            'permisos.*' => 'integer|exists:permisos,id',
         ];
-
-        // Si es creación (POST)
-        if ($this->isMethod('POST')) {
-            $rules['folio'] = 'required|string|unique:roles,folio';
-            \Log::info('RolRequest: Es POST, regla unique sin ID');
-        }
-
-        // Si es actualización (PUT/PATCH)
-        if ($this->isMethod('PUT') || $this->isMethod('PATCH')) {
-            // Obtener el ID de diferentes maneras
-            $id = null;
-            
-            // Intentar obtener de la ruta
-            if ($this->route('id')) {
-                $id = $this->route('id');
-                \Log::info('ID obtenido de route("id"): ' . $id);
-            } elseif ($this->route('rol')) {
-                $id = $this->route('rol');
-                \Log::info('ID obtenido de route("rol"): ' . $id);
-            } elseif ($this->input('id')) {
-                $id = $this->input('id');
-                \Log::info('ID obtenido de input("id"): ' . $id);
-            }
-            
-            // Si aún no tenemos ID, intentar extraer de la URL
-            if (!$id) {
-                $path = $this->path();
-                $segments = explode('/', $path);
-                $lastSegment = end($segments);
-                
-                if (is_numeric($lastSegment)) {
-                    $id = $lastSegment;
-                    \Log::info('ID extraído de URL (último segmento): ' . $id);
-                }
-            }
-            
-            // Logs de depuración
-            \Log::info('=== ROLREQUEST DEBUG ===');
-            \Log::info('Método: ' . $this->method());
-            \Log::info('URL completa: ' . $this->fullUrl());
-            \Log::info('Path: ' . $this->path());
-            \Log::info('ID encontrado: ' . ($id ?? 'null'));
-            \Log::info('Tipo de ID: ' . gettype($id));
-            
-            // Aplicar la regla unique con el ID si existe
-            if ($id && is_numeric($id)) {
-                $id = (int) $id; // Asegurar que sea entero
-                $rules['folio'] = 'required|string|unique:roles,folio,' . $id;
-                \Log::info('Regla unique aplicada con ID: ' . $id);
-            } else {
-                // Si no hay ID, tratamos como creación
-                $rules['folio'] = 'required|string|unique:roles,folio';
-                \Log::warning('No se encontró ID válido, usando unique sin excluir');
-            }
-        }
-
-        return $rules;
     }
 
-    public function messages()
+    public function messages(): array
     {
         return [
-            'folio.required' => 'El folio es obligatorio',
-            'folio.unique' => 'Este folio ya está registrado',
-            'nombre.required' => 'El nombre del rol es obligatorio',
-            'estatus.in' => 'El estatus debe ser Activo o Inactivo'
+            'folio.unique' => 'El folio ya está registrado.',
+            'permisos.*.exists' => 'Uno de los permisos seleccionados no es válido.',
         ];
     }
 }

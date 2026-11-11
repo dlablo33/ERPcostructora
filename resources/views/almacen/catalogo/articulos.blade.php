@@ -18,7 +18,7 @@
                         <span style="color: #6c757d; font-size: 12px; font-style: italic;" id="textoAgrupar">arrastra una columna aquí para agrupar</span>
                         <div id="grupoColumnas" style="display: flex; gap: 5px; flex-wrap: wrap;"></div>
                     </div>
-                    
+
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <div>
                             <select id="filtroFamilia" style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 12px; min-width: 150px;">
@@ -43,8 +43,8 @@
                             </select>
                         </div>
                         <div>
-                            <button id="btnAgregar" 
-                                    style="background-color: white; border: 1px solid var(--color-primary); border-radius: 4px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--color-primary); font-size: 16px;" 
+                            <button id="btnAgregar"
+                                    style="background-color: white; border: 1px solid var(--color-primary); border-radius: 4px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--color-primary); font-size: 16px;"
                                     onclick="abrirModalArticulo()">
                                 <i class="fas fa-plus"></i>
                             </button>
@@ -94,20 +94,16 @@
                             </tr>
                         </thead>
                         <tbody id="tablaBody">
-                            <tr><td colspan="13" style="text-align: center;">Cargando...</td><th>
+                            <tr><td colspan="13" style="text-align: center;">Cargando...</td></tr>
                         </tbody>
                         <tfoot>
-                            <tr><td colspan="13" style="text-align: center;">Total: 0</td><th>
+                            <tr><td colspan="13" style="text-align: center;">Total: 0</td></tr>
                         </tfoot>
                     </table>
                 </div>
-                
+
                 <!-- Paginación -->
-                <div style="margin-top: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
-                    <button id="btnCrearFiltro" style="background: transparent; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 25px; cursor: pointer; color: var(--color-primary); font-size: 13px; display: flex; align-items: center; gap: 8px;">
-                        <i class="fas fa-filter"></i> Crear filtro
-                    </button>
-                    
+                <div style="margin-top: 20px; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
                     <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
                         <div style="display: flex; align-items: center; gap: 10px;">
                             <span style="font-size: 13px; color: #6c757d;">Mostrando <span id="inicioRegistro">0</span> - <span id="finRegistro">0</span> de <span id="totalRegistros">0</span></span>
@@ -213,7 +209,6 @@
                         <option value="Bulto">Bulto</option>
                     </select>
                 </div>
-                {{-- ✅ TICKET 1: Cuenta Contable ahora es un SELECT en lugar de input abierto --}}
                 <div>
                     <label style="font-size: 13px; font-weight: 600;">Cuenta Contable</label>
                     <select id="modalCuentaArticulo" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
@@ -255,57 +250,66 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
 <script>
+/* ============================================================
+   ESTADO GLOBAL
+   ============================================================ */
 let editingId = null;
 let currentPage = 1;
 let perPage = 10;
 let totalRecords = 0;
 let searchTimeout = null;
 
+let columnasAgrupadas = [];
+let columnasOcultas = new Set();     // índices 0-11 (sin contar "Acciones")
+let columnasOcultasTemp = null;      // cambios temporales antes de "Aplicar"
+
+const COLUMN_INDEX = {
+    estatus: 0, codigo: 1, familia: 2, subfamilia: 3, descripcion: 4,
+    numero_parte: 5, ubicacion: 6, minimo: 7, maximo: 8, reorden: 9,
+    unidad: 10, cuenta_contable: 11
+};
+
+const COLUMNAS_DEF = [
+    { field: 'estatus',         caption: 'Estatus' },
+    { field: 'codigo',          caption: 'Código' },
+    { field: 'familia',         caption: 'Familia' },
+    { field: 'subfamilia',      caption: 'Subfamilia' },
+    { field: 'descripcion',     caption: 'Descripción' },
+    { field: 'numero_parte',    caption: 'N° Parte' },
+    { field: 'ubicacion',       caption: 'Ubicación' },
+    { field: 'minimo',          caption: 'Mínimo' },
+    { field: 'maximo',          caption: 'Máximo' },
+    { field: 'reorden',         caption: 'Reorden' },
+    { field: 'unidad',          caption: 'Unidad' },
+    { field: 'cuenta_contable', caption: 'Cta. Contable' }
+];
+
+/* ============================================================
+   INICIALIZACIÓN
+   ============================================================ */
 document.addEventListener('DOMContentLoaded', function() {
     cargarArticulos();
     configurarEventos();
-    cargarSubfamiliasPorFamilia();
+    configurarSubfamiliasModal();
+    configurarDragAndDropAgrupacion();
+    configurarCierreColumnSelector();
 });
 
-// Cargar subfamilias cuando cambia la familia
-function cargarSubfamiliasPorFamilia() {
-    const familiaSelect = document.getElementById('modalFamiliaArticulo');
-    if (familiaSelect) {
-        familiaSelect.addEventListener('change', function() {
-            const familiaId = this.value;
-            const subfamiliaSelect = document.getElementById('modalSubfamiliaArticulo');
-            
-            if (familiaId) {
-                fetch(`/almacen/api/subfamilias-por-familia/${familiaId}`)
-                    .then(response => response.json())
-                    .then(response => {
-                        if (response.success) {
-                            subfamiliaSelect.innerHTML = '<option value="">Seleccionar subfamilia</option>';
-                            response.data.forEach(sub => {
-                                subfamiliaSelect.innerHTML += `<option value="${sub.id}">${sub.codigo} - ${sub.nombre}</option>`;
-                            });
-                        }
-                    })
-                    .catch(error => console.error('Error al cargar subfamilias:', error));
-            } else {
-                subfamiliaSelect.innerHTML = '<option value="">Primero seleccione una familia</option>';
-            }
-        });
-    }
-}
-
+/* ============================================================
+   CARGA DE DATOS
+   ============================================================ */
 function cargarArticulos() {
-    const search = document.getElementById('buscador')?.value || '';
-    const familiaId = document.getElementById('filtroFamilia')?.value || '';
+    const search       = document.getElementById('buscador')?.value || '';
+    const familiaId    = document.getElementById('filtroFamilia')?.value || '';
     const subfamiliaId = document.getElementById('filtroSubfamilia')?.value || '';
-    const estatus = document.getElementById('filtroEstatus')?.value || '';
-    
+    const estatus      = document.getElementById('filtroEstatus')?.value || '';
+
     let url = `{{ route('almacen.api.articulos') }}?page=${currentPage}&per_page=${perPage}`;
-    if (search) url += `&search=${encodeURIComponent(search)}`;
-    if (familiaId) url += `&familia_id=${familiaId}`;
-    if (subfamiliaId) url += `&subfamilia_id=${subfamiliaId}`;
-    if (estatus) url += `&estatus=${estatus}`;
-    
+    if (search)        url += `&search=${encodeURIComponent(search)}`;
+    if (familiaId)     url += `&familia_id=${familiaId}`;
+    if (subfamiliaId)  url += `&subfamilia_id=${subfamiliaId}`;
+    if (estatus)       url += `&estatus=${estatus}`;
+
     fetch(url)
         .then(response => response.json())
         .then(response => {
@@ -316,17 +320,17 @@ function cargarArticulos() {
                 document.getElementById('totalRegistros').textContent = totalRecords;
                 document.getElementById('totalPaginas').textContent = totalPages;
                 document.getElementById('paginaActual').textContent = currentPage;
-                
+
                 const inicio = (currentPage - 1) * perPage + 1;
                 const fin = Math.min(currentPage * perPage, totalRecords);
                 document.getElementById('inicioRegistro').textContent = totalRecords > 0 ? inicio : 0;
                 document.getElementById('finRegistro').textContent = fin;
-                
+
                 document.getElementById('btnPrimera').disabled = currentPage === 1;
                 document.getElementById('btnAnterior').disabled = currentPage === 1;
                 document.getElementById('btnSiguiente').disabled = currentPage === totalPages;
                 document.getElementById('btnUltima').disabled = currentPage === totalPages;
-                
+
                 document.querySelector('#tablaArticulos tfoot td').innerHTML = `Total: ${totalRecords}`;
             }
         })
@@ -336,17 +340,52 @@ function cargarArticulos() {
 function renderizarTabla(data) {
     const tbody = document.getElementById('tablaBody');
     if (!data.length) {
-        tbody.innerHTML = '<tr><td colspan="13" style="text-align: center;">No hay artículos registrados</td><th';
+        tbody.innerHTML = '<tr><td colspan="13" style="text-align: center;">No hay artículos registrados</td></tr>';
         return;
     }
-    
+
     tbody.innerHTML = '';
-    data.forEach((item, index) => {
+    let lastGroupKey = null;
+    let rowIndex = 0;
+
+    data.forEach((item) => {
+        // Fila de grupo si hay agrupación activa
+        if (columnasAgrupadas.length > 0) {
+            const groupKey = columnasAgrupadas.map(f => {
+                const map = {
+                    estatus: item.estatus,
+                    codigo: item.codigo,
+                    familia: item.familia_nombre,
+                    subfamilia: item.subfamilia_nombre,
+                    descripcion: item.descripcion,
+                    numero_parte: item.numero_parte,
+                    ubicacion: item.ubicacion,
+                    minimo: item.minimo,
+                    maximo: item.maximo,
+                    reorden: item.punto_reorden,
+                    unidad: item.unidad_medida,
+                    cuenta_contable: item.cuenta_contable
+                };
+                return map[f] ?? '';
+            }).join('|');
+
+            if (groupKey !== lastGroupKey) {
+                const groupRow = tbody.insertRow();
+                groupRow.style.cssText = 'background:#dbe5f5;font-weight:bold;color:#083CAE;';
+                const cell = groupRow.insertCell(0);
+                cell.colSpan = 13;
+                cell.innerHTML = `<i class="fas fa-folder-open"></i> ${escapeHtml(groupKey.replace(/\|/g, ' / '))}`;
+                lastGroupKey = groupKey;
+            }
+        }
+
         const row = tbody.insertRow();
-        row.style.backgroundColor = index % 2 === 1 ? '#f8f9fa' : 'white';
-        
-        const estatusBadge = item.estatus === 'Activo' ? '<span class="badge-activo">Activo</span>' : '<span class="badge-inactivo">Inactivo</span>';
-        
+        row.style.backgroundColor = rowIndex % 2 === 1 ? '#f8f9fa' : 'white';
+
+        const estatusBadge = item.estatus === 'Activo'
+            ? '<span class="badge-activo">Activo</span>'
+            : '<span class="badge-inactivo">Inactivo</span>';
+
         row.insertCell(0).innerHTML = estatusBadge;
         row.insertCell(1).innerHTML = `<strong>${escapeHtml(item.codigo)}</strong>`;
         row.insertCell(2).innerHTML = escapeHtml(item.familia_nombre) || '---';
@@ -363,7 +402,10 @@ function renderizarTabla(data) {
             <i class="fas fa-edit" onclick="editarArticulo(${item.id})" title="Editar"></i>
             <i class="fas fa-trash" onclick="eliminarArticulo(${item.id}, '${item.codigo}')" title="Eliminar"></i>
         `;
+        rowIndex++;
     });
+
+    aplicarVisibilidadColumnas();
 }
 
 function escapeHtml(text) {
@@ -373,6 +415,9 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
+/* ============================================================
+   EVENTOS GENERALES
+   ============================================================ */
 function configurarEventos() {
     document.getElementById('buscador').addEventListener('input', function() {
         clearTimeout(searchTimeout);
@@ -381,25 +426,70 @@ function configurarEventos() {
             cargarArticulos();
         }, 500);
     });
-    
+
     document.getElementById('filtroFamilia').addEventListener('change', () => { currentPage = 1; cargarArticulos(); });
     document.getElementById('filtroSubfamilia').addEventListener('change', () => { currentPage = 1; cargarArticulos(); });
     document.getElementById('filtroEstatus').addEventListener('change', () => { currentPage = 1; cargarArticulos(); });
     document.getElementById('registrosPorPagina').addEventListener('change', function() { perPage = parseInt(this.value); currentPage = 1; cargarArticulos(); });
-    
+
     document.getElementById('btnPrimera').addEventListener('click', () => { currentPage = 1; cargarArticulos(); });
     document.getElementById('btnAnterior').addEventListener('click', () => { if (currentPage > 1) { currentPage--; cargarArticulos(); } });
     document.getElementById('btnSiguiente').addEventListener('click', () => { currentPage++; cargarArticulos(); });
-    document.getElementById('btnUltima').addEventListener('click', () => { 
+    document.getElementById('btnUltima').addEventListener('click', () => {
         const totalPages = parseInt(document.getElementById('totalPaginas').textContent);
         currentPage = totalPages;
         cargarArticulos();
     });
-    
-    document.getElementById('btnCrearFiltro').addEventListener('click', () => alert('Filtros avanzados en desarrollo'));
-    document.getElementById('btnExcel').addEventListener('click', () => window.location.href = '{{ route("almacen.api.articulos.exportar") }}');
+
+    // Export Excel con filtros
+    document.getElementById('btnExcel').addEventListener('click', () => {
+        const search       = document.getElementById('buscador')?.value || '';
+        const familiaId    = document.getElementById('filtroFamilia')?.value || '';
+        const subfamiliaId = document.getElementById('filtroSubfamilia')?.value || '';
+        const estatus      = document.getElementById('filtroEstatus')?.value || '';
+
+        let url = `{{ route('almacen.api.articulos.exportar') }}?`;
+        if (search)        url += `search=${encodeURIComponent(search)}&`;
+        if (familiaId)     url += `familia_id=${familiaId}&`;
+        if (subfamiliaId)  url += `subfamilia_id=${subfamiliaId}&`;
+        if (estatus)       url += `estatus=${estatus}&`;
+
+        window.location.href = url;
+    });
 }
 
+/* ============================================================
+   MODAL: SUBCATEGORÍAS DINÁMICAS
+   ============================================================ */
+function configurarSubfamiliasModal() {
+    const familiaSelect = document.getElementById('modalFamiliaArticulo');
+    if (!familiaSelect) return;
+
+    familiaSelect.addEventListener('change', function() {
+        const familiaId = this.value;
+        const subfamiliaSelect = document.getElementById('modalSubfamiliaArticulo');
+
+        if (familiaId) {
+            fetch(`/almacen/api/subfamilias-por-familia/${familiaId}`)
+                .then(r => r.json())
+                .then(response => {
+                    if (response.success) {
+                        subfamiliaSelect.innerHTML = '<option value="">Seleccionar subfamilia</option>';
+                        response.data.forEach(sub => {
+                            subfamiliaSelect.innerHTML += `<option value="${sub.id}">${sub.codigo} - ${sub.nombre}</option>`;
+                        });
+                    }
+                })
+                .catch(error => console.error('Error al cargar subfamilias:', error));
+        } else {
+            subfamiliaSelect.innerHTML = '<option value="">Primero seleccione una familia</option>';
+        }
+    });
+}
+
+/* ============================================================
+   MODAL: ABRIR / CERRAR / GUARDAR
+   ============================================================ */
 window.abrirModalArticulo = function() {
     editingId = null;
     document.getElementById('modalTituloArticulo').textContent = 'Nuevo Artículo';
@@ -415,10 +505,14 @@ window.abrirModalArticulo = function() {
     document.getElementById('modalMaximoArticulo').value = 0;
     document.getElementById('modalReordenArticulo').value = 0;
     document.getElementById('modalUnidadArticulo').value = '';
-    // ✅ TICKET 1: Resetear el select de cuenta contable
     document.getElementById('modalCuentaArticulo').value = '';
     document.getElementById('modalArticulo').style.display = 'flex';
     document.body.style.overflow = 'hidden';
+};
+
+window.cerrarModalArticulo = function() {
+    document.getElementById('modalArticulo').style.display = 'none';
+    document.body.style.overflow = 'auto';
 };
 
 window.editarArticulo = function(id) {
@@ -440,10 +534,8 @@ window.editarArticulo = function(id) {
                 document.getElementById('modalMaximoArticulo').value = art.maximo;
                 document.getElementById('modalReordenArticulo').value = art.punto_reorden;
                 document.getElementById('modalUnidadArticulo').value = art.unidad_medida || '';
-                // ✅ TICKET 1: Asignar valor al SELECT de cuenta contable
-                // Si el valor existe en las opciones, se seleccionará; si no, quedará vacío
                 document.getElementById('modalCuentaArticulo').value = art.cuenta_contable || '';
-                
+
                 if (art.familia_id) {
                     fetch(`/almacen/api/subfamilias-por-familia/${art.familia_id}`)
                         .then(res => res.json())
@@ -457,7 +549,7 @@ window.editarArticulo = function(id) {
                             }
                         });
                 }
-                
+
                 document.getElementById('modalArticulo').style.display = 'flex';
                 document.body.style.overflow = 'hidden';
             }
@@ -471,12 +563,12 @@ window.guardarArticulo = function() {
         alert('La descripción es obligatoria');
         return;
     }
-    
+
     const btnGuardar = document.getElementById('btnGuardarArticulo');
     const textoOriginal = btnGuardar.textContent;
     btnGuardar.disabled = true;
     btnGuardar.textContent = 'Guardando...';
-    
+
     const data = {
         descripcion: descripcion,
         numero_parte: document.getElementById('modalNumeroParteArticulo').value,
@@ -490,10 +582,12 @@ window.guardarArticulo = function() {
         cuenta_contable: document.getElementById('modalCuentaArticulo').value,
         estatus: document.getElementById('modalEstatusArticulo').value
     };
-    
-    const url = editingId ? `{{ route('almacen.api.articulos.update', '') }}/${editingId}` : '{{ route("almacen.api.articulos.store") }}';
+
+    const url = editingId
+        ? `{{ route('almacen.api.articulos.update', '') }}/${editingId}`
+        : '{{ route("almacen.api.articulos.store") }}';
     const method = editingId ? 'PUT' : 'POST';
-    
+
     fetch(url, {
         method: method,
         headers: {
@@ -510,7 +604,6 @@ window.guardarArticulo = function() {
             cerrarModalArticulo();
             cargarArticulos();
         } else {
-            // Mostrar errores de validación si existen
             let mensaje = body.message || 'Error desconocido';
             if (body.errors) {
                 mensaje = Object.values(body.errors).flat().join('\n');
@@ -532,7 +625,7 @@ window.eliminarArticulo = function(id, codigo) {
     if (confirm(`¿Eliminar el artículo ${codigo}?`)) {
         fetch(`{{ route('almacen.api.articulos.destroy', '') }}/${id}`, {
             method: 'DELETE',
-            headers: { 
+            headers: {
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                 'Accept': 'application/json'
             }
@@ -553,87 +646,156 @@ window.eliminarArticulo = function(id, codigo) {
     }
 };
 
-window.cerrarModalArticulo = function() {
-    document.getElementById('modalArticulo').style.display = 'none';
-    document.body.style.overflow = 'auto';
-};
-
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') cerrarModalArticulo();
-});
-
-document.getElementById('modalArticulo').addEventListener('click', function(e) {
-    if (e.target === this) cerrarModalArticulo();
-});
-
-// Funciones de UI (selector de columnas, drag & drop, etc.)
-let columnasAgrupadas = [];
-
+/* ============================================================
+   AGRUPACIÓN (Ticket 2)
+   ============================================================ */
 function actualizarGrupoColumnas() {
     const container = document.getElementById('grupoColumnas');
     const texto = document.getElementById('textoAgrupar');
     if (!container) return;
     container.innerHTML = '';
+
     if (columnasAgrupadas.length === 0) {
         texto.style.display = 'inline';
-    } else {
-        texto.style.display = 'none';
-        columnasAgrupadas.forEach(col => {
-            const chip = document.createElement('span');
-            chip.className = 'columna-agrupada';
-            chip.innerHTML = `${col} <span class="remover" onclick="removerColumna('${col}')">&times;</span>`;
-            container.appendChild(chip);
-        });
+        return;
     }
+
+    texto.style.display = 'none';
+    columnasAgrupadas.forEach(col => {
+        const chip = document.createElement('span');
+        chip.style.cssText = 'background:#e8f0fe;color:#083CAE;padding:3px 8px;border-radius:12px;font-size:12px;display:inline-flex;align-items:center;gap:5px;';
+        const caption = COLUMNAS_DEF.find(c => c.field === col)?.caption || col;
+        chip.innerHTML = `${caption} <span style="cursor:pointer;font-weight:bold;" onclick="removerColumna('${col}')">&times;</span>`;
+        container.appendChild(chip);
+    });
 }
 
 window.removerColumna = function(columna) {
     columnasAgrupadas = columnasAgrupadas.filter(c => c !== columna);
     actualizarGrupoColumnas();
+    cargarArticulos();
 };
 
-document.addEventListener('dragstart', (e) => {
-    if (e.target.tagName === 'TH' && e.target.draggable) {
-        e.dataTransfer.setData('text/plain', e.target.dataset.columna);
-    }
-});
+function configurarDragAndDropAgrupacion() {
+    document.addEventListener('dragstart', (e) => {
+        if (e.target.tagName === 'TH' && e.target.draggable) {
+            e.dataTransfer.setData('text/plain', e.target.dataset.columna);
+        }
+    });
 
-document.getElementById('grupoAgrupacion')?.addEventListener('dragover', (e) => e.preventDefault());
-document.getElementById('grupoAgrupacion')?.addEventListener('drop', (e) => {
-    e.preventDefault();
-    const columna = e.dataTransfer.getData('text/plain');
-    if (columna && !columnasAgrupadas.includes(columna)) {
-        columnasAgrupadas.push(columna);
-        actualizarGrupoColumnas();
-        alert('Agrupando por: ' + columna);
-    }
-});
+    const grupo = document.getElementById('grupoAgrupacion');
+    if (!grupo) return;
 
+    grupo.addEventListener('dragover', (e) => e.preventDefault());
+    grupo.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const columna = e.dataTransfer.getData('text/plain');
+        if (columna && COLUMN_INDEX[columna] !== undefined && !columnasAgrupadas.includes(columna)) {
+            columnasAgrupadas.push(columna);
+            actualizarGrupoColumnas();
+            cargarArticulos();
+        }
+    });
+}
+
+/* ============================================================
+   SELECTOR DE COLUMNAS (Ticket 3)
+   ============================================================ */
 window.toggleColumnSelector = function() {
     const selector = document.getElementById('columnSelector');
     selector.style.display = selector.style.display === 'none' ? 'block' : 'none';
     if (selector.style.display === 'block') {
-        const columnas = [
-            { field: 'estatus', caption: 'Estatus' }, { field: 'codigo', caption: 'Código' },
-            { field: 'familia', caption: 'Familia' }, { field: 'subfamilia', caption: 'Subfamilia' },
-            { field: 'descripcion', caption: 'Descripción' }, { field: 'numero_parte', caption: 'Número Parte' },
-            { field: 'ubicacion', caption: 'Ubicación' }, { field: 'minimo', caption: 'Mínimo' },
-            { field: 'maximo', caption: 'Máximo' }, { field: 'reorden', caption: 'Reorden' },
-            { field: 'unidad', caption: 'Unidad' }, { field: 'cuenta_contable', caption: 'Cuenta Contable' }
-        ];
-        const lista = document.getElementById('columnasLista');
-        lista.innerHTML = columnas.map(col => `<div style="padding:5px 0;"><input type="checkbox" id="chk_${col.field}" checked><label> ${col.caption}</label></div>`).join('');
+        columnasOcultasTemp = null;
+        renderColumnSelector();
     }
 };
+
+function renderColumnSelector() {
+    const lista = document.getElementById('columnasLista');
+    const base = columnasOcultasTemp !== null ? columnasOcultasTemp : columnasOcultas;
+
+    lista.innerHTML = COLUMNAS_DEF.map(col => {
+        const idx = COLUMN_INDEX[col.field];
+        const checked = base.has(idx) ? '' : 'checked';
+        return `<div style="padding:5px 0;">
+            <input type="checkbox" id="chk_${col.field}" ${checked} onchange="toggleColumna(${idx}, this.checked)">
+            <label for="chk_${col.field}" style="cursor:pointer;font-size:13px;"> ${col.caption}</label>
+        </div>`;
+    }).join('') + `
+        <div style="padding:10px 0 0;border-top:1px solid #dee2e6;margin-top:10px;display:flex;gap:8px;">
+            <button onclick="aplicarColumnas()" style="flex:1;background:var(--color-primary);color:white;border:none;border-radius:4px;padding:8px;cursor:pointer;font-size:13px;">
+                <i class="fas fa-check"></i> Aplicar
+            </button>
+            <button onclick="resetColumnas()" style="flex:1;background:white;border:1px solid #ced4da;border-radius:4px;padding:8px;cursor:pointer;font-size:13px;">
+                Restablecer
+            </button>
+        </div>`;
+}
+
+window.toggleColumna = function(idx, visible) {
+    if (columnasOcultasTemp === null) columnasOcultasTemp = new Set(columnasOcultas);
+    if (visible) columnasOcultasTemp.delete(idx);
+    else columnasOcultasTemp.add(idx);
+};
+
+window.aplicarColumnas = function() {
+    if (columnasOcultasTemp !== null) {
+        columnasOcultas = new Set(columnasOcultasTemp);
+        columnasOcultasTemp = null;
+    }
+    aplicarVisibilidadColumnas();
+    cerrarColumnSelector();
+};
+
+window.resetColumnas = function() {
+    columnasOcultas = new Set();
+    columnasOcultasTemp = null;
+    aplicarVisibilidadColumnas();
+    renderColumnSelector();
+};
+
+function aplicarVisibilidadColumnas() {
+    const ths = document.querySelectorAll('#tablaArticulos thead th');
+    const rows = document.querySelectorAll('#tablaArticulos tbody tr');
+    const foot = document.querySelector('#tablaArticulos tfoot tr');
+
+    for (let i = 0; i < 12; i++) {
+        const oculta = columnasOcultas.has(i);
+        if (ths[i]) ths[i].style.display = oculta ? 'none' : '';
+        rows.forEach(r => {
+            // Solo ocultar celdas normales (no las filas de grupo con colSpan)
+            if (r.cells.length > 1 && r.cells[i]) {
+                r.cells[i].style.display = oculta ? 'none' : '';
+            }
+        });
+        if (foot && foot.cells[i]) foot.cells[i].style.display = oculta ? 'none' : '';
+    }
+}
 
 window.cerrarColumnSelector = function() {
     document.getElementById('columnSelector').style.display = 'none';
 };
 
-document.addEventListener('click', function(e) {
-    if (!e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector')) {
-        document.getElementById('columnSelector').style.display = 'none';
+function configurarCierreColumnSelector() {
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector')) {
+            document.getElementById('columnSelector').style.display = 'none';
+        }
+    });
+}
+
+/* ============================================================
+   ATAJOS DE TECLADO
+   ============================================================ */
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        cerrarModalArticulo();
+        cerrarColumnSelector();
     }
+});
+
+document.getElementById('modalArticulo').addEventListener('click', function(e) {
+    if (e.target === this) cerrarModalArticulo();
 });
 </script>
 @endsection

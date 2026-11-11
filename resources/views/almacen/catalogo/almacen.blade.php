@@ -18,7 +18,7 @@
                         <span style="color: #6c757d; font-size: 12px; font-style: italic;" id="textoAgrupar">arrastra una columna aquí para agrupar</span>
                         <div id="grupoColumnas" style="display: flex; gap: 5px; flex-wrap: wrap;"></div>
                     </div>
-                    
+
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <div>
                             <select id="filtroTipo" style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 12px; min-width: 150px;">
@@ -94,13 +94,9 @@
                         </tfoot>
                     </table>
                 </div>
-                
+
                 <!-- Paginación -->
-                <div style="margin-top: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
-                    <button id="btnCrearFiltro" style="background: transparent; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 25px; cursor: pointer; color: var(--color-primary); font-size: 13px; display: flex; align-items: center; gap: 8px;">
-                        <i class="fas fa-filter"></i> Crear filtro
-                    </button>
-                    
+                <div style="margin-top: 20px; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
                     <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
                         <div style="display: flex; align-items: center; gap: 10px;">
                             <span style="font-size: 13px; color: #6c757d;">Mostrando <span id="inicioRegistro">0</span> - <span id="finRegistro">0</span> de <span id="totalRegistros">0</span></span>
@@ -219,12 +215,18 @@
     .table td:last-child i.fa-redo-alt { color: #ffc107; }
     .page-btn { width: 36px; height: 36px; border: 1px solid var(--color-primary); border-radius: 4px; background: transparent; cursor: pointer; color: var(--color-primary); }
     .page-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .columna-agrupada { background: #083CAE; color: white; padding: 3px 10px; border-radius: 12px; font-size: 11px; display: inline-flex; align-items: center; gap: 6px; }
+    .columna-agrupada .remover { cursor: pointer; font-weight: bold; }
+    .grupo-header { background-color: #e8f0fe !important; font-weight: 600; }
     @media (max-width: 768px) { .hide-mobile { display: none; } }
 </style>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
 <script>
+/* ============================================================
+   ESTADO GLOBAL
+   ============================================================ */
 let editingId = null;
 let currentPage = 1;
 let perPage = 10;
@@ -233,20 +235,35 @@ let searchTimeout = null;
 let cuentasContablesCache = [];
 let usuariosCache = [];
 
+// Estado de columnas y agrupación (persistente)
+const STORAGE_KEY = 'almacenes_columnas_ocultas';
+let columnasOcultas = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+let columnasAgrupadas = [];
+
+// Definición de columnas (orden = orden en el DOM)
+const COLUMNAS = [
+    { field: 'estatus',         caption: 'Estatus' },
+    { field: 'codigo',          caption: 'Código' },
+    { field: 'nombre',          caption: 'Nombre' },
+    { field: 'tipo',            caption: 'Tipo' },
+    { field: 'descripcion',     caption: 'Descripción' },
+    { field: 'ubicacion',       caption: 'Ubicación' },
+    { field: 'responsable',     caption: 'Responsable' },
+    { field: 'cuenta_contable', caption: 'Cuenta Contable' },
+    { field: 'acciones',        caption: 'Acciones' } // no ocultable
+];
+
 document.addEventListener('DOMContentLoaded', function() {
     cargarUsuarios();
     cargarCuentasContables();
     cargarAlmacenes();
     configurarEventos();
+    actualizarGrupoColumnas();
 });
 
 /* ============================================================
-   CARGA DE CATÁLOGOS PARA LOS SELECTS
+   CARGA DE CATÁLOGOS
    ============================================================ */
-
-/**
- * Carga los usuarios del sistema (para el select de Responsable).
- */
 function cargarUsuarios() {
     fetch('{{ route("almacen.api.usuarios") }}', {
         headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
@@ -257,7 +274,6 @@ function cargarUsuarios() {
             usuariosCache = res.data;
             llenarSelectUsuarios(usuariosCache);
         } else {
-            console.warn('No se pudieron cargar usuarios:', res.message);
             const select = document.getElementById('modalResponsableAlmacen');
             if (select) select.innerHTML = '<option value="">Sin usuarios disponibles</option>';
         }
@@ -275,16 +291,13 @@ function llenarSelectUsuarios(usuarios) {
     select.innerHTML = '<option value="">Seleccionar responsable</option>';
     usuarios.forEach(u => {
         const opt = document.createElement('option');
-        opt.value = u.name;                     // se guarda el nombre del usuario
+        opt.value = u.name;
         opt.textContent = u.label || u.name;
         opt.dataset.userId = u.id;
         select.appendChild(opt);
     });
 }
 
-/**
- * Carga las cuentas contables desde la BD.
- */
 function cargarCuentasContables() {
     fetch('{{ route("almacen.api.cuentas-contables") }}', {
         headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
@@ -295,7 +308,6 @@ function cargarCuentasContables() {
             cuentasContablesCache = res.data;
             llenarSelectCuentas(cuentasContablesCache);
         } else {
-            console.warn('Catálogo de cuentas contables vacío:', res);
             const select = document.getElementById('modalCuentaAlmacen');
             if (select) select.innerHTML = '<option value="">Sin cuentas contables disponibles</option>';
         }
@@ -318,11 +330,6 @@ function llenarSelectCuentas(cuentas) {
         select.appendChild(opt);
     });
 }
-
-/* ============================================================
-   HELPERS PARA SETEAR VALORES EN LOS SELECTS
-   (agregan la opción si el valor no existe en el catálogo)
-   ============================================================ */
 
 function setResponsable(value) {
     const select = document.getElementById('modalResponsableAlmacen');
@@ -353,17 +360,16 @@ function setCuentaContable(value) {
 /* ============================================================
    CARGA Y RENDER DE LA TABLA
    ============================================================ */
-
 function cargarAlmacenes() {
     const search = document.getElementById('buscador')?.value || '';
     const tipo = document.getElementById('filtroTipo')?.value || '';
     const estatus = document.getElementById('filtroEstatus')?.value || '';
-    
+
     let url = `{{ route('almacen.api.almacenes') }}?page=${currentPage}&per_page=${perPage}`;
     if (search) url += `&search=${encodeURIComponent(search)}`;
     if (tipo) url += `&tipo=${encodeURIComponent(tipo)}`;
     if (estatus) url += `&estatus=${encodeURIComponent(estatus)}`;
-    
+
     fetch(url, { headers: { 'Accept': 'application/json' } })
         .then(response => response.json())
         .then(response => {
@@ -374,18 +380,21 @@ function cargarAlmacenes() {
                 document.getElementById('totalRegistros').textContent = totalRecords;
                 document.getElementById('totalPaginas').textContent = totalPages;
                 document.getElementById('paginaActual').textContent = currentPage;
-                
+
                 const inicio = (currentPage - 1) * perPage + 1;
                 const fin = Math.min(currentPage * perPage, totalRecords);
                 document.getElementById('inicioRegistro').textContent = totalRecords > 0 ? inicio : 0;
                 document.getElementById('finRegistro').textContent = fin;
-                
+
                 document.getElementById('btnPrimera').disabled = currentPage === 1;
                 document.getElementById('btnAnterior').disabled = currentPage === 1;
                 document.getElementById('btnSiguiente').disabled = currentPage === totalPages;
                 document.getElementById('btnUltima').disabled = currentPage === totalPages;
-                
+
                 document.querySelector('#tablaAlmacenes tfoot td').innerHTML = `Total: ${totalRecords}`;
+
+                // Reaplicar columnas ocultas
+                aplicarColumnasOcultas();
             }
         })
         .catch(error => console.error('Error:', error));
@@ -397,35 +406,62 @@ function renderizarTabla(data) {
         tbody.innerHTML = '<tr><td colspan="9" style="text-align: center;">No hay almacenes registrados</td></tr>';
         return;
     }
-    
+
     tbody.innerHTML = '';
-    data.forEach((item, index) => {
-        const row = tbody.insertRow();
-        row.style.backgroundColor = index % 2 === 1 ? '#f8f9fa' : 'white';
-        
-        const estatusBadge = item.estatus === 'Activo' 
-            ? '<span class="badge-activo">Activo</span>' 
-            : '<span class="badge-inactivo">Inactivo</span>';
-        
-        let acciones = `
-            <i class="fas fa-edit" onclick="editarAlmacen(${item.id})" title="Editar"></i>
-            <i class="fas fa-trash" onclick="eliminarAlmacen(${item.id}, '${item.codigo}')" title="Eliminar"></i>
-        `;
-        
-        if (item.estatus === 'Inactivo') {
-            acciones += ` <i class="fas fa-redo-alt" onclick="reactivarAlmacen(${item.id}, '${item.codigo}')" title="Reactivar"></i>`;
-        }
-        
-        row.insertCell(0).innerHTML = estatusBadge;
-        row.insertCell(1).innerHTML = `<strong>${escapeHtml(item.codigo)}</strong>`;
-        row.insertCell(2).innerHTML = escapeHtml(item.nombre);
-        row.insertCell(3).innerHTML = escapeHtml(item.tipo);
-        row.insertCell(4).innerHTML = escapeHtml(item.descripcion) || '---';
-        row.insertCell(5).innerHTML = escapeHtml(item.ubicacion) || '---';
-        row.insertCell(6).innerHTML = escapeHtml(item.responsable) || '---';
-        row.insertCell(7).innerHTML = escapeHtml(item.cuenta_contable) || '---';
-        row.insertCell(8).innerHTML = acciones;
-    });
+
+    // Si hay agrupación, iterar por grupos
+    if (columnasAgrupadas.length > 0) {
+        const grupos = {};
+        data.forEach(item => {
+            const key = columnasAgrupadas.map(col => item[col] ?? '---').join(' | ');
+            if (!grupos[key]) grupos[key] = [];
+            grupos[key].push(item);
+        });
+
+        Object.keys(grupos).sort().forEach(groupKey => {
+            // Fila de encabezado de grupo (colspan dinámico según columnas visibles)
+            const visibles = COLUMNAS.filter(c => !columnasOcultas.includes(c.field)).length;
+            const groupRow = tbody.insertRow();
+            groupRow.className = 'grupo-header';
+            const gCell = groupRow.insertCell(0);
+            gCell.colSpan = visibles;
+            gCell.innerHTML = `<i class="fas fa-folder-open" style="color: var(--color-primary);"></i> ${escapeHtml(groupKey)} <span style="color:#6c757d; font-weight:normal;">(${grupos[groupKey].length})</span>`;
+
+            grupos[groupKey].forEach((item, index) => {
+                agregarFila(item, index);
+            });
+        });
+    } else {
+        data.forEach((item, index) => agregarFila(item, index));
+    }
+}
+
+function agregarFila(item, index) {
+    const tbody = document.getElementById('tablaBody');
+    const row = tbody.insertRow();
+    row.style.backgroundColor = index % 2 === 1 ? '#f8f9fa' : 'white';
+
+    const estatusBadge = item.estatus === 'Activo'
+        ? '<span class="badge-activo">Activo</span>'
+        : '<span class="badge-inactivo">Inactivo</span>';
+
+    let acciones = `
+        <i class="fas fa-edit" onclick="editarAlmacen(${item.id})" title="Editar"></i>
+        <i class="fas fa-trash" onclick="eliminarAlmacen(${item.id}, '${item.codigo}')" title="Eliminar"></i>
+    `;
+    if (item.estatus === 'Inactivo') {
+        acciones += ` <i class="fas fa-redo-alt" onclick="reactivarAlmacen(${item.id}, '${item.codigo}')" title="Reactivar"></i>`;
+    }
+
+    row.insertCell(0).innerHTML = estatusBadge;
+    row.insertCell(1).innerHTML = `<strong>${escapeHtml(item.codigo)}</strong>`;
+    row.insertCell(2).innerHTML = escapeHtml(item.nombre);
+    row.insertCell(3).innerHTML = escapeHtml(item.tipo);
+    row.insertCell(4).innerHTML = escapeHtml(item.descripcion) || '---';
+    row.insertCell(5).innerHTML = escapeHtml(item.ubicacion) || '---';
+    row.insertCell(6).innerHTML = escapeHtml(item.responsable) || '---';
+    row.insertCell(7).innerHTML = escapeHtml(item.cuenta_contable) || '---';
+    row.insertCell(8).innerHTML = acciones;
 }
 
 function escapeHtml(text) {
@@ -436,40 +472,37 @@ function escapeHtml(text) {
 }
 
 /* ============================================================
-   EVENTOS DE LA UI (filtros, paginación, etc.)
+   EVENTOS DE LA UI
    ============================================================ */
-
 function configurarEventos() {
     document.getElementById('buscador').addEventListener('input', function() {
         clearTimeout(searchTimeout);
         searchTimeout = setTimeout(() => { currentPage = 1; cargarAlmacenes(); }, 500);
     });
-    
+
     document.getElementById('filtroTipo').addEventListener('change', () => { currentPage = 1; cargarAlmacenes(); });
     document.getElementById('filtroEstatus').addEventListener('change', () => { currentPage = 1; cargarAlmacenes(); });
-    document.getElementById('registrosPorPagina').addEventListener('change', function() { 
-        perPage = parseInt(this.value); 
-        currentPage = 1; 
-        cargarAlmacenes(); 
+    document.getElementById('registrosPorPagina').addEventListener('change', function() {
+        perPage = parseInt(this.value);
+        currentPage = 1;
+        cargarAlmacenes();
     });
-    
+
     document.getElementById('btnPrimera').addEventListener('click', () => { currentPage = 1; cargarAlmacenes(); });
     document.getElementById('btnAnterior').addEventListener('click', () => { if (currentPage > 1) { currentPage--; cargarAlmacenes(); } });
     document.getElementById('btnSiguiente').addEventListener('click', () => { currentPage++; cargarAlmacenes(); });
-    document.getElementById('btnUltima').addEventListener('click', () => { 
+    document.getElementById('btnUltima').addEventListener('click', () => {
         const totalPages = parseInt(document.getElementById('totalPaginas').textContent);
         currentPage = totalPages;
         cargarAlmacenes();
     });
-    
-    document.getElementById('btnCrearFiltro').addEventListener('click', () => alert('Filtros avanzados en desarrollo'));
+
     document.getElementById('btnExcel').addEventListener('click', () => window.location.href = '{{ route("almacen.api.almacenes.exportar") }}');
 }
 
 /* ============================================================
-   MODAL — ABRIR, EDITAR, GUARDAR, CERRAR
+   MODAL
    ============================================================ */
-
 window.abrirModalAlmacen = function() {
     editingId = null;
     document.getElementById('modalTituloAlmacen').textContent = 'Nuevo Almacén';
@@ -518,16 +551,10 @@ window.editarAlmacen = function(id) {
 window.guardarAlmacen = function() {
     const nombre = document.getElementById('modalNombreAlmacen').value.trim();
     const tipo = document.getElementById('modalTipoAlmacen').value;
-    
-    if (!nombre) {
-        alert('El nombre es obligatorio');
-        return;
-    }
-    if (!tipo) {
-        alert('El tipo de almacén es obligatorio');
-        return;
-    }
-    
+
+    if (!nombre) { alert('El nombre es obligatorio'); return; }
+    if (!tipo) { alert('El tipo de almacén es obligatorio'); return; }
+
     const data = {
         nombre: nombre,
         tipo: tipo,
@@ -539,10 +566,10 @@ window.guardarAlmacen = function() {
         cuenta_contable: document.getElementById('modalCuentaAlmacen').value,
         estatus: document.getElementById('modalEstatusAlmacen').value
     };
-    
+
     const url = editingId ? `{{ route('almacen.api.almacenes.update', '') }}/${editingId}` : '{{ route("almacen.api.almacenes.store") }}';
     const method = editingId ? 'PUT' : 'POST';
-    
+
     fetch(url, {
         method: method,
         headers: {
@@ -572,19 +599,15 @@ window.eliminarAlmacen = function(id, codigo) {
     if (confirm(`¿Eliminar el almacén ${codigo}?`)) {
         fetch(`{{ route('almacen.api.almacenes.destroy', '') }}/${id}`, {
             method: 'DELETE',
-            headers: { 
+            headers: {
                 'Accept': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content 
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
             }
         })
         .then(response => response.json())
         .then(response => {
-            if (response.success) {
-                alert(response.message);
-                cargarAlmacenes();
-            } else {
-                alert('Error: ' + response.message);
-            }
+            if (response.success) { alert(response.message); cargarAlmacenes(); }
+            else { alert('Error: ' + response.message); }
         });
     }
 };
@@ -601,12 +624,8 @@ window.reactivarAlmacen = function(id, codigo) {
         })
         .then(response => response.json())
         .then(response => {
-            if (response.success) {
-                alert(response.message);
-                cargarAlmacenes();
-            } else {
-                alert('Error: ' + response.message);
-            }
+            if (response.success) { alert(response.message); cargarAlmacenes(); }
+            else { alert('Error: ' + response.message); }
         });
     }
 };
@@ -625,12 +644,92 @@ document.getElementById('modalAlmacen').addEventListener('click', function(e) {
 });
 
 /* ============================================================
-   FUNCIONES DE UI: agrupación y selector de columnas
+   COLUMNAS OCULTAS (PERSISTENCIA + APLICACIÓN REAL)
    ============================================================ */
 
-let columnasAgrupadas = [];
+/**
+ * Aplica display:none / '' a cada <th> y a cada <td> según el índice.
+ * Se debe llamar después de renderizar la tabla.
+ */
+function aplicarColumnasOcultas() {
+    const tabla = document.getElementById('tablaAlmacenes');
+    if (!tabla) return;
 
-function actualizarGrupoColumnas() {
+    const indicesOcultos = [];
+    COLUMNAS.forEach((col, idx) => {
+        if (col.field !== 'acciones' && columnasOcultas.includes(col.field)) {
+            indicesOcultos.push(idx);
+        }
+    });
+
+    // Ocultar/mostrar TH
+    tabla.querySelectorAll('thead tr th').forEach((th, idx) => {
+        th.style.display = indicesOcultos.includes(idx) ? 'none' : '';
+    });
+
+    // Ocultar/mostrar TD en todas las filas
+    tabla.querySelectorAll('tbody tr').forEach(tr => {
+        const groupCell = tr.querySelector('td[colspan]');
+        if (groupCell) {
+            const visibles = COLUMNAS.filter(c => !columnasOcultas.includes(c.field)).length;
+            groupCell.colSpan = visibles;
+            return;
+        }
+        Array.from(tr.children).forEach((td, idx) => {
+            td.style.display = indicesOcultos.includes(idx) ? 'none' : '';
+        });
+    });
+
+    // Actualizar footer colspan
+    const tfootTd = tabla.querySelector('tfoot td');
+    if (tfootTd) {
+        const visibles = COLUMNAS.filter(c => !columnasOcultas.includes(c.field)).length;
+        tfootTd.colSpan = visibles;
+    }
+}
+
+window.toggleColumnSelector = function() {
+    const selector = document.getElementById('columnSelector');
+    selector.style.display = selector.style.display === 'none' ? 'block' : 'none';
+    if (selector.style.display === 'block') {
+        const lista = document.getElementById('columnasLista');
+        lista.innerHTML = COLUMNAS
+            .filter(col => col.field !== 'acciones')
+            .map(col => {
+                const checked = !columnasOcultas.includes(col.field) ? 'checked' : '';
+                return `<div style="padding:5px 0;">
+                    <input type="checkbox" id="chk_${col.field}" data-field="${col.field}" ${checked} onchange="toggleColumna('${col.field}', this.checked)">
+                    <label for="chk_${col.field}" style="cursor:pointer;"> ${col.caption}</label>
+                </div>`;
+            }).join('');
+    }
+};
+
+window.toggleColumna = function(field, visible) {
+    if (visible) {
+        columnasOcultas = columnasOcultas.filter(c => c !== field);
+    } else {
+        if (!columnasOcultas.includes(field)) columnasOcultas.push(field);
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(columnasOcultas));
+    aplicarColumnasOcultas();
+};
+
+window.cerrarColumnSelector = function() {
+    document.getElementById('columnSelector').style.display = 'none';
+};
+
+document.addEventListener('click', function(e) {
+    const selector = document.getElementById('columnSelector');
+    if (!e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector')) {
+        if (selector) selector.style.display = 'none';
+    }
+});
+
+/* ============================================================
+   AGRUPACIÓN (REAL)
+   ============================================================ */
+window.actualizarGrupoColumnas = function() {
     const container = document.getElementById('grupoColumnas');
     const texto = document.getElementById('textoAgrupar');
     if (!container) return;
@@ -642,17 +741,20 @@ function actualizarGrupoColumnas() {
         columnasAgrupadas.forEach(col => {
             const chip = document.createElement('span');
             chip.className = 'columna-agrupada';
-            chip.innerHTML = `${col} <span class="remover" onclick="removerColumna('${col}')">&times;</span>`;
+            const caption = COLUMNAS.find(c => c.field === col)?.caption || col;
+            chip.innerHTML = `${caption} <span class="remover" onclick="removerColumna('${col}')">&times;</span>`;
             container.appendChild(chip);
         });
     }
-}
+};
 
 window.removerColumna = function(columna) {
     columnasAgrupadas = columnasAgrupadas.filter(c => c !== columna);
     actualizarGrupoColumnas();
+    cargarAlmacenes();
 };
 
+// Drag & drop para agrupar
 document.addEventListener('dragstart', (e) => {
     if (e.target.tagName === 'TH' && e.target.draggable) {
         e.dataTransfer.setData('text/plain', e.target.dataset.columna);
@@ -666,32 +768,7 @@ document.getElementById('grupoAgrupacion')?.addEventListener('drop', (e) => {
     if (columna && !columnasAgrupadas.includes(columna)) {
         columnasAgrupadas.push(columna);
         actualizarGrupoColumnas();
-        alert('Agrupando por: ' + columna);
-    }
-});
-
-window.toggleColumnSelector = function() {
-    const selector = document.getElementById('columnSelector');
-    selector.style.display = selector.style.display === 'none' ? 'block' : 'none';
-    if (selector.style.display === 'block') {
-        const columnas = [
-            { field: 'estatus', caption: 'Estatus' }, { field: 'codigo', caption: 'Código' },
-            { field: 'nombre', caption: 'Nombre' }, { field: 'tipo', caption: 'Tipo' },
-            { field: 'descripcion', caption: 'Descripción' }, { field: 'ubicacion', caption: 'Ubicación' },
-            { field: 'responsable', caption: 'Responsable' }, { field: 'cuenta_contable', caption: 'Cuenta Contable' }
-        ];
-        const lista = document.getElementById('columnasLista');
-        lista.innerHTML = columnas.map(col => `<div style="padding:5px 0;"><input type="checkbox" id="chk_${col.field}" checked><label> ${col.caption}</label></div>`).join('');
-    }
-};
-
-window.cerrarColumnSelector = function() {
-    document.getElementById('columnSelector').style.display = 'none';
-};
-
-document.addEventListener('click', function(e) {
-    if (!e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector')) {
-        document.getElementById('columnSelector').style.display = 'none';
+        cargarAlmacenes();
     }
 });
 </script>

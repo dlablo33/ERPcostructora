@@ -74,7 +74,7 @@
                 <div class="table-container" style="border: 1px solid #dee2e6; border-radius: 4px; overflow-x: auto; background-color: white; width: 100%;">
                     <table class="table" id="tablaPlantilla" style="width: 100%; border-collapse: collapse; font-size: 13px; min-width: 2500px;">
                         <thead style="background-color: var(--color-primary);">
-                            <tr id="encabezadosTabla">
+                            <tr id="encabezadosTabla"></tr>
                         </thead>
                         <tbody id="tablaBody"></tbody>
                     </table>
@@ -486,43 +486,43 @@
 
 <style>
     :root { --color-primary: #083CAE; }
-    
-    .table-container { 
-        border: 1px solid #dee2e6; 
-        border-radius: 4px; 
-        overflow-x: auto; 
+
+    .table-container {
+        border: 1px solid #dee2e6;
+        border-radius: 4px;
+        overflow-x: auto;
         background: white;
         position: relative;
     }
-    
-    .table { 
-        width: 100%; 
-        border-collapse: collapse; 
+
+    .table {
+        width: 100%;
+        border-collapse: collapse;
         font-size: 13px;
         min-width: 1200px;
     }
-    
-    .table th { 
-        background-color: var(--color-primary) !important; 
-        color: white; 
-        padding: 12px 8px; 
+
+    .table th {
+        background-color: var(--color-primary) !important;
+        color: white;
+        padding: 12px 8px;
         border: 1px solid #dee2e6;
         font-size: 12px;
         white-space: nowrap;
         text-align: center;
         font-weight: 600;
     }
-    
-    .table td { 
-        padding: 10px 8px; 
+
+    .table td {
+        padding: 10px 8px;
         border: 1px solid #dee2e6;
         font-size: 13px;
         vertical-align: middle;
     }
-    
+
     tbody tr:nth-child(even) { background-color: #f8f9fa; }
     tbody tr:hover { background-color: #e8f0fe; }
-    
+
     .table th:last-child,
     .table td:last-child {
         position: sticky !important;
@@ -532,99 +532,99 @@
         box-shadow: -2px 0 5px rgba(0, 0, 0, 0.1) !important;
         min-width: 100px;
     }
-    
+
     .table th:last-child {
         background-color: var(--color-primary) !important;
         color: white;
     }
-    
+
     .table td:last-child {
         background-color: white !important;
         text-align: center !important;
     }
-    
+
     tbody tr:nth-child(even) td:last-child {
         background-color: #f8f9fa !important;
     }
-    
+
     tbody tr:hover td:last-child {
         background-color: #e8f0fe !important;
     }
-    
+
     .table td:last-child i {
         margin: 0 5px;
         font-size: 14px;
         cursor: pointer;
         transition: transform 0.2s;
     }
-    
+
     .table td:last-child i:hover {
         transform: scale(1.2);
     }
-    
+
     .table td:last-child i.fa-edit,
     .table td:last-child i.fa-eye {
         color: var(--color-primary);
     }
-    
+
     .table td:last-child i.fa-trash {
         color: #dc3545;
     }
-    
-    .badge { 
-        padding: 4px 8px; 
-        border-radius: 3px; 
-        font-size: 11px; 
-        font-weight: 600; 
-        display: inline-block; 
-        min-width: 70px; 
-        text-align: center; 
+
+    .badge {
+        padding: 4px 8px;
+        border-radius: 3px;
+        font-size: 11px;
+        font-weight: 600;
+        display: inline-block;
+        min-width: 70px;
+        text-align: center;
     }
     .badge-activo { background-color: #28a745; color: white; }
     .badge-inactivo { background-color: #6c757d; color: white; }
     .badge-vacaciones { background-color: #ffc107; color: #212529; }
     .badge-baja { background-color: #dc3545; color: white; }
-    
-    .documento-item { 
-        background: white; 
-        border: 1px solid #dee2e6; 
-        border-radius: 6px; 
-        padding: 12px; 
-        margin-bottom: 10px; 
-        display: flex; 
-        align-items: center; 
-        justify-content: space-between; 
-        flex-wrap: wrap; 
-        gap: 10px; 
+
+    .documento-item {
+        background: white;
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        padding: 12px;
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
     }
     .documento-info { flex: 1; display: flex; gap: 10px; flex-wrap: wrap; }
     .documento-nombre { flex: 2; min-width: 200px; }
     .documento-archivo { flex: 2; min-width: 200px; }
     .documento-nombre input, .documento-archivo input { width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px; }
-    
+
     .detalle-seccion { background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
     .detalle-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
     .detalle-item { margin-bottom: 8px; }
     .detalle-item strong { font-size: 12px; color: #6c757d; display: block; }
-    
-    .columna-agrupada { 
-        display: inline-flex; 
-        align-items: center; 
-        padding: 4px 12px; 
-        background-color: #e8f0fe; 
-        border-radius: 30px; 
-        color: var(--color-primary); 
-        font-size: 11px; 
-        border: 1px solid var(--color-primary); 
+
+    .columna-agrupada {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 12px;
+        background-color: #e8f0fe;
+        border-radius: 30px;
+        color: var(--color-primary);
+        font-size: 11px;
+        border: 1px solid var(--color-primary);
     }
     .columna-agrupada .remover { margin-left: 5px; cursor: pointer; font-size: 12px; font-weight: bold; color: var(--color-primary); }
-    
+
     @keyframes slideIn { from { opacity: 0; transform: translateY(-50px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-    
-    @media (max-width: 768px) { 
-        .hide-mobile { display: none; } 
-        .table-container { max-height: 500px; } 
+
+    @media (max-width: 768px) {
+        .hide-mobile { display: none; }
+        .table-container { max-height: 500px; }
         .detalle-grid { grid-template-columns: 1fr; }
     }
 </style>
@@ -642,7 +642,7 @@ const TASAS = { IMSS: 0.2125, INFONAVIT: 0.05, ISR: 0.12 };
 function calcularMontosIMSS() {
     const sueldo = parseFloat(document.getElementById('modalSueldo').value) || 0;
     if (sueldo <= 0) {
-        ['MontoMensualImss', 'MontoDiarioImss', 'MontoMensualInfonavit', 'MontoDiarioInfonavit', 'MontoMensualIsr', 'MontoDiarioIsr'].forEach(id => 
+        ['MontoMensualImss', 'MontoDiarioImss', 'MontoMensualInfonavit', 'MontoDiarioInfonavit', 'MontoMensualIsr', 'MontoDiarioIsr'].forEach(id =>
             document.getElementById(`modal${id}`).value = '');
         return;
     }
@@ -744,21 +744,21 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function cargarCoordinadores() {
-    fetch('/api/plantilla/coordinadores', { headers: { 'Accept': 'application/json' } })
-        .then(r => r.json()).then(data => {
-            if (data.success && data.data) {
-                coordinadoresLista = data.data;
-                const select = document.getElementById('modalCoordinadorId');
-                select.innerHTML = '<option value="">-- Seleccionar coordinador --</option>';
-                coordinadoresLista.forEach(c => {
-                    const option = document.createElement('option');
-                    option.value = c.id;
-                    option.textContent = c.nombre_completo;  // Solo el nombre, sin correo
-                    select.appendChild(option);
-                });
-            }
-        }).catch(() => console.log('Error cargando coordinadores'));
-}
+        fetch('/api/plantilla/coordinadores', { headers: { 'Accept': 'application/json' } })
+            .then(r => r.json()).then(data => {
+                if (data.success && data.data) {
+                    coordinadoresLista = data.data;
+                    const select = document.getElementById('modalCoordinadorId');
+                    select.innerHTML = '<option value="">-- Seleccionar coordinador --</option>';
+                    coordinadoresLista.forEach(c => {
+                        const option = document.createElement('option');
+                        option.value = c.id;
+                        option.textContent = c.nombre_completo;
+                        select.appendChild(option);
+                    });
+                }
+            }).catch(() => console.log('Error cargando coordinadores'));
+    }
 
     function llenarSelectAreas(areas) {
         const select = document.getElementById('modalCatAreaId');
@@ -827,7 +827,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function formatearValor(valor, tipo) {
         if (!valor && valor !== 0) return '-';
-        
+
         if (typeof valor === 'object' && valor !== null) {
             if (valor.nombre) return valor.nombre;
             if (valor.descripcion) return valor.descripcion;
@@ -835,16 +835,16 @@ document.addEventListener('DOMContentLoaded', function() {
             if (valor.toString && valor.toString() === '[object Object]') return '-';
             return JSON.stringify(valor);
         }
-        
+
         if (tipo === 'badge') {
             const clases = { Activo: 'badge-activo', Vacaciones: 'badge-vacaciones', Baja: 'badge-baja' };
             return `<span class="badge ${clases[valor] || 'badge-inactivo'}">${valor}</span>`;
         }
         if (tipo === 'boolean') return (valor === true || valor === 1 || valor === 'Sí') ? '✓' : '✗';
-        if (tipo === 'date' && valor) { 
-            try { 
+        if (tipo === 'date' && valor) {
+            try {
                 if (!valor) return '-';
-                return new Date(valor).toLocaleDateString('es-MX'); 
+                return new Date(valor).toLocaleDateString('es-MX');
             } catch { return valor; }
         }
         if (tipo === 'currency' && valor) return `$${parseFloat(valor).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
@@ -860,21 +860,21 @@ document.addEventListener('DOMContentLoaded', function() {
     function renderizarTabla() {
         const tbody = document.getElementById('tablaBody');
         let datosMostrar = datosFiltrados;
-        if (columnasAgrupadas.length) { 
-            datosAgrupados = agruparDatos(columnasAgrupadas[0]); 
-            datosMostrar = datosAgrupados; 
-            modoAgrupado = true; 
-            totalRegistros = datosAgrupados.length; 
-        } else { 
-            modoAgrupado = false; 
-            totalRegistros = datosFiltrados.length; 
+        if (columnasAgrupadas.length) {
+            datosAgrupados = agruparDatos(columnasAgrupadas[0]);
+            datosMostrar = datosAgrupados;
+            modoAgrupado = true;
+            totalRegistros = datosAgrupados.length;
+        } else {
+            modoAgrupado = false;
+            totalRegistros = datosFiltrados.length;
         }
         const inicio = (paginaActual - 1) * registrosPorPagina;
         const pagina = datosMostrar.slice(inicio, inicio + registrosPorPagina);
-        if (!pagina.length) { 
-            tbody.innerHTML = `<tr><td colspan="${columnasVisibles.length + 1}" style="text-align:center; padding:30px;"><i class="fas fa-info-circle" style="font-size:24px; margin-bottom:10px; display:block;"></i>No hay empleados registrados</td></tr>`; 
-            actualizarPaginacion(); 
-            return; 
+        if (!pagina.length) {
+            tbody.innerHTML = `<tr><td colspan="${columnasVisibles.length + 1}" style="text-align:center; padding:30px;"><i class="fas fa-info-circle" style="font-size:24px; margin-bottom:10px; display:block;"></i>No hay empleados registrados</td></tr>`;
+            actualizarPaginacion();
+            return;
         }
         let html = '';
         if (modoAgrupado) {
@@ -884,22 +884,22 @@ document.addEventListener('DOMContentLoaded', function() {
                     html += '<tr>';
                     columnas.filter(c => columnasVisibles.includes(c.field)).forEach(c => {
                         let valor = item[c.field];
-                        if ((c.field === 'area' || c.field === 'puesto') && typeof valor === 'object' && valor !== null) {
-                            valor = valor.nombre || valor.descripcion || '-';
+                        if ((c.field === 'area' || c.field === 'puesto' || c.field === 'coordinador') && typeof valor === 'object' && valor !== null) {
+                            valor = valor.nombre || valor.name || valor.descripcion || '-';
                         }
-                        html += `<td style="padding:10px 8px; ${c.field === columnasAgrupadas[0] ? 'padding-left:30px;' : ''}">${formatearValor(valor, c.type)}`;
+                        html += `<td style="padding:10px 8px; ${c.field === columnasAgrupadas[0] ? 'padding-left:30px;' : ''}">${formatearValor(valor, c.type)}</td>`;
                     });
-                    html += `<td style="padding:10px 8px; text-align:center;"><i class="fas fa-eye" style="color:var(--color-primary); margin:0 5px; cursor:pointer;" onclick="verEmpleado(${item.plantilla_id})" title="Ver detalle"></i> <i class="fas fa-edit" style="color:var(--color-primary); margin:0 5px; cursor:pointer;" onclick="editarEmpleado(${item.plantilla_id})" title="Editar"></i> <i class="fas fa-trash" style="color:#dc3545; margin:0 5px; cursor:pointer;" onclick="eliminarEmpleado(${item.plantilla_id})" title="Eliminar"></i>`;
-                    html += '';
+                    html += `<td style="padding:10px 8px; text-align:center;"><i class="fas fa-eye" style="color:var(--color-primary); margin:0 5px; cursor:pointer;" onclick="verEmpleado(${item.plantilla_id})" title="Ver detalle"></i> <i class="fas fa-edit" style="color:var(--color-primary); margin:0 5px; cursor:pointer;" onclick="editarEmpleado(${item.plantilla_id})" title="Editar"></i> <i class="fas fa-trash" style="color:#dc3545; margin:0 5px; cursor:pointer;" onclick="eliminarEmpleado(${item.plantilla_id})" title="Eliminar"></i></td>`;
+                    html += '</tr>';
                 });
             });
         } else {
             pagina.forEach(item => {
-                html += ' <tr>';
+                html += '<tr>';
                 columnas.filter(c => columnasVisibles.includes(c.field)).forEach(c => {
                     let valor = item[c.field];
-                    if ((c.field === 'area' || c.field === 'puesto') && typeof valor === 'object' && valor !== null) {
-                        valor = valor.nombre || valor.descripcion || '-';
+                    if ((c.field === 'area' || c.field === 'puesto' || c.field === 'coordinador') && typeof valor === 'object' && valor !== null) {
+                        valor = valor.nombre || valor.name || valor.descripcion || '-';
                     }
                     html += `<td style="padding:10px 8px;">${formatearValor(valor, c.type)}</td>`;
                 });
@@ -911,10 +911,61 @@ document.addEventListener('DOMContentLoaded', function() {
         actualizarPaginacion();
     }
 
+    // ============================================================
+    // BUSCADOR ROBUSTO (corregido)
+    // ============================================================
     document.getElementById('buscador').addEventListener('input', e => {
-        const term = e.target.value.toLowerCase();
-        datosFiltrados = term ? datos.filter(i => (i.nombre_completo?.toLowerCase().includes(term)) || (i.rfc?.toLowerCase().includes(term)) || (i.curp?.toLowerCase().includes(term)) || (i.numero_empleado_interno?.toLowerCase().includes(term)) || (i.area?.toLowerCase().includes(term)) || (i.puesto?.toLowerCase().includes(term)) || (i.estatus_txt?.toLowerCase().includes(term))) : [...datos];
-        paginaActual = 1; renderizarTabla();
+        const term = (e.target.value || '').toLowerCase().trim();
+
+        // Helper: convierte cualquier valor (string, número, objeto, null) a string seguro
+        const toStr = (v) => {
+            if (v === null || v === undefined) return '';
+            if (typeof v === 'object') {
+                return (v.nombre || v.name || v.descripcion || v.nombre_corto || v.email || '').toString().toLowerCase();
+            }
+            return v.toString().toLowerCase();
+        };
+
+        if (!term) {
+            datosFiltrados = [...datos];
+        } else {
+            datosFiltrados = datos.filter(i => {
+                try {
+                    const camposBusqueda = [
+                        i.nombre_completo,
+                        i.nombre,
+                        i.apellido_paterno,
+                        i.apellido_materno,
+                        i.rfc,
+                        i.curp,
+                        i.numero_seguro_social,
+                        i.numero_empleado_interno,
+                        i.correo,
+                        i.celular,
+                        i.estatus_txt,
+                        i.estatus,
+                        i.area,
+                        i.puesto,
+                        i.coordinador,
+                        i.municipio,
+                        i.estado,
+                        i.calle,
+                        i.colonia,
+                        i.satcat_codigos_postales_codigo_postal,
+                        i.pais
+                    ];
+                    const haystack = camposBusqueda.map(toStr).join(' ');
+                    return haystack.includes(term);
+                } catch (err) {
+                    console.warn('Error filtrando registro:', err, i);
+                    return false;
+                }
+            });
+        }
+
+        paginaActual = 1;
+        renderizarTabla();
+        actualizarPaginacion();
     });
 
     window.abrirModalEmpleado = function(id = null) {
@@ -945,48 +996,48 @@ document.addEventListener('DOMContentLoaded', function() {
                     document.getElementById('modalNombre').value = e.nombre || '';
                     document.getElementById('modalApellidoPaterno').value = e.apellido_paterno || '';
                     document.getElementById('modalApellidoMaterno').value = e.apellido_materno || '';
-                    document.getElementById('modalRfc').value = e.rfc || ''; 
+                    document.getElementById('modalRfc').value = e.rfc || '';
                     document.getElementById('modalCurp').value = e.curp || '';
-                    document.getElementById('modalNumeroSeguroSocial').value = e.numero_seguro_social || ''; 
+                    document.getElementById('modalNumeroSeguroSocial').value = e.numero_seguro_social || '';
                     document.getElementById('modalAlias').value = e.alias || '';
-                    document.getElementById('modalFechaNacimiento').value = e.fecha_nacimiento || ''; 
+                    document.getElementById('modalFechaNacimiento').value = e.fecha_nacimiento || '';
                     document.getElementById('modalCorreo').value = e.correo || '';
-                    document.getElementById('modalCelular').value = e.celular || ''; 
+                    document.getElementById('modalCelular').value = e.celular || '';
                     document.getElementById('modalContactoEmergencia').value = e.contacto_emergencia || '';
-                    document.getElementById('modalNumeroEmergencia').value = e.numero_emergencia || ''; 
+                    document.getElementById('modalNumeroEmergencia').value = e.numero_emergencia || '';
                     document.getElementById('modalSatcatCodigosPostalesCodigoPostal').value = e.satcat_codigos_postales_codigo_postal || '';
-                    document.getElementById('modalCalle').value = e.calle || ''; 
+                    document.getElementById('modalCalle').value = e.calle || '';
                     document.getElementById('modalNumExterior').value = e.num_exterior || '';
-                    document.getElementById('modalNumInterior').value = e.num_interior || ''; 
+                    document.getElementById('modalNumInterior').value = e.num_interior || '';
                     document.getElementById('modalSatcatColoniasClave').value = e.colonia || '';
-                    document.getElementById('modalMunicipio').value = e.municipio || ''; 
+                    document.getElementById('modalMunicipio').value = e.municipio || '';
                     document.getElementById('modalEstado').value = e.estado || '';
-                    document.getElementById('modalSatcatPaisesClave').value = e.pais || 'MEX'; 
+                    document.getElementById('modalSatcatPaisesClave').value = e.pais || 'MEX';
                     document.getElementById('modalSatcatLocalidadesClave').value = e.localidad || '';
-                    if (e.cat_area_id) { 
-                        setTimeout(() => { 
-                            document.getElementById('modalCatAreaId').value = e.cat_area_id; 
-                            window.cargarPuestosPorArea(); 
-                            setTimeout(() => { 
-                                if (e.cat_puesto_id) document.getElementById('modalCatPuestoId').value = e.cat_puesto_id; 
-                            }, 300); 
-                        }, 500); 
+                    if (e.cat_area_id) {
+                        setTimeout(() => {
+                            document.getElementById('modalCatAreaId').value = e.cat_area_id;
+                            window.cargarPuestosPorArea();
+                            setTimeout(() => {
+                                if (e.cat_puesto_id) document.getElementById('modalCatPuestoId').value = e.cat_puesto_id;
+                            }, 300);
+                        }, 500);
                     }
-                    document.getElementById('modalSueldo').value = e.sueldo || ''; 
+                    document.getElementById('modalSueldo').value = e.sueldo || '';
                     if (e.sueldo) calcularMontosIMSS();
                     if (e.coordinador_id) {
                         setTimeout(() => {
                             document.getElementById('modalCoordinadorId').value = e.coordinador_id;
                         }, 500);
                     }
-                    
+
                     document.getElementById('modalOperador').checked = e.operador || false;
                     toggleCamposOperador();
                     document.getElementById('modalCatTipoOperadorId').value = e.cat_tipo_operador_id || '';
                     document.getElementById('modalCatTipoLicenciaId').value = e.cat_tipo_licencia_id || '';
                     document.getElementById('modalNumeroLicencia').value = e.numero_licencia || '';
                     document.getElementById('modalVencimientoLicencia').value = e.vencimiento_licencia || '';
-                    
+
                     document.getElementById('modalSatcatNominaContratosClave').value = e.satcat_nomina_contratos_clave || '';
                     document.getElementById('modalSatcatNominaJornadasClave').value = e.satcat_nomina_jornadas_clave || '';
                     document.getElementById('modalSatcatNominaPeriodicidadesClave').value = e.satcat_nomina_periodicidades_clave || '';
@@ -1006,14 +1057,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     document.getElementById('modalPensionAlimenticia').value = e.pension_alimenticia ? '1' : '0';
                     document.getElementById('modalFechaBaja').value = e.fecha_baja || '';
                     document.getElementById('modalMotivoBajaId').value = e.motivo_baja_id || '';
-                    
+
                     document.getElementById('modalMontoMensualImss').value = e.monto_mensual_imss || '';
                     document.getElementById('modalMontoDiarioImss').value = e.monto_diario_imss || '';
                     document.getElementById('modalMontoMensualInfonavit').value = e.monto_mensual_infonavit || '';
                     document.getElementById('modalMontoDiarioInfonavit').value = e.monto_diario_infonavit || '';
                     document.getElementById('modalMontoMensualIsr').value = e.monto_mensual_isr || '';
                     document.getElementById('modalMontoDiarioIsr').value = e.monto_diario_isr || '';
-                    
+
                     if (e.documentos && e.documentos.length) {
                         const container = document.getElementById('listaDocumentos');
                         e.documentos.forEach(doc => {
@@ -1046,16 +1097,16 @@ document.addEventListener('DOMContentLoaded', function() {
                     const f = (v, t = 'text') => {
                         if (!v && v !== 0 && v !== false) return '-';
                         if (t === 'fecha') {
-                            try { 
+                            try {
                                 if (!v) return '-';
-                                return new Date(v).toLocaleDateString('es-MX'); 
+                                return new Date(v).toLocaleDateString('es-MX');
                             } catch { return v; }
                         }
                         if (t === 'moneda') return `$${parseFloat(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
                         if (t === 'bool') return v === true || v === 1 || v === '1' || v === 'true' ? 'Sí' : 'No';
                         return v;
                     };
-                    
+
                     const areaNombre = e.area?.nombre || e.area_nombre || (typeof e.area === 'string' ? e.area : '-');
                     const puestoNombre = e.puesto?.nombre || e.puesto_nombre || (typeof e.puesto === 'string' ? e.puesto : '-');
                     const tipoOperadorNombre = e.tipo_operador?.nombre || e.tipo_operador_nombre || (typeof e.tipo_operador === 'string' ? e.tipo_operador : '-');
@@ -1064,14 +1115,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     const tipoCuentaNombre = e.tipo_cuenta?.descripcion || e.tipo_cuenta_nombre || (typeof e.tipo_cuenta === 'string' ? e.tipo_cuenta : '-');
                     const coordinadorNombre = e.coordinador?.name || e.coordinador_nombre || (typeof e.coordinador === 'string' ? e.coordinador : '-');
                     const paisNombre = e.pais?.nombre || e.pais_nombre || (typeof e.pais === 'string' ? e.pais : '-');
-                    
-                    const formatearTamanio = (b) => { 
-                        if (!b) return '-'; 
-                        const s = ['Bytes', 'KB', 'MB']; 
-                        const i = Math.floor(Math.log(b) / Math.log(1024)); 
-                        return `${(b / Math.pow(1024, i)).toFixed(2)} ${s[i]}`; 
+
+                    const formatearTamanio = (b) => {
+                        if (!b) return '-';
+                        const s = ['Bytes', 'KB', 'MB'];
+                        const i = Math.floor(Math.log(b) / Math.log(1024));
+                        return `${(b / Math.pow(1024, i)).toFixed(2)} ${s[i]}`;
                     };
-                    
+
                     let docsHtml = '';
                     if (e.documentos && e.documentos.length) {
                         docsHtml = `<div class="detalle-seccion"><h5 style="color:var(--color-primary); margin:0 0 15px 0;"><i class="fas fa-file-alt"></i> Documentos (${e.documentos.length})</h5><div class="detalle-grid">` +
@@ -1085,7 +1136,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     } else {
                         docsHtml = `<div class="detalle-seccion"><h5 style="color:var(--color-primary); margin:0 0 15px 0;"><i class="fas fa-file-alt"></i> Documentos</h5><p style="text-align:center; padding:20px;"><i class="fas fa-folder-open" style="font-size:48px; margin-bottom:10px; display:block;"></i>No hay documentos registrados para este empleado.</p></div>`;
                     }
-                    
+
                     document.getElementById('detalleEmpleadoContenido').innerHTML = `
                         <div class="detalle-seccion">
                             <h5 style="color:var(--color-primary); margin:0 0 15px 0;"><i class="fas fa-id-card"></i> Información General</h5>
@@ -1103,7 +1154,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <div class="detalle-item"><strong>¿Es Operador?:</strong> <span>${f(e.operador, 'bool')}</span></div>
                             </div>
                         </div>
-                        
+
                         ${e.operador ? `
                         <div class="detalle-seccion">
                             <h5 style="color:var(--color-primary); margin:0 0 15px 0;"><i class="fas fa-truck"></i> Datos de Operador</h5>
@@ -1115,7 +1166,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             </div>
                         </div>
                         ` : ''}
-                        
+
                         <div class="detalle-seccion">
                             <h5 style="color:var(--color-primary); margin:0 0 15px 0;"><i class="fas fa-phone-alt"></i> Contacto y Dirección</h5>
                             <div class="detalle-grid">
@@ -1133,7 +1184,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <div class="detalle-item"><strong>Localidad:</strong> <span>${f(e.satcat_localidades_clave || e.localidad)}</span></div>
                             </div>
                         </div>
-                        
+
                         <div class="detalle-seccion">
                             <h5 style="color:var(--color-primary); margin:0 0 15px 0;"><i class="fas fa-briefcase"></i> Datos Laborales</h5>
                             <div class="detalle-grid">
@@ -1143,7 +1194,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <div class="detalle-item"><strong>Coordinador:</strong> <span>${f(coordinadorNombre)}</span></div>
                             </div>
                         </div>
-                        
+
                         <div class="detalle-seccion">
                             <h5 style="color:var(--color-primary); margin:0 0 15px 0;"><i class="fas fa-calculator"></i> Datos de Nómina SAT</h5>
                             <div class="detalle-grid">
@@ -1153,7 +1204,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <div class="detalle-item"><strong>Régimen:</strong> <span>${f(e.satcat_nomina_regimenes_clave)}</span></div>
                             </div>
                         </div>
-                        
+
                         <div class="detalle-seccion">
                             <h5 style="color:var(--color-primary); margin:0 0 15px 0;"><i class="fas fa-gift"></i> Prestaciones</h5>
                             <div class="detalle-grid">
@@ -1167,7 +1218,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <div class="detalle-item"><strong>Pensión Alimenticia:</strong> <span>${f(e.pension_alimenticia, 'bool')}</span></div>
                             </div>
                         </div>
-                        
+
                         <div class="detalle-seccion">
                             <h5 style="color:var(--color-primary); margin:0 0 15px 0;"><i class="fas fa-heartbeat"></i> Contribuciones</h5>
                             <div class="detalle-grid">
@@ -1179,7 +1230,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <div class="detalle-item"><strong>Monto Diario ISR:</strong> <span>${f(e.monto_diario_isr, 'moneda')}</span></div>
                             </div>
                         </div>
-                        
+
                         <div class="detalle-seccion">
                             <h5 style="color:var(--color-primary); margin:0 0 15px 0;"><i class="fas fa-university"></i> Datos Bancarios</h5>
                             <div class="detalle-grid">
@@ -1190,7 +1241,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <div class="detalle-item"><strong>Sucursal:</strong> <span>${f(e.cuenta_sucursal)}</span></div>
                             </div>
                         </div>
-                        
+
                         <div class="detalle-seccion">
                             <h5 style="color:var(--color-primary); margin:0 0 15px 0;"><i class="fas fa-calendar-times"></i> Fechas de Baja</h5>
                             <div class="detalle-grid">
@@ -1198,9 +1249,9 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <div class="detalle-item"><strong>Motivo Baja:</strong> <span>${f(e.motivo_baja_id)}</span></div>
                             </div>
                         </div>
-                        
+
                         ${docsHtml}`;
-                        
+
                     document.getElementById('modalVerEmpleado').style.display = 'flex';
                     document.body.style.overflow = 'hidden';
                 }
@@ -1212,16 +1263,16 @@ document.addEventListener('DOMContentLoaded', function() {
     window.guardarEmpleado = function() {
         const id = document.getElementById('modalEmpleadoId').value;
         const numericId = id ? parseInt(id) : null;
-        
+
         const formData = new FormData();
-        
+
         const token = document.querySelector('input[name="_token"]')?.value || '';
         formData.append('_token', token);
-        
+
         if (numericId) {
             formData.append('_method', 'PUT');
         }
-        
+
         const camposBasicos = {
             'nombre': document.getElementById('modalNombre')?.value || '',
             'apellido_paterno': document.getElementById('modalApellidoPaterno')?.value || '',
@@ -1240,13 +1291,13 @@ document.addEventListener('DOMContentLoaded', function() {
             'contacto_emergencia': document.getElementById('modalContactoEmergencia')?.value || '',
             'numero_emergencia': document.getElementById('modalNumeroEmergencia')?.value || ''
         };
-        
+
         for (const [key, value] of Object.entries(camposBasicos)) {
             if (value !== '') {
                 formData.append(key, value);
             }
         }
-        
+
         const camposDireccion = {
             'calle': document.getElementById('modalCalle')?.value || '',
             'num_exterior': document.getElementById('modalNumExterior')?.value || '',
@@ -1258,29 +1309,29 @@ document.addEventListener('DOMContentLoaded', function() {
             'satcat_colonias_clave': document.getElementById('modalSatcatColoniasClave')?.value || '',
             'satcat_localidades_clave': document.getElementById('modalSatcatLocalidadesClave')?.value || ''
         };
-        
+
         for (const [key, value] of Object.entries(camposDireccion)) {
             if (value !== '') {
                 formData.append(key, value);
             }
         }
-        
+
         const camposLaborales = {
             'cat_area_id': document.getElementById('modalCatAreaId')?.value || '',
             'cat_puesto_id': document.getElementById('modalCatPuestoId')?.value || '',
             'sueldo': document.getElementById('modalSueldo')?.value || '',
             'coordinador_id': document.getElementById('modalCoordinadorId')?.value || ''
         };
-        
+
         for (const [key, value] of Object.entries(camposLaborales)) {
             if (value !== '') {
                 formData.append(key, value);
             }
         }
-        
+
         const isOperador = document.getElementById('modalOperador')?.checked || false;
         formData.append('operador', isOperador);
-        
+
         if (isOperador) {
             const camposOperador = {
                 'cat_tipo_operador_id': document.getElementById('modalCatTipoOperadorId')?.value || '',
@@ -1288,27 +1339,27 @@ document.addEventListener('DOMContentLoaded', function() {
                 'numero_licencia': document.getElementById('modalNumeroLicencia')?.value || '',
                 'vencimiento_licencia': document.getElementById('modalVencimientoLicencia')?.value || ''
             };
-            
+
             for (const [key, value] of Object.entries(camposOperador)) {
                 if (value !== '') {
                     formData.append(key, value);
                 }
             }
         }
-        
+
         const camposNomina = {
             'satcat_nomina_contratos_clave': document.getElementById('modalSatcatNominaContratosClave')?.value || '',
             'satcat_nomina_jornadas_clave': document.getElementById('modalSatcatNominaJornadasClave')?.value || '',
             'satcat_nomina_periodicidades_clave': document.getElementById('modalSatcatNominaPeriodicidadesClave')?.value || '',
             'satcat_nomina_regimenes_clave': document.getElementById('modalSatcatNominaRegimenesClave')?.value || ''
         };
-        
+
         for (const [key, value] of Object.entries(camposNomina)) {
             if (value !== '') {
                 formData.append(key, value);
             }
         }
-        
+
         const camposBancarios = {
             'cat_bancos_clave': document.getElementById('modalCatBancosClave')?.value || '',
             'cat_tipo_cuenta_id': document.getElementById('modalCatTipoCuentaId')?.value || '',
@@ -1316,62 +1367,62 @@ document.addEventListener('DOMContentLoaded', function() {
             'propietario': document.getElementById('modalPropietario')?.value || '',
             'cuenta_sucursal': document.getElementById('modalCuentaSucursal')?.value || ''
         };
-        
+
         for (const [key, value] of Object.entries(camposBancarios)) {
             if (value !== '') {
                 formData.append(key, value);
             }
         }
-        
+
         formData.append('dias_vacaciones', document.getElementById('modalDiasVacaciones')?.value || '0');
         formData.append('prima_vacacional', document.getElementById('modalPrimaVacacional')?.value || '25');
         formData.append('aguinaldo', document.getElementById('modalAguinaldo')?.value || '15');
-        
+
         formData.append('bono_asistencia', document.getElementById('modalBonoAsistencia')?.value === '1');
         formData.append('bono_productividad', document.getElementById('modalBonoProductividad')?.value === '1');
         formData.append('aplica_asistencia', document.getElementById('modalAplicaAsistencia')?.value === '1');
         formData.append('fonacot', document.getElementById('modalFonacot')?.value === '1');
         formData.append('pension_alimenticia', document.getElementById('modalPensionAlimenticia')?.value === '1');
-        
+
         const fechaBaja = document.getElementById('modalFechaBaja')?.value || '';
         if (fechaBaja) formData.append('fecha_baja', fechaBaja);
-        
+
         const motivoBaja = document.getElementById('modalMotivoBajaId')?.value || '';
         if (motivoBaja) formData.append('motivo_baja_id', motivoBaja);
-        
+
         const montoMensualImss = document.getElementById('modalMontoMensualImss')?.value || '';
         if (montoMensualImss) formData.append('monto_mensual_imss', montoMensualImss);
-        
+
         const montoDiarioImss = document.getElementById('modalMontoDiarioImss')?.value || '';
         if (montoDiarioImss) formData.append('monto_diario_imss', montoDiarioImss);
-        
+
         const montoMensualInfonavit = document.getElementById('modalMontoMensualInfonavit')?.value || '';
         if (montoMensualInfonavit) formData.append('monto_mensual_infonavit', montoMensualInfonavit);
-        
+
         const montoDiarioInfonavit = document.getElementById('modalMontoDiarioInfonavit')?.value || '';
         if (montoDiarioInfonavit) formData.append('monto_diario_infonavit', montoDiarioInfonavit);
-        
+
         const montoMensualIsr = document.getElementById('modalMontoMensualIsr')?.value || '';
         if (montoMensualIsr) formData.append('monto_mensual_isr', montoMensualIsr);
-        
+
         const montoDiarioIsr = document.getElementById('modalMontoDiarioIsr')?.value || '';
         if (montoDiarioIsr) formData.append('monto_diario_isr', montoDiarioIsr);
-        
+
         const documentos = recopilarDocumentos();
-        const docsInfo = documentos.map(d => ({ 
-            nombre: d.nombre, 
-            tieneArchivo: !!d.archivo 
+        const docsInfo = documentos.map(d => ({
+            nombre: d.nombre,
+            tieneArchivo: !!d.archivo
         }));
         formData.append('documentos', JSON.stringify(docsInfo));
-        
+
         for (let i = 0; i < documentos.length; i++) {
             if (documentos[i].archivo) {
                 formData.append(`documentos_archivo_${i}`, documentos[i].archivo);
             }
         }
-        
+
         const url = numericId ? `/api/plantilla/${numericId}` : '/api/plantilla';
-        
+
         fetch(url, {
             method: 'POST',
             headers: {
@@ -1442,12 +1493,12 @@ document.addEventListener('DOMContentLoaded', function() {
     document.addEventListener('keydown', e => { if (e.key === 'Escape') { cerrarModalEmpleado(); cerrarModalVer(); } });
     document.getElementById('modalEmpleado').addEventListener('click', e => { if (e.target === e.currentTarget) cerrarModalEmpleado(); });
     document.getElementById('modalVerEmpleado').addEventListener('click', e => { if (e.target === e.currentTarget) cerrarModalVer(); });
-    
-    function inicializarSelectoresColumnas() { 
-        const l = document.getElementById('columnasLista'); 
-        if (l && !l.children.length) l.innerHTML = columnas.map(c => `<div style="padding:5px 0;"><input type="checkbox" id="chk_${c.field}" ${columnasVisibles.includes(c.field) ? 'checked' : ''} onchange="toggleColumna('${c.field}', this.checked)"> <label>${c.caption}</label></div>`).join(''); 
+
+    function inicializarSelectoresColumnas() {
+        const l = document.getElementById('columnasLista');
+        if (l && !l.children.length) l.innerHTML = columnas.map(c => `<div style="padding:5px 0;"><input type="checkbox" id="chk_${c.field}" ${columnasVisibles.includes(c.field) ? 'checked' : ''} onchange="toggleColumna('${c.field}', this.checked)"> <label>${c.caption}</label></div>`).join('');
     }
-    inicializarSelectoresColumnas(); 
+    inicializarSelectoresColumnas();
     renderizarEncabezados();
     document.getElementById('modalSueldo').addEventListener('input', calcularMontosIMSS);
     document.getElementById('modalSueldo').addEventListener('change', calcularMontosIMSS);

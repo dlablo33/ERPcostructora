@@ -539,4 +539,13 @@ class Activo extends Model
     $key = strtolower(trim((string) $value));
     $this->attributes['estado_general'] = $map[$key] ?? 'Bueno';
 }
+
+public function scopeByTipo($query, $tipo)
+{
+    $tipo = strtolower(trim((string) $tipo));
+    if ($tipo === '') {
+        return $query;
+    }
+    return $query->where('tipo_activo', $tipo);
+}
 }

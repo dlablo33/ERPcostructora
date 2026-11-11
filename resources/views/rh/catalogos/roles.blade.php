@@ -101,13 +101,14 @@
 
                     <!-- Tabla de Roles -->
                     <div class="table-container" style="border: 1px solid #dee2e6; border-radius: 4px; overflow-x: auto; background-color: white; width: 100%;">
-                        <table class="table" id="tablaRoles" style="width: 100%; border-collapse: collapse; font-size: 13px; min-width: 600px;">
+                        <table class="table" id="tablaRoles" style="width: 100%; border-collapse: collapse; font-size: 13px; min-width: 700px;">
                             <thead style="background-color: var(--color-primary);">
                                 <tr>
+                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 6%;" draggable="true" data-columna="id">ID</th>
                                     <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 10%;" draggable="true" data-columna="estatus">Estatus</th>
                                     <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 15%;" draggable="true" data-columna="folio">Folio</th>
-                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 25%;" draggable="true" data-columna="rol">Rol</th>
-                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 40%;" draggable="true" data-columna="descripcion">Descripción</th>
+                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 22%;" draggable="true" data-columna="rol">Rol</th>
+                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 37%;" draggable="true" data-columna="descripcion">Descripción</th>
                                     <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; position: sticky; right: 0; z-index: 35; box-shadow: -2px 0 5px rgba(0,0,0,0.1); width: 10%;">Acciones</th>
                                 </tr>
                             </thead>
@@ -137,20 +138,17 @@
                     </div>
                 </div>
 
-                <!-- Panel de Puestos (ACTUALIZADO CON ÁREA) -->
+                <!-- Panel de Puestos -->
                 <div id="panelPuestos" style="display: none;">
                     <!-- Barra de herramientas para Puestos -->
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
-                        <!-- Grupo de agrupación -->
                         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;" id="grupoAgrupacionPuestos">
                             <i class="fas fa-layer-group" style="color: var(--color-primary); font-size: 14px; cursor: pointer;" title="Arrastrar columnas para agrupar"></i>
                             <span style="color: #6c757d; font-size: 12px; font-style: italic;" id="textoAgruparPuestos">arrastra una columna aquí para agrupar</span>
                             <div id="grupoColumnasPuestos" style="display: flex; gap: 5px; flex-wrap: wrap;"></div>
                         </div>
                         
-                        <!-- Botones -->
                         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <!-- Botón Agregar (+) -->
                             <div>
                                 <button id="btnAgregarPuesto" 
                                         style="background-color: white; border: 1px solid var(--color-primary); border-radius: 4px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--color-primary); font-size: 16px;" 
@@ -160,7 +158,6 @@
                                 </button>
                             </div>
 
-                            <!-- Botón Exportar Excel -->
                             <div>
                                 <button id="btnExcelPuestos" 
                                         style="background-color: white; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 5px; color: var(--color-primary);"
@@ -170,7 +167,6 @@
                                 </button>
                             </div>
 
-                            <!-- Botón Seleccionar Columnas -->
                             <div style="position: relative;">
                                 <button id="btnColumnasPuestos" 
                                         style="background-color: white; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 5px; color: var(--color-primary);"
@@ -179,7 +175,6 @@
                                     <span class="hide-mobile">Columnas</span>
                                 </button>
                                 
-                                <!-- Selector de columnas para Puestos -->
                                 <div id="columnSelectorPuestos" style="display: none; position: absolute; right: 0; top: 40px; background-color: white; border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); z-index: 9999; min-width: 250px; max-height: 350px; overflow-y: auto;">
                                     <div style="padding: 10px; border-bottom: 1px solid #dee2e6; background-color: #f8f9fa; display: flex; justify-content: space-between;">
                                         <strong style="color: var(--color-primary); font-size: 13px;">Seleccionar Columnas</strong>
@@ -189,7 +184,6 @@
                                 </div>
                             </div>
 
-                            <!-- Buscador -->
                             <div style="position: relative; min-width: 200px;">
                                 <i class="fas fa-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--color-primary); font-size: 12px;"></i>
                                 <input type="text" id="buscadorPuestos" placeholder="Buscar puesto..." style="width: 100%; padding: 8px 8px 8px 30px; border: 1px solid var(--color-primary); border-radius: 4px; font-size: 13px;">
@@ -197,16 +191,17 @@
                         </div>
                     </div>
 
-                    <!-- Tabla de Puestos (CON COLUMNA DE ÁREA) -->
+                    <!-- Tabla de Puestos -->
                     <div class="table-container" style="border: 1px solid #dee2e6; border-radius: 4px; overflow-x: auto; background-color: white; width: 100%;">
-                        <table class="table" id="tablaPuestos" style="width: 100%; border-collapse: collapse; font-size: 13px; min-width: 800px;">
+                        <table class="table" id="tablaPuestos" style="width: 100%; border-collapse: collapse; font-size: 13px; min-width: 900px;">
                             <thead style="background-color: var(--color-primary);">
                                 <tr>
+                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 6%;" draggable="true" data-columna="id">ID</th>
                                     <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 10%;" draggable="true" data-columna="estatus">Estatus</th>
-                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 15%;" draggable="true" data-columna="folio">Folio</th>
-                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 20%;" draggable="true" data-columna="puesto">Puesto</th>
-                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 15%;" draggable="true" data-columna="area">Área</th>
-                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 30%;" draggable="true" data-columna="descripcion">Descripción</th>
+                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 13%;" draggable="true" data-columna="folio">Folio</th>
+                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 18%;" draggable="true" data-columna="puesto">Puesto</th>
+                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 14%;" draggable="true" data-columna="area">Área</th>
+                                    <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 29%;" draggable="true" data-columna="descripcion">Descripción</th>
                                     <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; position: sticky; right: 0; z-index: 35; box-shadow: -2px 0 5px rgba(0,0,0,0.1); width: 10%;">Acciones</th>
                                 </tr>
                             </thead>
@@ -247,12 +242,14 @@
     </section>
 </div>
 
-<!-- MODAL PARA AGREGAR/EDITAR ROL -->
+<!-- ============================================================ -->
+<!-- MODAL PARA AGREGAR/EDITAR ROL (CON PERMISOS)                  -->
+<!-- ============================================================ -->
 <div id="modalRol" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 100000; align-items: center; justify-content: center;">
-    <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 500px; max-height: 90vh; overflow-y: auto; position: relative; animation: slideIn 0.3s ease;">
+    <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 700px; max-height: 90vh; overflow-y: auto; position: relative; animation: slideIn 0.3s ease;">
         
         <!-- Header -->
-        <div style="background: var(--color-primary); padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
+        <div style="background: var(--color-primary); padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10;">
             <h3 style="color: white; margin: 0; font-size: 18px;" id="modalTituloRol">Nuevo Rol</h3>
             <button onclick="cerrarModalRol()" style="background: none; border: none; color: white; font-size: 20px; cursor: pointer;">✕</button>
         </div>
@@ -284,7 +281,24 @@
                     
                     <div>
                         <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">Descripción</label>
-                        <textarea id="modalDescripcionRol" rows="4" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;" placeholder="Descripción del rol y sus permisos..."></textarea>
+                        <textarea id="modalDescripcionRol" rows="3" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;" placeholder="Descripción del rol y sus permisos..."></textarea>
+                    </div>
+
+                    <!-- Bloque de permisos -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                            <label style="font-size: 13px; font-weight: 600;">Permisos del rol</label>
+                            <div style="display: flex; gap: 8px;">
+                                <button type="button" onclick="seleccionarTodosPermisos(true)" style="font-size: 11px; border: 1px solid var(--color-primary); background: white; color: var(--color-primary); padding: 3px 8px; border-radius: 3px; cursor: pointer;">Todos</button>
+                                <button type="button" onclick="seleccionarTodosPermisos(false)" style="font-size: 11px; border: 1px solid #6c757d; background: white; color: #6c757d; padding: 3px 8px; border-radius: 3px; cursor: pointer;">Ninguno</button>
+                            </div>
+                        </div>
+                        <div id="permisosContainer" style="border: 1px solid #ced4da; border-radius: 4px; padding: 10px; max-height: 260px; overflow-y: auto; background: #f8f9fa;">
+                            <div style="text-align: center; color: #6c757d; font-size: 12px; padding: 15px;">
+                                <i class="fas fa-spinner fa-spin"></i> Cargando permisos...
+                            </div>
+                        </div>
+                        <small style="color: #6c757d; font-size: 11px;">Los permisos seleccionados se asignarán al rol.</small>
                     </div>
                 </div>
                 
@@ -297,17 +311,35 @@
     </div>
 </div>
 
-<!-- MODAL PARA AGREGAR/EDITAR PUESTO (CON CAMPO DE ÁREA) -->
+<!-- ============================================================ -->
+<!-- MODAL DETALLE ROL                                            -->
+<!-- ============================================================ -->
+<div id="modalDetalleRol" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 100000; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 600px; max-height: 90vh; overflow-y: auto; position: relative; animation: slideIn 0.3s ease;">
+        <div style="background: var(--color-primary); padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="color: white; margin: 0; font-size: 18px;">Detalle del Rol</h3>
+            <button onclick="cerrarModalDetalleRol()" style="background: none; border: none; color: white; font-size: 20px; cursor: pointer;">✕</button>
+        </div>
+        <div style="padding: 20px;" id="detalleRolContenido">
+            <!-- Contenido dinámico -->
+        </div>
+        <div style="padding: 0 20px 20px 20px; display: flex; justify-content: flex-end;">
+            <button type="button" onclick="cerrarModalDetalleRol()" style="padding: 8px 20px; border: 1px solid #ced4da; border-radius: 4px; background: white; cursor: pointer;">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- MODAL PARA AGREGAR/EDITAR PUESTO                              -->
+<!-- ============================================================ -->
 <div id="modalPuesto" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 100000; align-items: center; justify-content: center;">
     <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 500px; max-height: 90vh; overflow-y: auto; position: relative; animation: slideIn 0.3s ease;">
         
-        <!-- Header -->
         <div style="background: var(--color-primary); padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
             <h3 style="color: white; margin: 0; font-size: 18px;" id="modalTituloPuesto">Nuevo Puesto</h3>
             <button onclick="cerrarModalPuesto()" style="background: none; border: none; color: white; font-size: 20px; cursor: pointer;">✕</button>
         </div>
         
-        <!-- Formulario -->
         <div style="padding: 20px;">
             <form id="formPuesto" onsubmit="event.preventDefault(); guardarPuesto();">
                 @csrf
@@ -331,7 +363,6 @@
                         <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">Área</label>
                         <select id="modalAreaPuesto" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;" required>
                             <option value="">Seleccionar área</option>
-                            <!-- Las áreas se cargarán vía API -->
                         </select>
                     </div>
                     
@@ -355,6 +386,24 @@
     </div>
 </div>
 
+<!-- ============================================================ -->
+<!-- MODAL DETALLE PUESTO                                         -->
+<!-- ============================================================ -->
+<div id="modalDetallePuesto" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 100000; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 600px; max-height: 90vh; overflow-y: auto; position: relative; animation: slideIn 0.3s ease;">
+        <div style="background: var(--color-primary); padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="color: white; margin: 0; font-size: 18px;">Detalle del Puesto</h3>
+            <button onclick="cerrarModalDetallePuesto()" style="background: none; border: none; color: white; font-size: 20px; cursor: pointer;">✕</button>
+        </div>
+        <div style="padding: 20px;" id="detallePuestoContenido">
+            <!-- Contenido dinámico -->
+        </div>
+        <div style="padding: 0 20px 20px 20px; display: flex; justify-content: flex-end;">
+            <button type="button" onclick="cerrarModalDetallePuesto()" style="padding: 8px 20px; border: 1px solid #ced4da; border-radius: 4px; background: white; cursor: pointer;">Cerrar</button>
+        </div>
+    </div>
+</div>
+
 <!-- Notificación personalizada -->
 <div id="notification" style="display: none; position: fixed; top: 20px; right: 20px; z-index: 1000000; min-width: 300px; max-width: 400px; background: white; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.2); animation: slideInRight 0.3s ease; overflow: hidden;">
     <div id="notificationHeader" style="padding: 15px 20px; font-weight: bold; display: flex; align-items: center; gap: 10px;">
@@ -374,12 +423,10 @@
         --color-red: #FF0000;
     }
 
-    /* Estilos generales */
     .semaforo .card-header h2 {
         color: var(--color-primary) !important;
     }
     
-    /* Pestañas */
     .tab-rol, .tab-puesto {
         transition: all 0.2s;
         font-size: 14px;
@@ -390,7 +437,6 @@
         transform: translateY(-1px);
     }
     
-    /* Tabla */
     .table-container {
         border: 1px solid #dee2e6;
         border-radius: 4px;
@@ -424,7 +470,6 @@
         vertical-align: middle;
     }
     
-    /* Filas alternadas */
     tbody tr:nth-child(even) {
         background-color: #f8f9fa;
     }
@@ -433,7 +478,6 @@
         background-color: #e8f0fe;
     }
     
-    /* Columna de acciones fija */
     .table th:last-child,
     .table td:last-child {
         position: sticky !important;
@@ -459,7 +503,6 @@
         background-color: #e8f0fe !important;
     }
     
-    /* Iconos de acción */
     .table td:last-child i {
         margin: 0 5px;
         font-size: 14px;
@@ -480,30 +523,6 @@
         color: #dc3545;
     }
     
-    /* Badges de estatus */
-    .badge-activo {
-        background-color: #28a745;
-        color: white;
-        padding: 4px 8px;
-        border-radius: 3px;
-        font-size: 11px;
-        display: inline-block;
-        min-width: 70px;
-        text-align: center;
-    }
-    
-    .badge-inactivo {
-        background-color: #ffc107;
-        color: #212529;
-        padding: 4px 8px;
-        border-radius: 3px;
-        font-size: 11px;
-        display: inline-block;
-        min-width: 70px;
-        text-align: center;
-    }
-    
-    /* Drag & drop */
     [draggable="true"] {
         cursor: grab;
     }
@@ -527,73 +546,83 @@
         color: var(--color-primary);
     }
     
-    /* Modal */
-    #modalRol, #modalPuesto {
+    #modalRol, #modalPuesto, #modalDetalleRol, #modalDetallePuesto {
         display: none;
         align-items: center;
         justify-content: center;
     }
+
+    .permiso-grupo {
+        margin-bottom: 12px;
+    }
+    .permiso-grupo-titulo {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--color-primary);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        padding: 4px 0;
+        border-bottom: 1px dashed #ced4da;
+        margin-bottom: 6px;
+    }
+    .permiso-item {
+        display: flex;
+        align-items: center;
+        padding: 4px 0 4px 8px;
+    }
+    .permiso-item input[type="checkbox"] {
+        margin-right: 8px;
+        accent-color: var(--color-primary);
+        width: 15px;
+        height: 15px;
+        cursor: pointer;
+    }
+    .permiso-item label {
+        font-size: 12px;
+        cursor: pointer;
+        color: #212529;
+    }
+    .permiso-item label small {
+        color: #6c757d;
+        font-size: 10px;
+    }
+
+    .detalle-fila {
+        display: grid;
+        grid-template-columns: 140px 1fr;
+        gap: 10px;
+        padding: 8px 0;
+        border-bottom: 1px solid #f1f3f5;
+        font-size: 13px;
+    }
+    .detalle-fila:last-child { border-bottom: none; }
+    .detalle-etiqueta {
+        font-weight: 700;
+        color: var(--color-primary);
+    }
+    .detalle-valor { color: #212529; }
     
     @keyframes slideIn {
-        from {
-            opacity: 0;
-            transform: translateY(-50px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
+        from { opacity: 0; transform: translateY(-50px); }
+        to { opacity: 1; transform: translateY(0); }
     }
     
     @keyframes slideInRight {
-        from {
-            transform: translateX(100%);
-            opacity: 0;
-        }
-        to {
-            transform: translateX(0);
-            opacity: 1;
-        }
+        from { transform: translateX(100%); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
     }
     
-    /* Responsive */
     @media (max-width: 768px) {
-        .hide-mobile {
-            display: none !important;
+        .hide-mobile { display: none !important; }
+        .table-container { max-height: 500px; }
+        .table td { padding: 8px 4px; font-size: 12px; }
+        .table td:last-child i { margin: 0 3px; font-size: 12px; }
+        #modalRol > div, #modalPuesto > div, #modalDetalleRol > div, #modalDetallePuesto > div {
+            width: 100%; height: 100%; max-height: 100vh; border-radius: 0;
         }
-        
-        .table-container {
-            max-height: 500px;
-        }
-        
-        .table td {
-            padding: 8px 4px;
-            font-size: 12px;
-        }
-        
-        .table td:last-child i {
-            margin: 0 3px;
-            font-size: 12px;
-        }
-        
-        #modalRol > div, #modalPuesto > div {
-            width: 100%;
-            height: 100%;
-            max-height: 100vh;
-            border-radius: 0;
-        }
-        
-        .tab-rol, .tab-puesto {
-            padding: 8px 15px !important;
-            font-size: 13px;
-        }
-        
-        #notification {
-            min-width: auto;
-            max-width: 90%;
-            right: 5%;
-            left: 5%;
-        }
+        .tab-rol, .tab-puesto { padding: 8px 15px !important; font-size: 13px; }
+        #notification { min-width: auto; max-width: 90%; right: 5%; left: 5%; }
+        .detalle-fila { grid-template-columns: 100px 1fr; }
     }
 </style>
 
@@ -602,35 +631,45 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Variables para agrupación
+    // ===== Estado =====
     let columnasAgrupadasRoles = [];
     let columnasAgrupadasPuestos = [];
-    
-    // Variables de paginación
+
     let rolesPaginaActual = 1;
     let puestosPaginaActual = 1;
     let rolesPorPagina = 10;
     let puestosPorPagina = 10;
     let rolesTotalRegistros = 0;
     let puestosTotalRegistros = 0;
+
     let rolesDatos = [];
     let puestosDatos = [];
     let areas = [];
-    
-    // Variables para datos agrupados
+    let permisos = [];
+    let permisosAgrupados = [];
+
     let rolesAgrupados = [];
     let puestosAgrupados = [];
-    let modoAgrupadoRoles = false;
-    let modoAgrupadoPuestos = false;
-    
-    // Cargar datos iniciales
+
+    // ===== Inicialización =====
     cargarDatos();
-    
-    // Función para cambiar número de registros por página
+
+    const params = new URLSearchParams(window.location.search);
+    const verId = params.get('ver');
+    if (verId) {
+        if (window.location.pathname.includes('puestos')) {
+            switchTab('puestos');
+            setTimeout(() => verPuesto(verId), 300);
+        } else {
+            setTimeout(() => verRol(verId), 300);
+        }
+    }
+
+    // ===== Paginación =====
     window.cambiarRegistrosPorPagina = function() {
-        const perPage = document.getElementById('perPage').value;
-        rolesPorPagina = parseInt(perPage);
-        puestosPorPagina = parseInt(perPage);
+        const perPage = parseInt(document.getElementById('perPage').value);
+        rolesPorPagina = perPage;
+        puestosPorPagina = perPage;
         rolesPaginaActual = 1;
         puestosPaginaActual = 1;
         renderizarTablaRoles();
@@ -638,138 +677,115 @@ document.addEventListener('DOMContentLoaded', function() {
         actualizarPaginacionRoles();
         actualizarPaginacionPuestos();
     };
-    
-    // Funciones de paginación para Roles
+
     window.cambiarPaginaRoles = function(direccion) {
-        if (direccion === 'prev' && rolesPaginaActual > 1) {
-            rolesPaginaActual--;
-        } else if (direccion === 'next' && rolesPaginaActual < Math.ceil(rolesTotalRegistros / rolesPorPagina)) {
-            rolesPaginaActual++;
-        }
+        if (direccion === 'prev' && rolesPaginaActual > 1) rolesPaginaActual--;
+        else if (direccion === 'next' && rolesPaginaActual < Math.ceil(rolesTotalRegistros / rolesPorPagina)) rolesPaginaActual++;
         renderizarTablaRoles();
         actualizarPaginacionRoles();
     };
-    
-    // Funciones de paginación para Puestos
+
     window.cambiarPaginaPuestos = function(direccion) {
-        if (direccion === 'prev' && puestosPaginaActual > 1) {
-            puestosPaginaActual--;
-        } else if (direccion === 'next' && puestosPaginaActual < Math.ceil(puestosTotalRegistros / puestosPorPagina)) {
-            puestosPaginaActual++;
-        }
+        if (direccion === 'prev' && puestosPaginaActual > 1) puestosPaginaActual--;
+        else if (direccion === 'next' && puestosPaginaActual < Math.ceil(puestosTotalRegistros / puestosPorPagina)) puestosPaginaActual++;
         renderizarTablaPuestos();
         actualizarPaginacionPuestos();
     };
-    
+
     function actualizarPaginacionRoles() {
         const totalPaginas = Math.ceil(rolesTotalRegistros / rolesPorPagina);
         const desde = rolesTotalRegistros === 0 ? 0 : (rolesPaginaActual - 1) * rolesPorPagina + 1;
         const hasta = Math.min(rolesPaginaActual * rolesPorPagina, rolesTotalRegistros);
-        
+
         document.getElementById('rolesDesde').textContent = desde;
         document.getElementById('rolesHasta').textContent = hasta;
         document.getElementById('rolesTotal').textContent = rolesTotalRegistros;
         document.getElementById('rolesPaginaActual').textContent = rolesPaginaActual;
-        
         document.getElementById('rolesPrevPage').disabled = rolesPaginaActual === 1;
         document.getElementById('rolesNextPage').disabled = rolesPaginaActual === totalPaginas || totalPaginas === 0;
     }
-    
+
     function actualizarPaginacionPuestos() {
         const totalPaginas = Math.ceil(puestosTotalRegistros / puestosPorPagina);
         const desde = puestosTotalRegistros === 0 ? 0 : (puestosPaginaActual - 1) * puestosPorPagina + 1;
         const hasta = Math.min(puestosPaginaActual * puestosPorPagina, puestosTotalRegistros);
-        
+
         document.getElementById('puestosDesde').textContent = desde;
         document.getElementById('puestosHasta').textContent = hasta;
         document.getElementById('puestosTotal').textContent = puestosTotalRegistros;
         document.getElementById('puestosPaginaActual').textContent = puestosPaginaActual;
-        
         document.getElementById('puestosPrevPage').disabled = puestosPaginaActual === 1;
         document.getElementById('puestosNextPage').disabled = puestosPaginaActual === totalPaginas || totalPaginas === 0;
     }
-    
-    // Función para mostrar notificaciones
+
+    // ===== Notificaciones =====
     function mostrarNotificacion(tipo, mensaje) {
         const notification = document.getElementById('notification');
         const header = document.getElementById('notificationHeader');
         const icon = document.getElementById('notificationIcon');
         const title = document.getElementById('notificationTitle');
         const body = document.getElementById('notificationMessage');
-        
+
         if (tipo === 'success') {
-            header.style.backgroundColor = '#28a745';
-            header.style.color = 'white';
-            icon.className = 'fas fa-check-circle';
-            title.textContent = 'Éxito';
+            header.style.backgroundColor = '#28a745'; header.style.color = 'white';
+            icon.className = 'fas fa-check-circle'; title.textContent = 'Éxito';
         } else if (tipo === 'error') {
-            header.style.backgroundColor = '#dc3545';
-            header.style.color = 'white';
-            icon.className = 'fas fa-times-circle';
-            title.textContent = 'Error';
+            header.style.backgroundColor = '#dc3545'; header.style.color = 'white';
+            icon.className = 'fas fa-times-circle'; title.textContent = 'Error';
         } else if (tipo === 'warning') {
-            header.style.backgroundColor = '#ffc107';
-            header.style.color = '#212529';
-            icon.className = 'fas fa-exclamation-triangle';
-            title.textContent = 'Advertencia';
+            header.style.backgroundColor = '#ffc107'; header.style.color = '#212529';
+            icon.className = 'fas fa-exclamation-triangle'; title.textContent = 'Advertencia';
         } else {
-            header.style.backgroundColor = '#17a2b8';
-            header.style.color = 'white';
-            icon.className = 'fas fa-info-circle';
-            title.textContent = 'Información';
+            header.style.backgroundColor = '#17a2b8'; header.style.color = 'white';
+            icon.className = 'fas fa-info-circle'; title.textContent = 'Información';
         }
-        
         body.textContent = mensaje;
         notification.style.display = 'block';
-        
-        setTimeout(() => {
-            notification.style.display = 'none';
-        }, 3000);
+        setTimeout(() => { notification.style.display = 'none'; }, 3000);
     }
-    
-    // Función para cargar datos desde la API
+
+    // ===== Carga de datos =====
     function cargarDatos() {
         fetch('/api/roles', {
             method: 'GET',
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            }
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
         })
         .then(response => response.json())
         .then(data => {
-            console.log('Datos recibidos de API:', data);
-            
             if (data.success) {
-                // Guardar todos los datos
                 rolesDatos = data.data.roles || [];
                 puestosDatos = data.data.puestos || [];
                 areas = data.data.areas || [];
-                
-                // Actualizar totales
+                permisos = data.data.permisos || [];
+
+                const mapa = {};
+                permisos.forEach(p => {
+                    const mod = p.modulo || 'General';
+                    if (!mapa[mod]) mapa[mod] = [];
+                    mapa[mod].push(p);
+                });
+                permisosAgrupados = Object.entries(mapa).map(([modulo, items]) => ({ modulo, permisos: items }));
+
                 rolesTotalRegistros = rolesDatos.length;
                 puestosTotalRegistros = puestosDatos.length;
-                
-                // Actualizar contadores
+
                 document.getElementById('totalRolesBadge').textContent = rolesTotalRegistros;
                 document.getElementById('totalPuestosBadge').textContent = puestosTotalRegistros;
-                
                 document.getElementById('totalRoles').textContent = rolesTotalRegistros;
                 document.getElementById('rolesActivos').textContent = data.data.rolesActivos || 0;
                 document.getElementById('rolesInactivos').textContent = data.data.rolesInactivos || 0;
-                
                 document.getElementById('totalPuestos').textContent = puestosTotalRegistros;
                 document.getElementById('puestosActivos').textContent = data.data.puestosActivos || 0;
                 document.getElementById('puestosInactivos').textContent = data.data.puestosInactivos || 0;
-                
-                // Llenar select de áreas
+
                 llenarSelectAreas();
-                
-                // Renderizar tablas
+                renderizarPermisos();
                 renderizarTablaRoles();
                 renderizarTablaPuestos();
                 actualizarPaginacionRoles();
                 actualizarPaginacionPuestos();
+            } else {
+                mostrarNotificacion('error', data.message || 'Error al cargar los datos');
             }
         })
         .catch(error => {
@@ -777,8 +793,7 @@ document.addEventListener('DOMContentLoaded', function() {
             mostrarNotificacion('error', 'Error al cargar los datos');
         });
     }
-    
-    // Función para llenar select de áreas
+
     function llenarSelectAreas() {
         const selectArea = document.getElementById('modalAreaPuesto');
         if (selectArea) {
@@ -788,265 +803,216 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
     }
-    
-    // Función para agrupar datos
+
+    // ===== Permisos =====
+    function renderizarPermisos() {
+        const cont = document.getElementById('permisosContainer');
+        if (!cont) return;
+
+        if (!permisosAgrupados.length) {
+            cont.innerHTML = '<div style="text-align:center;color:#6c757d;font-size:12px;padding:15px;">No hay permisos configurados</div>';
+            return;
+        }
+
+        cont.innerHTML = permisosAgrupados.map(grupo => `
+            <div class="permiso-grupo">
+                <div class="permiso-grupo-titulo">${grupo.modulo}</div>
+                ${grupo.permisos.map(p => `
+                    <div class="permiso-item">
+                        <input type="checkbox" id="permiso_${p.id}" value="${p.id}" class="chk-permiso">
+                        <label for="permiso_${p.id}">
+                            ${p.nombre}
+                            ${p.descripcion ? `<small>— ${p.descripcion}</small>` : ''}
+                        </label>
+                    </div>
+                `).join('')}
+            </div>
+        `).join('');
+    }
+
+    window.seleccionarTodosPermisos = function(seleccionar) {
+        document.querySelectorAll('.chk-permiso').forEach(chk => { chk.checked = seleccionar; });
+    };
+
+    function obtenerPermisosSeleccionados() {
+        return Array.from(document.querySelectorAll('.chk-permiso:checked')).map(c => parseInt(c.value));
+    }
+
+    function marcarPermisosPorIds(ids) {
+        const set = new Set((ids || []).map(Number));
+        document.querySelectorAll('.chk-permiso').forEach(chk => {
+            chk.checked = set.has(parseInt(chk.value));
+        });
+    }
+
+    // ===== Agrupación =====
     function agruparDatos(datos, columna) {
         const grupos = {};
-        
         datos.forEach(item => {
             let valor = item[columna];
             if (!valor) valor = 'Sin especificar';
-            
-            if (!grupos[valor]) {
-                grupos[valor] = [];
-            }
+            if (!grupos[valor]) grupos[valor] = [];
             grupos[valor].push(item);
         });
-        
-        const resultado = [];
-        for (const [valor, items] of Object.entries(grupos)) {
-            resultado.push({
-                valor: valor,
-                items: items,
-                count: items.length
-            });
-        }
-        
-        return resultado;
+        return Object.entries(grupos).map(([valor, items]) => ({ valor, items, count: items.length }));
     }
-    
+
+    // ===== Render tablas =====
     function renderizarTablaRoles() {
         const tbody = document.getElementById('tablaBodyRoles');
-        
-        // Determinar qué datos mostrar
         let datosAMostrar = rolesDatos;
         let esAgrupado = false;
-        
+
         if (columnasAgrupadasRoles.length > 0) {
-            const columna = columnasAgrupadasRoles[0];
-            rolesAgrupados = agruparDatos(rolesDatos, columna);
+            rolesAgrupados = agruparDatos(rolesDatos, columnasAgrupadasRoles[0]);
             datosAMostrar = rolesAgrupados;
             esAgrupado = true;
             rolesTotalRegistros = rolesAgrupados.length;
         } else {
             rolesTotalRegistros = rolesDatos.length;
         }
-        
+
         const inicio = (rolesPaginaActual - 1) * rolesPorPagina;
-        const fin = inicio + rolesPorPagina;
-        const paginaActual = datosAMostrar.slice(inicio, fin);
-        
-        if (!paginaActual || paginaActual.length === 0) {
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="5" style="padding: 30px; text-align: center; color: #6c757d;">
-                        <i class="fas fa-info-circle" style="font-size: 24px; margin-bottom: 10px; display: block;"></i>
-                        No hay roles registrados
-                    </td>
-                </tr>
-            `;
+        const paginaActual = datosAMostrar.slice(inicio, inicio + rolesPorPagina);
+
+        if (!paginaActual.length) {
+            tbody.innerHTML = `<tr><td colspan="6" style="padding:30px;text-align:center;color:#6c757d;">
+                <i class="fas fa-info-circle" style="font-size:24px;margin-bottom:10px;display:block;"></i>
+                No hay roles registrados</td></tr>`;
             actualizarPaginacionRoles();
             return;
         }
-        
+
         let html = '';
-        
+
         if (esAgrupado) {
-            // Renderizar vista agrupada
-            paginaActual.forEach((grupo, index) => {
-                const bgColor = (inicio + index) % 2 === 1 ? 'style="background-color: #f8f9fa;"' : '';
-                
-                html += `
-                    <tr ${bgColor} style="background-color: #e3f2fd; font-weight: bold;">
-                        <td colspan="5" style="padding: 10px 8px; border: 1px solid #dee2e6;">
-                            <i class="fas fa-folder-open" style="color: var(--color-primary); margin-right: 8px;"></i>
-                            ${columnasAgrupadasRoles[0]}: ${grupo.valor} (${grupo.count} registros)
-                        </td>
-                    </tr>
-                `;
-                
-                grupo.items.forEach(item => {
-                    const badgeColor = item.estatus === 'Activo' ? '#28a745' : '#ffc107';
-                    const badgeTextColor = item.estatus === 'Activo' ? 'white' : '#212529';
-                    
-                    html += `
-                        <tr>
-                            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center; padding-left: 30px;">
-                                <span style="background-color: ${badgeColor}; color: ${badgeTextColor}; padding: 4px 8px; border-radius: 3px; font-size: 11px; display: inline-block; min-width: 70px;">
-                                    ${item.estatus}
-                                </span>
-                            </td>
-                            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">${item.folio}</td>
-                            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left; font-weight: 500;">${item.nombre}</td>
-                            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">${item.descripcion || ''}</td>
-                            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">
-                                <i class="fas fa-eye" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" onclick="verRol(${item.id})" title="Ver detalle"></i>
-                                <i class="fas fa-edit" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" onclick="editarRol(${item.id})" title="Editar"></i>
-                                <i class="fas fa-trash" style="color: #dc3545; margin: 0 5px; cursor: pointer;" onclick="eliminarRol(${item.id})" title="Eliminar"></i>
-                            </td>
-                        </tr>
-                    `;
-                });
+            paginaActual.forEach((grupo, idx) => {
+                const bg = (inicio + idx) % 2 === 1 ? 'style="background-color:#f8f9fa;"' : '';
+                html += `<tr ${bg} style="background-color:#e3f2fd;font-weight:bold;">
+                    <td colspan="6" style="padding:10px 8px;border:1px solid #dee2e6;">
+                        <i class="fas fa-folder-open" style="color:var(--color-primary);margin-right:8px;"></i>
+                        ${columnasAgrupadasRoles[0]}: ${grupo.valor} (${grupo.count} registros)
+                    </td></tr>`;
+                grupo.items.forEach(item => { html += filaRol(item); });
             });
         } else {
-            // Renderizar vista normal
-            paginaActual.forEach((rol, index) => {
-                const bgColor = (inicio + index) % 2 === 1 ? 'style="background-color: #f8f9fa;"' : '';
-                const badgeColor = rol.estatus === 'Activo' ? '#28a745' : '#ffc107';
-                const badgeTextColor = rol.estatus === 'Activo' ? 'white' : '#212529';
-                
-                html += `
-                    <tr ${bgColor}>
-                        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">
-                            <span style="background-color: ${badgeColor}; color: ${badgeTextColor}; padding: 4px 8px; border-radius: 3px; font-size: 11px; display: inline-block; min-width: 70px;">
-                                ${rol.estatus}
-                            </span>
-                        </td>
-                        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">${rol.folio}</td>
-                        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left; font-weight: 500;">${rol.nombre}</td>
-                        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">${rol.descripcion || ''}</td>
-                        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">
-                            <i class="fas fa-eye" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" onclick="verRol(${rol.id})" title="Ver detalle"></i>
-                            <i class="fas fa-edit" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" onclick="editarRol(${rol.id})" title="Editar"></i>
-                            <i class="fas fa-trash" style="color: #dc3545; margin: 0 5px; cursor: pointer;" onclick="eliminarRol(${rol.id})" title="Eliminar"></i>
-                        </td>
-                    </tr>
-                `;
+            paginaActual.forEach((rol, idx) => {
+                const bg = (inicio + idx) % 2 === 1 ? 'style="background-color:#f8f9fa;"' : '';
+                html += filaRol(rol, bg);
             });
         }
-        
+
         tbody.innerHTML = html;
         aplicarVisibilidadColumnas('roles');
         actualizarPaginacionRoles();
     }
-    
+
+    function filaRol(rol, bg = '') {
+        const badgeColor = rol.estatus === 'Activo' ? '#28a745' : '#ffc107';
+        const badgeText = rol.estatus === 'Activo' ? 'white' : '#212529';
+        return `
+            <tr ${bg}>
+                <td style="padding:10px 8px;border:1px solid #dee2e6;text-align:center;font-weight:600;color:#6c757d;">${rol.id}</td>
+                <td style="padding:10px 8px;border:1px solid #dee2e6;text-align:center;">
+                    <span style="background:${badgeColor};color:${badgeText};padding:4px 8px;border-radius:3px;font-size:11px;display:inline-block;min-width:70px;">${rol.estatus}</span>
+                </td>
+                <td style="padding:10px 8px;border:1px solid #dee2e6;text-align:center;">${rol.folio}</td>
+                <td style="padding:10px 8px;border:1px solid #dee2e6;text-align:left;font-weight:500;">${rol.nombre}</td>
+                <td style="padding:10px 8px;border:1px solid #dee2e6;text-align:left;">${rol.descripcion || ''}</td>
+                <td style="padding:10px 8px;border:1px solid #dee2e6;text-align:center;">
+                    <i class="fas fa-eye" style="color:var(--color-primary);margin:0 5px;cursor:pointer;" onclick="verRol(${rol.id})" title="Ver detalle"></i>
+                    <i class="fas fa-edit" style="color:var(--color-primary);margin:0 5px;cursor:pointer;" onclick="editarRol(${rol.id})" title="Editar"></i>
+                    <i class="fas fa-trash" style="color:#dc3545;margin:0 5px;cursor:pointer;" onclick="eliminarRol(${rol.id})" title="Eliminar"></i>
+                </td>
+            </tr>`;
+    }
+
     function renderizarTablaPuestos() {
         const tbody = document.getElementById('tablaBodyPuestos');
-        
-        // Determinar qué datos mostrar
         let datosAMostrar = puestosDatos;
         let esAgrupado = false;
-        
+
         if (columnasAgrupadasPuestos.length > 0) {
-            const columna = columnasAgrupadasPuestos[0];
-            puestosAgrupados = agruparDatos(puestosDatos, columna);
+            puestosAgrupados = agruparDatos(puestosDatos, columnasAgrupadasPuestos[0]);
             datosAMostrar = puestosAgrupados;
             esAgrupado = true;
             puestosTotalRegistros = puestosAgrupados.length;
         } else {
             puestosTotalRegistros = puestosDatos.length;
         }
-        
+
         const inicio = (puestosPaginaActual - 1) * puestosPorPagina;
-        const fin = inicio + puestosPorPagina;
-        const paginaActual = datosAMostrar.slice(inicio, fin);
-        
-        if (!paginaActual || paginaActual.length === 0) {
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="6" style="padding: 30px; text-align: center; color: #6c757d;">
-                        <i class="fas fa-info-circle" style="font-size: 24px; margin-bottom: 10px; display: block;"></i>
-                        No hay puestos registrados
-                    </td>
-                </tr>
-            `;
+        const paginaActual = datosAMostrar.slice(inicio, inicio + puestosPorPagina);
+
+        if (!paginaActual.length) {
+            tbody.innerHTML = `<tr><td colspan="7" style="padding:30px;text-align:center;color:#6c757d;">
+                <i class="fas fa-info-circle" style="font-size:24px;margin-bottom:10px;display:block;"></i>
+                No hay puestos registrados</td></tr>`;
             actualizarPaginacionPuestos();
             return;
         }
-        
+
         let html = '';
-        
+
         if (esAgrupado) {
-            // Renderizar vista agrupada
-            paginaActual.forEach((grupo, index) => {
-                const bgColor = (inicio + index) % 2 === 1 ? 'style="background-color: #f8f9fa;"' : '';
-                
-                html += `
-                    <tr ${bgColor} style="background-color: #e3f2fd; font-weight: bold;">
-                        <td colspan="6" style="padding: 10px 8px; border: 1px solid #dee2e6;">
-                            <i class="fas fa-folder-open" style="color: var(--color-primary); margin-right: 8px;"></i>
-                            ${columnasAgrupadasPuestos[0]}: ${grupo.valor} (${grupo.count} registros)
-                        </td>
-                    </tr>
-                `;
-                
-                grupo.items.forEach(item => {
-                    const badgeColor = item.estatus === 'Activo' ? '#28a745' : '#ffc107';
-                    const badgeTextColor = item.estatus === 'Activo' ? 'white' : '#212529';
-                    
-                    html += `
-                        <tr>
-                            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center; padding-left: 30px;">
-                                <span style="background-color: ${badgeColor}; color: ${badgeTextColor}; padding: 4px 8px; border-radius: 3px; font-size: 11px; display: inline-block; min-width: 70px;">
-                                    ${item.estatus}
-                                </span>
-                            </td>
-                            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">${item.folio}</td>
-                            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left; font-weight: 500;">${item.nombre}</td>
-                            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">${item.area_nombre || 'Sin área'}</td>
-                            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">${item.descripcion || ''}</td>
-                            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">
-                                <i class="fas fa-eye" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" onclick="verPuesto(${item.id})" title="Ver detalle"></i>
-                                <i class="fas fa-edit" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" onclick="editarPuesto(${item.id})" title="Editar"></i>
-                                <i class="fas fa-trash" style="color: #dc3545; margin: 0 5px; cursor: pointer;" onclick="eliminarPuesto(${item.id})" title="Eliminar"></i>
-                            </td>
-                        </tr>
-                    `;
-                });
+            paginaActual.forEach((grupo, idx) => {
+                const bg = (inicio + idx) % 2 === 1 ? 'style="background-color:#f8f9fa;"' : '';
+                html += `<tr ${bg} style="background-color:#e3f2fd;font-weight:bold;">
+                    <td colspan="7" style="padding:10px 8px;border:1px solid #dee2e6;">
+                        <i class="fas fa-folder-open" style="color:var(--color-primary);margin-right:8px;"></i>
+                        ${columnasAgrupadasPuestos[0]}: ${grupo.valor} (${grupo.count} registros)
+                    </td></tr>`;
+                grupo.items.forEach(item => { html += filaPuesto(item); });
             });
         } else {
-            // Renderizar vista normal
-            paginaActual.forEach((puesto, index) => {
-                const bgColor = (inicio + index) % 2 === 1 ? 'style="background-color: #f8f9fa;"' : '';
-                const badgeColor = puesto.estatus === 'Activo' ? '#28a745' : '#ffc107';
-                const badgeTextColor = puesto.estatus === 'Activo' ? 'white' : '#212529';
-                
-                html += `
-                    <tr ${bgColor}>
-                        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">
-                            <span style="background-color: ${badgeColor}; color: ${badgeTextColor}; padding: 4px 8px; border-radius: 3px; font-size: 11px; display: inline-block; min-width: 70px;">
-                                ${puesto.estatus}
-                            </span>
-                        </td>
-                        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">${puesto.folio}</td>
-                        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left; font-weight: 500;">${puesto.nombre}</td>
-                        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">${puesto.area_nombre || 'Sin área'}</td>
-                        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">${puesto.descripcion || ''}</td>
-                        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">
-                            <i class="fas fa-eye" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" onclick="verPuesto(${puesto.id})" title="Ver detalle"></i>
-                            <i class="fas fa-edit" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" onclick="editarPuesto(${puesto.id})" title="Editar"></i>
-                            <i class="fas fa-trash" style="color: #dc3545; margin: 0 5px; cursor: pointer;" onclick="eliminarPuesto(${puesto.id})" title="Eliminar"></i>
-                        </td>
-                    </tr>
-                `;
+            paginaActual.forEach((puesto, idx) => {
+                const bg = (inicio + idx) % 2 === 1 ? 'style="background-color:#f8f9fa;"' : '';
+                html += filaPuesto(puesto, bg);
             });
         }
-        
+
         tbody.innerHTML = html;
         aplicarVisibilidadColumnas('puestos');
         actualizarPaginacionPuestos();
     }
-    
+
+    function filaPuesto(puesto, bg = '') {
+        const badgeColor = puesto.estatus === 'Activo' ? '#28a745' : '#ffc107';
+        const badgeText = puesto.estatus === 'Activo' ? 'white' : '#212529';
+        return `
+            <tr ${bg}>
+                <td style="padding:10px 8px;border:1px solid #dee2e6;text-align:center;font-weight:600;color:#6c757d;">${puesto.id}</td>
+                <td style="padding:10px 8px;border:1px solid #dee2e6;text-align:center;">
+                    <span style="background:${badgeColor};color:${badgeText};padding:4px 8px;border-radius:3px;font-size:11px;display:inline-block;min-width:70px;">${puesto.estatus}</span>
+                </td>
+                <td style="padding:10px 8px;border:1px solid #dee2e6;text-align:center;">${puesto.folio}</td>
+                <td style="padding:10px 8px;border:1px solid #dee2e6;text-align:left;font-weight:500;">${puesto.nombre}</td>
+                <td style="padding:10px 8px;border:1px solid #dee2e6;text-align:left;">${puesto.area_nombre || 'Sin área'}</td>
+                <td style="padding:10px 8px;border:1px solid #dee2e6;text-align:left;">${puesto.descripcion || ''}</td>
+                <td style="padding:10px 8px;border:1px solid #dee2e6;text-align:center;">
+                    <i class="fas fa-eye" style="color:var(--color-primary);margin:0 5px;cursor:pointer;" onclick="verPuesto(${puesto.id})" title="Ver detalle"></i>
+                    <i class="fas fa-edit" style="color:var(--color-primary);margin:0 5px;cursor:pointer;" onclick="editarPuesto(${puesto.id})" title="Editar"></i>
+                    <i class="fas fa-trash" style="color:#dc3545;margin:0 5px;cursor:pointer;" onclick="eliminarPuesto(${puesto.id})" title="Eliminar"></i>
+                </td>
+            </tr>`;
+    }
+
     function aplicarVisibilidadColumnas(tipo) {
         const checkboxes = document.querySelectorAll(`#columnasLista${tipo === 'roles' ? 'Roles' : 'Puestos'} input[type="checkbox"]`);
-        
-        const indices = tipo === 'roles' 
-            ? { estatus: 0, folio: 1, rol: 2, descripcion: 3 }
-            : { estatus: 0, folio: 1, puesto: 2, area: 3, descripcion: 4 };
-        
+        const indices = tipo === 'roles'
+            ? { id: 0, estatus: 1, folio: 2, rol: 3, descripcion: 4 }
+            : { id: 0, estatus: 1, folio: 2, puesto: 3, area: 4, descripcion: 5 };
+
         checkboxes.forEach(checkbox => {
-            const columna = checkbox.dataset.columna;
-            const index = indices[columna];
+            const index = indices[checkbox.dataset.columna];
             if (index !== undefined) {
-                const celdas = document.querySelectorAll(`#tabla${tipo === 'roles' ? 'Roles' : 'Puestos'} td:nth-child(${index + 1}), #tabla${tipo === 'roles' ? 'Roles' : 'Puestos'} th:nth-child(${index + 1})`);
-                celdas.forEach(celda => {
-                    celda.style.display = checkbox.checked ? '' : 'none';
-                });
+                document.querySelectorAll(`#tabla${tipo === 'roles' ? 'Roles' : 'Puestos'} td:nth-child(${index + 1}), #tabla${tipo === 'roles' ? 'Roles' : 'Puestos'} th:nth-child(${index + 1})`)
+                    .forEach(celda => { celda.style.display = checkbox.checked ? '' : 'none'; });
             }
         });
     }
-    
-    // Función para cambiar entre pestañas
+
+    // ===== Tabs =====
     window.switchTab = function(tab) {
         if (tab === 'roles') {
             document.getElementById('panelRoles').style.display = 'block';
@@ -1064,29 +1030,28 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('tabRoles').style.color = '#495057';
         }
     };
-    
-    // Funciones para Roles
+
+    // ===== CRUD ROL =====
     window.abrirModalRol = function(id = null) {
         document.getElementById('modalTituloRol').textContent = id ? 'Editar Rol' : 'Nuevo Rol';
         document.getElementById('modalRolId').value = id || '';
-        
+        marcarPermisosPorIds([]);
+
         if (id) {
             fetch(`/api/roles/${id}`, {
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
             })
-            .then(response => {
-                if (!response.ok) throw new Error('Error al cargar los datos');
-                return response.json();
-            })
+            .then(response => { if (!response.ok) throw new Error('Error al cargar'); return response.json(); })
             .then(data => {
                 if (data.success) {
                     document.getElementById('modalEstatusRol').value = data.data.estatus;
                     document.getElementById('modalFolioRol').value = data.data.folio;
                     document.getElementById('modalNombreRol').value = data.data.nombre;
                     document.getElementById('modalDescripcionRol').value = data.data.descripcion || '';
+
+                    const ids = (data.data.permisos || []).map(p => p.id);
+                    marcarPermisosPorIds(ids);
+
                     document.getElementById('modalRol').style.display = 'flex';
                     document.body.style.overflow = 'hidden';
                 }
@@ -1104,51 +1069,95 @@ document.addEventListener('DOMContentLoaded', function() {
             document.body.style.overflow = 'hidden';
         }
     };
-    
-    window.editarRol = function(id) {
-        abrirModalRol(id);
+
+    window.editarRol = function(id) { abrirModalRol(id); };
+
+    window.cerrarModalRol = function() {
+        document.getElementById('modalRol').style.display = 'none';
+        document.body.style.overflow = 'auto';
     };
-    
+
     window.verRol = function(id) {
         fetch(`/api/roles/${id}`, {
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            }
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
         })
         .then(response => response.json())
         .then(data => {
-            if (data.success) {
-                alert(`Rol: ${data.data.nombre}\nFolio: ${data.data.folio}\nDescripción: ${data.data.descripcion}\nEstatus: ${data.data.estatus}`);
-            }
+            if (!data.success) { mostrarNotificacion('error', 'Rol no encontrado'); return; }
+            const r = data.data;
+            const permisosRol = (r.permisos || []);
+            const permisosHtml = permisosRol.length
+                ? permisosRol.map(p => `<span style="display:inline-block;background:#e8f0fe;color:var(--color-primary);border:1px solid var(--color-primary);padding:2px 8px;border-radius:10px;font-size:11px;margin:2px;">${p.nombre}</span>`).join('')
+                : '<span style="color:#6c757d;font-size:12px;">Sin permisos asignados</span>';
+
+            document.getElementById('detalleRolContenido').innerHTML = `
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">ID</div>
+                    <div class="detalle-valor">${r.id}</div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Estatus</div>
+                    <div class="detalle-valor">
+                        <span style="background:${r.estatus === 'Activo' ? '#28a745' : '#ffc107'};color:${r.estatus === 'Activo' ? 'white' : '#212529'};padding:3px 8px;border-radius:3px;font-size:11px;">${r.estatus}</span>
+                    </div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Folio</div>
+                    <div class="detalle-valor">${r.folio}</div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Rol</div>
+                    <div class="detalle-valor">${r.nombre}</div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Descripción</div>
+                    <div class="detalle-valor">${r.descripcion || '<em style="color:#6c757d;">Sin descripción</em>'}</div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Permisos (${permisosRol.length})</div>
+                    <div class="detalle-valor">${permisosHtml}</div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Creado</div>
+                    <div class="detalle-valor">${r.created_at ? new Date(r.created_at).toLocaleString() : '-'}</div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Actualizado</div>
+                    <div class="detalle-valor">${r.updated_at ? new Date(r.updated_at).toLocaleString() : '-'}</div>
+                </div>
+            `;
+
+            document.getElementById('modalDetalleRol').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
         })
         .catch(error => {
             console.error('Error:', error);
             mostrarNotificacion('error', 'Error al cargar los datos del rol');
         });
     };
-    
-    window.cerrarModalRol = function() {
-        document.getElementById('modalRol').style.display = 'none';
+
+    window.cerrarModalDetalleRol = function() {
+        document.getElementById('modalDetalleRol').style.display = 'none';
         document.body.style.overflow = 'auto';
     };
-    
+
     window.guardarRol = function() {
         const id = document.getElementById('modalRolId').value;
         const numericId = id ? parseInt(id) : null;
-        
+
         const data = {
             folio: document.getElementById('modalFolioRol').value,
             nombre: document.getElementById('modalNombreRol').value,
             descripcion: document.getElementById('modalDescripcionRol').value,
-            estatus: document.getElementById('modalEstatusRol').value
+            estatus: document.getElementById('modalEstatusRol').value,
+            permisos: obtenerPermisosSeleccionados()
         };
 
         const url = numericId ? `/api/roles/${numericId}` : '/api/roles';
         const method = numericId ? 'PUT' : 'POST';
 
         fetch(url, {
-            method: method,
+            method,
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
@@ -1157,48 +1166,36 @@ document.addEventListener('DOMContentLoaded', function() {
             },
             body: JSON.stringify(data)
         })
-        .then(response => {
-            return response.json().then(data => {
-                if (!response.ok) throw { status: response.status, data: data };
-                return data;
-            });
-        })
-        .then(data => {
-            if (data.success) {
-                mostrarNotificacion('success', data.message || 'Rol guardado exitosamente');
+        .then(response => response.json().then(d => { if (!response.ok) throw { status: response.status, data: d }; return d; }))
+        .then(d => {
+            if (d.success) {
+                mostrarNotificacion('success', d.message || 'Rol guardado exitosamente');
                 cerrarModalRol();
                 cargarDatos();
             } else {
-                if (data.errors) {
-                    const mensajes = Object.values(data.errors).flat().join('\n');
-                    mostrarNotificacion('error', mensajes);
+                if (d.errors) {
+                    mostrarNotificacion('error', Object.values(d.errors).flat().join('\n'));
                 } else {
-                    mostrarNotificacion('error', data.message || 'Error al guardar el rol');
+                    mostrarNotificacion('error', d.message || 'Error al guardar el rol');
                 }
             }
         })
         .catch(error => {
             console.error('Error completo:', error);
-            if (error.data?.message) mostrarNotificacion('error', error.data.message);
-            else if (error.data?.errors) {
-                const mensajes = Object.values(error.data.errors).flat().join('\n');
-                mostrarNotificacion('error', mensajes);
+            if (error.data?.errors) {
+                mostrarNotificacion('error', Object.values(error.data.errors).flat().join('\n'));
+            } else if (error.data?.message) {
+                mostrarNotificacion('error', error.data.message);
             } else {
                 mostrarNotificacion('error', 'Error de conexión al servidor');
             }
         });
     };
-    
+
     window.eliminarRol = function(id) {
-        if (!id) {
-            mostrarNotificacion('error', 'ID de rol no válido');
-            return;
-        }
-        
+        if (!id) { mostrarNotificacion('error', 'ID de rol no válido'); return; }
         if (confirm('¿Estás seguro de eliminar este rol?')) {
-            const numericId = parseInt(id);
-            
-            fetch(`/api/roles/${numericId}`, {
+            fetch(`/api/roles/${parseInt(id)}`, {
                 method: 'DELETE',
                 headers: {
                     'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
@@ -1221,40 +1218,28 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
     };
-    
-    // Funciones para Puestos (ACTUALIZADAS CON ÁREA)
+
+    // ===== CRUD PUESTO =====
     window.abrirModalPuesto = function(id = null) {
         document.getElementById('modalTituloPuesto').textContent = id ? 'Editar Puesto' : 'Nuevo Puesto';
         document.getElementById('modalPuestoId').value = id || '';
-        
-        // Asegurar que el select de áreas esté lleno
-        if (areas.length > 0) {
-            llenarSelectAreas();
-        }
-        
+
+        if (areas.length > 0) llenarSelectAreas();
+
         if (id) {
             fetch(`/api/puestos/${id}`, {
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
             })
-            .then(response => {
-                if (!response.ok) throw new Error('Error al cargar los datos');
-                return response.json();
-            })
+            .then(response => { if (!response.ok) throw new Error('Error al cargar'); return response.json(); })
             .then(data => {
                 if (data.success) {
                     document.getElementById('modalEstatusPuesto').value = data.data.estatus;
                     document.getElementById('modalFolioPuesto').value = data.data.folio;
                     document.getElementById('modalNombrePuesto').value = data.data.nombre;
                     document.getElementById('modalDescripcionPuesto').value = data.data.descripcion || '';
-                    
-                    // Seleccionar el área correspondiente
                     if (data.data.area_id) {
                         document.getElementById('modalAreaPuesto').value = data.data.area_id;
                     }
-                    
                     document.getElementById('modalPuesto').style.display = 'flex';
                     document.body.style.overflow = 'hidden';
                 }
@@ -1273,39 +1258,79 @@ document.addEventListener('DOMContentLoaded', function() {
             document.body.style.overflow = 'hidden';
         }
     };
-    
-    window.editarPuesto = function(id) {
-        abrirModalPuesto(id);
+
+    window.editarPuesto = function(id) { abrirModalPuesto(id); };
+
+    window.cerrarModalPuesto = function() {
+        document.getElementById('modalPuesto').style.display = 'none';
+        document.body.style.overflow = 'auto';
     };
-    
+
     window.verPuesto = function(id) {
         fetch(`/api/puestos/${id}`, {
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            }
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
         })
         .then(response => response.json())
         .then(data => {
-            if (data.success) {
-                alert(`Puesto: ${data.data.nombre}\nFolio: ${data.data.folio}\nÁrea: ${data.data.area_nombre || 'Sin área'}\nDescripción: ${data.data.descripcion}\nEstatus: ${data.data.estatus}`);
-            }
+            if (!data.success) { mostrarNotificacion('error', 'Puesto no encontrado'); return; }
+            const p = data.data;
+            const areaNombre = p.area ? p.area.nombre : (p.area_nombre || 'Sin área');
+
+            document.getElementById('detallePuestoContenido').innerHTML = `
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">ID</div>
+                    <div class="detalle-valor">${p.id}</div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Estatus</div>
+                    <div class="detalle-valor">
+                        <span style="background:${p.estatus === 'Activo' ? '#28a745' : '#ffc107'};color:${p.estatus === 'Activo' ? 'white' : '#212529'};padding:3px 8px;border-radius:3px;font-size:11px;">${p.estatus}</span>
+                    </div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Folio</div>
+                    <div class="detalle-valor">${p.folio}</div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Puesto</div>
+                    <div class="detalle-valor">${p.nombre}</div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Área</div>
+                    <div class="detalle-valor">${areaNombre}</div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Descripción</div>
+                    <div class="detalle-valor">${p.descripcion || '<em style="color:#6c757d;">Sin descripción</em>'}</div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Creado</div>
+                    <div class="detalle-valor">${p.created_at ? new Date(p.created_at).toLocaleString() : '-'}</div>
+                </div>
+                <div class="detalle-fila">
+                    <div class="detalle-etiqueta">Actualizado</div>
+                    <div class="detalle-valor">${p.updated_at ? new Date(p.updated_at).toLocaleString() : '-'}</div>
+                </div>
+            `;
+
+            document.getElementById('modalDetallePuesto').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
         })
         .catch(error => {
             console.error('Error:', error);
             mostrarNotificacion('error', 'Error al cargar los datos del puesto');
         });
     };
-    
-    window.cerrarModalPuesto = function() {
-        document.getElementById('modalPuesto').style.display = 'none';
+
+    window.cerrarModalDetallePuesto = function() {
+        document.getElementById('modalDetallePuesto').style.display = 'none';
         document.body.style.overflow = 'auto';
     };
-    
+
     window.guardarPuesto = function() {
         const id = document.getElementById('modalPuestoId').value;
         const numericId = id ? parseInt(id) : null;
-        
+
         const data = {
             folio: document.getElementById('modalFolioPuesto').value,
             nombre: document.getElementById('modalNombrePuesto').value,
@@ -1318,7 +1343,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const method = numericId ? 'PUT' : 'POST';
 
         fetch(url, {
-            method: method,
+            method,
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
@@ -1327,48 +1352,36 @@ document.addEventListener('DOMContentLoaded', function() {
             },
             body: JSON.stringify(data)
         })
-        .then(response => {
-            return response.json().then(data => {
-                if (!response.ok) throw { status: response.status, data: data };
-                return data;
-            });
-        })
-        .then(data => {
-            if (data.success) {
-                mostrarNotificacion('success', data.message || 'Puesto guardado exitosamente');
+        .then(response => response.json().then(d => { if (!response.ok) throw { status: response.status, data: d }; return d; }))
+        .then(d => {
+            if (d.success) {
+                mostrarNotificacion('success', d.message || 'Puesto guardado exitosamente');
                 cerrarModalPuesto();
                 cargarDatos();
             } else {
-                if (data.errors) {
-                    const mensajes = Object.values(data.errors).flat().join('\n');
-                    mostrarNotificacion('error', mensajes);
+                if (d.errors) {
+                    mostrarNotificacion('error', Object.values(d.errors).flat().join('\n'));
                 } else {
-                    mostrarNotificacion('error', data.message || 'Error al guardar el puesto');
+                    mostrarNotificacion('error', d.message || 'Error al guardar el puesto');
                 }
             }
         })
         .catch(error => {
             console.error('Error completo:', error);
-            if (error.data?.message) mostrarNotificacion('error', error.data.message);
-            else if (error.data?.errors) {
-                const mensajes = Object.values(error.data.errors).flat().join('\n');
-                mostrarNotificacion('error', mensajes);
+            if (error.data?.errors) {
+                mostrarNotificacion('error', Object.values(error.data.errors).flat().join('\n'));
+            } else if (error.data?.message) {
+                mostrarNotificacion('error', error.data.message);
             } else {
                 mostrarNotificacion('error', 'Error de conexión al servidor');
             }
         });
     };
-    
+
     window.eliminarPuesto = function(id) {
-        if (!id) {
-            mostrarNotificacion('error', 'ID de puesto no válido');
-            return;
-        }
-        
+        if (!id) { mostrarNotificacion('error', 'ID de puesto no válido'); return; }
         if (confirm('¿Estás seguro de eliminar este puesto?')) {
-            const numericId = parseInt(id);
-            
-            fetch(`/api/puestos/${numericId}`, {
+            fetch(`/api/puestos/${parseInt(id)}`, {
                 method: 'DELETE',
                 headers: {
                     'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
@@ -1391,112 +1404,83 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
     };
-    
-    // Funciones de exportación
+
+    // ===== Exportaciones =====
     window.exportarRolesExcel = function() {
         mostrarNotificacion('info', 'Generando archivo Excel de roles...');
-        
         const buscar = document.getElementById('buscadorRoles').value;
-        
         fetch('/roles/exportar-excel', {
             method: 'POST',
             headers: {
                 'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
                 'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
             },
-            body: new URLSearchParams({
-                buscar: buscar
-            })
+            body: new URLSearchParams({ buscar })
         })
-        .then(response => {
-            if (!response.ok) throw new Error('Error en la descarga');
-            return response.blob();
-        })
+        .then(response => { if (!response.ok) throw new Error('Error en la descarga'); return response.blob(); })
         .then(blob => {
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
             a.download = 'roles_' + new Date().toISOString().slice(0,19).replace(/:/g, '-') + '.xlsx';
-            document.body.appendChild(a);
-            a.click();
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
-            
+            document.body.appendChild(a); a.click();
+            window.URL.revokeObjectURL(url); document.body.removeChild(a);
             mostrarNotificacion('success', 'Archivo Excel de roles descargado correctamente');
         })
-        .catch(error => {
-            console.error('Error:', error);
-            mostrarNotificacion('error', 'Error al descargar el archivo de roles');
-        });
+        .catch(error => { console.error('Error:', error); mostrarNotificacion('error', 'Error al descargar el archivo de roles'); });
     };
-    
+
     window.exportarPuestosExcel = function() {
         mostrarNotificacion('info', 'Generando archivo Excel de puestos...');
-        
         const buscar = document.getElementById('buscadorPuestos').value;
-        
         fetch('/puestos/exportar-excel', {
             method: 'POST',
             headers: {
                 'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
                 'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
             },
-            body: new URLSearchParams({
-                buscar: buscar
-            })
+            body: new URLSearchParams({ buscar })
         })
-        .then(response => {
-            if (!response.ok) throw new Error('Error en la descarga');
-            return response.blob();
-        })
+        .then(response => { if (!response.ok) throw new Error('Error en la descarga'); return response.blob(); })
         .then(blob => {
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
             a.download = 'puestos_' + new Date().toISOString().slice(0,19).replace(/:/g, '-') + '.xlsx';
-            document.body.appendChild(a);
-            a.click();
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
-            
+            document.body.appendChild(a); a.click();
+            window.URL.revokeObjectURL(url); document.body.removeChild(a);
             mostrarNotificacion('success', 'Archivo Excel de puestos descargado correctamente');
         })
-        .catch(error => {
-            console.error('Error:', error);
-            mostrarNotificacion('error', 'Error al descargar el archivo de puestos');
-        });
+        .catch(error => { console.error('Error:', error); mostrarNotificacion('error', 'Error al descargar el archivo de puestos'); });
     };
-    
-    // Cerrar modales con Escape
+
+    // ===== Teclado / clic fuera =====
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {
-            cerrarModalRol();
-            cerrarModalPuesto();
+            cerrarModalRol(); cerrarModalPuesto();
+            cerrarModalDetalleRol(); cerrarModalDetallePuesto();
         }
     });
-    
-    // Cerrar modales al hacer clic fuera
-    document.getElementById('modalRol').addEventListener('click', function(e) {
-        if (e.target === this) cerrarModalRol();
+
+    ['modalRol','modalPuesto','modalDetalleRol','modalDetallePuesto'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', function(e) {
+            if (e.target === this) {
+                this.style.display = 'none';
+                document.body.style.overflow = 'auto';
+            }
+        });
     });
-    
-    document.getElementById('modalPuesto').addEventListener('click', function(e) {
-        if (e.target === this) cerrarModalPuesto();
-    });
-    
-    // Funciones de agrupación para Roles
+
+    // ===== Agrupación Roles =====
     function actualizarGrupoColumnasRoles() {
         const container = document.getElementById('grupoColumnasRoles');
         const texto = document.getElementById('textoAgruparRoles');
-        
         container.innerHTML = '';
-        
         if (columnasAgrupadasRoles.length === 0) {
             texto.style.display = 'inline';
-            modoAgrupadoRoles = false;
         } else {
             texto.style.display = 'none';
-            modoAgrupadoRoles = true;
             columnasAgrupadasRoles.forEach(col => {
                 const chip = document.createElement('span');
                 chip.className = 'columna-agrupada';
@@ -1504,7 +1488,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 container.appendChild(chip);
             });
         }
-        
         rolesPaginaActual = 1;
         renderizarTablaRoles();
     }
@@ -1514,20 +1497,15 @@ document.addEventListener('DOMContentLoaded', function() {
         actualizarGrupoColumnasRoles();
         mostrarNotificacion('info', 'Desagrupando por: ' + columna);
     };
-    
-    // Funciones de agrupación para Puestos
+
     function actualizarGrupoColumnasPuestos() {
         const container = document.getElementById('grupoColumnasPuestos');
         const texto = document.getElementById('textoAgruparPuestos');
-        
         container.innerHTML = '';
-        
         if (columnasAgrupadasPuestos.length === 0) {
             texto.style.display = 'inline';
-            modoAgrupadoPuestos = false;
         } else {
             texto.style.display = 'none';
-            modoAgrupadoPuestos = true;
             columnasAgrupadasPuestos.forEach(col => {
                 const chip = document.createElement('span');
                 chip.className = 'columna-agrupada';
@@ -1535,7 +1513,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 container.appendChild(chip);
             });
         }
-        
         puestosPaginaActual = 1;
         renderizarTablaPuestos();
     }
@@ -1546,86 +1523,72 @@ document.addEventListener('DOMContentLoaded', function() {
         mostrarNotificacion('info', 'Desagrupando por: ' + columna);
     };
 
-    // Drag & drop para Roles
-    document.getElementById('grupoAgrupacionRoles').addEventListener('dragover', (e) => e.preventDefault());
-    
-    document.getElementById('grupoAgrupacionRoles').addEventListener('drop', (e) => {
+    document.getElementById('grupoAgrupacionRoles').addEventListener('dragover', e => e.preventDefault());
+    document.getElementById('grupoAgrupacionRoles').addEventListener('drop', e => {
         e.preventDefault();
-        const columna = e.dataTransfer.getData('text/plain');
-        if (columna && !columnasAgrupadasRoles.includes(columna)) {
-            columnasAgrupadasRoles.push(columna);
+        const col = e.dataTransfer.getData('text/plain');
+        if (col && !columnasAgrupadasRoles.includes(col)) {
+            columnasAgrupadasRoles.push(col);
             actualizarGrupoColumnasRoles();
-            mostrarNotificacion('info', 'Agrupando roles por: ' + columna);
+            mostrarNotificacion('info', 'Agrupando roles por: ' + col);
         }
     });
-    
-    // Drag & drop para Puestos
-    document.getElementById('grupoAgrupacionPuestos').addEventListener('dragover', (e) => e.preventDefault());
-    
-    document.getElementById('grupoAgrupacionPuestos').addEventListener('drop', (e) => {
+
+    document.getElementById('grupoAgrupacionPuestos').addEventListener('dragover', e => e.preventDefault());
+    document.getElementById('grupoAgrupacionPuestos').addEventListener('drop', e => {
         e.preventDefault();
-        const columna = e.dataTransfer.getData('text/plain');
-        if (columna && !columnasAgrupadasPuestos.includes(columna)) {
-            columnasAgrupadasPuestos.push(columna);
+        const col = e.dataTransfer.getData('text/plain');
+        if (col && !columnasAgrupadasPuestos.includes(col)) {
+            columnasAgrupadasPuestos.push(col);
             actualizarGrupoColumnasPuestos();
-            mostrarNotificacion('info', 'Agrupando puestos por: ' + columna);
+            mostrarNotificacion('info', 'Agrupando puestos por: ' + col);
         }
     });
 
-    // Inicializar drag & drop para las columnas
     document.querySelectorAll('[draggable="true"]').forEach(th => {
-        th.addEventListener('dragstart', (e) => {
-            e.dataTransfer.setData('text/plain', e.target.dataset.columna);
-        });
+        th.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', e.target.dataset.columna));
     });
 
-    // Selector de columnas
+    // ===== Selector de columnas =====
     window.toggleColumnSelector = function(tipo) {
         const selector = document.getElementById('columnSelector' + (tipo === 'roles' ? 'Roles' : 'Puestos'));
         selector.style.display = selector.style.display === 'none' ? 'block' : 'none';
-        
         if (selector.style.display === 'block') {
             const lista = document.getElementById('columnasLista' + (tipo === 'roles' ? 'Roles' : 'Puestos'));
-            const columnas = tipo === 'roles' 
+            const columnas = tipo === 'roles'
                 ? [
+                    { field: 'id', caption: 'ID' },
                     { field: 'estatus', caption: 'Estatus' },
                     { field: 'folio', caption: 'Folio' },
                     { field: 'rol', caption: 'Rol' },
                     { field: 'descripcion', caption: 'Descripción' }
                   ]
                 : [
+                    { field: 'id', caption: 'ID' },
                     { field: 'estatus', caption: 'Estatus' },
                     { field: 'folio', caption: 'Folio' },
                     { field: 'puesto', caption: 'Puesto' },
                     { field: 'area', caption: 'Área' },
                     { field: 'descripcion', caption: 'Descripción' }
                   ];
-            
             lista.innerHTML = columnas.map(col => `
-                <div style="padding: 5px 0; display: flex; align-items: center;">
-                    <input type="checkbox" 
-                           id="chk_${col.field}_${tipo}"
-                           data-columna="${col.field}"
-                           checked
-                           style="margin-right: 8px; accent-color: var(--color-primary);"
-                           onchange="toggleColumna('${tipo}', '${col.field}', this.checked)">
-                    <label for="chk_${col.field}_${tipo}" style="font-size: 12px;">${col.caption}</label>
-                </div>
-            `).join('');
+                <div style="padding:5px 0;display:flex;align-items:center;">
+                    <input type="checkbox" id="chk_${col.field}_${tipo}" data-columna="${col.field}" checked
+                           style="margin-right:8px;accent-color:var(--color-primary);"
+                           onchange="toggleColumna('${tipo}','${col.field}',this.checked)">
+                    <label for="chk_${col.field}_${tipo}" style="font-size:12px;">${col.caption}</label>
+                </div>`).join('');
         }
     };
-    
+
     window.toggleColumna = function(tipo, columna, visible) {
-        const indices = tipo === 'roles' 
-            ? { estatus: 0, folio: 1, rol: 2, descripcion: 3 }
-            : { estatus: 0, folio: 1, puesto: 2, area: 3, descripcion: 4 };
-        
+        const indices = tipo === 'roles'
+            ? { id: 0, estatus: 1, folio: 2, rol: 3, descripcion: 4 }
+            : { id: 0, estatus: 1, folio: 2, puesto: 3, area: 4, descripcion: 5 };
         const index = indices[columna];
         if (index !== undefined) {
-            const celdas = document.querySelectorAll(`#tabla${tipo === 'roles' ? 'Roles' : 'Puestos'} td:nth-child(${index + 1}), #tabla${tipo === 'roles' ? 'Roles' : 'Puestos'} th:nth-child(${index + 1})`);
-            celdas.forEach(celda => {
-                celda.style.display = visible ? '' : 'none';
-            });
+            document.querySelectorAll(`#tabla${tipo === 'roles' ? 'Roles' : 'Puestos'} td:nth-child(${index + 1}), #tabla${tipo === 'roles' ? 'Roles' : 'Puestos'} th:nth-child(${index + 1})`)
+                .forEach(celda => { celda.style.display = visible ? '' : 'none'; });
         }
     };
 
@@ -1633,7 +1596,6 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('columnSelector' + (tipo === 'roles' ? 'Roles' : 'Puestos')).style.display = 'none';
     };
 
-    // Cerrar selectores al hacer clic fuera
     document.addEventListener('click', function(e) {
         if (!e.target.closest('#btnColumnasRoles') && !e.target.closest('#columnSelectorRoles')) {
             document.getElementById('columnSelectorRoles').style.display = 'none';
@@ -1643,119 +1605,97 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // Botón Crear filtro
+    // ===== Crear filtro =====
     document.getElementById('btnCrearFiltro').addEventListener('click', () => {
         mostrarNotificacion('info', 'Funcionalidad de filtro en desarrollo');
     });
 
-    // Buscadores
+    // ===== Buscadores =====
     document.getElementById('buscadorRoles').addEventListener('input', function(e) {
         const termino = e.target.value.toLowerCase();
         const filas = document.querySelectorAll('#tablaBodyRoles tr');
-        let visibleCount = 0;
-        
+        let visibles = 0;
         filas.forEach(fila => {
             if (fila.cells && fila.cells.length > 1 && !fila.querySelector('td[colspan]')) {
-                const texto = fila.textContent.toLowerCase();
-                const visible = texto.includes(termino);
+                const visible = fila.textContent.toLowerCase().includes(termino);
                 fila.style.display = visible ? '' : 'none';
-                if (visible) visibleCount++;
+                if (visible) visibles++;
             }
         });
-        
         const tbody = document.getElementById('tablaBodyRoles');
-        const noResultsRow = document.getElementById('noResultsRoles');
-        
-        if (visibleCount === 0 && termino !== '' && !noResultsRow) {
+        const noRow = document.getElementById('noResultsRoles');
+        if (visibles === 0 && termino !== '' && !noRow) {
             const row = document.createElement('tr');
             row.id = 'noResultsRoles';
-            row.innerHTML = '<td colspan="5" style="padding: 20px; text-align: center; color: #6c757d;">No se encontraron roles que coincidan con la búsqueda</td>';
+            row.innerHTML = '<td colspan="6" style="padding:20px;text-align:center;color:#6c757d;">No se encontraron roles que coincidan con la búsqueda</td>';
             tbody.appendChild(row);
-        } else if (visibleCount > 0 && noResultsRow) {
-            noResultsRow.remove();
-        } else if (termino === '' && noResultsRow) {
-            noResultsRow.remove();
-        }
-    });
-    
-    document.getElementById('buscadorPuestos').addEventListener('input', function(e) {
-        const termino = e.target.value.toLowerCase();
-        const filas = document.querySelectorAll('#tablaBodyPuestos tr');
-        let visibleCount = 0;
-        
-        filas.forEach(fila => {
-            if (fila.cells && fila.cells.length > 1 && !fila.querySelector('td[colspan]')) {
-                const texto = fila.textContent.toLowerCase();
-                const visible = texto.includes(termino);
-                fila.style.display = visible ? '' : 'none';
-                if (visible) visibleCount++;
-            }
-        });
-        
-        const tbody = document.getElementById('tablaBodyPuestos');
-        const noResultsRow = document.getElementById('noResultsPuestos');
-        
-        if (visibleCount === 0 && termino !== '' && !noResultsRow) {
-            const row = document.createElement('tr');
-            row.id = 'noResultsPuestos';
-            row.innerHTML = '<td colspan="6" style="padding: 20px; text-align: center; color: #6c757d;">No se encontraron puestos que coincidan con la búsqueda</td>';
-            tbody.appendChild(row);
-        } else if (visibleCount > 0 && noResultsRow) {
-            noResultsRow.remove();
-        } else if (termino === '' && noResultsRow) {
-            noResultsRow.remove();
+        } else if ((visibles > 0 || termino === '') && noRow) {
+            noRow.remove();
         }
     });
 
-    // Inicializar selectores de columnas
-    function inicializarSelectoresColumnas() {
+    document.getElementById('buscadorPuestos').addEventListener('input', function(e) {
+        const termino = e.target.value.toLowerCase();
+        const filas = document.querySelectorAll('#tablaBodyPuestos tr');
+        let visibles = 0;
+        filas.forEach(fila => {
+            if (fila.cells && fila.cells.length > 1 && !fila.querySelector('td[colspan]')) {
+                const visible = fila.textContent.toLowerCase().includes(termino);
+                fila.style.display = visible ? '' : 'none';
+                if (visible) visibles++;
+            }
+        });
+        const tbody = document.getElementById('tablaBodyPuestos');
+        const noRow = document.getElementById('noResultsPuestos');
+        if (visibles === 0 && termino !== '' && !noRow) {
+            const row = document.createElement('tr');
+            row.id = 'noResultsPuestos';
+            row.innerHTML = '<td colspan="7" style="padding:20px;text-align:center;color:#6c757d;">No se encontraron puestos que coincidan con la búsqueda</td>';
+            tbody.appendChild(row);
+        } else if ((visibles > 0 || termino === '') && noRow) {
+            noRow.remove();
+        }
+    });
+
+    // ===== Inicializar selectores de columnas =====
+    (function inicializarSelectoresColumnas() {
         const columnasRoles = [
+            { field: 'id', caption: 'ID' },
             { field: 'estatus', caption: 'Estatus' },
             { field: 'folio', caption: 'Folio' },
             { field: 'rol', caption: 'Rol' },
             { field: 'descripcion', caption: 'Descripción' }
         ];
-        
         const listaRoles = document.getElementById('columnasListaRoles');
         if (listaRoles && listaRoles.children.length === 0) {
             listaRoles.innerHTML = columnasRoles.map(col => `
-                <div style="padding: 5px 0; display: flex; align-items: center;">
-                    <input type="checkbox" 
-                           id="chk_${col.field}_roles"
-                           data-columna="${col.field}"
-                           checked
-                           style="margin-right: 8px; accent-color: var(--color-primary);"
-                           onchange="toggleColumna('roles', '${col.field}', this.checked)">
-                    <label for="chk_${col.field}_roles" style="font-size: 12px;">${col.caption}</label>
-                </div>
-            `).join('');
+                <div style="padding:5px 0;display:flex;align-items:center;">
+                    <input type="checkbox" id="chk_${col.field}_roles" data-columna="${col.field}" checked
+                           style="margin-right:8px;accent-color:var(--color-primary);"
+                           onchange="toggleColumna('roles','${col.field}',this.checked)">
+                    <label for="chk_${col.field}_roles" style="font-size:12px;">${col.caption}</label>
+                </div>`).join('');
         }
-        
+
         const columnasPuestos = [
+            { field: 'id', caption: 'ID' },
             { field: 'estatus', caption: 'Estatus' },
             { field: 'folio', caption: 'Folio' },
             { field: 'puesto', caption: 'Puesto' },
             { field: 'area', caption: 'Área' },
             { field: 'descripcion', caption: 'Descripción' }
         ];
-        
         const listaPuestos = document.getElementById('columnasListaPuestos');
         if (listaPuestos && listaPuestos.children.length === 0) {
             listaPuestos.innerHTML = columnasPuestos.map(col => `
-                <div style="padding: 5px 0; display: flex; align-items: center;">
-                    <input type="checkbox" 
-                           id="chk_${col.field}_puestos"
-                           data-columna="${col.field}"
-                           checked
-                           style="margin-right: 8px; accent-color: var(--color-primary);"
-                           onchange="toggleColumna('puestos', '${col.field}', this.checked)">
-                    <label for="chk_${col.field}_puestos" style="font-size: 12px;">${col.caption}</label>
-                </div>
-            `).join('');
+                <div style="padding:5px 0;display:flex;align-items:center;">
+                    <input type="checkbox" id="chk_${col.field}_puestos" data-columna="${col.field}" checked
+                           style="margin-right:8px;accent-color:var(--color-primary);"
+                           onchange="toggleColumna('puestos','${col.field}',this.checked)">
+                    <label for="chk_${col.field}_puestos" style="font-size:12px;">${col.caption}</label>
+                </div>`).join('');
         }
-    }
-    
-    inicializarSelectoresColumnas();
+    })();
 });
 </script>
 @endsection

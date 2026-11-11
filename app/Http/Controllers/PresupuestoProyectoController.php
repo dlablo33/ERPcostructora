@@ -11,6 +11,11 @@ use App\Models\CategoriaGasto;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 
 class PresupuestoProyectoController extends Controller
 {
@@ -639,71 +644,112 @@ class PresupuestoProyectoController extends Controller
     /**
      * Exporta el presupuesto a Excel
      */
-    public function exportarExcel(Proyecto $proyecto)
-    {
-        try {
-            $partidas = ProyectoPartida::where('proyecto_id', $proyecto->id)
-                ->where('activa', true)
-                ->orderBy('seccion')
-                ->orderBy('orden')
-                ->get();
+   
 
-            $filename = "presupuesto_{$proyecto->codigo}_" . date('Y-m-d') . ".xls";
+public function exportarExcel(Proyecto $proyecto)
+{
+    try {
+        $partidas = ProyectoPartida::where('proyecto_id', $proyecto->id)
+            ->where('activa', true)
+            ->orderBy('seccion')
+            ->orderBy('orden')
+            ->get();
 
-            header("Content-Type: application/vnd.ms-excel");
-            header("Content-Disposition: attachment; filename=\"$filename\"");
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Presupuesto');
 
-            echo "<table border='1'>";
-            echo "<thead>";
-            echo "<tr>";
-            echo "<th>Sección</th>";
-            echo "<th>Código</th>";
-            echo "<th>Partida</th>";
-            echo "<th>Categoría</th>";
-            echo "<th>Unidad</th>";
-            echo "<th>Cantidad Presupuestada</th>";
-            echo "<th>Cantidad Ejecutada</th>";
-            echo "<th>P.U.</th>";
-            echo "<th>Presupuesto</th>";
-            echo "<th>Avance %</th>";
-            echo "<th>Devengado</th>";
-            echo "<th>Pendiente</th>";
-            echo "</tr>";
-            echo "</thead>";
-            echo "<tbody>";
-
-            foreach ($partidas as $partida) {
-                $ultimaEstimacion = EstimacionesPartida::where('partida_id', $partida->id)
-                    ->orderBy('fecha', 'desc')
-                    ->first();
-
-                $avance = $ultimaEstimacion ? min($ultimaEstimacion->avance_porcentaje, 100) : 0;
-                $ejecutado = ($avance / 100) * $partida->importe;
-                $cantidadEjecutada = min($partida->estimaciones()->sum('cantidad_ejecutada'), $partida->cantidad);
-
-                echo "<tr>";
-                echo "<td>{$partida->seccion}</td>";
-                echo "<td>{$partida->codigo}</td>";
-                echo "<td>{$partida->nombre}</td>";
-                echo "<td>{$partida->categoria_nombre}</td>";
-                echo "<td>" . (self::UNIDADES[$partida->unidad] ?? $partida->unidad) . "</td>";
-                echo "<td>" . number_format($partida->cantidad, 2) . "</td>";
-                echo "<td>" . number_format($cantidadEjecutada, 2) . "</td>";
-                echo "<td>$" . number_format($partida->precio_unitario, 2) . "</td>";
-                echo "<td>$" . number_format($partida->importe, 2) . "</td>";
-                echo "<td>{$avance}%</td>";
-                echo "<td>$" . number_format($ejecutado, 2) . "</td>";
-                echo "<td>$" . number_format($partida->importe - $ejecutado, 2) . "</td>";
-                echo "</tr>";
-            }
-
-            echo "</tbody>";
-            echo "</table>";
-            exit;
-
-        } catch (\Exception $e) {
-            Log::error('Error en exportarExcel: ' . $e->getMessage());
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+        // --- Encabezados ---
+        $headers = [
+            'A1' => 'Sección',
+            'B1' => 'Código',
+            'C1' => 'Partida',
+            'D1' => 'Categoría',
+            'E1' => 'Unidad',
+            'F1' => 'Cantidad Presupuestada',
+            'G1' => 'Cantidad Ejecutada',
+            'H1' => 'P.U.',
+            'I1' => 'Presupuesto',
+            'J1' => 'Avance %',
+            'K1' => 'Devengado',
+            'L1' => 'Pendiente',
+        ];
+        foreach ($headers as $cell => $label) {
+            $sheet->setCellValueExplicit($cell, $label, DataType::TYPE_STRING);
         }
+
+        // Estilo del encabezado
+        $sheet->getStyle('A1:L1')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => '083CAE'],
+            ],
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN],
+            ],
+        ]);
+
+        // --- Datos ---
+        $row = 2;
+        foreach ($partidas as $partida) {
+            $ultimaEstimacion = EstimacionesPartida::where('partida_id', $partida->id)
+                ->orderBy('fecha', 'desc')
+                ->first();
+
+            $avance = $ultimaEstimacion ? min($ultimaEstimacion->avance_porcentaje, 100) : 0;
+            $ejecutado = ($avance / 100) * $partida->importe;
+            $cantidadEjecutada = min($partida->estimaciones()->sum('cantidad_ejecutada'), $partida->cantidad);
+
+            // Sanitizar textos que empiezan por = + - @ (inyección de fórmulas)
+            $safe = function ($txt) {
+                $txt = (string) $txt;
+                return preg_match('/^[=+\-@]/', $txt) ? "'" . $txt : $txt;
+            };
+
+            $sheet->setCellValueExplicit("A{$row}", $safe($partida->seccion ?? ''), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("B{$row}", $safe($partida->codigo), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("C{$row}", $safe($partida->nombre), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("D{$row}", $safe($partida->categoria_nombre), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("E{$row}", $safe(self::UNIDADES[$partida->unidad] ?? $partida->unidad), DataType::TYPE_STRING);
+            $sheet->setCellValue("F{$row}", (float) $partida->cantidad);
+            $sheet->setCellValue("G{$row}", (float) $cantidadEjecutada);
+            $sheet->setCellValue("H{$row}", (float) $partida->precio_unitario);
+            $sheet->setCellValue("I{$row}", (float) $partida->importe);
+            $sheet->setCellValue("J{$row}", (float) $avance);
+            $sheet->setCellValue("K{$row}", (float) $ejecutado);
+            $sheet->setCellValue("L{$row}", (float) ($partida->importe - $ejecutado));
+
+            $row++;
+        }
+
+        // Formato numérico (moneda y porcentaje)
+        $lastRow = $row - 1;
+        if ($lastRow >= 2) {
+            $sheet->getStyle("F2:G{$lastRow}")->getNumberFormat()->setFormatCode('#,##0.00');
+            $sheet->getStyle("H2:I{$lastRow}")->getNumberFormat()->setFormatCode('$#,##0.00');
+            $sheet->getStyle("K2:L{$lastRow}")->getNumberFormat()->setFormatCode('$#,##0.00');
+            $sheet->getStyle("J2:J{$lastRow}")->getNumberFormat()->setFormatCode('0.0"%"');
+        }
+
+        // Anchos de columna automáticos
+        foreach (range('A', 'L') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $filename = "presupuesto_{$proyecto->codigo}_" . date('Y-m-d') . ".xlsx";
+        $writer = new Xlsx($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'max-age=0',
+        ]);
+
+    } catch (\Exception $e) {
+        Log::error('Error en exportarExcel: ' . $e->getMessage());
+        return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
     }
+}
 }

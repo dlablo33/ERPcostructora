@@ -18,18 +18,18 @@
                         <span style="color: #6c757d; font-size: 12px; font-style: italic;" id="textoAgrupar">arrastra una columna aquí para agrupar</span>
                         <div id="grupoColumnas" style="display: flex; gap: 5px; flex-wrap: wrap;"></div>
                     </div>
-                    
+
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <div>
-                            <button id="btnAgregar" 
-                                    style="background-color: white; border: 1px solid var(--color-primary); border-radius: 4px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; cursor: pointer;" 
+                            <button id="btnAgregar"
+                                    style="background-color: white; border: 1px solid var(--color-primary); border-radius: 4px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; cursor: pointer;"
                                     onclick="abrirModalJustificacion()">
                                 <i class="fas fa-plus" style="color: var(--color-primary);"></i>
                             </button>
                         </div>
 
                         <div>
-                            <button id="btnExcel" 
+                            <button id="btnExcel"
                                     style="background-color: white; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 5px; color: var(--color-primary);">
                                 <i class="fas fa-file-excel"></i>
                                 <span class="hide-mobile">Excel</span>
@@ -37,13 +37,13 @@
                         </div>
 
                         <div style="position: relative;">
-                            <button id="btnColumnas" 
+                            <button id="btnColumnas"
                                     style="background-color: white; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 5px; color: var(--color-primary);"
                                     onclick="toggleColumnSelector()">
                                 <i class="fas fa-columns"></i>
                                 <span class="hide-mobile">Columnas</span>
                             </button>
-                            
+
                             <div id="columnSelector" style="display: none; position: absolute; right: 0; top: 40px; background-color: white; border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); z-index: 9999; min-width: 280px; max-height: 350px; overflow-y: auto;">
                                 <div style="padding: 10px; border-bottom: 1px solid #dee2e6; background-color: #f8f9fa; display: flex; justify-content: space-between;">
                                     <strong style="color: var(--color-primary); font-size: 13px;">Seleccionar Columnas</strong>
@@ -62,17 +62,17 @@
 
                 <!-- Tabla -->
                 <div class="table-container" style="border: 1px solid #dee2e6; border-radius: 4px; overflow-x: auto; background-color: white;">
-                    <table class="table" style="width: 100%; border-collapse: collapse; font-size: 12px; min-width: 1000px;">
+                    <table class="table" id="tablaJustificaciones" style="width: 100%; border-collapse: collapse; font-size: 12px; min-width: 1000px;">
                         <thead style="background-color: var(--color-primary);">
                             <tr>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="folio">Folio</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="empleado">Empleado</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="tipo">Tipo</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="fecha_inicio">Fecha Inicio</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="fecha_fin">Fecha Fin</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="dias">Días</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="estatus">Estatus</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="justificante">Justificante</th>
+                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="folio" data-index="0">Folio</th>
+                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="empleado" data-index="1">Empleado</th>
+                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="tipo" data-index="2">Tipo</th>
+                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="fecha_inicio" data-index="3">Fecha Inicio</th>
+                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="fecha_fin" data-index="4">Fecha Fin</th>
+                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="dias" data-index="5">Días</th>
+                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="estatus" data-index="6">Estatus</th>
+                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="justificante" data-index="7">Justificante</th>
                                 <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; position: sticky; right: 0; z-index: 35;">Acciones</th>
                             </tr>
                         </thead>
@@ -122,11 +122,11 @@
                         </tbody>
                     </table>
                 </div>
-                
+
                 <!-- Paginación -->
                 @if(isset($justificaciones) && method_exists($justificaciones, 'links'))
                 <div style="margin-top: 15px;">
-                    {{ $justificaciones->links() }}
+                    {{ $justificaciones->withQueryString()->links() }}
                 </div>
                 @endif
             </div>
@@ -230,8 +230,8 @@
         <div style="padding: 20px;">
             <input type="hidden" id="editId">
             <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
-                <div><label>Folio</label><input type="text" id="editFolio" style="width:100%; padding:8px; background:#e9ecef;" readonly></div>
-                <div><label>Tipo</label>
+                <div><label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">Folio</label><input type="text" id="editFolio" style="width:100%; padding:8px; background:#e9ecef;" readonly></div>
+                <div><label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">Tipo</label>
                     <select id="editTipo" style="width:100%; padding:8px;">
                         <option value="Permiso Médico">Permiso Médico</option>
                         <option value="Permiso Personal">Permiso Personal</option>
@@ -242,24 +242,24 @@
                         <option value="Otro">Otro</option>
                     </select>
                 </div>
-                <div style="grid-column:span 2"><label>Empleado</label>
+                <div style="grid-column:span 2"><label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">Empleado</label>
                     <select id="editEmpleado" style="width:100%; padding:8px;">
                         @foreach($empleados as $emp)
                             <option value="{{ $emp->id }}">{{ $emp->nombre }}</option>
                         @endforeach
                     </select>
                 </div>
-                <div><label>Fecha Inicio</label><input type="date" id="editFechaInicio" style="width:100%; padding:8px;"></div>
-                <div><label>Fecha Fin</label><input type="date" id="editFechaFin" style="width:100%; padding:8px;"></div>
-                <div><label>Días</label><input type="number" id="editDias" style="width:100%; padding:8px; background:#e9ecef;" readonly></div>
-                <div><label>Estatus</label>
+                <div><label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">Fecha Inicio</label><input type="date" id="editFechaInicio" style="width:100%; padding:8px;"></div>
+                <div><label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">Fecha Fin</label><input type="date" id="editFechaFin" style="width:100%; padding:8px;"></div>
+                <div><label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">Días</label><input type="number" id="editDias" style="width:100%; padding:8px; background:#e9ecef;" readonly></div>
+                <div><label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">Estatus</label>
                     <select id="editEstatus" style="width:100%; padding:8px;">
                         <option value="Pendiente">Pendiente</option>
                         <option value="Aprobado">Aprobado</option>
                         <option value="Rechazado">Rechazado</option>
                     </select>
                 </div>
-                <div style="grid-column:span 2"><label>Motivo</label><textarea id="editMotivo" rows="3" style="width:100%; padding:8px;"></textarea></div>
+                <div style="grid-column:span 2"><label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">Motivo</label><textarea id="editMotivo" rows="3" style="width:100%; padding:8px;"></textarea></div>
             </div>
             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
                 <button onclick="cerrarModalEditar()" style="padding: 8px 20px; background: white; border: 1px solid #ced4da; cursor: pointer;">Cancelar</button>
@@ -277,6 +277,8 @@
     .table td:last-child i.fa-trash { color: #dc3545; }
     tbody tr:nth-child(even) { background-color: #f8f9fa; }
     tbody tr:hover { background-color: #e8f0fe; }
+    tbody tr.grupo-header { background-color: transparent !important; }
+    tbody tr.grupo-header:hover { background-color: transparent !important; }
     .table-container { border: 1px solid #dee2e6; border-radius: 4px; overflow-x: auto; background-color: white; }
     .columna-agrupada { display: inline-flex; align-items: center; padding: 4px 12px; background-color: #e8f0fe; border-radius: 4px; color: var(--color-primary); font-size: 11px; border: 1px solid var(--color-primary); margin-right: 5px; }
     .columna-agrupada .remover { margin-left: 5px; cursor: pointer; font-weight: bold; }
@@ -286,13 +288,72 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 
 <script>
+// ============ ESTADO GLOBAL ============
 let empleados = @json($empleados);
 let justificacionesData = @json($justificaciones->items());
+let columnasOcultas = new Set();
+let columnasAgrupadas = [];
 
+const INDICE_MAP = {
+    folio: 0, empleado: 1, tipo: 2, fecha_inicio: 3,
+    fecha_fin: 4, dias: 5, estatus: 6, justificante: 7
+};
+
+const ETIQUETAS_COLUMNAS = {
+    folio: 'Folio', empleado: 'Empleado', tipo: 'Tipo',
+    fecha_inicio: 'Fecha Inicio', fecha_fin: 'Fecha Fin',
+    dias: 'Días', estatus: 'Estatus', justificante: 'Justificante'
+};
+
+// ============ UTILIDADES ============
+
+/**
+ * Formatea una fecha a dd/mm/yyyy SIN pasar por new Date() cuando ya viene
+ * en formato ISO (YYYY-MM-DD...). Así evitamos el desfase de zona horaria.
+ */
 function formatearFecha(fechaISO) {
     if (!fechaISO) return '';
+    // Si ya viene YYYY-MM-DD o YYYY-MM-DDTHH:mm:ss → tomamos solo la parte de fecha
+    if (typeof fechaISO === 'string' && /^\d{4}-\d{2}-\d{2}/.test(fechaISO)) {
+        const [y, m, d] = fechaISO.slice(0, 10).split('-');
+        return `${d}/${m}/${y}`;
+    }
+    // Fallback: parsear
     const f = new Date(fechaISO);
-    return `${f.getDate().toString().padStart(2,'0')}/${(f.getMonth()+1).toString().padStart(2,'0')}/${f.getFullYear()}`;
+    if (isNaN(f)) return '';
+    return `${String(f.getDate()).padStart(2,'0')}/${String(f.getMonth()+1).padStart(2,'0')}/${f.getFullYear()}`;
+}
+
+/**
+ * 🔧 FIX TICKET 3:
+ * Convierte CUALQUIER fecha que venga del backend a "YYYY-MM-DD",
+ * que es el ÚNICO formato que acepta <input type="date">.
+ * Acepta: "2024-03-15", "2024-03-15 00:00:00",
+ *         "2024-03-15T06:00:00.000000Z", "15/03/2024".
+ */
+function toInputDate(fecha) {
+    if (!fecha) return '';
+
+    // Ya viene en formato correcto
+    if (typeof fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+        return fecha;
+    }
+
+    // Viene con hora ("2024-03-15T00:00:00..." o "2024-03-15 00:00:00")
+    if (typeof fecha === 'string' && /^\d{4}-\d{2}-\d{2}[T ]/.test(fecha)) {
+        return fecha.slice(0, 10);
+    }
+
+    // Viene en dd/mm/yyyy
+    if (typeof fecha === 'string' && /^\d{2}\/\d{2}\/\d{4}$/.test(fecha)) {
+        const [d, m, y] = fecha.split('/');
+        return `${y}-${m}-${d}`;
+    }
+
+    // Fallback: parsear
+    const dt = new Date(fecha);
+    if (isNaN(dt)) return '';
+    return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
 }
 
 function calcularDias(fechaInicio, fechaFin) {
@@ -301,10 +362,15 @@ function calcularDias(fechaInicio, fechaFin) {
     return Math.ceil(Math.abs(fin - inicio) / (1000*60*60*24)) + 1;
 }
 
+function getCSRF() {
+    return document.querySelector('meta[name="csrf-token"]').content;
+}
+
+// ============ CRUD ============
 async function verDetalle(id) {
     try {
         const res = await fetch(`/rh/justificantes/${id}`, {
-            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }
+            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCSRF() }
         });
         const r = await res.json();
         const badge = r.estatus === 'Aprobado' ? '<span style="background:#28a745;color:white;padding:4px 8px;border-radius:3px;">Aprobado</span>' :
@@ -326,30 +392,36 @@ async function verDetalle(id) {
 
 async function editarRegistro(id) {
     try {
-        const res = await fetch(`/rh/justificantes/${id}`);
+        const res = await fetch(`/rh/justificantes/${id}`, {
+            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCSRF() }
+        });
+        if (!res.ok) throw new Error('No se pudo cargar el registro');
         const r = await res.json();
-        document.getElementById('editId').value = r.id;
-        document.getElementById('editFolio').value = r.folio;
-        document.getElementById('editTipo').value = r.tipo;
-        document.getElementById('editFechaInicio').value = r.fecha_inicio;
-        document.getElementById('editFechaFin').value = r.fecha_fin;
-        document.getElementById('editDias').value = r.dias;
-        document.getElementById('editEstatus').value = r.estatus;
-        document.getElementById('editMotivo').value = r.motivo || '';
-        document.getElementById('editEmpleado').value = r.empleado_id;
+
+        document.getElementById('editId').value          = r.id;
+        document.getElementById('editFolio').value       = r.folio;
+        document.getElementById('editTipo').value        = r.tipo;
+        // 🔧 FIX TICKET 3: normalizar fechas al formato del input date
+        document.getElementById('editFechaInicio').value = toInputDate(r.fecha_inicio);
+        document.getElementById('editFechaFin').value    = toInputDate(r.fecha_fin);
+        document.getElementById('editDias').value        = r.dias;
+        document.getElementById('editEstatus').value     = r.estatus;
+        document.getElementById('editMotivo').value      = r.motivo || '';
+        document.getElementById('editEmpleado').value    = r.empleado_id;
+
         document.getElementById('modalEditarJustificacion').style.display = 'flex';
-        
-        document.getElementById('editFechaInicio').onchange = () => {
-            const inicio = document.getElementById('editFechaInicio').value;
-            const fin = document.getElementById('editFechaFin').value;
-            if(inicio && fin) document.getElementById('editDias').value = calcularDias(inicio, fin);
+
+        const calcEdit = () => {
+            const i = document.getElementById('editFechaInicio').value;
+            const f = document.getElementById('editFechaFin').value;
+            if (i && f) document.getElementById('editDias').value = calcularDias(i, f);
         };
-        document.getElementById('editFechaFin').onchange = () => {
-            const inicio = document.getElementById('editFechaInicio').value;
-            const fin = document.getElementById('editFechaFin').value;
-            if(inicio && fin) document.getElementById('editDias').value = calcularDias(inicio, fin);
-        };
-    } catch(e) { alert('Error al cargar'); }
+        document.getElementById('editFechaInicio').onchange = calcEdit;
+        document.getElementById('editFechaFin').onchange    = calcEdit;
+    } catch(e) {
+        console.error(e);
+        alert('Error al cargar el registro: ' + e.message);
+    }
 }
 
 async function actualizarJustificacion() {
@@ -366,20 +438,24 @@ async function actualizarJustificacion() {
     try {
         const res = await fetch(`/rh/justificantes/${id}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': getCSRF()
+            },
             body: JSON.stringify(data)
         });
         const r = await res.json();
-        if(r.success) location.reload();
-        else alert(r.message);
-    } catch(e) { alert('Error al actualizar'); }
+        if (r.success) location.reload();
+        else alert(r.message || 'Error al actualizar');
+    } catch(e) { alert('Error al actualizar: ' + e.message); }
 }
 
 async function eliminarRegistro(id) {
     if(confirm('¿Eliminar este registro?')) {
         const res = await fetch(`/rh/justificantes/${id}`, {
             method: 'DELETE',
-            headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }
+            headers: { 'X-CSRF-TOKEN': getCSRF() }
         });
         const r = await res.json();
         if(r.success) location.reload();
@@ -397,20 +473,17 @@ async function guardarJustificacion() {
     const fechaFin = document.getElementById('nuevaFechaFin').value;
     const estatus = document.getElementById('nuevoEstatus').value;
     const motivo = document.getElementById('nuevoMotivo').value;
-    
+
     if (!tipo || !empleadoId || !fechaInicio || !fechaFin) {
         alert('Por favor complete todos los campos obligatorios');
         return;
     }
-    
+
     const emp = empleados.find(e => e.id == empleadoId);
-    if (!emp) {
-        alert('Empleado no encontrado');
-        return;
-    }
-    
+    if (!emp) { alert('Empleado no encontrado'); return; }
+
     const dias = calcularDias(fechaInicio, fechaFin);
-    
+
     const formData = new FormData();
     formData.append('tipo', tipo);
     formData.append('empleado_id', empleadoId);
@@ -420,24 +493,20 @@ async function guardarJustificacion() {
     formData.append('dias', dias);
     formData.append('estatus', estatus);
     formData.append('motivo', motivo);
-    
+
     const file = document.getElementById('nuevoJustificante').files[0];
-    if (file) {
-        formData.append('justificante', file);
-    }
-    
+    if (file) formData.append('justificante', file);
+
     try {
         const response = await fetch('/rh/justificantes', {
             method: 'POST',
             headers: {
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                'X-CSRF-TOKEN': getCSRF(),
                 'Accept': 'application/json'
             },
             body: formData
         });
-        
         const data = await response.json();
-        
         if (data.success) {
             alert('Justificación guardada exitosamente');
             location.reload();
@@ -445,13 +514,14 @@ async function guardarJustificacion() {
             alert('Error: ' + (data.message || 'Error desconocido'));
         }
     } catch (error) {
-        console.error('Error:', error);
         alert('Error al guardar: ' + error.message);
     }
 }
 
 function abrirModalJustificacion() {
-    const maxFolio = justificacionesData.length > 0 ? Math.max(...justificacionesData.map(j => parseInt(j.folio.replace('JP-','')))) : 1000;
+    const maxFolio = justificacionesData.length > 0
+        ? Math.max(...justificacionesData.map(j => parseInt(j.folio.replace('JP-',''))))
+        : 1000;
     document.getElementById('nuevoFolio').value = 'JP-' + (maxFolio + 1);
     document.getElementById('nuevoTipo').value = '';
     document.getElementById('nuevoEmpleado').value = '';
@@ -461,17 +531,6 @@ function abrirModalJustificacion() {
     document.getElementById('nuevoMotivo').value = '';
     document.getElementById('nuevosDias').value = '';
     document.getElementById('nuevoJustificante').value = '';
-    
-    document.getElementById('nuevaFechaInicio').onchange = () => {
-        const inicio = document.getElementById('nuevaFechaInicio').value;
-        const fin = document.getElementById('nuevaFechaFin').value;
-        if(inicio && fin) document.getElementById('nuevosDias').value = calcularDias(inicio, fin);
-    };
-    document.getElementById('nuevaFechaFin').onchange = () => {
-        const inicio = document.getElementById('nuevaFechaInicio').value;
-        const fin = document.getElementById('nuevaFechaFin').value;
-        if(inicio && fin) document.getElementById('nuevosDias').value = calcularDias(inicio, fin);
-    };
     document.getElementById('modalJustificacion').style.display = 'flex';
 }
 
@@ -479,92 +538,321 @@ function cerrarModalJustificacion() { document.getElementById('modalJustificacio
 function cerrarModalVer() { document.getElementById('modalVerJustificacion').style.display = 'none'; }
 function cerrarModalEditar() { document.getElementById('modalEditarJustificacion').style.display = 'none'; }
 
-// Buscador
-document.getElementById('buscador')?.addEventListener('input', function(e) {
-    const term = e.target.value.toLowerCase();
-    const rows = document.querySelectorAll('#tablaBody tr');
-    let count = 0;
-    rows.forEach(row => {
-        const text = row.innerText.toLowerCase();
-        if(text.includes(term)) { row.style.display = ''; count++; }
-        else row.style.display = 'none';
+// ============ VISIBILIDAD DE COLUMNAS ============
+function aplicarVisibilidadColumnas() {
+    const tbody = document.getElementById('tablaBody');
+    const ths = document.querySelectorAll('#tablaJustificaciones thead th');
+
+    Object.keys(INDICE_MAP).forEach(key => {
+        const idx = INDICE_MAP[key];
+        const oculta = columnasOcultas.has(key);
+        if (ths[idx]) ths[idx].style.display = oculta ? 'none' : '';
     });
-});
 
-// Cerrar modales con ESC
-document.addEventListener('keydown', e => { if(e.key === 'Escape') { cerrarModalJustificacion(); cerrarModalVer(); cerrarModalEditar(); } });
+    tbody.querySelectorAll('tr').forEach(row => {
+        if (row.classList.contains('grupo-header')) return;
+        if (row.children.length < 9) return;
+        Object.keys(INDICE_MAP).forEach(key => {
+            const idx = INDICE_MAP[key];
+            const celda = row.children[idx];
+            if (celda) celda.style.display = columnasOcultas.has(key) ? 'none' : '';
+        });
+    });
+}
 
-// Drag & drop y selector de columnas
+// ============ BUSCADOR ============
+function aplicarBusqueda(term) {
+    document.querySelectorAll('#tablaBody tr').forEach(row => {
+        if (row.classList.contains('grupo-header')) {
+            row.style.display = '';
+            return;
+        }
+        if (row.children.length < 9) return;
+        const text = row.innerText.toLowerCase();
+        row.style.display = text.includes(term) ? '' : 'none';
+    });
+}
+
+// ============ INICIALIZACIÓN ============
 document.addEventListener('DOMContentLoaded', function() {
-    let columnasAgrupadas = [];
-    
+
+    // ---- Cálculo de días en modal nuevo ----
+    const calcNuevo = () => {
+        const i = document.getElementById('nuevaFechaInicio').value;
+        const f = document.getElementById('nuevaFechaFin').value;
+        if(i && f) document.getElementById('nuevosDias').value = calcularDias(i, f);
+    };
+    document.getElementById('nuevaFechaInicio').onchange = calcNuevo;
+    document.getElementById('nuevaFechaFin').onchange = calcNuevo;
+
+    // ============================================================
+    // 🔧 FIX 1: OCULTAR / MOSTRAR COLUMNAS
+    // ============================================================
+    window.toggleColumnSelector = function() {
+        const selector = document.getElementById('columnSelector');
+        const isOpen = selector.style.display === 'block';
+        selector.style.display = isOpen ? 'none' : 'block';
+
+        if (!isOpen) {
+            const lista = document.getElementById('columnasLista');
+            lista.innerHTML = Object.keys(ETIQUETAS_COLUMNAS).map(key => `
+                <div style="padding: 6px 0; display: flex; align-items: center; border-bottom: 1px solid #f0f0f0;">
+                    <input type="checkbox" id="chk_${key}"
+                           data-columna="${key}"
+                           ${columnasOcultas.has(key) ? '' : 'checked'}
+                           style="margin-right: 8px; cursor: pointer;">
+                    <label for="chk_${key}" style="font-size: 12px; cursor: pointer; flex: 1;">${ETIQUETAS_COLUMNAS[key]}</label>
+                </div>
+            `).join('');
+
+            lista.querySelectorAll('input[type="checkbox"]').forEach(chk => {
+                chk.addEventListener('change', function() {
+                    const col = this.dataset.columna;
+                    if (this.checked) {
+                        columnasOcultas.delete(col);
+                    } else {
+                        columnasOcultas.add(col);
+                    }
+                    aplicarVisibilidadColumnas();
+                });
+            });
+        }
+    };
+
+    window.cerrarColumnSelector = function() {
+        document.getElementById('columnSelector').style.display = 'none';
+    };
+
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector')) {
+            const sel = document.getElementById('columnSelector');
+            if (sel) sel.style.display = 'none';
+        }
+    });
+
+    // ============================================================
+    // 🔧 FIX 2: EXPORTAR A EXCEL
+    // ============================================================
+    document.getElementById('btnExcel')?.addEventListener('click', async function() {
+        const btn = this;
+        btn.disabled = true;
+        const originalHTML = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generando...';
+
+        try {
+            const search = document.getElementById('buscador')?.value || '';
+            const url = `/rh/justificantes/export/excel${search ? '?search=' + encodeURIComponent(search) : ''}`;
+
+            const res = await fetch(url, {
+                headers: { 'X-CSRF-TOKEN': getCSRF() }
+            });
+
+            if (!res.ok) throw new Error('Error al generar Excel');
+
+            const blob = await res.blob();
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `justificaciones_${new Date().toISOString().slice(0,10)}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(link.href);
+        } catch (err) {
+            alert('Error al exportar: ' + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalHTML;
+        }
+    });
+
+    // ============================================================
+    // 🔧 FIX 3: DRAG & DROP CON AGRUPACIÓN REAL (jerárquica)
+    // ============================================================
     function actualizarGrupoColumnas() {
         const container = document.getElementById('grupoColumnas');
         const texto = document.getElementById('textoAgrupar');
         container.innerHTML = '';
-        if(columnasAgrupadas.length === 0) {
+        if (columnasAgrupadas.length === 0) {
             texto.style.display = 'inline';
         } else {
             texto.style.display = 'none';
             columnasAgrupadas.forEach(col => {
                 const chip = document.createElement('span');
                 chip.className = 'columna-agrupada';
-                chip.innerHTML = `${col} <span class="remover" onclick="removerColumna('${col}')">&times;</span>`;
+                chip.innerHTML = `${col.label} <span class="remover" data-col="${col.key}">&times;</span>`;
+                chip.querySelector('.remover').addEventListener('click', function() {
+                    removerColumna(this.dataset.col);
+                });
                 container.appendChild(chip);
             });
         }
     }
-    
-    window.removerColumna = function(columna) {
-        columnasAgrupadas = columnasAgrupadas.filter(c => c !== columna);
+
+    function removerColumna(key) {
+        columnasAgrupadas = columnasAgrupadas.filter(c => c.key !== key);
         actualizarGrupoColumnas();
-    };
-    
+        renderizarTablaAgrupada();
+    }
+    window.removerColumna = removerColumna;
+
     document.addEventListener('dragstart', (e) => {
-        if(e.target.tagName === 'TH' && e.target.draggable) {
+        if (e.target.tagName === 'TH' && e.target.draggable) {
             e.dataTransfer.setData('text/plain', e.target.dataset.columna);
+            e.dataTransfer.effectAllowed = 'copy';
         }
     });
-    
+
     const grupoAgrupacion = document.getElementById('grupoAgrupacion');
-    if(grupoAgrupacion) {
-        grupoAgrupacion.addEventListener('dragover', (e) => e.preventDefault());
+    if (grupoAgrupacion) {
+        grupoAgrupacion.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+        });
         grupoAgrupacion.addEventListener('drop', (e) => {
             e.preventDefault();
-            const columna = e.dataTransfer.getData('text/plain');
-            if(columna && !columnasAgrupadas.includes(columna)) {
-                columnasAgrupadas.push(columna);
+            const key = e.dataTransfer.getData('text/plain');
+            if (!key) return;
+
+            if (!columnasAgrupadas.some(c => c.key === key)) {
+                columnasAgrupadas.push({ key, label: ETIQUETAS_COLUMNAS[key] || key });
                 actualizarGrupoColumnas();
+                renderizarTablaAgrupada();
             }
         });
     }
-    
-    window.toggleColumnSelector = function() {
-        const selector = document.getElementById('columnSelector');
-        selector.style.display = selector.style.display === 'none' ? 'block' : 'none';
-        if(selector.style.display === 'block') {
-            const columnas = ['folio', 'empleado', 'tipo', 'fecha_inicio', 'fecha_fin', 'dias', 'estatus', 'justificante'];
-            const lista = document.getElementById('columnasLista');
-            lista.innerHTML = columnas.map(col => `
-                <div style="padding: 5px 0; display: flex; align-items: center;">
-                    <input type="checkbox" id="chk_${col}" data-columna="${col}" checked style="margin-right: 8px;">
-                    <label style="font-size: 12px;">${col.replace('_',' ').toUpperCase()}</label>
-                </div>
-            `).join('');
+
+    /**
+     * 🎯 AGRUPACIÓN REAL JERÁRQUICA
+     */
+    function renderizarTablaAgrupada() {
+        const tbody = document.getElementById('tablaBody');
+
+        // Si no hay agrupación → restaurar orden original
+        if (columnasAgrupadas.length === 0) {
+            tbody.querySelectorAll('tr.grupo-header').forEach(tr => tr.remove());
+            if (window.__filasOriginales) {
+                tbody.innerHTML = '';
+                window.__filasOriginales.forEach(tr => {
+                    tr.style.display = '';
+                    tbody.appendChild(tr);
+                });
+            } else {
+                tbody.querySelectorAll('tr').forEach(tr => {
+                    tr.style.display = '';
+                });
+            }
+            aplicarVisibilidadColumnas();
+            return;
         }
-    };
-    
-    window.cerrarColumnSelector = function() {
-        document.getElementById('columnSelector').style.display = 'none';
-    };
-    
-    document.addEventListener('click', function(e) {
-        if(!e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector')) {
-            document.getElementById('columnSelector').style.display = 'none';
+
+        if (!window.__filasOriginales) {
+            window.__filasOriginales = Array.from(tbody.querySelectorAll('tr'))
+                .filter(tr => !tr.classList.contains('grupo-header') && tr.children.length >= 9);
         }
+
+        let filas = window.__filasOriginales.map(tr => tr.cloneNode(true));
+
+        filas.sort((a, b) => {
+            for (const col of columnasAgrupadas) {
+                const idx = INDICE_MAP[col.key];
+                const va = a.children[idx]?.innerText.trim().toLowerCase() || '';
+                const vb = b.children[idx]?.innerText.trim().toLowerCase() || '';
+                if (va < vb) return -1;
+                if (va > vb) return 1;
+            }
+            return 0;
+        });
+
+        const fragment = document.createDocumentFragment();
+        let nivelAnterior = [];
+        let filasDelGrupo = [];
+
+        const flushGrupo = () => {
+            if (filasDelGrupo.length === 0) return;
+
+            for (let nivel = 0; nivel < nivelAnterior.length; nivel++) {
+                const col = columnasAgrupadas[nivel];
+                const valor = nivelAnterior[nivel];
+                const header = document.createElement('tr');
+                header.className = 'grupo-header';
+                header.dataset.nivel = nivel;
+                header.dataset.valor = valor;
+
+                const td = document.createElement('td');
+                td.colSpan = 9;
+                td.style.cssText = `
+                    padding: 10px 12px;
+                    background-color: ${nivel === 0 ? '#dbe5f9' : '#eef3fc'};
+                    font-weight: 600;
+                    color: var(--color-primary);
+                    border: 1px solid #dee2e6;
+                    font-size: 12px;
+                    cursor: pointer;
+                    user-select: none;
+                `;
+                td.innerHTML = `
+                    <i class="fas fa-chevron-down" style="margin-right: 6px; font-size: 10px;"></i>
+                    <strong>${col.label}:</strong> ${valor || '(vacío)'}
+                    <span style="margin-left: 10px; color: #6c757d; font-weight: normal; font-size: 11px;">
+                        (${filasDelGrupo.length} registro${filasDelGrupo.length === 1 ? '' : 's'})
+                    </span>
+                `;
+
+                header.appendChild(td);
+                fragment.appendChild(header);
+            }
+
+            filasDelGrupo.forEach(tr => {
+                tr.style.display = '';
+                fragment.appendChild(tr);
+            });
+            filasDelGrupo = [];
+        };
+
+        filas.forEach(fila => {
+            const combinacion = columnasAgrupadas.map(col => {
+                const idx = INDICE_MAP[col.key];
+                return fila.children[idx]?.innerText.trim() || '';
+            });
+
+            const cambio = combinacion.some((v, i) => v !== nivelAnterior[i]);
+
+            if (cambio && filasDelGrupo.length > 0) {
+                flushGrupo();
+            }
+
+            nivelAnterior = combinacion;
+            filasDelGrupo.push(fila);
+        });
+
+        flushGrupo();
+
+        tbody.innerHTML = '';
+        tbody.appendChild(fragment);
+
+        aplicarVisibilidadColumnas();
+
+        const term = document.getElementById('buscador')?.value.toLowerCase() || '';
+        if (term) aplicarBusqueda(term);
+    }
+
+    window.renderizarTablaAgrupada = renderizarTablaAgrupada;
+
+    // ============================================================
+    // BUSCADOR
+    // ============================================================
+    document.getElementById('buscador')?.addEventListener('input', function(e) {
+        aplicarBusqueda(e.target.value.toLowerCase());
     });
-    
-    document.getElementById('btnExcel')?.addEventListener('click', () => alert('Exportar a Excel - Total: ' + justificacionesData.length));
+});
+
+// ============ CERRAR MODALES CON ESC ============
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        cerrarModalJustificacion();
+        cerrarModalVer();
+        cerrarModalEditar();
+    }
 });
 </script>
 @endsection

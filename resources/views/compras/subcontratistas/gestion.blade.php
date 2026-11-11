@@ -11,16 +11,8 @@
             </div>
 
             <div class="card-body p-4">
-                <!-- Filtros -->
-                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px;">
-                    <div>
-                        <label style="display: block; font-size: 11px; font-weight: 600; color: #6c757d;">Fecha Inicio</label>
-                        <input type="date" id="fechaInicio" class="form-control" style="width: 100%; padding: 6px; border: 1px solid #ced4da; border-radius: 4px;" value="{{ date('Y-m-01') }}">
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 11px; font-weight: 600; color: #6c757d;">Fecha Fin</label>
-                        <input type="date" id="fechaFin" class="form-control" style="width: 100%; padding: 6px; border: 1px solid #ced4da; border-radius: 4px;" value="{{ date('Y-m-d') }}">
-                    </div>
+                <!-- Filtros (sin fechas) -->
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px; max-width: 500px;">
                     <div>
                         <label style="display: block; font-size: 11px; font-weight: 600; color: #6c757d;">Estatus</label>
                         <select id="filtroEstatus" style="width: 100%; padding: 6px; border: 1px solid #ced4da; border-radius: 4px;">
@@ -41,7 +33,6 @@
                     <button id="btnNuevoProveedor" onclick="abrirModalProveedor()" style="background-color: white; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 20px; cursor: pointer; color: var(--color-primary);">
                         <i class="fas fa-plus"></i> Nuevo Proveedor
                     </button>
-                
                 </div>
 
                 <!-- Tabla -->
@@ -236,16 +227,87 @@
 
 <style>
     :root { --color-primary: #083CAE; }
-    .table-container { border: 1px solid #dee2e6; border-radius: 4px; overflow-x: auto; max-height: 500px; overflow-y: auto; }
-    .table { width: 100%; border-collapse: collapse; font-size: 11px; }
-    .table th { background-color: var(--color-primary) !important; color: white; padding: 12px 8px; border: 1px solid #dee2e6; position: sticky; top: 0; }
-    .table td { padding: 10px 8px; border: 1px solid #dee2e6; }
-    tbody tr:nth-child(even) { background-color: #f8f9fa; }
-    .page-btn { padding: 5px 12px; border: 1px solid var(--color-primary); border-radius: 4px; background: white; cursor: pointer; color: var(--color-primary); }
+
+    .table-container {
+        border: 1px solid #dee2e6;
+        border-radius: 4px;
+        overflow-x: auto;
+        max-height: 500px;
+        overflow-y: auto;
+        position: relative;
+    }
+
+    .table {
+        width: 100%;
+        border-collapse: separate;   /* ✅ necesario para sticky correcto */
+        border-spacing: 0;
+        font-size: 11px;
+    }
+
+    .table th {
+        background-color: var(--color-primary) !important;
+        color: white;
+        padding: 12px 8px;
+        border: 1px solid #dee2e6;
+        position: sticky;
+        top: 0;
+        z-index: 20;                 /* ✅ encima de todo */
+    }
+
+    .table td {
+        padding: 10px 8px;
+        border: 1px solid #dee2e6;
+        background-color: #ffffff;   /* ✅ fondo sólido por defecto */
+    }
+
+    /* Rayado en filas pares (aplica también a la celda sticky) */
+    tbody tr:nth-child(even) td {
+        background-color: #f8f9fa;
+    }
+
+    /* ✅ Columna Acciones: sticky derecha, fondo sólido, z-index alto */
+    .table th.col-acciones,
+    .table td.col-acciones {
+        position: sticky;
+        right: 0;
+        z-index: 15;
+        background-color: #ffffff;
+        box-shadow: -4px 0 6px -2px rgba(0,0,0,0.15);
+        white-space: nowrap;
+        min-width: 110px;
+        text-align: center;
+    }
+
+    .table th.col-acciones {
+        z-index: 25;                 /* el header de acciones por encima del resto */
+        background-color: var(--color-primary) !important;
+    }
+
+    /* Rayado específico para la celda sticky en filas pares */
+    tbody tr:nth-child(even) td.col-acciones {
+        background-color: #f8f9fa;
+    }
+
+    tbody tr:hover td.col-acciones {
+        background-color: #eef3ff;
+    }
+
+    .page-btn {
+        padding: 5px 12px;
+        border: 1px solid var(--color-primary);
+        border-radius: 4px;
+        background: white;
+        cursor: pointer;
+        color: var(--color-primary);
+    }
     .page-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .badge-activo { background-color: #28a745; color: white; padding: 4px 8px; border-radius: 12px; font-size: 10px; display: inline-block; }
+
+    .badge-activo   { background-color: #28a745; color: white; padding: 4px 8px; border-radius: 12px; font-size: 10px; display: inline-block; }
     .badge-inactivo { background-color: #dc3545; color: white; padding: 4px 8px; border-radius: 12px; font-size: 10px; display: inline-block; }
-    @media (max-width: 768px) { div[style*="grid-template-columns: repeat(4, 1fr)"] { grid-template-columns: repeat(2, 1fr) !important; } }
+
+    @media (max-width: 768px) {
+        div[style*="grid-template-columns: repeat(4, 1fr)"] { grid-template-columns: repeat(2, 1fr) !important; }
+    }
 </style>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
@@ -266,17 +328,15 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 /* ============================================================
- *  CARGA DE PROVEEDORES
+ *  CARGA DE PROVEEDORES (SIN FILTRO DE FECHAS)
  * ============================================================ */
 function cargarProveedores() {
-    const fechaInicio = document.getElementById('fechaInicio')?.value || '';
-    const fechaFin = document.getElementById('fechaFin')?.value || '';
     const estatus = document.getElementById('filtroEstatus')?.value || '';
     const busqueda = document.getElementById('buscador')?.value || '';
 
+    // ✅ Se eliminan los parámetros fecha_inicio y fecha_fin
+    // para mostrar TODOS los proveedores creados sin importar la fecha
     let url = `/compras/api/proveedores?page=${currentPage}&per_page=${perPage}`;
-    if (fechaInicio) url += `&fecha_inicio=${fechaInicio}`;
-    if (fechaFin) url += `&fecha_fin=${fechaFin}`;
     if (estatus) url += `&estatus=${estatus}`;
     if (busqueda) url += `&search=${encodeURIComponent(busqueda)}`;
 

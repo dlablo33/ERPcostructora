@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class AsignacionPersonalController extends Controller
 {
@@ -77,15 +78,15 @@ class AsignacionPersonalController extends Controller
             $estadisticas = $this->calcularEstadisticas($request);
 
             return response()->json([
-                'success' => true,
-                'data' => $asignaciones,
-                'estadisticas' => $estadisticas,
+                'success'          => true,
+                'data'             => $asignaciones,
+                'estadisticas'     => $estadisticas,
                 'filtros_aplicados' => [
-                    'proyectos' => $request->input('proyecto_id'),
+                    'proyectos'     => $request->input('proyecto_id'),
                     'tipo_personal' => $request->input('tipo_personal'),
-                    'status' => $request->input('status')
+                    'status'        => $request->input('status'),
                 ],
-                'message' => 'Asignaciones obtenidas correctamente'
+                'message' => 'Asignaciones obtenidas correctamente',
             ]);
 
         } catch (\Exception $e) {
@@ -94,13 +95,14 @@ class AsignacionPersonalController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error al obtener asignaciones: ' . $e->getMessage()
+                'message' => 'Error al obtener asignaciones: ' . $e->getMessage(),
             ], 500);
         }
     }
 
     /**
      * Obtiene una asignación específica por ID
+     * ✅ Devuelve accessors: dias_activo, fecha_fin_texto, fecha_asignacion_formateada, etc.
      */
     public function show($id)
     {
@@ -112,16 +114,23 @@ class AsignacionPersonalController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => $asignacion,
-                'message' => 'Asignación obtenida correctamente'
+                'data'    => $asignacion,
+                'message' => 'Asignación obtenida correctamente',
             ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            Log::error('Asignación no encontrada: ' . $id);
+            return response()->json([
+                'success' => false,
+                'message' => 'Asignación no encontrada',
+            ], 404);
 
         } catch (\Exception $e) {
             Log::error('ERROR al mostrar asignación: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Asignación no encontrada'
-            ], 404);
+                'message' => 'Error al obtener la asignación',
+            ], 500);
         }
     }
 
@@ -142,33 +151,38 @@ class AsignacionPersonalController extends Controller
                 ->exists();
 
             if ($existe) {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'El empleado ya está activo en este proyecto'
+                    'message' => 'El empleado ya está activo en este proyecto',
                 ], 422);
             }
 
             $asignacion = AsignacionPersonal::create([
-                'empleado_id' => $request->empleado_id,
-                'proyecto_id' => $request->proyecto_id,
-                'tipo_personal' => $request->tipo_personal,
-                'rol' => $request->rol,
-                'fecha_asignacion' => $request->fecha_asignacion ?? now(),
-                'fecha_fin' => $request->fecha_fin,
-                'salario_diario' => $request->salario_diario ?? 0,
-                'status' => $request->status ?? 'activo',
-                'observaciones' => $request->observaciones,
-                'created_by' => auth()->id()
+                'empleado_id'      => $request->empleado_id,
+                'proyecto_id'      => $request->proyecto_id,
+                'tipo_personal'    => $request->tipo_personal,
+                'rol'              => $request->rol,
+                'fecha_asignacion' => $request->fecha_asignacion ?: now(),
+                // ✅ Normalizar fecha_fin vacía → null
+                'fecha_fin'        => $request->filled('fecha_fin') ? $request->fecha_fin : null,
+                'salario_diario'   => $request->salario_diario ?? 0,
+                'status'           => $request->status ?? 'activo',
+                'observaciones'    => $request->observaciones,
+                'created_by'       => auth()->id(),
             ]);
 
             Log::info('Asignación creada con ID: ' . $asignacion->id);
 
             DB::commit();
 
+            // Recargar relaciones para devolver JSON completo
+            $asignacion->load(['empleado', 'proyecto', 'creador']);
+
             return response()->json([
                 'success' => true,
-                'data' => $asignacion,
-                'message' => 'Personal asignado correctamente'
+                'data'    => $asignacion,
+                'message' => 'Personal asignado correctamente',
             ], 201);
 
         } catch (\Exception $e) {
@@ -178,7 +192,7 @@ class AsignacionPersonalController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error al asignar personal: ' . $e->getMessage()
+                'message' => 'Error al asignar personal: ' . $e->getMessage(),
             ], 500);
         }
     }
@@ -204,33 +218,39 @@ class AsignacionPersonalController extends Controller
                     ->exists();
 
                 if ($existe) {
+                    DB::rollBack();
                     return response()->json([
                         'success' => false,
-                        'message' => 'El empleado ya está activo en este proyecto'
+                        'message' => 'El empleado ya está activo en este proyecto',
                     ], 422);
                 }
             }
 
             $asignacion->update([
-                'empleado_id' => $request->empleado_id,
-                'proyecto_id' => $request->proyecto_id,
-                'tipo_personal' => $request->tipo_personal,
-                'rol' => $request->rol,
-                'fecha_asignacion' => $request->fecha_asignacion,
-                'fecha_fin' => $request->fecha_fin,
-                'salario_diario' => $request->salario_diario,
-                'status' => $request->status,
-                'observaciones' => $request->observaciones
+                'empleado_id'      => $request->empleado_id,
+                'proyecto_id'      => $request->proyecto_id,
+                'tipo_personal'    => $request->tipo_personal,
+                'rol'              => $request->rol,
+                'fecha_asignacion' => $request->fecha_asignacion ?: $asignacion->fecha_asignacion,
+                // ✅ Normalizar fecha_fin vacía → null
+                'fecha_fin'        => $request->filled('fecha_fin') ? $request->fecha_fin : null,
+                'salario_diario'   => $request->salario_diario,
+                'status'           => $request->status,
+                'observaciones'    => $request->observaciones,
             ]);
 
             Log::info('Asignación actualizada ID: ' . $asignacion->id);
 
             DB::commit();
 
+            // Recargar para devolver datos actualizados + accessors
+            $asignacion->refresh();
+            $asignacion->load(['empleado', 'proyecto', 'creador']);
+
             return response()->json([
                 'success' => true,
-                'data' => $asignacion,
-                'message' => 'Asignación actualizada correctamente'
+                'data'    => $asignacion,
+                'message' => 'Asignación actualizada correctamente',
             ]);
 
         } catch (\Exception $e) {
@@ -239,7 +259,7 @@ class AsignacionPersonalController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error al actualizar la asignación: ' . $e->getMessage()
+                'message' => 'Error al actualizar la asignación: ' . $e->getMessage(),
             ], 500);
         }
     }
@@ -257,14 +277,14 @@ class AsignacionPersonalController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Asignación eliminada correctamente'
+                'message' => 'Asignación eliminada correctamente',
             ]);
 
         } catch (\Exception $e) {
             Log::error('ERROR al eliminar asignación: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Error al eliminar la asignación'
+                'message' => 'Error al eliminar la asignación',
             ], 500);
         }
     }
@@ -282,28 +302,28 @@ class AsignacionPersonalController extends Controller
             if (!$asignacion->cambiarStatus($request->status, $request->observaciones)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Status no válido'
+                    'message' => 'Status no válido',
                 ], 400);
             }
 
             return response()->json([
                 'success' => true,
-                'data' => $asignacion,
-                'message' => 'Status actualizado a: ' . $asignacion->status_nombre
+                'data'    => $asignacion,
+                'message' => 'Status actualizado a: ' . $asignacion->status_nombre,
             ]);
 
         } catch (\Exception $e) {
             Log::error('ERROR al cambiar status: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Error al cambiar el status'
+                'message' => 'Error al cambiar el status',
             ], 500);
         }
     }
 
     /**
      * Reasigna un empleado a otro proyecto
-     * 
+     *
      * ✅ TICKET CERRADO: Implementación completa de reasignación
      * - Valida entrada con Validator
      * - Valida que el proyecto destino sea distinto y esté activo
@@ -317,20 +337,19 @@ class AsignacionPersonalController extends Controller
         Log::info('=== PERSONAL ASIGNADO: Reasignando ID: ' . $id);
         Log::info('Datos recibidos:', $request->all());
 
-        // ✅ Validación robusta
         $validator = Validator::make($request->all(), [
-            'proyecto_id' => 'required|exists:proyectos,id',
+            'proyecto_id'   => 'required|exists:proyectos,id',
             'observaciones' => 'nullable|string|max:500',
         ], [
             'proyecto_id.required' => 'Debe seleccionar un proyecto destino',
-            'proyecto_id.exists' => 'El proyecto seleccionado no existe',
+            'proyecto_id.exists'   => 'El proyecto seleccionado no existe',
         ]);
 
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Datos inválidos',
-                'errors' => $validator->errors()
+                'errors'  => $validator->errors(),
             ], 422);
         }
 
@@ -339,26 +358,23 @@ class AsignacionPersonalController extends Controller
 
             $asignacion = AsignacionPersonal::findOrFail($id);
 
-            // ✅ Validar que el proyecto destino no sea el mismo actual
             if ((int) $asignacion->proyecto_id === (int) $request->proyecto_id) {
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'El empleado ya se encuentra asignado a este proyecto'
+                    'message' => 'El empleado ya se encuentra asignado a este proyecto',
                 ], 422);
             }
 
-            // ✅ Validar que el proyecto destino exista
             $proyectoDestino = Proyecto::find($request->proyecto_id);
             if (!$proyectoDestino) {
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'El proyecto destino no existe'
+                    'message' => 'El proyecto destino no existe',
                 ], 404);
             }
 
-            // ✅ Verificar que no esté activo en el nuevo proyecto
             $existe = AsignacionPersonal::where('empleado_id', $asignacion->empleado_id)
                 ->where('proyecto_id', $request->proyecto_id)
                 ->where('status', 'activo')
@@ -369,72 +385,41 @@ class AsignacionPersonalController extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'El empleado ya está activo en el proyecto destino'
+                    'message' => 'El empleado ya está activo en el proyecto destino',
                 ], 422);
             }
 
-            // Guardar datos previos para el historial
-            $proyectoAnteriorId = $asignacion->proyecto_id;
+            $proyectoAnteriorId     = $asignacion->proyecto_id;
             $proyectoAnteriorNombre = $asignacion->proyecto?->nombre ?? 'N/A';
-            $rolAnterior = $asignacion->rol;
-            $statusAnterior = $asignacion->status;
-            $empleadoId = $asignacion->empleado_id;
+            $rolAnterior            = $asignacion->rol;
+            $statusAnterior         = $asignacion->status;
+            $empleadoId             = $asignacion->empleado_id;
 
-            Log::info('Datos previos capturados:', [
-                'proyecto_anterior_id' => $proyectoAnteriorId,
-                'proyecto_anterior_nombre' => $proyectoAnteriorNombre,
-                'rol_anterior' => $rolAnterior,
-                'status_anterior' => $statusAnterior,
-                'empleado_id' => $empleadoId,
-            ]);
-
-            // ✅ Ejecutar la reasignación
             $asignacion->reasignar($request->proyecto_id, $request->observaciones);
 
-            // ✅ IMPORTANTE: Recargar desde BD para asegurar datos actualizados
             $asignacion->refresh();
             $asignacion->load(['empleado', 'proyecto', 'creador']);
 
-            Log::info('🔍 DESPUÉS DE reasignar():', [
-                'asignacion_id' => $asignacion->id,
-                'proyecto_id_en_memoria' => $asignacion->proyecto_id,
-                'proyecto_nombre' => $asignacion->proyecto?->nombre,
-            ]);
-
-            // ✅ Registrar en historial con TODAS las columnas necesarias
             try {
                 AsignacionHistorial::create([
-                    'asignacion_id'         => $asignacion->id,
-                    'usuario_id'            => auth()->id(),                       // ✅ CRÍTICO (era el que faltaba)
-                    'accion'                => 'reasignacion',
-                    'fecha'                 => now(),
-                    'detalles'              => $request->observaciones ??
+                    'asignacion_id'        => $asignacion->id,
+                    'usuario_id'           => auth()->id(),
+                    'accion'               => 'reasignacion',
+                    'fecha'                => now(),
+                    'detalles'             => $request->observaciones ??
                         "Reasignado de '{$proyectoAnteriorNombre}' a '{$proyectoDestino->nombre}'",
-                    'rol_anterior'          => $rolAnterior,
-                    'rol_nuevo'             => $asignacion->rol,
-                    'proyecto_anterior_id'  => $proyectoAnteriorId,
-                    'proyecto_nuevo_id'     => $request->proyecto_id,
-                    'status_anterior'       => $statusAnterior,
-                    'status_nuevo'          => $asignacion->status,
+                    'rol_anterior'         => $rolAnterior,
+                    'rol_nuevo'            => $asignacion->rol,
+                    'proyecto_anterior_id' => $proyectoAnteriorId,
+                    'proyecto_nuevo_id'    => $request->proyecto_id,
+                    'status_anterior'      => $statusAnterior,
+                    'status_nuevo'         => $asignacion->status,
                 ]);
 
                 Log::info('✅ Historial de reasignación registrado correctamente');
 
             } catch (\Exception $historialEx) {
-                // El historial no debe bloquear la operación principal
                 Log::warning('⚠️ No se pudo registrar historial de reasignación: ' . $historialEx->getMessage());
-                Log::warning('Datos intentados:', [
-                    'asignacion_id'         => $asignacion->id,
-                    'usuario_id'            => auth()->id(),
-                    'accion'                => 'reasignacion',
-                    'fecha'                 => now()->toDateTimeString(),
-                    'proyecto_anterior_id'  => $proyectoAnteriorId,
-                    'proyecto_nuevo_id'     => $request->proyecto_id,
-                    'rol_anterior'          => $rolAnterior,
-                    'rol_nuevo'             => $asignacion->rol,
-                    'status_anterior'       => $statusAnterior,
-                    'status_nuevo'          => $asignacion->status,
-                ]);
             }
 
             DB::commit();
@@ -445,8 +430,8 @@ class AsignacionPersonalController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => $asignacion,
-                'message' => 'Empleado reasignado correctamente a "' . $proyectoDestino->nombre . '"'
+                'data'    => $asignacion,
+                'message' => 'Empleado reasignado correctamente a "' . $proyectoDestino->nombre . '"',
             ]);
 
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
@@ -454,7 +439,7 @@ class AsignacionPersonalController extends Controller
             Log::error('Asignación no encontrada: ' . $id);
             return response()->json([
                 'success' => false,
-                'message' => 'La asignación no existe'
+                'message' => 'La asignación no existe',
             ], 404);
 
         } catch (\Exception $e) {
@@ -464,13 +449,13 @@ class AsignacionPersonalController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error al reasignar: ' . $e->getMessage()
+                'message' => 'Error al reasignar: ' . $e->getMessage(),
             ], 500);
         }
     }
 
     /**
-     * ✅ Proyectos disponibles para reasignar (excluye el proyecto actual)
+     * Proyectos disponibles para reasignar (excluye el proyecto actual)
      */
     public function proyectosParaReasignar($id)
     {
@@ -488,40 +473,40 @@ class AsignacionPersonalController extends Controller
                 ->get()
                 ->map(function ($item) {
                     return [
-                        'id' => $item->id,
-                        'nombre' => $item->codigo . ' - ' . $item->nombre
+                        'id'     => $item->id,
+                        'nombre' => $item->codigo . ' - ' . $item->nombre,
                     ];
                 });
 
             return response()->json([
                 'success' => true,
-                'data' => [
-                    'proyectos' => $proyectos,
+                'data'    => [
+                    'proyectos'         => $proyectos,
                     'asignacion_actual' => [
-                        'id' => $asignacion->id,
-                        'empleado_id' => $asignacion->empleado_id,
-                        'empleado_nombre' => $asignacion->nombre_completo,
-                        'empleado_numero' => $asignacion->empleado?->numero_empleado_interno ?? $asignacion->empleado_id,
-                        'proyecto_id' => $asignacion->proyecto_id,
-                        'proyecto_nombre' => $asignacion->proyecto?->nombre ?? 'N/A',
-                        'tipo_personal' => $asignacion->tipo_personal,
-                        'rol' => $asignacion->rol,
-                        'status' => $asignacion->status,
-                    ]
+                        'id'                => $asignacion->id,
+                        'empleado_id'       => $asignacion->empleado_id,
+                        'empleado_nombre'   => $asignacion->nombre_completo,
+                        'empleado_numero'   => $asignacion->empleado?->numero_empleado_interno ?? $asignacion->empleado_id,
+                        'proyecto_id'       => $asignacion->proyecto_id,
+                        'proyecto_nombre'   => $asignacion->proyecto?->nombre ?? 'N/A',
+                        'tipo_personal'     => $asignacion->tipo_personal,
+                        'rol'               => $asignacion->rol,
+                        'status'            => $asignacion->status,
+                    ],
                 ],
-                'message' => 'Proyectos obtenidos correctamente'
+                'message' => 'Proyectos obtenidos correctamente',
             ]);
 
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Asignación no encontrada'
+                'message' => 'Asignación no encontrada',
             ], 404);
         } catch (\Exception $e) {
             Log::error('ERROR al obtener proyectos para reasignar: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Error al obtener proyectos'
+                'message' => 'Error al obtener proyectos',
             ], 500);
         }
     }
@@ -536,83 +521,116 @@ class AsignacionPersonalController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => $estadisticas
+                'data'    => $estadisticas,
             ]);
 
         } catch (\Exception $e) {
             Log::error('ERROR en estadísticas: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Error al obtener estadísticas'
+                'message' => 'Error al obtener estadísticas',
             ], 500);
         }
     }
 
     /**
-     * Exporta asignaciones a Excel/CSV
+     * Exporta asignaciones a CSV (JSON listo para CSV en el frontend)
      */
     public function exportar(Request $request)
     {
-        Log::info('=== PERSONAL ASIGNADO: Exportando datos ===');
+        Log::info('=== PERSONAL ASIGNADO: Exportando datos (CSV) ===');
 
         try {
-            $query = AsignacionPersonal::with(['empleado', 'proyecto']);
+            $asignaciones = $this->queryFiltrada($request)
+                ->with(['empleado', 'proyecto'])
+                ->orderBy('created_at', 'desc')
+                ->get();
 
-            if ($request->filled('busqueda')) {
-                $query->buscar($request->busqueda);
-            }
+            $headers = [
+                'No. Empleado', 'Nombre', 'Tipo', 'Proyecto', 'Rol',
+                'Fecha Asignación', 'Fecha Fin', 'Salario Diario', 'Status',
+            ];
 
-            if ($request->filled('proyecto_id')) {
-                $proyectos = $request->input('proyecto_id');
-                if (is_array($proyectos) && count($proyectos) > 0) {
-                    $proyectosFiltrados = array_filter($proyectos, function ($value) {
-                        return $value !== '' && $value !== null;
-                    });
-                    if (count($proyectosFiltrados) > 0) {
-                        $query->whereIn('proyecto_id', $proyectosFiltrados);
-                    }
-                } elseif (!is_array($proyectos) && $proyectos !== '' && $proyectos !== null) {
-                    $query->where('proyecto_id', $proyectos);
-                }
-            }
-
-            if ($request->filled('tipo_personal') && $request->tipo_personal !== 'todos') {
-                $query->byTipo($request->tipo_personal);
-            }
-
-            $asignaciones = $query->orderBy('created_at', 'desc')->get();
-
-            $headers = ['No. Empleado', 'Nombre', 'Tipo', 'Proyecto', 'Rol', 'Fecha Asignación', 'Fecha Fin', 'Salario Diario', 'Status'];
             $rows = $asignaciones->map(function ($asignacion) {
                 return [
                     $asignacion->empleado?->numero_empleado_interno ?? $asignacion->empleado_id,
                     $asignacion->nombre_completo,
                     $asignacion->tipo_nombre,
-                    $asignacion->proyecto?->codigo . ' - ' . $asignacion->proyecto?->nombre,
+                    $asignacion->codigo_proyecto . ' - ' . $asignacion->nombre_proyecto,
                     $asignacion->rol,
-                    $asignacion->fecha_asignacion?->format('d/m/Y'),
-                    $asignacion->fecha_fin?->format('d/m/Y') ?? 'Activo',
-                    '$' . number_format($asignacion->salario_diario, 2),
-                    $asignacion->status_nombre
+                    $asignacion->fecha_asignacion_formateada,
+                    $asignacion->fecha_fin_texto,   // ✅ "Activo" o fecha real
+                    '$' . number_format((float) $asignacion->salario_diario, 2),
+                    $asignacion->status_nombre,
                 ];
             });
 
             return response()->json([
                 'success' => true,
-                'data' => [
-                    'headers' => $headers,
-                    'rows' => $rows,
-                    'total' => $asignaciones->count(),
-                    'total_salarios' => $asignaciones->where('status', 'activo')->sum('salario_diario')
+                'data'    => [
+                    'headers'        => $headers,
+                    'rows'           => $rows,
+                    'total'          => $asignaciones->count(),
+                    'total_salarios' => $asignaciones->where('status', 'activo')->sum('salario_diario'),
                 ],
-                'message' => 'Datos listos para exportar'
+                'message' => 'Datos listos para exportar',
             ]);
 
         } catch (\Exception $e) {
             Log::error('ERROR al exportar: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Error al exportar datos'
+                'message' => 'Error al exportar datos',
+            ], 500);
+        }
+    }
+
+    /**
+     * ✅ NUEVO: Exporta asignaciones a PDF con DomPDF
+     * Resuelve el ticket: "Al intentar exportar en PDF aparece el mensaje
+     * que lo está generando pero no lo muestra"
+     */
+    public function exportarPdf(Request $request)
+    {
+        Log::info('=== PERSONAL ASIGNADO: Exportando PDF ===');
+        Log::info('Filtros PDF:', $request->all());
+
+        try {
+            $asignaciones = $this->queryFiltrada($request)
+                ->with(['empleado', 'proyecto'])
+                ->orderBy('created_at', 'desc')
+                ->get();
+
+            $totalSalarios = $asignaciones->where('status', 'activo')->sum('salario_diario');
+            $totalRegistros = $asignaciones->count();
+
+            // Nombre de archivo con fecha/hora
+            $nombreArchivo = 'PersonalAsignado_' . now()->format('Ymd_His') . '.pdf';
+
+            $pdf = Pdf::loadView('proyectos.personal.reporte-pdf', [
+                'asignaciones'    => $asignaciones,
+                'totalSalarios'   => $totalSalarios,
+                'totalRegistros'  => $totalRegistros,
+                'fechaGeneracion' => now()->format('d/m/Y H:i'),
+                'filtros'         => [
+                    'busqueda'      => $request->input('busqueda'),
+                    'tipo_personal' => $request->input('tipo_personal'),
+                    'status'        => $request->input('status'),
+                    'proyectos'     => $request->input('proyecto_id'),
+                ],
+            ])->setPaper('a4', 'landscape');
+
+            Log::info('✅ PDF generado correctamente. Registros: ' . $totalRegistros);
+
+            return $pdf->download($nombreArchivo);
+
+        } catch (\Exception $e) {
+            Log::error('ERROR al exportar PDF: ' . $e->getMessage());
+            Log::error('Stack trace: ' . $e->getTraceAsString());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al generar PDF: ' . $e->getMessage(),
             ], 500);
         }
     }
@@ -629,23 +647,23 @@ class AsignacionPersonalController extends Controller
                 ->get()
                 ->map(function ($item) {
                     return [
-                        'id' => $item->id,
+                        'id'              => $item->id,
                         'nombre_completo' => trim($item->nombre . ' ' . ($item->apellido_paterno ?? '') . ' ' . ($item->apellido_materno ?? '')),
-                        'numero_empleado' => $item->numero_empleado_interno ?? $item->id
+                        'numero_empleado' => $item->numero_empleado_interno ?? $item->id,
                     ];
                 });
 
             return response()->json([
                 'success' => true,
-                'data' => $empleados
+                'data'    => $empleados,
             ]);
 
         } catch (\Exception $e) {
             Log::error('ERROR al obtener empleados: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'data' => [],
-                'message' => 'Error al obtener empleados'
+                'data'    => [],
+                'message' => 'Error al obtener empleados',
             ]);
         }
     }
@@ -663,22 +681,22 @@ class AsignacionPersonalController extends Controller
                 ->get()
                 ->map(function ($item) {
                     return [
-                        'id' => $item->id,
-                        'nombre' => $item->codigo . ' - ' . $item->nombre
+                        'id'     => $item->id,
+                        'nombre' => $item->codigo . ' - ' . $item->nombre,
                     ];
                 });
 
             return response()->json([
                 'success' => true,
-                'data' => $proyectos
+                'data'    => $proyectos,
             ]);
 
         } catch (\Exception $e) {
             Log::error('ERROR al obtener proyectos: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'data' => [],
-                'message' => 'Error al obtener proyectos'
+                'data'    => [],
+                'message' => 'Error al obtener proyectos',
             ]);
         }
     }
@@ -695,27 +713,65 @@ class AsignacionPersonalController extends Controller
                 ->get()
                 ->map(function ($item) {
                     return [
-                        'id' => $item->id,
-                        'nombre' => $item->folio . ' - ' . $item->nombre
+                        'id'     => $item->id,
+                        'nombre' => $item->folio . ' - ' . $item->nombre,
                     ];
                 });
 
             return response()->json([
                 'success' => true,
-                'data' => $puestos
+                'data'    => $puestos,
             ]);
 
         } catch (\Exception $e) {
             Log::error('ERROR al obtener puestos: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'data' => [],
-                'message' => 'Error al obtener puestos'
+                'data'    => [],
+                'message' => 'Error al obtener puestos',
             ]);
         }
     }
 
     // ==================== MÉTODOS PRIVADOS ====================
+
+    /**
+     * ✅ Helper: construye el query con los filtros aplicados
+     * (reutilizado por index, exportar y exportarPdf)
+     */
+    private function queryFiltrada(Request $request)
+    {
+        $query = AsignacionPersonal::query();
+
+        if ($request->filled('busqueda')) {
+            $query->buscar($request->busqueda);
+        }
+
+        if ($request->filled('proyecto_id')) {
+            $proyectos = $request->input('proyecto_id');
+
+            if (is_array($proyectos) && count($proyectos) > 0) {
+                $proyectosFiltrados = array_filter($proyectos, function ($value) {
+                    return $value !== '' && $value !== null;
+                });
+                if (count($proyectosFiltrados) > 0) {
+                    $query->whereIn('proyecto_id', $proyectosFiltrados);
+                }
+            } elseif (!is_array($proyectos) && $proyectos !== '' && $proyectos !== null) {
+                $query->where('proyecto_id', $proyectos);
+            }
+        }
+
+        if ($request->filled('tipo_personal') && $request->tipo_personal !== 'todos') {
+            $query->byTipo($request->tipo_personal);
+        }
+
+        if ($request->filled('status')) {
+            $query->byStatus($request->status);
+        }
+
+        return $query;
+    }
 
     /**
      * Calcula las estadísticas para los 4 cuadros
@@ -744,37 +800,41 @@ class AsignacionPersonalController extends Controller
             }
 
             $total = (clone $query)->count();
+
             $enObra = (clone $query)->where('status', 'activo')
                 ->whereIn('tipo_personal', ['obrero', 'operador', 'supervisor'])
                 ->count();
-            $administrativos = (clone $query)->whereIn('tipo_personal', ['administrativo', 'ingeniero'])->count();
+
+            $administrativos = (clone $query)
+                ->whereIn('tipo_personal', ['administrativo', 'ingeniero'])
+                ->count();
 
             $costoTotal = (clone $query)->where('status', 'activo')->sum('salario_diario') * 24;
 
             return [
-                'total_personal' => $total,
-                'en_obra' => $enObra,
-                'administrativos' => $administrativos,
-                'costo_mensual' => $costoTotal,
-                'costo_mensual_formateado' => '$' . number_format($costoTotal / 1000, 1) . 'K',
-                'activos' => (clone $query)->where('status', 'activo')->count(),
-                'inactivos' => (clone $query)->where('status', 'inactivo')->count(),
-                'vacaciones' => (clone $query)->where('status', 'vacaciones')->count(),
-                'permiso' => (clone $query)->where('status', 'permiso')->count()
+                'total_personal'            => $total,
+                'en_obra'                   => $enObra,
+                'administrativos'           => $administrativos,
+                'costo_mensual'             => $costoTotal,
+                'costo_mensual_formateado'  => '$' . number_format($costoTotal / 1000, 1) . 'K',
+                'activos'                   => (clone $query)->where('status', 'activo')->count(),
+                'inactivos'                 => (clone $query)->where('status', 'inactivo')->count(),
+                'vacaciones'                => (clone $query)->where('status', 'vacaciones')->count(),
+                'permiso'                   => (clone $query)->where('status', 'permiso')->count(),
             ];
 
         } catch (\Exception $e) {
             Log::error('ERROR calcularEstadisticas: ' . $e->getMessage());
             return [
-                'total_personal' => 0,
-                'en_obra' => 0,
-                'administrativos' => 0,
-                'costo_mensual' => 0,
+                'total_personal'           => 0,
+                'en_obra'                  => 0,
+                'administrativos'          => 0,
+                'costo_mensual'            => 0,
                 'costo_mensual_formateado' => '$0K',
-                'activos' => 0,
-                'inactivos' => 0,
-                'vacaciones' => 0,
-                'permiso' => 0
+                'activos'                  => 0,
+                'inactivos'                => 0,
+                'vacaciones'               => 0,
+                'permiso'                  => 0,
             ];
         }
     }

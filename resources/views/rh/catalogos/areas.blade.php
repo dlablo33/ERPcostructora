@@ -163,10 +163,19 @@
                         <textarea id="modalDescripcionArea" rows="3" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;" placeholder="Descripción del área y sus funciones..."></textarea>
                     </div>
                     
+                    <!-- SELECTOR DE CUENTA CONTABLE (ERP-201) -->
                     <div>
-                        <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">Cuenta Contable</label>
-                        <input type="text" id="modalCuentaArea" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;" placeholder="(Opcional)">
-                        <small style="display: block; font-size: 11px; color: #6c757d; margin-top: 3px;">Puedes dejarlo vacío</small>
+                        <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">
+                            Cuenta Contable <span style="color: #6c757d; font-weight: normal;">(Opcional)</span>
+                        </label>
+                        <select id="modalCuentaArea"
+                                style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px; background: white;"
+                                autocomplete="off">
+                            <option value="">— Sin cuenta contable —</option>
+                        </select>
+                        <small style="display: block; font-size: 11px; color: #6c757d; margin-top: 3px;">
+                            Escribe para buscar por código o nombre de la cuenta
+                        </small>
                     </div>
                 </div>
                 
@@ -323,6 +332,29 @@
         align-items: center;
         justify-content: center;
     }
+
+    /* Ajustes para Tom Select dentro del modal */
+    .ts-wrapper .ts-control {
+        border: 1px solid #ced4da !important;
+        border-radius: 4px !important;
+        padding: 6px 8px !important;
+        min-height: 36px;
+        font-size: 13px;
+        box-shadow: none !important;
+    }
+    .ts-wrapper.focus .ts-control {
+        border-color: var(--color-primary) !important;
+        box-shadow: 0 0 0 0.2rem rgba(8, 60, 174, 0.15) !important;
+    }
+    .ts-dropdown {
+        font-size: 13px;
+        border-radius: 4px;
+        z-index: 100050 !important;
+    }
+    .ts-dropdown .option.active {
+        background-color: #e8f0fe;
+        color: var(--color-primary);
+    }
     
     @keyframes slideIn {
         from {
@@ -385,6 +417,10 @@
 <!-- Font Awesome -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
+<!-- Tom Select (búsqueda de cuentas contables) -->
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Variables para agrupación
@@ -397,6 +433,11 @@ document.addEventListener('DOMContentLoaded', function() {
     let datos = [];
     let datosAgrupados = [];
     let modoAgrupado = false;
+
+    // === ERP-201: Selector de Cuenta Contable ===
+    let tomSelectCuentas = null;
+    let cuentasContablesCache = null;
+    const USE_TOM_SELECT = typeof TomSelect !== 'undefined';
     
     // Cargar datos iniciales
     cargarDatos();
@@ -636,11 +677,144 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
+    // ============================================================
+    // ERP-201: Carga de Cuentas Contables y selector en el modal
+    // ============================================================
+    async function cargarCuentasContables() {
+        if (cuentasContablesCache) return cuentasContablesCache;
+        
+        try {
+            const response = await fetch('/api/cuentas-contables', {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            const data = await response.json();
+            
+            if (data.success) {
+                cuentasContablesCache = data.data || [];
+                return cuentasContablesCache;
+            }
+            mostrarNotificacion('error', data.message || 'No se pudieron cargar las cuentas contables');
+        } catch (error) {
+            console.error('Error cargando cuentas contables:', error);
+            mostrarNotificacion('error', 'Error de conexión al cargar cuentas contables');
+        }
+        return [];
+    }
+
+    function formatearCuenta(cuenta) {
+        return `${cuenta.codigo} - ${cuenta.nombre}`;
+    }
+
+    async function llenarSelectCuentas(valorSeleccionado = null) {
+        const selectEl = document.getElementById('modalCuentaArea');
+        const cuentas = await cargarCuentasContables();
+
+        // Fallback nativo (sin Tom Select)
+        if (!USE_TOM_SELECT) {
+            selectEl.innerHTML = '<option value="">— Sin cuenta contable —</option>';
+            cuentas.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.codigo;
+                opt.textContent = formatearCuenta(c);
+                if (valorSeleccionado && String(valorSeleccionado) === String(c.codigo)) {
+                    opt.selected = true;
+                }
+                selectEl.appendChild(opt);
+            });
+            // Si el valor no existe en la lista, agregarlo para no perderlo
+            if (valorSeleccionado && selectEl.value !== String(valorSeleccionado)) {
+                const opt = new Option(`${valorSeleccionado} (cuenta no encontrada)`, valorSeleccionado, true, true);
+                selectEl.appendChild(opt);
+            }
+            return;
+        }
+
+        // Tom Select
+        if (!tomSelectCuentas) {
+            tomSelectCuentas = new TomSelect('#modalCuentaArea', {
+                valueField: 'codigo',
+                labelField: 'label',
+                searchField: ['codigo', 'nombre', 'label'],
+                placeholder: 'Buscar cuenta contable por código o nombre...',
+                allowEmptyOption: true,
+                maxOptions: 200,
+                create: false,
+                preload: false,
+                loadThrottle: 300,
+                load: async (query, callback) => {
+                    try {
+                        const url = query
+                            ? `/api/cuentas-contables?q=${encodeURIComponent(query)}`
+                            : `/api/cuentas-contables`;
+                        const res = await fetch(url, {
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest'
+                            }
+                        });
+                        const json = await res.json();
+                        const items = (json.success ? json.data : []).map(c => ({
+                            codigo: c.codigo,
+                            nombre: c.nombre,
+                            label: formatearCuenta(c)
+                        }));
+                        callback(items);
+                    } catch (e) {
+                        console.error('Error buscando cuentas:', e);
+                        callback();
+                    }
+                },
+                render: {
+                    option: (item, escape) => `
+                        <div style="padding: 6px 10px; display: flex; flex-direction: column;">
+                            <span style="font-weight: 600; color: var(--color-primary);">${escape(item.codigo)}</span>
+                            <span style="font-size: 12px; color: #495057;">${escape(item.nombre)}</span>
+                        </div>`,
+                    option_create: (data, escape) => `
+                        <div class="create">Agregar <strong>${escape(data.input)}</strong>&hellip;</div>`
+                }
+            });
+        }
+
+        // Pre-cargar opciones (sin esperar a que el usuario escriba)
+        if (cuentas.length) {
+            tomSelectCuentas.clearOptions();
+            cuentas.forEach(c => {
+                tomSelectCuentas.addOption({
+                    codigo: c.codigo,
+                    nombre: c.nombre,
+                    label: formatearCuenta(c)
+                });
+            });
+            tomSelectCuentas.refreshOptions(false);
+        }
+
+        if (valorSeleccionado) {
+            // Asegurar que la opción exista
+            if (!tomSelectCuentas.options[valorSeleccionado]) {
+                tomSelectCuentas.addOption({
+                    codigo: valorSeleccionado,
+                    nombre: '(cuenta no encontrada)',
+                    label: `${valorSeleccionado} (cuenta no encontrada)`
+                });
+            }
+            tomSelectCuentas.setValue(String(valorSeleccionado), true);
+        } else {
+            tomSelectCuentas.clear(true);
+        }
+    }
+    
     // Funciones para Áreas
-    window.abrirModalArea = function(id = null) {
+    window.abrirModalArea = async function(id = null) {
         document.getElementById('modalTituloArea').textContent = id ? 'Editar Área' : 'Nueva Área';
         document.getElementById('modalAreaId').value = id || '';
-        
+
+        // ERP-201: Preparar selector de cuentas antes de mostrar
+        await llenarSelectCuentas();
+
         if (id) {
             fetch(`/api/areas/${id}`, {
                 headers: {
@@ -657,7 +831,26 @@ document.addEventListener('DOMContentLoaded', function() {
                     document.getElementById('modalFolioArea').value = data.data.folio;
                     document.getElementById('modalNombreArea').value = data.data.nombre;
                     document.getElementById('modalDescripcionArea').value = data.data.descripcion || '';
-                    document.getElementById('modalCuentaArea').value = data.data.cuenta_contable || '';
+
+                    // Asignar cuenta contable al selector
+                    const valorCuenta = data.data.cuenta_contable || data.data.cuenta_contable_id || '';
+                    if (USE_TOM_SELECT && tomSelectCuentas) {
+                        if (valorCuenta && !tomSelectCuentas.options[valorCuenta]) {
+                            tomSelectCuentas.addOption({
+                                codigo: valorCuenta,
+                                nombre: '(cuenta no encontrada)',
+                                label: `${valorCuenta} (cuenta no encontrada)`
+                            });
+                        }
+                        tomSelectCuentas.setValue(valorCuenta ? String(valorCuenta) : '', true);
+                    } else {
+                        const sel = document.getElementById('modalCuentaArea');
+                        if (valorCuenta && !Array.from(sel.options).some(o => o.value === String(valorCuenta))) {
+                            sel.appendChild(new Option(`${valorCuenta} (cuenta no encontrada)`, valorCuenta));
+                        }
+                        sel.value = valorCuenta || '';
+                    }
+
                     document.getElementById('modalArea').style.display = 'flex';
                     document.body.style.overflow = 'hidden';
                 }
@@ -670,7 +863,11 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('modalFolioArea').value = '';
             document.getElementById('modalNombreArea').value = '';
             document.getElementById('modalDescripcionArea').value = '';
-            document.getElementById('modalCuentaArea').value = '';
+            if (USE_TOM_SELECT && tomSelectCuentas) {
+                tomSelectCuentas.clear(true);
+            } else {
+                document.getElementById('modalCuentaArea').value = '';
+            }
             document.getElementById('modalArea').style.display = 'flex';
             document.body.style.overflow = 'hidden';
         }
@@ -690,7 +887,7 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                alert(`Área: ${data.data.nombre}\nFolio: ${data.data.folio}\nDescripción: ${data.data.descripcion}\nCuenta Contable: ${data.data.cuenta_contable || 'N/A'}`);
+                alert(`Área: ${data.data.nombre}\nFolio: ${data.data.folio}\nDescripción: ${data.data.descripcion || ''}\nCuenta Contable: ${data.data.cuenta_contable || 'N/A'}`);
             }
         })
         .catch(error => {
@@ -707,12 +904,20 @@ document.addEventListener('DOMContentLoaded', function() {
     window.guardarArea = function() {
         const id = document.getElementById('modalAreaId').value;
         const numericId = id ? parseInt(id) : null;
+
+        // ERP-201: obtener valor del selector (Tom Select o nativo)
+        let cuentaContable = '';
+        if (USE_TOM_SELECT && tomSelectCuentas) {
+            cuentaContable = tomSelectCuentas.getValue() || '';
+        } else {
+            cuentaContable = document.getElementById('modalCuentaArea').value || '';
+        }
         
         const data = {
             folio: document.getElementById('modalFolioArea').value,
             nombre: document.getElementById('modalNombreArea').value,
             descripcion: document.getElementById('modalDescripcionArea').value,
-            cuenta_contable: document.getElementById('modalCuentaArea').value
+            cuenta_contable: cuentaContable || null
         };
 
         const url = numericId ? `/api/areas/${numericId}` : '/api/areas';
@@ -795,51 +1000,37 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Función de exportación
     window.exportarAreasExcel = function() {
-    // Mostrar notificación de carga
-    mostrarNotificacion('info', 'Generando archivo Excel...');
-    
-    // Obtener el término de búsqueda
-    const buscar = document.getElementById('buscador').value;
-    
-    // Opción 1: Usando fetch con blob (recomendado)
-    fetch('/areas/exportar-excel', {
-        method: 'POST',
-        headers: {
-            'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
-            'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        },
-        body: new URLSearchParams({
-            buscar: buscar
+        mostrarNotificacion('info', 'Generando archivo Excel...');
+        const buscar = document.getElementById('buscador').value;
+        
+        fetch('/areas/exportar-excel', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
+                'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            },
+            body: new URLSearchParams({ buscar: buscar })
         })
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Error en la descarga');
-        }
-        return response.blob();
-    })
-    .then(blob => {
-        // Crear URL del blob
-        const url = window.URL.createObjectURL(blob);
-        
-        // Crear enlace temporal
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'areas_' + new Date().toISOString().slice(0,19).replace(/:/g, '-') + '.xlsx';
-        document.body.appendChild(a);
-        a.click();
-        
-        // Limpiar
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-        
-        mostrarNotificacion('success', 'Archivo Excel descargado correctamente');
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        mostrarNotificacion('error', 'Error al descargar el archivo');
-    });
-};
+        .then(response => {
+            if (!response.ok) throw new Error('Error en la descarga');
+            return response.blob();
+        })
+        .then(blob => {
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'areas_' + new Date().toISOString().slice(0,19).replace(/:/g, '-') + '.xlsx';
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            mostrarNotificacion('success', 'Archivo Excel descargado correctamente');
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            mostrarNotificacion('error', 'Error al descargar el archivo');
+        });
+    };
     
     // Cerrar modal con Escape
     document.addEventListener('keydown', function(e) {

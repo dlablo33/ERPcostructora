@@ -279,11 +279,11 @@
     .fila-seccion:hover { background-color: #e8f0fe !important; }
     .fila-seccion.expandida { background-color: #e8f0fe !important; border-left: 3px solid #083CAE; }
     .fila-seccion td { padding: 12px 8px; vertical-align: middle; }
+    .fila-seccion.filtro-oculta { display: none; }
     
     .texto-ejecutado { color: #00A86B !important; font-weight: 600 !important; }
     .texto-pendiente { color: #FF6B00 !important; font-weight: 600 !important; }
     
-    /* ✅ TICKET #2: mini-header ahora ocupa 7 columnas reales para no romper el ancho */
     .fila-mini-header {
         background-color: #2378e1 !important;
         color: white !important;
@@ -300,8 +300,8 @@
         white-space: nowrap;
     }
     .fila-mini-header td.col-izq { padding-left: 40px; text-align: left; }
+    .fila-mini-header.filtro-oculta { display: none; }
     
-    /* Sub-fila expandida: 7 celdas alineadas con la tabla principal */
     .fila-partida-expandida { background-color: #ffffff; border-bottom: 1px solid #f0f0f0; }
     .fila-partida-expandida:hover { background-color: #f8f9fc !important; }
     .fila-partida-expandida td {
@@ -313,6 +313,7 @@
         text-overflow: ellipsis;
     }
     .fila-partida-expandida td.col-izq { padding-left: 40px; }
+    .fila-partida-expandida.filtro-oculta { display: none; }
     .fila-partida-expandida .cell-wrap {
         display: flex;
         flex-direction: column;
@@ -327,6 +328,7 @@
     .fila-partida { background-color: #ffffff; border-bottom: 1px solid #f0f0f0; }
     .fila-partida:hover { background-color: #f8f9fc !important; }
     .fila-partida td { padding: 10px 6px; vertical-align: middle; font-size: 12px; }
+    .fila-partida.filtro-oculta { display: none; }
     
     .icono-expandir { transition: transform 0.2s ease; display: inline-block; color: #083CAE; font-size: 12px; }
     .icono-expandir.rotado { transform: rotate(90deg); }
@@ -353,6 +355,10 @@ document.addEventListener('DOMContentLoaded', function() {
     let proyectosList = [];
     let partidasPorSeccion = {};
     let unidadesCatalogo = {}; // ✅ TICKET #3: cache del catálogo de unidades
+    
+    // ✅ NUEVO: estado de los filtros
+    let filtroSeccion = '';
+    let filtroBusqueda = '';
 
     function formatCurrencyFull(amount) {
         return '$' + parseFloat(amount).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -375,7 +381,6 @@ document.addEventListener('DOMContentLoaded', function() {
             indirectos:'Indirectos' 
         };
         
-        // Si no viene 'categoria' raw, intentamos deducirla desde el nombre
         let key = categoria;
         if (!key && categoriaNombre) {
             const mapNombre = {
@@ -530,7 +535,113 @@ document.addEventListener('DOMContentLoaded', function() {
         await renderResumenSecciones();
     };
 
+    // ============================================================
+    // ✅ NUEVO: FILTROS (sección + buscador)
+    // ============================================================
+
+    // Poblar el selector de secciones con las secciones reales
+    function poblarSelectorSecciones(secciones) {
+        const select = document.getElementById('selectorSeccion');
+        const valorPrevio = select.value;
+        let html = '<option value="">Todas las secciones</option>';
+        secciones.sort().forEach(s => {
+            html += `<option value="${s}">${s}</option>`;
+        });
+        select.innerHTML = html;
+        // Conservar la selección previa si aún existe
+        if (Array.from(select.options).some(o => o.value === valorPrevio)) {
+            select.value = valorPrevio;
+        } else {
+            select.value = '';
+            filtroSeccion = '';
+        }
+    }
+
+    // Aplicar filtros según la vista activa
+    function aplicarFiltros() {
+        const vistaActiva = document.querySelector('.vista-btn.active')?.dataset.vista;
+        if (vistaActiva === 'partidas') {
+            filtrarTablaPartidas();
+        } else {
+            filtrarTablaSecciones();
+        }
+    }
+
+    // Filtrar la tabla de resumen por secciones
+    function filtrarTablaSecciones() {
+        const body = document.getElementById('resumenSeccionesBody');
+        if (!body) return;
+
+        const filas = body.querySelectorAll('tr');
+        filas.forEach(fila => {
+            // Las filas de detalle (mini-header y partidas expandidas) se ocultan
+            // si la sección padre está oculta; se manejan más abajo.
+            if (fila.classList.contains('fila-seccion')) {
+                const nombreSeccion = fila.querySelector('td:nth-child(2)')?.textContent.trim() || '';
+                const textoFila = fila.textContent.toLowerCase();
+                const pasaSeccion = !filtroSeccion || nombreSeccion === filtroSeccion;
+                const pasaBusqueda = !filtroBusqueda || textoFila.includes(filtroBusqueda);
+                fila.classList.toggle('filtro-oculta', !(pasaSeccion && pasaBusqueda));
+            } else if (fila.classList.contains('fila-mini-header')) {
+                // El mini-header se oculta si la sección padre está oculta
+                const seccionPadre = fila.dataset.seccionPadre;
+                const padre = body.querySelector(`.fila-seccion[data-seccion="${CSS.escape(seccionPadre)}"]`);
+                const padreOculto = padre && padre.classList.contains('filtro-oculta');
+                fila.classList.toggle('filtro-oculta', padreOculto);
+            } else if (fila.classList.contains('fila-partida-expandida')) {
+                // Partida: se oculta si la sección padre está oculta O si no coincide con la búsqueda
+                const seccionPadre = fila.dataset.seccionPadre;
+                const padre = body.querySelector(`.fila-seccion[data-seccion="${CSS.escape(seccionPadre)}"]`);
+                const padreOculto = padre && padre.classList.contains('filtro-oculta');
+                const textoFila = fila.textContent.toLowerCase();
+                const pasaBusqueda = !filtroBusqueda || textoFila.includes(filtroBusqueda);
+                fila.classList.toggle('filtro-oculta', padreOculto || !pasaBusqueda);
+            }
+        });
+    }
+
+    // Filtrar la tabla de partidas (vista detalle)
+    function filtrarTablaPartidas() {
+        const tbody = document.getElementById('tablaBodyPartidas');
+        if (!tbody) return;
+
+        const filas = tbody.querySelectorAll('tr');
+        let visibles = 0;
+        filas.forEach(fila => {
+            const celdas = fila.querySelectorAll('td');
+            if (celdas.length < 3) return; // fila "No hay partidas"
+
+            const seccion = celdas[0].textContent.trim();
+            const codigo  = celdas[1].textContent.trim().toLowerCase();
+            const nombre  = celdas[2].textContent.trim().toLowerCase();
+            const textoFila = fila.textContent.toLowerCase();
+
+            const pasaSeccion  = !filtroSeccion || seccion === filtroSeccion;
+            const pasaBusqueda = !filtroBusqueda
+                || codigo.includes(filtroBusqueda)
+                || nombre.includes(filtroBusqueda)
+                || textoFila.includes(filtroBusqueda);
+
+            const visible = pasaSeccion && pasaBusqueda;
+            fila.classList.toggle('filtro-oculta', !visible);
+            if (visible) visibles++;
+        });
+
+        // Mostrar mensaje si todos están filtrados
+        let mensaje = document.getElementById('filtroSinResultados');
+        if (!mensaje) {
+            mensaje = document.createElement('div');
+            mensaje.id = 'filtroSinResultados';
+            mensaje.style.cssText = 'text-align:center;padding:20px;color:#6c757d;font-style:italic;display:none;';
+            mensaje.textContent = 'No hay partidas que coincidan con el filtro.';
+            tbody.parentElement.appendChild(mensaje);
+        }
+        mensaje.style.display = (visibles === 0 && filas.length > 0) ? 'block' : 'none';
+    }
+
+    // ============================================================
     // Render resumen secciones
+    // ============================================================
     async function renderResumenSecciones() {
         try {
             const response = await fetch(`/api/proyectos/${currentProjectId}/resumen-seccion`);
@@ -549,7 +660,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     const estaExpandida = seccionesExpandidas.has(seccion);
                     
                     html += `
-                        <tr class="fila-seccion ${estaExpandida ? 'expandida' : ''}" onclick="toggleSeccion('${seccion.replace(/'/g, "\\'")}')">
+                        <tr class="fila-seccion ${estaExpandida ? 'expandida' : ''}" data-seccion="${seccion.replace(/"/g, '&quot;')}" onclick="toggleSeccion('${seccion.replace(/'/g, "\\'")}')">
                             <td style="text-align: center;"><i class="fas fa-chevron-right icono-expandir ${estaExpandida ? 'rotado' : ''}"></i></td>
                             <td style="font-weight: 600; color: #2c3e50;">${seccion}</td>
                             <td style="text-align: right; font-weight: 500;">${formatCurrencyFull(data.presupuesto)}</td>
@@ -566,9 +677,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     `;
                     
                     if (estaExpandida && partidasPorSeccion[seccion] && partidasPorSeccion[seccion].length > 0) {
-                        // ✅ TICKET #2: mini-header con EXACTAMENTE 7 columnas (las mismas que la tabla padre)
+                        // Mini-header con 7 columnas + atributo data-seccion-padre
                         html += `
-                            <tr class="fila-mini-header">
+                            <tr class="fila-mini-header" data-seccion-padre="${seccion.replace(/"/g, '&quot;')}">
                                 <td colspan="2" class="col-izq">Código / Partida</td>
                                 <td>Categoría</td>
                                 <td>Unidad</td>
@@ -582,12 +693,10 @@ document.addEventListener('DOMContentLoaded', function() {
                         partidas.forEach(partida => {
                             const progressClassPartida = partida.avance >= 75 ? 'success' : (partida.avance >= 50 ? 'warning' : 'danger');
                             const unidadLabel = getUnidadLabel(partida.unidad, partida.unidad_label);
-                            // ✅ TICKET #1: pasamos ambos, categoria raw y categoria_nombre
                             const categoriaBadge = getCategoriaBadge(partida.categoria, partida.categoria_nombre);
                             
-                            // ✅ TICKET #2: la fila expandida también tiene 7 celdas (colspan=2 en la primera)
                             html += `
-                                <tr class="fila-partida-expandida">
+                                <tr class="fila-partida-expandida" data-seccion-padre="${seccion.replace(/"/g, '&quot;')}">
                                     <td colspan="2" class="col-izq">
                                         <div class="cell-wrap">
                                             <span><code style="background: #f5f5f5; padding: 2px 6px; border-radius: 4px;">${partida.codigo}</code> <strong>${partida.nombre}</strong></span>
@@ -636,6 +745,12 @@ document.addEventListener('DOMContentLoaded', function() {
                         <td style="padding: 12px; text-align: center; font-weight: 700;">${totalPartidasCount}</td>
                       </tr>
                 `;
+                
+                // ✅ Poblar el selector de secciones con las secciones reales
+                poblarSelectorSecciones(Object.keys(result.data));
+                
+                // ✅ Reaplicar filtros vigentes
+                filtrarTablaSecciones();
             }
         } catch (error) {
             console.error('Error renderizando resumen:', error);
@@ -686,7 +801,6 @@ document.addEventListener('DOMContentLoaded', function() {
         tbody.innerHTML = partidas.map(item => {
             const progressClass = getProgressClass(item.avance);
             const unidadLabel = getUnidadLabel(item.unidad, item.unidad_label);
-            // ✅ TICKET #1: usamos ambos parámetros
             const categoriaBadge = getCategoriaBadge(item.categoria, item.categoria_nombre);
             return `
                 <tr>
@@ -730,6 +844,9 @@ document.addEventListener('DOMContentLoaded', function() {
             <td style="text-align: center;"><strong>${totalImporte>0 ? Math.round(totalEjecutado/totalImporte*100) : 0}%</strong></td>
             <td></td>
         </tr>`;
+        
+        // ✅ Reaplicar filtros vigentes
+        filtrarTablaPartidas();
     }
 
     // CRUD Partidas
@@ -744,10 +861,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('modalNombre').value = p.nombre;
                 document.getElementById('modalSeccion').value = p.seccion || '';
                 document.getElementById('modalCategoria').value = p.categoria;
-                // ✅ TICKET #3: seleccionar la unidad en el <select>
                 const unidadSelect = document.getElementById('modalUnidad');
                 const unidadValor = p.unidad || '';
-                // Si la unidad no existe en el catálogo, la agregamos dinámicamente
                 if (unidadValor && !Array.from(unidadSelect.options).some(o => o.value === unidadValor)) {
                     const opt = document.createElement('option');
                     opt.value = unidadValor;
@@ -774,6 +889,8 @@ document.addEventListener('DOMContentLoaded', function() {
             });
             const result = await response.json();
             if (result.success) {
+                // Invalidar cache de esa sección para que se recargue
+                partidasPorSeccion = {};
                 await cargarPresupuesto(currentProjectId);
                 await cargarResumenSecciones(currentProjectId);
                 await cargarPartidas(currentProjectId);
@@ -800,7 +917,6 @@ document.addEventListener('DOMContentLoaded', function() {
             cantidad: parseFloat(document.getElementById('modalCantidad').value) || 0,
             precio_unitario: parseFloat(document.getElementById('modalPrecioUnitario').value) || 0
         };
-        // ✅ TICKET #3: validar que se haya seleccionado unidad
         if (!data.codigo || !data.nombre) { alert('Complete código y nombre'); return; }
         if (!data.unidad) { alert('Seleccione una unidad'); return; }
         
@@ -815,6 +931,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const result = await response.json();
             if (result.success) {
                 document.getElementById('modalPartida').style.display = 'none';
+                partidasPorSeccion = {}; // invalidar cache
                 await cargarPresupuesto(currentProjectId);
                 await cargarResumenSecciones(currentProjectId);
                 await cargarPartidas(currentProjectId);
@@ -830,10 +947,31 @@ document.addEventListener('DOMContentLoaded', function() {
             currentProjectId = e.target.value;
             partidasPorSeccion = {};
             seccionesExpandidas.clear();
+            // ✅ Resetear filtros al cambiar de proyecto
+            filtroSeccion = '';
+            filtroBusqueda = '';
+            document.getElementById('selectorSeccion').value = '';
+            document.getElementById('buscador').value = '';
             await cargarPresupuesto(currentProjectId);
             await cargarResumenSecciones(currentProjectId);
             await cargarPartidas(currentProjectId);
         }
+    });
+    
+    // ✅ NUEVO: listener del selector de sección
+    document.getElementById('selectorSeccion').addEventListener('change', function() {
+        filtroSeccion = this.value;
+        aplicarFiltros();
+    });
+    
+    // ✅ NUEVO: listener del buscador con debounce
+    let debounceTimer;
+    document.getElementById('buscador').addEventListener('input', function() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+            filtroBusqueda = this.value.toLowerCase().trim();
+            aplicarFiltros();
+        }, 200);
     });
     
     document.getElementById('btnAgregar').addEventListener('click', () => {
@@ -842,7 +980,6 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('modalNombre').value = '';
         document.getElementById('modalSeccion').value = '';
         document.getElementById('modalCategoria').value = 'materiales';
-        // ✅ TICKET #3: resetear select de unidad
         document.getElementById('modalUnidad').value = '';
         document.getElementById('modalCantidad').value = '';
         document.getElementById('modalPrecioUnitario').value = '';
@@ -875,16 +1012,16 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('vistaPartidas').style.display = this.dataset.vista === 'partidas' ? 'block' : 'none';
             
             if (this.dataset.vista === 'proyecto') {
-                renderResumenSecciones();
+                renderResumenSecciones().then(() => aplicarFiltros());
             } else {
-                cargarPartidas(currentProjectId);
+                cargarPartidas(currentProjectId).then(() => aplicarFiltros());
             }
         });
     });
     
     // Inicializar
     (async function init() {
-        await cargarUnidades();   // ✅ TICKET #3: cargar catálogo antes de todo
+        await cargarUnidades();
         await cargarProyectos();
     })();
 });

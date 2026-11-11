@@ -172,14 +172,34 @@
                     </form>
                 </div>
 
-                <!-- MODAL DE DETALLE (oculto por defecto) -->
-                <div id="modalDetalle" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0,0,0,0.5); z-index: 1000; overflow-y: auto;">
-                    <div style="background-color: white; margin: 50px auto; max-width: 800px; border-radius: 8px; padding: 20px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #083CAE; padding-bottom: 10px; margin-bottom: 20px;">
-                            <h3 style="color: #083CAE; margin: 0;">Detalle del Proyecto</h3>
-                            <button onclick="cerrarModal()" style="background: none; border: none; font-size: 24px; cursor: pointer;">&times;</button>
+                <!-- MODAL DE DETALLE (se moverá al body vía JS para evitar problemas de layout) -->
+                <div id="modalDetalle" style="display: none; position: fixed; inset: 0; width: 100vw; height: 100vh; background-color: rgba(0,0,0,0.55); z-index: 99999; overflow-y: auto; padding: 20px; box-sizing: border-box;">
+                    <div id="modalDetalleInner" role="dialog" aria-modal="true" aria-labelledby="modalDetalleTitulo"
+                         style="background: #ffffff; max-width: 820px; width: 100%; margin: 40px auto; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.35); overflow: hidden; position: relative;">
+
+                        <!-- HEADER -->
+                        <div style="background: linear-gradient(90deg, #083CAE 0%, #2378e1 100%); color: #fff; padding: 16px 22px; display: flex; justify-content: space-between; align-items: center;">
+                            <h3 id="modalDetalleTitulo" style="margin: 0; font-size: 20px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 10px;">
+                                <i class="fas fa-info-circle"></i> Detalle del Proyecto
+                            </h3>
+                            <button type="button" onclick="cerrarModal()" title="Cerrar (Esc)"
+                                    style="background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35); border-radius: 50%; width: 36px; height: 36px; font-size: 22px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .2s;"
+                                    onmouseover="this.style.background='rgba(255,255,255,0.35)'"
+                                    onmouseout="this.style.background='rgba(255,255,255,0.18)'">
+                                &times;
+                            </button>
                         </div>
-                        <div id="detalleContenido"></div>
+
+                        <!-- BODY -->
+                        <div id="detalleContenido" style="padding: 22px; max-height: calc(100vh - 220px); overflow-y: auto;"></div>
+
+                        <!-- FOOTER -->
+                        <div style="padding: 14px 22px; border-top: 1px solid #e9ecef; background: #f8f9fa; display: flex; justify-content: flex-end;">
+                            <button type="button" onclick="cerrarModal()"
+                                    style="background-color: #6c757d; color: #fff; padding: 8px 22px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">
+                                Cerrar
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -282,6 +302,33 @@
     .form-control:focus { outline: none; border-color: #083CAE; box-shadow: 0 0 0 2px rgba(8,60,174,0.1); }
     .btn-action:hover { opacity: 0.7; transform: scale(1.1); }
     #tablaBody tr:hover { background-color: #f5f5f5; cursor: pointer; }
+
+    /* Asegura que el modal no herede transforms/overflow de ancestros */
+    #modalDetalle {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        z-index: 99999 !important;
+    }
+    #modalDetalle #modalDetalleInner {
+        animation: modalIn 0.18s ease-out;
+    }
+    @keyframes modalIn {
+        from { opacity: 0; transform: translateY(-12px) scale(0.98); }
+        to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    /* Bloquea el scroll del body cuando el modal está abierto */
+    body.modal-open { overflow: hidden !important; }
+
+    /* Scroll interno del contenido del modal */
+    #detalleContenido {
+        max-height: calc(100vh - 220px);
+        overflow-y: auto;
+    }
 </style>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
@@ -526,50 +573,93 @@ function editarProyecto(id) {
         });
 }
 
-// Ver detalle del proyecto
+// ---------- Abrir modal ----------
+function abrirModal() {
+    const modal = document.getElementById('modalDetalle');
+    if (!modal) return;
+    // Asegurar que siempre esté en el body (por si el layout lo re-renderiza)
+    if (modal.parentElement !== document.body) {
+        document.body.appendChild(modal);
+    }
+    modal.style.display = 'block';
+    document.body.classList.add('modal-open');
+}
+
+// ---------- Cerrar modal ----------
+function cerrarModal() {
+    const modal = document.getElementById('modalDetalle');
+    if (!modal) return;
+    modal.style.display = 'none';
+    document.body.classList.remove('modal-open');
+}
+
+// ---------- Ver detalle ----------
 function verDetalle(id) {
-    fetch(`/proyectos/${id}/detalle`)
+    const contenido = document.getElementById('detalleContenido');
+
+    // Abrir modal YA, antes del fetch, para feedback inmediato
+    contenido.innerHTML = '<p style="text-align:center; padding:30px; color:#6c757d;"><i class="fas fa-spinner fa-spin"></i> Cargando detalle...</p>';
+    abrirModal();
+
+    fetch(`/proyectos/${id}/detalle`, {
+        headers: { 'Accept': 'application/json' }
+    })
         .then(response => response.json())
         .then(data => {
             if (data.success) {
                 const p = data.proyecto;
-                const ejecutado = p.costos ? (p.costos.materiales + p.costos.mano_obra + p.costos.maquinaria + p.costos.gastos_indirectos) : 0;
-                const desviacion = p.presupuesto_total > 0 ? ((ejecutado - p.presupuesto_total) / p.presupuesto_total * 100) : 0;
-                
+                const ejecutado = p.costos
+                    ? ((p.costos.materiales || 0) + (p.costos.mano_obra || 0) + (p.costos.maquinaria || 0) + (p.costos.gastos_indirectos || 0))
+                    : 0;
+                const desviacion = p.presupuesto_total > 0
+                    ? ((ejecutado - p.presupuesto_total) / p.presupuesto_total * 100)
+                    : 0;
+
                 let equipoHtml = '';
                 if (p.equipo && p.equipo.length > 0) {
-                    equipoHtml = '<h5>Equipo del Proyecto</h5><table class="table table-bordered" style="font-size:12px"><thead><tr><th>Nombre</th><th>Rol</th><th>Dedicación</th></tr></thead><tbody>';
-                    p.equipo.forEach(m => {
-                        equipoHtml += `<tr><td>${m.nombre}</td><td>${m.rol}</td><td>${m.dedicacion}%</td></tr>`;
-                    });
-                    equipoHtml += '</tbody></table>';
+                    equipoHtml = `
+                        <h5 style="margin-top: 22px; color:#083CAE; border-bottom:1px solid #dee2e6; padding-bottom:6px;">
+                            <i class="fas fa-users"></i> Equipo del Proyecto
+                        </h5>
+                        <table class="table table-bordered" style="font-size:12px; margin-top:10px;">
+                            <thead style="background:#f1f3f5;">
+                                <tr><th>Nombre</th><th>Rol</th><th>Dedicación</th></tr>
+                            </thead>
+                            <tbody>
+                                ${p.equipo.map(m => `<tr><td>${m.nombre}</td><td>${m.rol}</td><td>${m.dedicacion}%</td></tr>`).join('')}
+                            </tbody>
+                        </table>`;
                 }
-                
-                document.getElementById('detalleContenido').innerHTML = `
-                    <div style="display: grid; gap: 15px;">
-                        <div><strong>Código:</strong> ${p.codigo}</div>
-                        <div><strong>Proyecto:</strong> ${p.nombre}</div>
-                        <div><strong>Cliente:</strong> ${p.cliente_nombre}</div>
-                        <div><strong>RFC:</strong> ${p.cliente_rfc}</div>
-                        <div><strong>Responsable:</strong> ${p.responsable ? p.responsable.name : (p.cargo_responsable || '-')}</div>
-                        <div><strong>Estado:</strong> ${p.status || 'Pendiente'}</div>
-                        <div><strong>Prioridad:</strong> ${p.prioridad || 'Media'}</div>
-                        <div><strong>Fechas:</strong> ${p.fecha_inicio ? new Date(p.fecha_inicio).toLocaleDateString() : '-'} al ${p.fecha_fin ? new Date(p.fecha_fin).toLocaleDateString() : '-'}</div>
-                        <div><strong>Ubicación:</strong> ${p.ubicacion || '-'}</div>
-                        <div><strong>Presupuesto:</strong> $${Number(p.presupuesto_total).toLocaleString()}</div>
-                        <div><strong>Ejecutado:</strong> $${ejecutado.toLocaleString()}</div>
-                        <div><strong>Desviación:</strong> <span style="${desviacion >= 0 ? 'color:green' : 'color:red'}">${desviacion.toFixed(1)}%</span></div>
-                        <div><strong>Contrato:</strong> ${p.numero_contrato || '-'}</div>
-                        ${p.descripcion ? `<div><strong>Descripción:</strong> ${p.descripcion}</div>` : ''}
-                        ${equipoHtml}
+
+                contenido.innerHTML = `
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px;">
+                        <div><strong style="color:#083CAE;">Código:</strong><br>${p.codigo || '-'}</div>
+                        <div><strong style="color:#083CAE;">Proyecto:</strong><br>${p.nombre || '-'}</div>
+                        <div><strong style="color:#083CAE;">Cliente:</strong><br>${p.cliente_nombre || '-'}</div>
+                        <div><strong style="color:#083CAE;">RFC:</strong><br>${p.cliente_rfc || '-'}</div>
+                        <div><strong style="color:#083CAE;">Responsable:</strong><br>${p.responsable ? p.responsable.name : (p.cargo_responsable || '-')}</div>
+                        <div><strong style="color:#083CAE;">Estado:</strong><br>${p.status || 'Pendiente'}</div>
+                        <div><strong style="color:#083CAE;">Prioridad:</strong><br>${p.prioridad || 'Media'}</div>
+                        <div><strong style="color:#083CAE;">Fecha Inicio:</strong><br>${p.fecha_inicio ? new Date(p.fecha_inicio).toLocaleDateString() : '-'}</div>
+                        <div><strong style="color:#083CAE;">Fecha Fin:</strong><br>${p.fecha_fin ? new Date(p.fecha_fin).toLocaleDateString() : '-'}</div>
+                        <div><strong style="color:#083CAE;">Ubicación:</strong><br>${p.ubicacion || '-'}</div>
+                        <div><strong style="color:#083CAE;">Presupuesto:</strong><br>$${Number(p.presupuesto_total || 0).toLocaleString()}</div>
+                        <div><strong style="color:#083CAE;">Ejecutado:</strong><br>$${ejecutado.toLocaleString()}</div>
+                        <div><strong style="color:#083CAE;">Desviación:</strong><br>
+                            <span style="color:${desviacion >= 0 ? '#28a745' : '#dc3545'}; font-weight:700;">${desviacion.toFixed(1)}%</span>
+                        </div>
+                        <div><strong style="color:#083CAE;">Contrato:</strong><br>${p.numero_contrato || '-'}</div>
                     </div>
+                    ${p.descripcion ? `<div style="margin-top:18px;"><strong style="color:#083CAE;">Descripción:</strong><br>${p.descripcion}</div>` : ''}
+                    ${equipoHtml}
                 `;
-                document.getElementById('modalDetalle').style.display = 'block';
+            } else {
+                contenido.innerHTML = `<p style="color:#dc3545; text-align:center; padding:20px;">Error: ${data.message || 'No se pudo cargar el detalle.'}</p>`;
             }
         })
         .catch(error => {
             console.error('Error:', error);
-            mostrarNotificacion('Error al cargar detalle', 'error');
+            contenido.innerHTML = '<p style="color:#dc3545; text-align:center; padding:20px;">Error de conexión al cargar el detalle.</p>';
         });
 }
 
@@ -597,11 +687,6 @@ function eliminarProyecto(id) {
             mostrarNotificacion('Error al eliminar', 'error');
         });
     }
-}
-
-// Cerrar modal
-function cerrarModal() {
-    document.getElementById('modalDetalle').style.display = 'none';
 }
 
 // Envío del formulario
@@ -646,7 +731,7 @@ function mostrarNotificacion(mensaje, tipo) {
     notificacion.style.cssText = `
         position: fixed; top: 20px; right: 20px; padding: 12px 20px;
         background-color: ${tipo === 'success' ? '#28a745' : tipo === 'error' ? '#dc3545' : '#17a2b8'};
-        color: white; border-radius: 4px; z-index: 9999; font-size: 14px;
+        color: white; border-radius: 4px; z-index: 999999; font-size: 14px;
         animation: fadeIn 0.3s;
     `;
     notificacion.textContent = mensaje;
@@ -655,14 +740,41 @@ function mostrarNotificacion(mensaje, tipo) {
 }
 
 // ---------------------------------------------------------
-// INICIALIZACIÓN: Eventos de filtro
+// INICIALIZACIÓN
 // ---------------------------------------------------------
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
+    // Mover el modal al <body> para evitar que un ancestro con transform/overflow
+    // rompa position:fixed y haga que el modal aparezca debajo del layout.
+    const modal = document.getElementById('modalDetalle');
+    if (modal && modal.parentElement !== document.body) {
+        document.body.appendChild(modal);
+    }
+
+    // Cierre al hacer clic en el overlay (fondo oscuro)
+    if (modal) {
+        modal.addEventListener('click', function (e) {
+            if (e.target === modal) {
+                cerrarModal();
+            }
+        });
+    }
+
+    // Eventos de filtro
     document.getElementById('filtroBusqueda').addEventListener('input', aplicarFiltros);
     document.getElementById('filtroEstado').addEventListener('change', aplicarFiltros);
     document.getElementById('filtroPrioridad').addEventListener('change', aplicarFiltros);
     document.getElementById('filtroFechaInicio').addEventListener('change', aplicarFiltros);
     document.getElementById('filtroFechaFin').addEventListener('change', aplicarFiltros);
+});
+
+// Cerrar modal con tecla Escape
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        const modal = document.getElementById('modalDetalle');
+        if (modal && modal.style.display === 'block') {
+            cerrarModal();
+        }
+    }
 });
 </script>
 @endsection

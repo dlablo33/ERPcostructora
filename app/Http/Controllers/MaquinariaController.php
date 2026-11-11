@@ -1314,7 +1314,7 @@ class MaquinariaController extends Controller
 
             $mantenimiento = MantenimientoActivo::create([
                 'activo_id' => $request->activo_id,
-                'proyecto_id' => $request->proyecto_id,
+                // 'proyecto_id' => $request->proyecto_id,
                 'tipo_mantenimiento' => $request->tipo_mantenimiento,
                 'descripcion' => $request->descripcion,
                 'fecha_inicio' => $request->fecha_inicio,

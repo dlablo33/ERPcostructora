@@ -158,12 +158,6 @@
                         </button>
                     </div>
                 </div>
-                
-                <div style="margin-top: 15px; display: flex; justify-content: flex-start;">
-                    <button id="btnCrearFiltro" style="background: transparent; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 25px; cursor: pointer; color: var(--color-primary); font-size: 13px; display: flex; align-items: center; gap: 8px;">
-                        <i class="fas fa-filter"></i> Crear filtro
-                    </button>
-                </div>
             </div>
         </div>
     </section>
@@ -242,6 +236,8 @@
     [draggable="true"] { cursor: grab; }
     .columna-agrupada { display: inline-flex; align-items: center; padding: 4px 12px; background-color: #e8f0fe; border-radius: 4px; color: var(--color-primary); font-size: 11px; border: 1px solid var(--color-primary); }
     .columna-agrupada .remover { margin-left: 5px; cursor: pointer; font-weight: bold; color: var(--color-primary); }
+    .fila-grupo { background-color: #e8f0fe !important; }
+    .fila-grupo td { font-weight: bold; color: var(--color-primary); padding: 8px !important; }
     @media (max-width: 768px) { .table-container { max-height: 400px; } .table td { padding: 8px 4px; font-size: 12px; } }
 </style>
 
@@ -249,54 +245,91 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 
 <script>
+/* ============================================================
+   ESTADO GLOBAL
+   ============================================================ */
 let paginaActual = 1;
 let registrosPorPagina = 10;
 let totalRegistros = 0;
 let columnasAgrupadas = [];
+let datosActuales = [];        // cache de los datos sin agrupar
+let ultimaPagina = 1;
 
-document.addEventListener('DOMContentLoaded', function() {
-    cargarInventario();
-    cargarFiltros();
+const columnasDisponibles = [
+    { field: 'codigo',      caption: 'Código' },
+    { field: 'descripcion', caption: 'Descripción' },
+    { field: 'categoria',   caption: 'Categoría' },
+    { field: 'familia',     caption: 'Familia' },
+    { field: 'cantidad',    caption: 'Cantidad' },
+    { field: 'unidad',      caption: 'Unidad' },
+    { field: 'costo',       caption: 'Costo Unit.' },
+    { field: 'importe',     caption: 'Importe' },
+    { field: 'minimo',      caption: 'Mínimo' },
+    { field: 'maximo',      caption: 'Máximo' },
+    { field: 'estatus',     caption: 'Estatus' },
+];
+
+/* ============================================================
+   INICIALIZACIÓN
+   ============================================================ */
+document.addEventListener('DOMContentLoaded', function () {
+    construirColumnSelector();
     configurarEventos();
     configurarDragDrop();
+    cargarFiltros();
+    cargarInventario();
 });
 
+/* ============================================================
+   CARGA DE DATOS
+   ============================================================ */
 async function cargarInventario() {
     const proyectoId = document.getElementById('filtroObra').value;
-    const categoria = document.getElementById('filtroCategoria').value;
-    const familia = document.getElementById('filtroFamilia').value;
-    const busqueda = document.getElementById('buscador').value;
-    
+    const categoria  = document.getElementById('filtroCategoria').value;
+    const familia    = document.getElementById('filtroFamilia').value;
+    const busqueda   = document.getElementById('buscador').value;
+
     let url = `/inventario/api/inventario-por-obra?page=${paginaActual}&per_page=${registrosPorPagina}`;
     if (proyectoId && proyectoId !== 'todas') url += `&proyecto_id=${proyectoId}`;
-    if (categoria && categoria !== 'todas') url += `&categoria=${encodeURIComponent(categoria)}`;
-    if (familia && familia !== 'todas') url += `&familia=${encodeURIComponent(familia)}`;
-    if (busqueda) url += `&search=${encodeURIComponent(busqueda)}`;
-    
+    if (categoria && categoria !== 'todas')   url += `&categoria=${encodeURIComponent(categoria)}`;
+    if (familia && familia !== 'todas')       url += `&familia=${encodeURIComponent(familia)}`;
+    if (busqueda)                             url += `&search=${encodeURIComponent(busqueda)}`;
+
     try {
-        const response = await fetch(url);
+        const response = await fetch(url, {
+            headers: { 'Accept': 'application/json' }
+        });
         const data = await response.json();
-        
+
         if (data.success) {
-            renderizarTabla(data.data);
+            datosActuales = data.data || [];
+            renderizarTabla(datosActuales);
             actualizarPaginacion(data.current_page, data.last_page, data.total);
             if (data.kpis) actualizarKPIs(data.kpis);
+
+            // Actualizar chip de obra seleccionada
+            const sel = document.getElementById('filtroObra');
+            const opt = sel.options[sel.selectedIndex];
+            document.getElementById('obraSeleccionada').textContent =
+                (proyectoId && proyectoId !== 'todas') ? opt.textContent : 'Todas las obras';
         } else {
             console.error('Error:', data.message);
         }
     } catch (error) {
-        console.error('Error:', error);
+        console.error('Error cargando inventario:', error);
     }
 }
 
 async function cargarFiltros() {
     try {
-        const response = await fetch('/inventario/api/filtros-catalogos');
+        const response = await fetch('/inventario/api/filtros-catalogos', {
+            headers: { 'Accept': 'application/json' }
+        });
         const data = await response.json();
         if (data.success) {
             const categoriaSelect = document.getElementById('filtroCategoria');
-            const familiaSelect = document.getElementById('filtroFamilia');
-            
+            const familiaSelect   = document.getElementById('filtroFamilia');
+
             if (data.categorias && data.categorias.length > 0) {
                 categoriaSelect.innerHTML = '<option value="todas">Todas</option>';
                 data.categorias.forEach(cat => {
@@ -315,123 +348,228 @@ async function cargarFiltros() {
     }
 }
 
-function renderizarTabla(data) {
+/* ============================================================
+   RENDERIZADO DE LA TABLA (con soporte de agrupación)
+   ============================================================ */
+function renderizarTabla(dataOriginal) {
     const tbody = document.getElementById('tablaBody');
     let totalCantidad = 0;
     let totalImporte = 0;
-    
-    if (!data || !data.length) {
+
+    const data = aplicarAgrupacion(dataOriginal);
+
+    if (!dataOriginal || !dataOriginal.length) {
         tbody.innerHTML = '<tr><td colspan="12" style="text-align: center;">No hay datos registrados</td></tr>';
         document.getElementById('totalCantidad').textContent = '0';
         document.getElementById('totalImporte').textContent = '$0';
         document.getElementById('totalArticulos').textContent = '0';
         return;
     }
-    
+
     tbody.innerHTML = '';
+
     data.forEach(item => {
+        // Fila separadora de grupo
+        if (item.__grupo__) {
+            const rg = tbody.insertRow();
+            rg.className = 'fila-grupo';
+            const cg = rg.insertCell(0);
+            cg.colSpan = 12;
+            cg.innerHTML = `<i class="fas fa-layer-group"></i> ${capitalizar(item.columna)}: <strong>${escapeHtml(item.valor) || '(vacío)'}</strong>`;
+            return;
+        }
+
         const cantidad = parseFloat(item.cantidad) || 0;
-        const costo = parseFloat(item.costo) || 0;
-        const importe = parseFloat(item.importe) || 0;
-        const minimo = parseFloat(item.minimo) || 0;
-        const maximo = parseFloat(item.maximo) || 0;
-        
+        const costo    = parseFloat(item.costo) || 0;
+        const importe  = parseFloat(item.importe) || (cantidad * costo);
+        const minimo   = parseFloat(item.minimo) || 0;
+        const maximo   = parseFloat(item.maximo) || 0;
+
         totalCantidad += cantidad;
-        totalImporte += importe;
-        
-        let badgeStyle = '', badgeText = '';
+        totalImporte  += importe;
+
+        let badgeStyle = '';
+        let badgeText  = '';
         if (item.estatus === 'Crítico') {
             badgeStyle = 'background-color: #dc3545; color: white;';
-            badgeText = 'Crítico';
+            badgeText  = 'Crítico';
         } else if (item.estatus === 'Bajo') {
             badgeStyle = 'background-color: #ffc107; color: #212529;';
-            badgeText = 'Bajo';
+            badgeText  = 'Bajo';
         } else {
             badgeStyle = 'background-color: #28a745; color: white;';
-            badgeText = 'Normal';
+            badgeText  = 'Normal';
         }
-        
+
         const row = tbody.insertRow();
-        row.insertCell(0).innerHTML = `<strong>${escapeHtml(item.codigo) || '---'}</strong>`;
-        row.insertCell(1).innerHTML = escapeHtml(item.descripcion) || '---';
-        row.insertCell(2).innerHTML = escapeHtml(item.categoria) || '---';
-        row.insertCell(3).innerHTML = escapeHtml(item.familia) || '---';
-        row.insertCell(4).innerHTML = `<span style="${item.estatus === 'Crítico' ? 'color:#dc3545;font-weight:bold' : (item.estatus === 'Bajo' ? 'color:#ffc107;font-weight:bold' : '')}">${cantidad}</span>`;
-        row.insertCell(5).innerHTML = escapeHtml(item.unidad) || '---';
-        row.insertCell(6).innerHTML = `$${costo.toFixed(2)}`;
-        row.insertCell(7).innerHTML = `<strong>$${importe.toFixed(2)}</strong>`;
-        row.insertCell(8).innerHTML = minimo;
-        row.insertCell(9).innerHTML = maximo;
-        row.insertCell(10).innerHTML = `<span style="${badgeStyle} padding: 3px 10px; border-radius: 20px; font-size: 11px;">${badgeText}</span>`;
+
+        const setCell = (idx, col, html) => {
+            const c = row.insertCell(idx);
+            if (col) c.setAttribute('data-col', col);
+            c.innerHTML = html;
+        };
+
+        setCell(0, 'codigo',      `<strong>${escapeHtml(item.codigo) || '---'}</strong>`);
+        setCell(1, 'descripcion', escapeHtml(item.descripcion) || '---');
+        setCell(2, 'categoria',   escapeHtml(item.categoria) || '---');
+        setCell(3, 'familia',     escapeHtml(item.familia) || '---');
+        setCell(4, 'cantidad',    `<span style="${item.estatus === 'Crítico' ? 'color:#dc3545;font-weight:bold' : (item.estatus === 'Bajo' ? 'color:#ffc107;font-weight:bold' : '')}">${cantidad}</span>`);
+        setCell(5, 'unidad',      escapeHtml(item.unidad) || '---');
+        setCell(6, 'costo',       `$${costo.toFixed(2)}`);
+        setCell(7, 'importe',     `<strong>$${importe.toFixed(2)}</strong>`);
+        setCell(8, 'minimo',      minimo);
+        setCell(9, 'maximo',      maximo);
+        setCell(10, 'estatus',    `<span style="${badgeStyle} padding: 3px 10px; border-radius: 20px; font-size: 11px;">${badgeText}</span>`);
+
+        // Acciones (sin data-col, siempre visibles)
         row.insertCell(11).innerHTML = `
-            <i class="fas fa-eye" onclick="verDetalle(${item.id})" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;"></i>
-            <i class="fas fa-edit" onclick="editarMaterial(${item.id})" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;"></i>
-            <i class="fas fa-history" onclick="verHistorial(${item.id})" style="color: #6c757d; margin: 0 5px; cursor: pointer;"></i>
+            <i class="fas fa-eye" onclick="verDetalle(${item.id})" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" title="Ver detalle"></i>
+            <i class="fas fa-edit" onclick="editarMaterial(${item.id})" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" title="Editar"></i>
+            <i class="fas fa-history" onclick="verHistorial(${item.id})" style="color: #6c757d; margin: 0 5px; cursor: pointer;" title="Historial"></i>
         `;
     });
-    
+
     document.getElementById('totalCantidad').textContent = totalCantidad;
-    document.getElementById('totalImporte').textContent = `$${totalImporte.toFixed(2)}`;
-    document.getElementById('totalArticulos').textContent = data.length;
+    document.getElementById('totalImporte').textContent  = `$${totalImporte.toFixed(2)}`;
+    document.getElementById('totalArticulos').textContent = dataOriginal.length;
+
+    // Reaplicar visibilidad de columnas después de redibujar
+    reaplicarVisibilidadColumnas();
+}
+
+function capitalizar(str) {
+    if (!str) return '';
+    return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
 function escapeHtml(str) {
-    if (!str) return '';
-    return str.replace(/[&<>]/g, function(m) {
-        if (m === '&') return '&amp;';
-        if (m === '<') return '&lt;';
-        if (m === '>') return '&gt;';
-        return m;
+    if (!str && str !== 0) return '';
+    return String(str).replace(/[&<>"']/g, function (m) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m];
     });
 }
 
+/* ============================================================
+   AGRUPACIÓN (client-side)
+   ============================================================ */
+function aplicarAgrupacion(data) {
+    if (!columnasAgrupadas.length) return data;
+
+    // 1) Ordenar por las columnas agrupadas en orden de selección
+    const ordenado = [...data].sort((a, b) => {
+        for (const col of columnasAgrupadas) {
+            const va = (a[col] ?? '').toString().toLowerCase();
+            const vb = (b[col] ?? '').toString().toLowerCase();
+            if (va < vb) return -1;
+            if (va > vb) return 1;
+        }
+        return 0;
+    });
+
+    // 2) Insertar fila separadora cuando cambia la primera columna agrupada
+    const resultado = [];
+    let valorAnterior = null;
+    const colPrincipal = columnasAgrupadas[0];
+
+    ordenado.forEach(item => {
+        const valorActual = (item[colPrincipal] ?? '').toString();
+        if (valorActual !== valorAnterior) {
+            resultado.push({ __grupo__: true, valor: valorActual, columna: colPrincipal });
+            valorAnterior = valorActual;
+        }
+        resultado.push(item);
+    });
+
+    return resultado;
+}
+
+/* ============================================================
+   PAGINACIÓN Y KPIs
+   ============================================================ */
 function actualizarPaginacion(currentPage, lastPage, total) {
-    document.getElementById('paginaActual').textContent = currentPage;
-    document.getElementById('totalPaginas').textContent = lastPage;
+    ultimaPagina = lastPage || 1;
+    document.getElementById('paginaActual').textContent  = currentPage;
+    document.getElementById('totalPaginas').textContent  = lastPage;
     document.getElementById('totalRegistros').textContent = total;
-    
-    const inicio = ((currentPage - 1) * registrosPorPagina) + 1;
-    const fin = Math.min(currentPage * registrosPorPagina, total);
-    document.getElementById('inicioRegistro').textContent = total > 0 ? inicio : 0;
-    document.getElementById('finRegistro').textContent = fin;
-    
-    document.getElementById('btnPrimera').disabled = currentPage === 1;
-    document.getElementById('btnAnterior').disabled = currentPage === 1;
+
+    const inicio = total > 0 ? ((currentPage - 1) * registrosPorPagina) + 1 : 0;
+    const fin    = Math.min(currentPage * registrosPorPagina, total);
+    document.getElementById('inicioRegistro').textContent = inicio;
+    document.getElementById('finRegistro').textContent    = fin;
+
+    document.getElementById('btnPrimera').disabled   = currentPage === 1;
+    document.getElementById('btnAnterior').disabled  = currentPage === 1;
     document.getElementById('btnSiguiente').disabled = currentPage === lastPage;
-    document.getElementById('btnUltima').disabled = currentPage === lastPage;
+    document.getElementById('btnUltima').disabled    = currentPage === lastPage;
 }
 
 function actualizarKPIs(kpis) {
-    if (kpis) {
-        document.getElementById('kpiTotalArticulos').textContent = kpis.total_articulos || 0;
-        document.getElementById('kpiValorInventario').textContent = `$${(kpis.valor_inventario || 0).toFixed(2)}`;
-        document.getElementById('kpiBajoMinimo').textContent = kpis.bajo_minimo || 0;
-        document.getElementById('kpiCritico').textContent = kpis.critico || 0;
-    }
+    if (!kpis) return;
+    document.getElementById('kpiTotalArticulos').textContent  = kpis.total_articulos || 0;
+    document.getElementById('kpiValorInventario').textContent = `$${(kpis.valor_inventario || 0).toFixed(2)}`;
+    document.getElementById('kpiBajoMinimo').textContent      = kpis.bajo_minimo || 0;
+    document.getElementById('kpiCritico').textContent         = kpis.critico || 0;
 }
 
+/* ============================================================
+   EVENTOS
+   ============================================================ */
 function configurarEventos() {
-    document.getElementById('btnFiltrar').addEventListener('click', () => { paginaActual = 1; cargarInventario(); });
-    document.getElementById('buscador').addEventListener('input', () => { paginaActual = 1; cargarInventario(); });
-    document.getElementById('btnPrimera').addEventListener('click', () => { paginaActual = 1; cargarInventario(); });
-    document.getElementById('btnAnterior').addEventListener('click', () => { if (paginaActual > 1) { paginaActual--; cargarInventario(); } });
-    document.getElementById('btnSiguiente').addEventListener('click', () => { paginaActual++; cargarInventario(); });
-    document.getElementById('btnUltima').addEventListener('click', async () => {
-        const response = await fetch(`/inventario/api/inventario-por-obra?per_page=${registrosPorPagina}`);
-        const data = await response.json();
-        if (data.success) paginaActual = data.last_page;
+    document.getElementById('btnFiltrar').addEventListener('click', () => {
+        paginaActual = 1;
         cargarInventario();
+    });
+
+    let searchTimeout;
+    document.getElementById('buscador').addEventListener('input', () => {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            paginaActual = 1;
+            cargarInventario();
+        }, 400);
+    });
+
+    document.getElementById('btnPrimera').addEventListener('click', () => {
+        paginaActual = 1;
+        cargarInventario();
+    });
+    document.getElementById('btnAnterior').addEventListener('click', () => {
+        if (paginaActual > 1) { paginaActual--; cargarInventario(); }
+    });
+    document.getElementById('btnSiguiente').addEventListener('click', () => {
+        if (paginaActual < ultimaPagina) { paginaActual++; cargarInventario(); }
+    });
+    document.getElementById('btnUltima').addEventListener('click', () => {
+        if (paginaActual !== ultimaPagina) { paginaActual = ultimaPagina; cargarInventario(); }
     });
     document.getElementById('registrosPorPagina').addEventListener('change', (e) => {
         registrosPorPagina = parseInt(e.target.value);
         paginaActual = 1;
         cargarInventario();
     });
+
     document.getElementById('btnAgregar').addEventListener('click', abrirModalMaterial);
-    document.getElementById('btnExcel').addEventListener('click', () => alert('Exportar a Excel en desarrollo'));
-    document.getElementById('btnCrearFiltro').addEventListener('click', () => alert('Crear filtro personalizado'));
+
+    // Exportar a Excel (CSV con BOM)
+    document.getElementById('btnExcel').addEventListener('click', () => {
+        const proyectoId = document.getElementById('filtroObra').value;
+        const categoria  = document.getElementById('filtroCategoria').value;
+        const familia    = document.getElementById('filtroFamilia').value;
+        const busqueda   = document.getElementById('buscador').value;
+
+        const url = new URL('{{ route("inventario.exportar") }}', window.location.origin);
+        if (proyectoId && proyectoId !== 'todas') url.searchParams.set('proyecto_id', proyectoId);
+        if (categoria && categoria !== 'todas')   url.searchParams.set('categoria', categoria);
+        if (familia && familia !== 'todas')       url.searchParams.set('familia', familia);
+        if (busqueda)                             url.searchParams.set('search', busqueda);
+
+        window.location.href = url.toString();
+    });
 }
 
+/* ============================================================
+   DRAG & DROP PARA AGRUPAR
+   ============================================================ */
 function configurarDragDrop() {
     document.addEventListener('dragstart', (e) => {
         if (e.target.tagName === 'TH' && e.target.draggable) {
@@ -439,11 +577,17 @@ function configurarDragDrop() {
             e.target.style.opacity = '0.5';
         }
     });
-    document.addEventListener('dragend', (e) => { if (e.target.tagName === 'TH') e.target.style.opacity = '1'; });
-    
+
+    document.addEventListener('dragend', (e) => {
+        if (e.target.tagName === 'TH') e.target.style.opacity = '1';
+    });
+
     const grupo = document.getElementById('grupoAgrupacion');
     if (grupo) {
-        grupo.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+        grupo.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+        });
         grupo.addEventListener('drop', (e) => {
             e.preventDefault();
             const columna = e.dataTransfer.getData('text/plain');
@@ -459,6 +603,7 @@ function actualizarGrupoColumnas() {
     const container = document.getElementById('grupoColumnas');
     const texto = document.getElementById('textoAgrupar');
     if (!container) return;
+
     container.innerHTML = '';
     if (columnasAgrupadas.length === 0) {
         if (texto) texto.style.display = 'inline';
@@ -467,48 +612,74 @@ function actualizarGrupoColumnas() {
         columnasAgrupadas.forEach(col => {
             const chip = document.createElement('span');
             chip.className = 'columna-agrupada';
-            chip.innerHTML = `${col} <span class="remover" onclick="removerColumna('${col}')">&times;</span>`;
+            chip.innerHTML = `${capitalizar(col)} <span class="remover" onclick="removerColumna('${col}')">&times;</span>`;
             container.appendChild(chip);
         });
     }
+
+    // Re-renderizar tabla con la nueva agrupación
+    renderizarTabla(datosActuales);
 }
 
-window.removerColumna = function(columna) {
+window.removerColumna = function (columna) {
     columnasAgrupadas = columnasAgrupadas.filter(c => c !== columna);
     actualizarGrupoColumnas();
 };
 
-window.toggleColumnSelector = function() {
+/* ============================================================
+   SELECTOR DE COLUMNAS
+   ============================================================ */
+function construirColumnSelector() {
+    const lista = document.getElementById('columnasLista');
+    if (!lista) return;
+
+    lista.innerHTML = columnasDisponibles.map(col => `
+        <div style="padding: 5px 0; display: flex; align-items: center;">
+            <input type="checkbox" class="chk-columna" data-columna="${col.field}" checked id="chk_${col.field}" style="margin-right: 8px;">
+            <label for="chk_${col.field}" style="font-size: 12px; cursor: pointer;">${col.caption}</label>
+        </div>
+    `).join('');
+
+    lista.querySelectorAll('.chk-columna').forEach(chk => {
+        chk.addEventListener('change', function () {
+            aplicarVisibilidadColumna(this.dataset.columna, this.checked);
+        });
+    });
+}
+
+function aplicarVisibilidadColumna(col, visible) {
+    document.querySelectorAll(`th[data-columna="${col}"]`).forEach(el => {
+        el.style.display = visible ? '' : 'none';
+    });
+    document.querySelectorAll(`td[data-col="${col}"]`).forEach(el => {
+        el.style.display = visible ? '' : 'none';
+    });
+}
+
+function reaplicarVisibilidadColumnas() {
+    document.querySelectorAll('.chk-columna').forEach(chk => {
+        aplicarVisibilidadColumna(chk.dataset.columna, chk.checked);
+    });
+}
+
+window.toggleColumnSelector = function () {
     const selector = document.getElementById('columnSelector');
     if (!selector) return;
     selector.style.display = selector.style.display === 'none' ? 'block' : 'none';
-    if (selector.style.display === 'block') {
-        const columnas = [
-            { field: 'codigo', caption: 'Código' },
-            { field: 'descripcion', caption: 'Descripción' },
-            { field: 'categoria', caption: 'Categoría' },
-            { field: 'familia', caption: 'Familia' },
-            { field: 'cantidad', caption: 'Cantidad' },
-            { field: 'unidad', caption: 'Unidad' },
-            { field: 'costo', caption: 'Costo Unit.' },
-            { field: 'importe', caption: 'Importe' },
-            { field: 'minimo', caption: 'Mínimo' },
-            { field: 'maximo', caption: 'Máximo' },
-            { field: 'estatus', caption: 'Estatus' }
-        ];
-        const lista = document.getElementById('columnasLista');
-        if (lista) {
-            lista.innerHTML = columnas.map(col => `
-                <div style="padding: 5px 0;">
-                    <input type="checkbox" id="chk_${col.field}" data-columna="${col.field}" checked style="margin-right: 8px;">
-                    <label for="chk_${col.field}" style="font-size: 12px;">${col.caption}</label>
-                </div>
-            `).join('');
-        }
-    }
 };
 
-window.abrirModalMaterial = function() { 
+// Cerrar el selector al hacer clic fuera
+document.addEventListener('click', function (e) {
+    if (!e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector')) {
+        const s = document.getElementById('columnSelector');
+        if (s) s.style.display = 'none';
+    }
+});
+
+/* ============================================================
+   MODAL MATERIAL
+   ============================================================ */
+window.abrirModalMaterial = function () {
     const modal = document.getElementById('modalMaterial');
     if (modal) {
         modal.style.display = 'flex';
@@ -516,7 +687,7 @@ window.abrirModalMaterial = function() {
     }
 };
 
-window.cerrarModalMaterial = function() { 
+window.cerrarModalMaterial = function () {
     const modal = document.getElementById('modalMaterial');
     if (modal) {
         modal.style.display = 'none';
@@ -524,42 +695,51 @@ window.cerrarModalMaterial = function() {
     }
 };
 
-window.guardarMaterial = async function() {
+window.guardarMaterial = async function () {
     const data = {
-        proyecto_id: document.getElementById('modalObra')?.value,
-        articulo_id: null,
+        proyecto_id:      document.getElementById('modalObra')?.value,
+        articulo_id:      null,
         cantidad_inicial: parseFloat(document.getElementById('modalCantidad')?.value) || 0,
-        almacen_id: 1,
-        cantidad_minima: parseFloat(document.getElementById('modalMinimo')?.value) || 0,
-        cantidad_maxima: parseFloat(document.getElementById('modalMaximo')?.value) || 0,
-        costo_inicial: parseFloat(document.getElementById('modalCostoUnitario')?.value) || 0,
-        observaciones: document.getElementById('modalObservaciones')?.value || ''
+        almacen_id:       1,
+        cantidad_minima:  parseFloat(document.getElementById('modalMinimo')?.value) || 0,
+        cantidad_maxima:  parseFloat(document.getElementById('modalMaximo')?.value) || 0,
+        costo_inicial:    parseFloat(document.getElementById('modalCostoUnitario')?.value) || 0,
+        observaciones:    document.getElementById('modalObservaciones')?.value || ''
     };
-    
+
     if (!data.proyecto_id) {
         alert('Seleccione una obra');
         return;
     }
-    
+
     try {
         const articuloResponse = await fetch('/inventario/api/articulos/buscar-o-crear', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+            },
             body: JSON.stringify({
-                codigo: document.getElementById('modalCodigo')?.value,
-                descripcion: document.getElementById('modalDescripcion')?.value,
+                codigo:        document.getElementById('modalCodigo')?.value,
+                descripcion:   document.getElementById('modalDescripcion')?.value,
                 unidad_medida: document.getElementById('modalUnidad')?.value
             })
         });
         const articuloData = await articuloResponse.json();
+
         if (articuloData.success && articuloData.data.id) {
             data.articulo_id = articuloData.data.id;
+
             const response = await fetch('/inventario/api/inventario', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                },
                 body: JSON.stringify(data)
             });
             const result = await response.json();
+
             if (result.success) {
                 alert('Material agregado correctamente');
                 cerrarModalMaterial();
@@ -576,11 +756,21 @@ window.guardarMaterial = async function() {
     }
 };
 
-window.verDetalle = function(id) { alert('Ver detalle ID: ' + id); };
-window.editarMaterial = function(id) { alert('Editar material ID: ' + id); };
-window.verHistorial = function(id) { alert('Historial ID: ' + id); };
+/* ============================================================
+   ACCIONES DE FILA (placeholders)
+   ============================================================ */
+window.verDetalle   = function (id) { alert('Ver detalle ID: ' + id); };
+window.editarMaterial = function (id) { alert('Editar material ID: ' + id); };
+window.verHistorial = function (id) { alert('Historial ID: ' + id); };
 
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarModalMaterial(); });
-document.getElementById('modalMaterial')?.addEventListener('click', (e) => { if (e.target === document.getElementById('modalMaterial')) cerrarModalMaterial(); });
+/* ============================================================
+   CIERRE DE MODAL CON ESC / CLICK FUERA
+   ============================================================ */
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') cerrarModalMaterial();
+});
+document.getElementById('modalMaterial')?.addEventListener('click', (e) => {
+    if (e.target === document.getElementById('modalMaterial')) cerrarModalMaterial();
+});
 </script>
 @endsection

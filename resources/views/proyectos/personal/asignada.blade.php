@@ -101,7 +101,7 @@
                             </button>
                         </div>
                         <div>
-                            <button id="btnReporte" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #083CAE;" title="Generar reporte">
+                            <button id="btnReporte" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #083CAE;" title="Generar reporte PDF">
                                 <i class="fas fa-file-pdf" style="color: #083CAE;"></i>
                             </button>
                         </div>
@@ -171,6 +171,8 @@
         </div>
     </section>
 </div>
+
+<!-- ==================== MODALES ==================== -->
 
 <!-- Modal para Agregar Asignación -->
 <div id="modalAgregar" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); z-index: 99999; align-items: center; justify-content: center;">
@@ -345,8 +347,64 @@
     </div>
 </div>
 
-<!-- ✅ NUEVO: Modal para Reasignar -->
+<!-- ✅ Modal para Reasignar -->
+<div id="modalReasignar" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); z-index: 99999; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 12px; width: 90%; max-width: 650px; max-height: 90vh; overflow-y: auto; position: relative; z-index: 100000; box-shadow: 0 10px 40px rgba(0,0,0,0.3);">
+        <div style="padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #17a2b8 0%, #117a8b 100%); border-radius: 12px 12px 0 0;">
+            <h3 style="margin: 0; color: white;"><i class="fas fa-exchange-alt"></i> Reasignar Empleado</h3>
+            <button id="btnCerrarModalReasignar" style="background: rgba(255,255,255,0.2); border: none; font-size: 20px; cursor: pointer; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">&times;</button>
+        </div>
+        
+        <div style="padding: 20px;">
+            <form id="formReasignar">
+                <input type="hidden" id="reasignarId">
+                
+                <!-- Info del empleado -->
+                <div style="background-color: #f8f9fa; border-radius: 8px; padding: 15px; margin-bottom: 20px; border-left: 4px solid #17a2b8;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div>
+                            <div style="color: #6c757d; font-size: 12px; margin-bottom: 3px;">Empleado</div>
+                            <div id="reasignarEmpleadoNombre" style="font-size: 15px; font-weight: 600; color: #495057;">Cargando...</div>
+                        </div>
+                        <div>
+                            <div style="color: #6c757d; font-size: 12px; margin-bottom: 3px;">No. Empleado</div>
+                            <div id="reasignarEmpleadoNumero" style="font-size: 15px; color: #495057;">-</div>
+                        </div>
+                        <div>
+                            <div style="color: #6c757d; font-size: 12px; margin-bottom: 3px;">Proyecto Actual</div>
+                            <div id="reasignarProyectoActual" style="font-size: 14px; color: #495057;">-</div>
+                        </div>
+                        <div>
+                            <div style="color: #6c757d; font-size: 12px; margin-bottom: 3px;">Rol / Tipo</div>
+                            <div id="reasignarRolTipo" style="font-size: 14px; color: #495057;">-</div>
+                        </div>
+                    </div>
+                </div>
 
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
+                        Proyecto Destino <span style="color: #dc3545;">*</span>
+                    </label>
+                    <select id="reasignarProyecto" name="proyecto_id" required style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
+                        <option value="">Seleccionar proyecto...</option>
+                    </select>
+                </div>
+
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Observaciones</label>
+                    <textarea id="reasignarObservaciones" name="observaciones" rows="3" placeholder="Motivo de la reasignación (opcional)" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; resize: vertical;"></textarea>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #dee2e6; padding-top: 20px;">
+                    <button type="button" id="btnCancelarReasignar" style="padding: 8px 20px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">Cancelar</button>
+                    <button type="submit" id="btnConfirmarReasignar" style="padding: 8px 20px; background-color: #17a2b8; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px;">
+                        <i class="fas fa-exchange-alt"></i> Reasignar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
 <!-- Modal para Ver Detalle -->
 <div id="modalVerDetalle" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); z-index: 99999; align-items: center; justify-content: center;">
@@ -361,6 +419,7 @@
     </div>
 </div>
 
+<!-- ==================== ESTILOS ==================== -->
 <style>
     .semaforo .card-header { background-color: #f4f6f9; border-bottom: 2px solid #083CAE; }
     .semaforo .card-header h2 { color: #083CAE !important; }
@@ -393,13 +452,8 @@
     #filtroProyectosLista label:hover { background-color: #f0f4ff; }
     #filtroProyectosLista input[type="checkbox"] { margin-right: 8px; cursor: pointer; }
     
-    /* ✅ Estilos para el modal de reasignación */
     #modalReasignar select:focus,
-    #modalReasignar textarea:focus {
-        outline: none;
-        border-color: #17a2b8;
-        box-shadow: 0 0 0 3px rgba(23, 162, 184, 0.15);
-    }
+    #modalReasignar textarea:focus { outline: none; border-color: #17a2b8; box-shadow: 0 0 0 3px rgba(23, 162, 184, 0.15); }
     #btnConfirmarReasignar:hover { background-color: #138496 !important; }
     #btnConfirmarReasignar:disabled { background-color: #adb5bd !important; cursor: not-allowed; }
     
@@ -435,6 +489,73 @@
     };
 
     // ============================================
+    // UTILIDADES DE FORMATO (✅ CORREGIDAS)
+    // ============================================
+
+    /**
+     * Formatea un número como moneda $1,234.56
+     */
+    function formatCurrency(amount) {
+        const num = parseFloat(amount || 0);
+        return '$' + num.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    /**
+     * ✅ Formatea fecha robustamente.
+     * Acepta: "2024-05-10", "2024-05-10T00:00:00.000000Z", null, ""
+     * Devuelve: "10/05/2024" o "-"
+     */
+    function formatDate(dateString) {
+        if (!dateString) return '-';
+        // Extraer solo la parte YYYY-MM-DD si viene ISO
+        const soloFecha = String(dateString).split('T')[0];
+        const partes = soloFecha.split('-');
+        if (partes.length !== 3) return '-';
+        const [y, m, d] = partes;
+        if (!y || !m || !d) return '-';
+        return `${d}/${m}/${y}`;
+    }
+
+    function getTipoBadge(tipo) {
+        const badges = {
+            'obrero': 'badge-obrero',
+            'operador': 'badge-operador',
+            'supervisor': 'badge-supervisor',
+            'ingeniero': 'badge-ingeniero',
+            'administrativo': 'badge-administrativo'
+        };
+        return badges[tipo] || 'badge-tipo';
+    }
+
+    function getStatusBadge(status) {
+        const badges = {
+            'activo': 'badge-activo',
+            'inactivo': 'badge-inactivo',
+            'vacaciones': 'badge-vacaciones',
+            'permiso': 'badge-permiso'
+        };
+        return badges[status] || 'badge-status';
+    }
+
+    function mostrarLoading(show) {
+        const spinner = document.getElementById('loadingSpinner');
+        if (spinner) spinner.style.display = show ? 'block' : 'none';
+    }
+
+    function mostrarNotificacion(mensaje, tipo = 'success') {
+        const notificacion = document.createElement('div');
+        notificacion.className = `toast-notification ${tipo}`;
+        const icono = tipo === 'success' ? 'fa-check-circle' : tipo === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle';
+        notificacion.innerHTML = `<i class="fas ${icono}"></i> ${mensaje}`;
+        document.body.appendChild(notificacion);
+        setTimeout(() => notificacion.remove(), 3000);
+    }
+
+    function getCsrfToken() {
+        return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    }
+
+    // ============================================
     // FUNCIONES PRINCIPALES
     // ============================================
 
@@ -465,7 +586,7 @@
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
                     'Accept': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    'X-CSRF-TOKEN': getCsrfToken()
                 }
             });
             
@@ -499,16 +620,14 @@
     }
 
     // ============================================
-    // FILTRO DE PROYECTOS
+    // FILTRO DE PROYECTOS (dropdown con checkboxes)
     // ============================================
 
     function getProyectosSeleccionados() {
         const checkboxes = document.querySelectorAll('#filtroProyectosLista input[type="checkbox"]:checked');
         const selected = [];
         checkboxes.forEach(cb => {
-            if (cb.value) {
-                selected.push(cb.value);
-            }
+            if (cb.value) selected.push(cb.value);
         });
         return selected;
     }
@@ -670,19 +789,27 @@
                 totalSalarios += parseFloat(item.salario_diario || 0);
             }
             
+            // ✅ Usa accessors del modelo cuando existen
+            const numEmpleado = item.empleado?.numero_empleado_interno ?? item.empleado_id;
+            const nombre = item.nombre_completo || '-';
+            const tipoNombre = item.tipo_nombre || '-';
+            const proyectoNombre = item.nombre_proyecto || item.proyecto?.nombre || '-';
+            const fechaAsig = item.fecha_asignacion_formateada || formatDate(item.fecha_asignacion);
+            
             row.innerHTML = `
-                <td style="padding: 10px 4px;">${item.empleado?.numero_empleado_interno || item.empleado_id}</td>
-                <td style="padding: 10px 4px;">${item.nombre_completo || '-'}</td>
-                <td style="padding: 10px 4px;"><span class="badge ${tipoBadge}">${item.tipo_nombre || '-'}</span></td>
-                <td style="padding: 10px 4px;">${item.proyecto?.nombre || '-'}</td>
+                <td style="padding: 10px 4px;">${numEmpleado}</td>
+                <td style="padding: 10px 4px;">${nombre}</td>
+                <td style="padding: 10px 4px;"><span class="badge ${tipoBadge}">${tipoNombre}</span></td>
+                <td style="padding: 10px 4px;">${proyectoNombre}</td>
                 <td style="padding: 10px 4px;">${item.rol || '-'}</td>
-                <td style="padding: 10px 4px;">${formatDate(item.fecha_asignacion)}</td>
+                <td style="padding: 10px 4px;">${fechaAsig}</td>
                 <td style="padding: 10px 4px; text-align: right;">${formatCurrency(item.salario_diario)}</td>
                 <td style="padding: 10px 4px;"><span class="badge ${statusBadge}">${item.status_nombre || '-'}</span></td>
                 <td style="padding: 10px 4px; background-color: white; position: sticky; right: 0;">
                     <div style="display: flex; gap: 8px; justify-content: center;">
                         <i class="fas fa-eye" style="color: #083CAE; cursor: pointer; font-size: 14px;" title="Ver detalle" onclick="verDetalle(${item.id})"></i>
                         <i class="fas fa-edit" style="color: #083CAE; cursor: pointer; font-size: 14px;" title="Editar" onclick="editarAsignacion(${item.id})"></i>
+                        <i class="fas fa-exchange-alt" style="color: #17a2b8; cursor: pointer; font-size: 14px;" title="Reasignar" onclick="reasignar(${item.id})"></i>
                     </div>
                 </td>
             `;
@@ -709,63 +836,7 @@
     }
 
     // ============================================
-    // FUNCIONES AUXILIARES
-    // ============================================
-
-    function formatCurrency(amount) {
-        return '$' + parseFloat(amount || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    }
-
-    function formatDate(dateString) {
-        if (!dateString) return '-';
-        try {
-            const date = new Date(dateString);
-            return date.toLocaleDateString('es-MX');
-        } catch {
-            return '-';
-        }
-    }
-
-    function getTipoBadge(tipo) {
-        const badges = {
-            'obrero': 'badge-obrero',
-            'operador': 'badge-operador',
-            'supervisor': 'badge-supervisor',
-            'ingeniero': 'badge-ingeniero',
-            'administrativo': 'badge-administrativo'
-        };
-        return badges[tipo] || 'badge-tipo';
-    }
-
-    function getStatusBadge(status) {
-        const badges = {
-            'activo': 'badge-activo',
-            'inactivo': 'badge-inactivo',
-            'vacaciones': 'badge-vacaciones',
-            'permiso': 'badge-permiso'
-        };
-        return badges[status] || 'badge-status';
-    }
-
-    function mostrarLoading(show) {
-        document.getElementById('loadingSpinner').style.display = show ? 'flex' : 'none';
-    }
-
-    function mostrarNotificacion(mensaje, tipo = 'success') {
-        const notificacion = document.createElement('div');
-        notificacion.className = `toast-notification ${tipo}`;
-        const icono = tipo === 'success' ? 'fa-check-circle' : tipo === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle';
-        notificacion.innerHTML = `<i class="fas ${icono}"></i> ${mensaje}`;
-        document.body.appendChild(notificacion);
-        setTimeout(() => notificacion.remove(), 3000);
-    }
-
-    function getCsrfToken() {
-        return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-    }
-
-    // ============================================
-    // ACCIONES
+    // ✅ VER DETALLE (CORREGIDO - usa accessors del modelo)
     // ============================================
 
     window.verDetalle = async function(id) {
@@ -775,82 +846,107 @@
             });
             const result = await response.json();
             
-            if (result.success) {
-                const item = result.data;
-                const tipoBadge = getTipoBadge(item.tipo_personal);
-                const statusBadge = getStatusBadge(item.status);
-                
-                const contenido = `
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
-                        <div>
-                            <div style="color: #6c757d; font-size: 12px;">Empleado</div>
-                            <div style="font-size: 16px; font-weight: 600;">${item.nombre_completo}</div>
-                        </div>
-                        <div>
-                            <div style="color: #6c757d; font-size: 12px;">No. Empleado</div>
-                            <div style="font-size: 16px;">${item.empleado?.numero_empleado_interno || '-'}</div>
-                        </div>
-                        <div>
-                            <div style="color: #6c757d; font-size: 12px;">Proyecto</div>
-                            <div style="font-size: 16px;">${item.proyecto?.nombre || '-'}</div>
-                        </div>
-                        <div>
-                            <div style="color: #6c757d; font-size: 12px;">Tipo</div>
-                            <div style="font-size: 16px;"><span class="badge ${tipoBadge}">${item.tipo_nombre}</span></div>
-                        </div>
-                        <div>
-                            <div style="color: #6c757d; font-size: 12px;">Rol</div>
-                            <div style="font-size: 16px;">${item.rol || '-'}</div>
-                        </div>
-                        <div>
-                            <div style="color: #6c757d; font-size: 12px;">Status</div>
-                            <div style="font-size: 16px;"><span class="badge ${statusBadge}">${item.status_nombre}</span></div>
-                        </div>
-                    </div>
-                    <div style="background-color: #f8f9fa; border-radius: 8px; padding: 15px; margin-bottom: 20px;">
-                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
-                            <div>
-                                <div style="color: #6c757d; font-size: 11px;">Salario Diario</div>
-                                <div style="font-size: 18px; font-weight: 700;">${formatCurrency(item.salario_diario)}</div>
-                            </div>
-                            <div>
-                                <div style="color: #6c757d; font-size: 11px;">Salario Mensual</div>
-                                <div style="font-size: 18px; font-weight: 700;">${formatCurrency(item.salario_diario * 24)}</div>
-                            </div>
-                            <div>
-                                <div style="color: #6c757d; font-size: 11px;">Días Activo</div>
-                                <div style="font-size: 18px; font-weight: 700;">${item.dias_activo || 0} días</div>
-                            </div>
-                        </div>
-                    </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
-                        <div>
-                            <div style="color: #6c757d; font-size: 12px;">Fecha Asignación</div>
-                            <div style="font-size: 14px;">${formatDate(item.fecha_asignacion)}</div>
-                        </div>
-                        <div>
-                            <div style="color: #6c757d; font-size: 12px;">Fecha Fin</div>
-                            <div style="font-size: 14px;">${item.fecha_fin ? formatDate(item.fecha_fin) : 'Activo'}</div>
-                        </div>
-                    </div>
-                    ${item.observaciones ? `
-                    <div style="margin-bottom: 15px;">
-                        <div style="color: #6c757d; font-size: 12px;">Observaciones</div>
-                        <div style="background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 10px; font-size: 14px;">${item.observaciones}</div>
-                    </div>` : ''}
-                    <div style="border-top: 1px solid #dee2e6; padding-top: 15px; margin-top: 15px; display: flex; justify-content: flex-end; gap: 10px;">
-                        <button onclick="cerrarModalDetalle()" style="padding: 8px 15px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;">Cerrar</button>
-                    </div>
-                `;
-                
-                document.getElementById('modalContenidoDetalle').innerHTML = contenido;
-                document.getElementById('modalVerDetalle').style.display = 'flex';
-                document.body.style.overflow = 'hidden';
+            if (!result.success) {
+                mostrarNotificacion(result.message || 'Error al cargar detalle', 'error');
+                return;
             }
+
+            const item = result.data;
+            const tipoBadge = getTipoBadge(item.tipo_personal);
+            const statusBadge = getStatusBadge(item.status);
+            const numEmpleado = item.empleado?.numero_empleado_interno ?? item.empleado_id;
+
+            // ✅ Usar accessors del modelo (vienen en $appends)
+            const diasActivo = item.dias_activo ?? 0;
+            const fechaAsignacion = item.fecha_asignacion_formateada || formatDate(item.fecha_asignacion);
+            const fechaFinTexto = item.fecha_fin_texto || 'Activo';
+            const salarioDiarioFmt = item.salario_formateado || formatCurrency(item.salario_diario);
+            const salarioMensualFmt = item.salario_mensual_formateado || formatCurrency((item.salario_diario || 0) * 24);
+
+            const contenido = `
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                    <div>
+                        <div style="color: #6c757d; font-size: 12px;">Empleado</div>
+                        <div style="font-size: 16px; font-weight: 600;">${item.nombre_completo || '-'}</div>
+                    </div>
+                    <div>
+                        <div style="color: #6c757d; font-size: 12px;">No. Empleado</div>
+                        <div style="font-size: 16px;">${numEmpleado}</div>
+                    </div>
+                    <div>
+                        <div style="color: #6c757d; font-size: 12px;">Proyecto</div>
+                        <div style="font-size: 16px;">${item.nombre_proyecto || '-'}</div>
+                    </div>
+                    <div>
+                        <div style="color: #6c757d; font-size: 12px;">Tipo</div>
+                        <div style="font-size: 16px;"><span class="badge ${tipoBadge}">${item.tipo_nombre || '-'}</span></div>
+                    </div>
+                    <div>
+                        <div style="color: #6c757d; font-size: 12px;">Rol</div>
+                        <div style="font-size: 16px;">${item.rol || '-'}</div>
+                    </div>
+                    <div>
+                        <div style="color: #6c757d; font-size: 12px;">Status</div>
+                        <div style="font-size: 16px;"><span class="badge ${statusBadge}">${item.status_nombre || '-'}</span></div>
+                    </div>
+                </div>
+
+                <div style="background-color: #f8f9fa; border-radius: 8px; padding: 15px; margin-bottom: 20px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+                        <div>
+                            <div style="color: #6c757d; font-size: 11px;">Salario Diario</div>
+                            <div style="font-size: 18px; font-weight: 700;">${salarioDiarioFmt}</div>
+                        </div>
+                        <div>
+                            <div style="color: #6c757d; font-size: 11px;">Salario Mensual</div>
+                            <div style="font-size: 18px; font-weight: 700;">${salarioMensualFmt}</div>
+                        </div>
+                        <div>
+                            <div style="color: #6c757d; font-size: 11px;">Días Activo</div>
+                            <div style="font-size: 18px; font-weight: 700; color: #083CAE;">${diasActivo} ${diasActivo === 1 ? 'día' : 'días'}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+                    <div>
+                        <div style="color: #6c757d; font-size: 12px;">Fecha Asignación</div>
+                        <div style="font-size: 14px; font-weight: 500;">${fechaAsignacion}</div>
+                    </div>
+                    <div>
+                        <div style="color: #6c757d; font-size: 12px;">Fecha Fin</div>
+                        <div style="font-size: 14px; font-weight: 500;">
+                            ${item.fecha_fin 
+                                ? fechaFinTexto 
+                                : '<span style="color:#28a745;font-weight:600;">Sin fecha fin (Activo)</span>'}
+                        </div>
+                    </div>
+                </div>
+
+                ${item.observaciones ? `
+                <div style="margin-bottom: 15px;">
+                    <div style="color: #6c757d; font-size: 12px; margin-bottom: 5px;">Observaciones</div>
+                    <div style="background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 10px; font-size: 14px;">${item.observaciones}</div>
+                </div>` : ''}
+
+                <div style="border-top: 1px solid #dee2e6; padding-top: 15px; margin-top: 15px; display: flex; justify-content: flex-end; gap: 10px;">
+                    <button onclick="cerrarModalDetalle()" style="padding: 8px 15px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;">Cerrar</button>
+                </div>
+            `;
+            
+            document.getElementById('modalContenidoDetalle').innerHTML = contenido;
+            document.getElementById('modalVerDetalle').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+
         } catch (error) {
+            console.error('Error verDetalle:', error);
             mostrarNotificacion('Error al cargar el detalle', 'error');
         }
     };
+
+    // ============================================
+    // EDITAR
+    // ============================================
 
     window.editarAsignacion = async function(id) {
         try {
@@ -867,10 +963,11 @@
                 document.getElementById('editProyecto').value = item.proyecto_id || '';
                 document.getElementById('editTipo').value = item.tipo_personal || '';
                 document.getElementById('editRol').value = item.rol || '';
-                document.getElementById('editFechaAsignacion').value = item.fecha_asignacion || '';
+                // ✅ Normalizar fecha a YYYY-MM-DD para input[type=date]
+                document.getElementById('editFechaAsignacion').value = (item.fecha_asignacion || '').split('T')[0];
                 document.getElementById('editSalario').value = item.salario_diario || 0;
                 document.getElementById('editStatus').value = item.status || 'activo';
-                document.getElementById('editFechaFin').value = item.fecha_fin || '';
+                document.getElementById('editFechaFin').value = (item.fecha_fin || '').split('T')[0];
                 document.getElementById('editObservaciones').value = item.observaciones || '';
                 
                 document.getElementById('modalEditar').style.display = 'flex';
@@ -882,29 +979,25 @@
     };
 
     // ============================================
-    // ✅ REASIGNAR - IMPLEMENTACIÓN COMPLETA
+    // REASIGNAR
     // ============================================
 
     window.reasignar = async function(id) {
         try {
-            // Mostrar modal con estado de carga
             document.getElementById('modalReasignar').style.display = 'flex';
             document.body.style.overflow = 'hidden';
             
-            // Resetear formulario
             document.getElementById('formReasignar').reset();
             document.getElementById('reasignarId').value = id;
             document.getElementById('reasignarProyecto').innerHTML = '<option value="">Cargando proyectos...</option>';
             document.getElementById('reasignarProyecto').disabled = true;
             document.getElementById('btnConfirmarReasignar').disabled = true;
             
-            // Limpiar info del empleado
             document.getElementById('reasignarEmpleadoNombre').textContent = 'Cargando...';
             document.getElementById('reasignarEmpleadoNumero').textContent = '-';
             document.getElementById('reasignarProyectoActual').textContent = '-';
             document.getElementById('reasignarRolTipo').textContent = '-';
             
-            // Llamar al nuevo endpoint
             const response = await fetch(`${API_BASE}/${id}/proyectos-reasignar`, {
                 headers: { 
                     'Accept': 'application/json',
@@ -926,14 +1019,12 @@
             const asignacion = data.asignacion_actual;
             const proyectos = data.proyectos;
             
-            // Rellenar info del empleado
             document.getElementById('reasignarEmpleadoNombre').textContent = asignacion.empleado_nombre || '-';
-            document.getElementById('reasignarEmpleadoNumero').textContent = asignacion.empleado_id || '-';
+            document.getElementById('reasignarEmpleadoNumero').textContent = asignacion.empleado_numero || '-';
             document.getElementById('reasignarProyectoActual').textContent = asignacion.proyecto_nombre || '-';
             document.getElementById('reasignarRolTipo').textContent = 
                 `${asignacion.rol || '-'} / ${asignacion.tipo_personal || '-'}`;
             
-            // Cargar proyectos
             const selectProyecto = document.getElementById('reasignarProyecto');
             
             if (!proyectos || proyectos.length === 0) {
@@ -956,6 +1047,10 @@
         }
     };
 
+    // ============================================
+    // CERRAR MODALES
+    // ============================================
+
     function cerrarModalReasignar() {
         document.getElementById('modalReasignar').style.display = 'none';
         document.body.style.overflow = 'auto';
@@ -965,6 +1060,29 @@
         document.getElementById('modalVerDetalle').style.display = 'none';
         document.body.style.overflow = 'auto';
     }
+
+    function abrirModalAgregar() {
+        document.getElementById('modalAgregar').style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+        document.getElementById('formAgregar').reset();
+        
+        const hoy = new Date();
+        document.getElementById('campoFechaAsignacion').value = hoy.toISOString().split('T')[0];
+    }
+
+    function cerrarModalAgregar() {
+        document.getElementById('modalAgregar').style.display = 'none';
+        document.body.style.overflow = 'auto';
+    }
+
+    function cerrarModalEditar() {
+        document.getElementById('modalEditar').style.display = 'none';
+        document.body.style.overflow = 'auto';
+    }
+
+    // ============================================
+    // EXPORTAR
+    // ============================================
 
     async function exportarExcel() {
         try {
@@ -1004,27 +1122,30 @@
         }
     }
 
-    // ============================================
-    // FORMULARIO - CREAR/EDITAR
-    // ============================================
-
-    function abrirModalAgregar() {
-        document.getElementById('modalAgregar').style.display = 'flex';
-        document.body.style.overflow = 'hidden';
-        document.getElementById('formAgregar').reset();
-        
-        const hoy = new Date();
-        document.getElementById('campoFechaAsignacion').value = hoy.toISOString().split('T')[0];
-    }
-
-    function cerrarModalAgregar() {
-        document.getElementById('modalAgregar').style.display = 'none';
-        document.body.style.overflow = 'auto';
-    }
-
-    function cerrarModalEditar() {
-        document.getElementById('modalEditar').style.display = 'none';
-        document.body.style.overflow = 'auto';
+    /**
+     * ✅ NUEVO: Exportar PDF real (antes solo mostraba un toast)
+     */
+    function exportarPdf() {
+        try {
+            const params = new URLSearchParams();
+            params.append('busqueda', currentFilters.busqueda || '');
+            params.append('tipo_personal', currentFilters.tipo_personal || '');
+            params.append('status', currentFilters.status || '');
+            
+            const proyectos = getProyectosSeleccionados();
+            if (proyectos.length > 0) {
+                proyectos.forEach(id => params.append('proyecto_id[]', id));
+            }
+            
+            mostrarNotificacion('Generando PDF...', 'warning');
+            
+            // Descarga directa vía navegador (respeta cookies de sesión)
+            window.open(`${API_BASE}/exportar-pdf?${params.toString()}`, '_blank');
+            
+        } catch (error) {
+            console.error('Error exportarPdf:', error);
+            mostrarNotificacion('Error al generar PDF', 'error');
+        }
     }
 
     // ============================================
@@ -1099,9 +1220,7 @@
         // Botones principales
         document.getElementById('btnAgregar')?.addEventListener('click', abrirModalAgregar);
         document.getElementById('btnExcel')?.addEventListener('click', exportarExcel);
-        document.getElementById('btnReporte')?.addEventListener('click', function() {
-            mostrarNotificacion('Generando reporte PDF...', 'warning');
-        });
+        document.getElementById('btnReporte')?.addEventListener('click', exportarPdf); // ✅ AHORA SÍ
         
         // Paginación
         document.getElementById('btnPrimera')?.addEventListener('click', () => {
@@ -1117,18 +1236,16 @@
             if (currentPage < totalPages) { currentFilters.page = totalPages; cargarAsignaciones(); }
         });
         
-        // Modales
+        // Cerrar modales
         document.getElementById('btnCerrarModal')?.addEventListener('click', cerrarModalAgregar);
         document.getElementById('btnCancelar')?.addEventListener('click', cerrarModalAgregar);
         document.getElementById('btnCerrarModalEditar')?.addEventListener('click', cerrarModalEditar);
         document.getElementById('btnCancelarEditar')?.addEventListener('click', cerrarModalEditar);
         document.getElementById('btnCerrarModalDetalle')?.addEventListener('click', cerrarModalDetalle);
-        
-        // ✅ Eventos del modal de reasignar
         document.getElementById('btnCerrarModalReasignar')?.addEventListener('click', cerrarModalReasignar);
         document.getElementById('btnCancelarReasignar')?.addEventListener('click', cerrarModalReasignar);
         
-        // Submit forms
+        // Submit formAgregar
         document.getElementById('formAgregar')?.addEventListener('submit', function(e) {
             e.preventDefault();
             const formData = new FormData(this);
@@ -1156,6 +1273,7 @@
             });
         });
         
+        // Submit formEditar
         document.getElementById('formEditar')?.addEventListener('submit', function(e) {
             e.preventDefault();
             const id = document.getElementById('editId').value;
@@ -1185,7 +1303,7 @@
             });
         });
 
-        // ✅ Submit del formulario de reasignación
+        // Submit formReasignar
         document.getElementById('formReasignar')?.addEventListener('submit', async function(e) {
             e.preventDefault();
             
@@ -1193,13 +1311,11 @@
             const proyectoId = document.getElementById('reasignarProyecto').value;
             const observaciones = document.getElementById('reasignarObservaciones').value;
             
-            // Validación cliente
             if (!proyectoId) {
                 mostrarNotificacion('Debe seleccionar un proyecto destino', 'warning');
                 return;
             }
             
-            // Deshabilitar botón mientras se procesa
             const btnConfirmar = document.getElementById('btnConfirmarReasignar');
             const originalHTML = btnConfirmar.innerHTML;
             btnConfirmar.disabled = true;

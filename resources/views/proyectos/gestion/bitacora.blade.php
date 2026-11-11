@@ -547,7 +547,7 @@
         to   { transform: translateX(0); opacity: 1; }
     }
     .bitacora-toast {
-        position: fixed; top: 20px; right: 20px; z-index: 99999;
+        position: fixed; top: 20px; right: 20px; z-index: 999999;
         padding: 14px 22px; border-radius: 8px;
         box-shadow: 0 6px 20px rgba(0,0,0,0.18);
         font-size: 14px; font-weight: 500; color: white;
@@ -558,6 +558,40 @@
     .bitacora-toast.success { background: #28a745; }
     .bitacora-toast.error   { background: #dc3545; }
     .bitacora-toast.info    { background: #17a2b8; }
+
+    /* ============================================================
+       FIX: Forzar que los modales de bitácora se comporten como
+       overlays reales sobre el viewport, sin importar el layout.
+       ============================================================ */
+    .bitacora-modal {
+        position: fixed !important;
+        inset: 0 !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        background-color: rgba(0,0,0,0.55) !important;
+        overflow-y: auto !important;
+        padding: 20px !important;
+        box-sizing: border-box !important;
+        align-items: flex-start !important;
+        justify-content: center !important;
+        z-index: 99999 !important;
+    }
+    /* El contenedor blanco de cada modal se centra y no se pega arriba */
+    .bitacora-modal > div {
+        margin: 30px auto !important;
+        max-width: 90vw !important;
+        animation: modalIn 0.18s ease-out;
+    }
+    @keyframes modalIn {
+        from { opacity: 0; transform: translateY(-12px) scale(0.98); }
+        to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    /* Bloquea el scroll del body cuando hay un modal abierto */
+    body.modal-open { overflow: hidden !important; }
 
     @media (max-width: 768px) {
         .timeline { padding-left: 15px; }
@@ -589,17 +623,43 @@ function mostrarToast(msg, tipo = 'success', duracion = 2800) {
     }, duracion);
 }
 
-// ✨ Helper para abrir/cerrar modales
+// ============================================================
+// FIX: Los modales viven en el <body> para que position:fixed
+// funcione aunque el layout tenga transform/overflow en ancestros.
+// ============================================================
+function moverModalesAlBody() {
+    document.querySelectorAll('.bitacora-modal').forEach(modal => {
+        if (modal.parentElement !== document.body) {
+            document.body.appendChild(modal);
+        }
+    });
+}
+
+// Helper para abrir/cerrar modales
 function abrirModal(id) {
     const el = document.getElementById(id);
-    if (el) el.style.display = 'flex';
+    if (!el) return;
+    // Asegurar que siempre esté en el body (por si el layout lo re-renderiza)
+    if (el.parentElement !== document.body) {
+        document.body.appendChild(el);
+    }
+    el.style.display = 'flex';
+    document.body.classList.add('modal-open');
 }
 function cerrarModal(id) {
     const el = document.getElementById(id);
-    if (el) el.style.display = 'none';
+    if (!el) return;
+    el.style.display = 'none';
+    // Solo quitar modal-open si no queda otro modal abierto
+    const algunAbierto = Array.from(document.querySelectorAll('.bitacora-modal'))
+        .some(m => m.style.display === 'flex');
+    if (!algunAbierto) {
+        document.body.classList.remove('modal-open');
+    }
 }
 function cerrarTodosLosModales() {
     document.querySelectorAll('.bitacora-modal').forEach(m => m.style.display = 'none');
+    document.body.classList.remove('modal-open');
 }
 
 // ============================================================
@@ -609,6 +669,9 @@ let currentPage = 1;
 let currentFilters = {};
 
 $(document).ready(function() {
+    // 🔧 FIX: mover modales al body ANTES de todo
+    moverModalesAlBody();
+
     cargarEntradas();
     cargarIncidencias();
     cargarEvidencias();
@@ -623,14 +686,14 @@ $(document).ready(function() {
     });
 
     // ✨ FIX: Cerrar modal al hacer clic en el overlay (fondo oscuro)
-    $(document).on('click', '.bitacora-modal', function(e) {
-        if (e.target === this) {
-            cerrarModal(this.id);
+    document.body.addEventListener('click', function(e) {
+        if (e.target.classList && e.target.classList.contains('bitacora-modal')) {
+            cerrarModal(e.target.id);
         }
     });
 
     // ✨ FIX: Cerrar modal con tecla ESC
-    $(document).on('keydown', function(e) {
+    document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape' || e.keyCode === 27) {
             cerrarTodosLosModales();
         }
@@ -712,13 +775,40 @@ $(document).ready(function() {
         });
     });
 
+    // ==========================================================
+    // EXPORTAR PDF (fix: primero registra y luego abre print_url)
+    // ==========================================================
     $('#btnExportarPDF').on('click', function() {
-        const params = new URLSearchParams({
+        const params = {
             proyecto_id: $('#selectorProyecto').val(),
             fecha_inicio: $('#fechaInicio').val(),
             fecha_fin: $('#fechaFin').val()
+        };
+
+        const btn = $(this);
+        const htmlOriginal = btn.html();
+        btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Generando...');
+
+        $.ajax({
+            url: '/bitacora/export-pdf',
+            method: 'GET',
+            data: params,
+            headers: { 'Accept': 'application/json' },
+            success: function(res) {
+                if (res.success && res.data && res.data.print_url) {
+                    mostrarToast('Reporte generado. Abriendo vista imprimible...', 'success');
+                    window.open(res.data.print_url, '_blank');
+                } else {
+                    mostrarToast(res.message || 'No se pudo generar el reporte', 'error');
+                }
+            },
+            error: function(xhr) {
+                mostrarToast(xhr.responseJSON?.message || 'Error al generar el reporte', 'error', 5000);
+            },
+            complete: function() {
+                btn.prop('disabled', false).html(htmlOriginal);
+            }
         });
-        window.open(`/bitacora/export-pdf?${params.toString()}`, '_blank');
     });
 
     $('#btnImprimir').on('click', () => window.print());
@@ -1177,10 +1267,6 @@ function cargarReportes() {
         success: function(res) {
             console.log('📄 Reportes response:', res);
 
-            // ✨ El backend puede devolver:
-            //   - { success: true, data: [...] }       (paginado)
-            //   - { success: true, data: { data: [...] } } (Laravel paginate)
-            //   - { success: true, data: [] }          (vacío)
             let items = [];
             if (Array.isArray(res.data)) {
                 items = res.data;
@@ -1220,7 +1306,6 @@ function cargarReportes() {
 function cargarGraficos() {
     console.log('🎨 Iniciando cargarGraficos...');
 
-    // ✨ Verificar que Chart.js esté disponible
     if (typeof Chart === 'undefined') {
         console.error('❌ Chart.js NO está cargado. Verifica el orden de los <script>.');
         return;
@@ -1245,18 +1330,12 @@ function cargarGraficos() {
             }
             const d = response.data;
 
-            // ============================================
-            // 1) DOUGHNUT: Registros por tipo
-            // ============================================
             const porTipo = Array.isArray(d.por_tipo) ? d.por_tipo : [];
             const labelsTipo = porTipo.map(p => p.tipo || 'N/A');
             const dataTipo = porTipo.map(p => Number(p.total) || 0);
 
             const canvas1 = document.getElementById('actividadesChart');
-            console.log('🎯 canvas1:', canvas1, 'visible:', canvas1 ? canvas1.offsetWidth + 'x' + canvas1.offsetHeight : 'N/A');
-
             if (canvas1) {
-                // Destruir instancia previa de forma segura
                 if (window.actividadesChart && typeof window.actividadesChart.destroy === 'function') {
                     try { window.actividadesChart.destroy(); } catch (e) { console.warn('destroy actividadesChart:', e); }
                 }
@@ -1288,24 +1367,16 @@ function cargarGraficos() {
                             }
                         }
                     });
-                    console.log('✅ actividadesChart creado');
                 } catch (e) {
                     console.error('❌ Error creando actividadesChart:', e);
                 }
-            } else {
-                console.error('❌ No se encontró el canvas #actividadesChart');
             }
 
-            // ============================================
-            // 2) BAR: Registros por estado
-            // ============================================
             const porEstado = Array.isArray(d.por_estado) ? d.por_estado : [];
             const labelsEstado = porEstado.map(p => (p.estado || 'N/A').replace('_', ' '));
             const dataEstado = porEstado.map(p => Number(p.total) || 0);
 
             const canvas2 = document.getElementById('incidenciasChart');
-            console.log('🎯 canvas2:', canvas2, 'visible:', canvas2 ? canvas2.offsetWidth + 'x' + canvas2.offsetHeight : 'N/A');
-
             if (canvas2) {
                 if (window.incidenciasChart && typeof window.incidenciasChart.destroy === 'function') {
                     try { window.incidenciasChart.destroy(); } catch (e) { console.warn('destroy incidenciasChart:', e); }
@@ -1332,12 +1403,9 @@ function cargarGraficos() {
                             }
                         }
                     });
-                    console.log('✅ incidenciasChart creado');
                 } catch (e) {
                     console.error('❌ Error creando incidenciasChart:', e);
                 }
-            } else {
-                console.error('❌ No se encontró el canvas #incidenciasChart');
             }
         },
         error: function(xhr) {

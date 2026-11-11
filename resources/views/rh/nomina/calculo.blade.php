@@ -14,8 +14,6 @@
 
             <div class="card-body p-4">
                
-                </div>
-
                 <!-- KPIs - Indicadores de nómina -->
                 <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 25px; width: 100%;">
                     <div style="border: 2px solid #083CAE; border-radius: 4px; padding: 12px 0; background-color: #2378e1; width: 100%; text-align: center;">
@@ -205,7 +203,9 @@
     </section>
 </div>
 
+<!-- ============================================== -->
 <!-- MODAL PARA CALCULAR NÓMINA -->
+<!-- ============================================== -->
 <div id="modalCalculoNomina" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 100000; align-items: center; justify-content: center;">
     <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 700px; max-height: 90vh; overflow-y: auto; position: relative; animation: slideIn 0.3s ease;">
         <div style="background: #083CAE; padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
@@ -217,7 +217,6 @@
         </div>
         
         <div style="padding: 20px;">
-            <!-- 🔍 DEBUG en el modal -->
             <div style="background: #fff3cd; padding: 10px; margin-bottom: 15px; border: 1px solid #ffeaa7; border-radius: 4px; font-size: 12px;">
                 <strong>🔍 Debug Modal:</strong>
                 <span id="debugEmpleadosModal">
@@ -263,7 +262,6 @@
                 </div>
             </div>
             
-            <!-- Sección de selección de empleados -->
             <div style="margin-bottom: 20px;">
                 <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">
                     Seleccionar Empleados 
@@ -311,7 +309,6 @@
                 </div>
             </div>
             
-            <!-- Resumen de selección -->
             <div style="margin-bottom: 20px; padding: 10px; background-color: #f8f9fa; border-radius: 4px; border: 1px solid #dee2e6;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span style="font-size: 13px;">Empleados seleccionados:</span>
@@ -331,7 +328,9 @@
     </div>
 </div>
 
+<!-- ============================================== -->
 <!-- MODAL PARA CAMBIAR ESTATUS -->
+<!-- ============================================== -->
 <div id="modalCambiarEstatus" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 100000; align-items: center; justify-content: center;">
     <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 400px; animation: slideIn 0.3s ease;">
         <div style="background: #083CAE; padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
@@ -368,7 +367,9 @@
     </div>
 </div>
 
+<!-- ============================================== -->
 <!-- MODAL DE CONFIRMACIÓN -->
+<!-- ============================================== -->
 <div id="modalConfirmacion" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 100000; align-items: center; justify-content: center;">
     <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 400px; animation: slideIn 0.3s ease;">
         <div style="background: #dc3545; padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
@@ -394,6 +395,40 @@
     </div>
 </div>
 
+<!-- ============================================== -->
+<!-- ✅ MODAL PARA VER DETALLE DE NÓMINA -->
+<!-- ============================================== -->
+<div id="modalDetalleNomina" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 100001; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 800px; max-height: 90vh; overflow-y: auto; position: relative; animation: slideIn 0.3s ease;">
+        <div style="background: #083CAE; padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10;">
+            <h3 style="color: white; margin: 0; font-size: 18px;">
+                <i class="fas fa-file-invoice-dollar" style="margin-right: 10px;"></i>
+                Detalle de Nómina: <span id="detalleFolio">-</span>
+            </h3>
+            <button onclick="cerrarModalDetalle()" style="background: none; border: none; color: white; font-size: 24px; cursor: pointer;">✕</button>
+        </div>
+        
+        <div id="detalleContenido" style="padding: 20px;">
+            <div style="text-align: center; padding: 40px;">
+                <i class="fas fa-spinner fa-spin" style="font-size: 32px; color: #083CAE;"></i>
+                <p style="margin-top: 15px; color: #6c757d;">Cargando detalle...</p>
+            </div>
+        </div>
+        
+        <div style="padding: 15px 20px; border-top: 1px solid #dee2e6; display: flex; justify-content: flex-end; gap: 10px; background: #f8f9fa; border-radius: 0 0 8px 8px;">
+            <button onclick="cerrarModalDetalle()" style="padding: 10px 25px; border: 1px solid #ced4da; border-radius: 4px; background: white; cursor: pointer; font-size: 14px;">
+                Cerrar
+            </button>
+            <button id="btnDetallePDF" onclick="descargarPDFDesdeDetalle()" style="padding: 10px 25px; border: none; border-radius: 4px; background: #dc3545; color: white; cursor: pointer; font-size: 14px;">
+                <i class="fas fa-file-pdf"></i> PDF
+            </button>
+            <button id="btnDetallePrint" onclick="imprimirDesdeDetalle()" style="padding: 10px 25px; border: none; border-radius: 4px; background: #083CAE; color: white; cursor: pointer; font-size: 14px;">
+                <i class="fas fa-print"></i> Imprimir
+            </button>
+        </div>
+    </div>
+</div>
+
 <style>
     :root {
         --color-primary: #083CAE;
@@ -407,63 +442,14 @@
         display: inline-block; 
         font-weight: 600;
     }
-    .badge-periodo.semanal { 
-        background-color: #17a2b8; 
-        color: white; 
-    }
-    .badge-periodo.quincenal { 
-        background-color: #6c757d; 
-        color: white; 
-    }
-    .badge-periodo.mensual { 
-        background-color: #6610f2; 
-        color: white; 
-    }
+    .badge-periodo.semanal { background-color: #17a2b8; color: white; }
+    .badge-periodo.quincenal { background-color: #6c757d; color: white; }
+    .badge-periodo.mensual { background-color: #6610f2; color: white; }
     
-    .badge-pagada { 
-        background-color: #28a745; 
-        color: white; 
-        padding: 4px 10px; 
-        border-radius: 3px; 
-        font-size: 11px; 
-        display: inline-block; 
-        min-width: 70px; 
-        text-align: center; 
-        font-weight: 600;
-    }
-    .badge-calculada { 
-        background-color: #ffc107; 
-        color: #212529; 
-        padding: 4px 10px; 
-        border-radius: 3px; 
-        font-size: 11px; 
-        display: inline-block; 
-        min-width: 70px; 
-        text-align: center; 
-        font-weight: 600;
-    }
-    .badge-pendiente { 
-        background-color: #17a2b8; 
-        color: white; 
-        padding: 4px 10px; 
-        border-radius: 3px; 
-        font-size: 11px; 
-        display: inline-block; 
-        min-width: 70px; 
-        text-align: center; 
-        font-weight: 600;
-    }
-    .badge-cancelada { 
-        background-color: #dc3545; 
-        color: white; 
-        padding: 4px 10px; 
-        border-radius: 3px; 
-        font-size: 11px; 
-        display: inline-block; 
-        min-width: 70px; 
-        text-align: center; 
-        font-weight: 600;
-    }
+    .badge-pagada { background-color: #28a745; color: white; padding: 4px 10px; border-radius: 3px; font-size: 11px; display: inline-block; min-width: 70px; text-align: center; font-weight: 600; }
+    .badge-calculada { background-color: #ffc107; color: #212529; padding: 4px 10px; border-radius: 3px; font-size: 11px; display: inline-block; min-width: 70px; text-align: center; font-weight: 600; }
+    .badge-pendiente { background-color: #17a2b8; color: white; padding: 4px 10px; border-radius: 3px; font-size: 11px; display: inline-block; min-width: 70px; text-align: center; font-weight: 600; }
+    .badge-cancelada { background-color: #dc3545; color: white; padding: 4px 10px; border-radius: 3px; font-size: 11px; display: inline-block; min-width: 70px; text-align: center; font-weight: 600; }
     
     /* Estilos de tabla */
     .table td:last-child i { 
@@ -472,36 +458,11 @@
         transition: transform 0.2s;
         font-size: 14px;
     }
-    .table td:last-child i:hover { 
-        transform: scale(1.3); 
-    }
-    .table td:last-child i.fa-eye, 
-    .table td:last-child i.fa-edit, 
-    .table td:last-child i.fa-print { 
-        color: #083CAE; 
-    }
-    .table td:last-child i.fa-file-pdf { 
-        color: #dc3545; 
-    }
-    .table td:last-child i.fa-sync { 
-        color: #ffc107; 
-    }
-    .table td:last-child i.fa-trash-alt { 
-        color: #dc3545; 
-    }
+    .table td:last-child i:hover { transform: scale(1.3); }
     
-    tbody tr:nth-child(even) { 
-        background-color: #f8f9fa; 
-    }
-    tbody tr:hover { 
-        background-color: #e8f0fe; 
-    }
-    .table-container { 
-        border: 1px solid #dee2e6; 
-        border-radius: 4px; 
-        overflow-x: auto; 
-        background-color: white; 
-    }
+    tbody tr:nth-child(even) { background-color: #f8f9fa; }
+    tbody tr:hover { background-color: #e8f0fe; }
+    .table-container { border: 1px solid #dee2e6; border-radius: 4px; overflow-x: auto; background-color: white; }
     
     .columna-agrupada { 
         display: inline-flex; 
@@ -514,22 +475,19 @@
         border: 1px solid #083CAE; 
         margin-right: 5px; 
     }
-    .columna-agrupada .remover { 
-        margin-left: 5px; 
-        cursor: pointer; 
-        font-weight: bold; 
+    .columna-agrupada .remover { margin-left: 5px; cursor: pointer; font-weight: bold; }
+    
+    /* Fila de grupo */
+    .fila-grupo {
+        background-color: #e8f0fe !important;
+        font-weight: bold;
+    }
+    .fila-grupo:hover {
+        background-color: #d0e2ff !important;
     }
     
-    .pagination { 
-        display: inline-flex; 
-        gap: 5px; 
-        list-style: none; 
-        padding: 0; 
-        margin: 0; 
-    }
-    .pagination li { 
-        display: inline-block; 
-    }
+    .pagination { display: inline-flex; gap: 5px; list-style: none; padding: 0; margin: 0; }
+    .pagination li { display: inline-block; }
     .pagination li a, .pagination li span { 
         padding: 6px 12px; 
         border: 1px solid #dee2e6; 
@@ -539,75 +497,38 @@
         text-decoration: none; 
         transition: all 0.2s;
     }
-    .pagination li a:hover { 
-        background-color: #e8f0fe; 
-    }
-    .pagination li.active span { 
-        background-color: #083CAE; 
-        border-color: #083CAE; 
-        color: white; 
-    }
+    .pagination li a:hover { background-color: #e8f0fe; }
+    .pagination li.active span { background-color: #083CAE; border-color: #083CAE; color: white; }
     
-    /* Modales */
-    #modalCalculoNomina, #modalCambiarEstatus, #modalConfirmacion { 
+    #modalCalculoNomina, #modalCambiarEstatus, #modalConfirmacion, #modalDetalleNomina { 
         display: none; 
         align-items: center; 
         justify-content: center; 
     }
     
     @keyframes slideIn {
-        from { 
-            opacity: 0; 
-            transform: translateY(-50px) scale(0.9); 
-        }
-        to { 
-            opacity: 1; 
-            transform: translateY(0) scale(1); 
-        }
+        from { opacity: 0; transform: translateY(-50px) scale(0.9); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
     }
     
-    .empleado-checkbox:checked + label {
-        color: #083CAE;
-    }
+    .empleado-checkbox:checked + label { color: #083CAE; }
     
-    #listaEmpleados::-webkit-scrollbar {
-        width: 6px;
-    }
+    #listaEmpleados::-webkit-scrollbar { width: 6px; }
+    #listaEmpleados::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 3px; }
+    #listaEmpleados::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 3px; }
+    #listaEmpleados::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
     
-    #listaEmpleados::-webkit-scrollbar-track {
-        background: #f1f1f1;
-        border-radius: 3px;
-    }
+    /* Tablas dentro del modal detalle */
+    #detalleContenido table tr:hover { background-color: #f0f4ff !important; }
     
-    #listaEmpleados::-webkit-scrollbar-thumb {
-        background: #c1c1c1;
-        border-radius: 3px;
-    }
-    
-    #listaEmpleados::-webkit-scrollbar-thumb:hover {
-        background: #a8a8a8;
-    }
-    
-    /* Responsive */
     @media (max-width: 768px) {
         .hide-mobile { display: none !important; }
-        div[style*="grid-template-columns: repeat(4, 1fr)"] { 
-            grid-template-columns: repeat(2, 1fr) !important; 
-        }
-        .table-container { 
-            max-height: 500px; 
-        }
-        .table td { 
-            padding: 8px 4px; 
-            font-size: 11px; 
-        }
-        #modalCalculoNomina { 
-            width: 100%; 
-        }
-        .table td:last-child i {
-            font-size: 12px;
-            margin: 0 2px;
-        }
+        div[style*="grid-template-columns: repeat(4, 1fr)"] { grid-template-columns: repeat(2, 1fr) !important; }
+        .table-container { max-height: 500px; }
+        .table td { padding: 8px 4px; font-size: 11px; }
+        #modalCalculoNomina { width: 100%; }
+        .table td:last-child i { font-size: 12px; margin: 0 2px; }
+        #detalleContenido div[style*="grid-template-columns: repeat(2, 1fr)"] { grid-template-columns: 1fr !important; }
     }
 </style>
 
@@ -615,43 +536,100 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 
 <script>
-    // Variables globales
+    // ════════════════════════════════════════════════════════════════
+    // VARIABLES GLOBALES
+    // ════════════════════════════════════════════════════════════════
     let empleados = @json($empleados ?? []);
     let calculandoNomina = false;
     let actualizandoEstatus = false;
     let confirmacionCallback = null;
+    let columnasAgrupadas = [];
+    let columnasOcultas = [];
+    let nominaActualDetalle = null;
 
+    // ════════════════════════════════════════════════════════════════
+    // INICIALIZACIÓN
+    // ════════════════════════════════════════════════════════════════
     document.addEventListener('DOMContentLoaded', function() {
         console.log('🚀 DOM cargado - Cálculo de Nómina');
-        console.log('📋 Empleados disponibles en JS:', empleados);
-        console.log('📋 Cantidad de empleados:', empleados ? empleados.length : 0);
+        console.log('📋 Empleados disponibles:', empleados ? empleados.length : 0);
         
-        // Inicializar contador de seleccionados
         actualizarContadorSeleccionados();
+        actualizarFechasPeriodo();
 
-        // Event listeners para checkboxes de empleados
         document.querySelectorAll('.empleado-checkbox').forEach(cb => {
             cb.addEventListener('change', actualizarContadorSeleccionados);
         });
 
-        // Calcular fechas iniciales
-        actualizarFechasPeriodo();
+        inicializarDragDrop();
+
+        document.getElementById('btnCalcular')?.addEventListener('click', abrirModalCalculoNomina);
+        document.getElementById('btnCalcularNomina')?.addEventListener('click', calcularNomina);
+        document.getElementById('btnExcel')?.addEventListener('click', exportarExcel);
+        document.getElementById('btnColumnas')?.addEventListener('click', toggleColumnSelector);
+
+        document.getElementById('buscador')?.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                const term = e.target.value;
+                const url = new URL(window.location.href);
+                if (term) url.searchParams.set('search', term);
+                else url.searchParams.delete('search');
+                url.searchParams.set('page', 1);
+                window.location.href = url.toString();
+            }
+        });
+
+        document.getElementById('periodoTipo')?.addEventListener('change', function(e) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('periodo_tipo', e.target.value);
+            url.searchParams.set('page', 1);
+            window.location.href = url.toString();
+        });
+
+        // ESC para cerrar todos los modales
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                cerrarModalCalculoNomina();
+                cerrarModalEstatus();
+                cerrarModalConfirmacion();
+                cerrarModalDetalle();
+            }
+        });
+
+        // Click fuera de modales
+        document.getElementById('modalCalculoNomina')?.addEventListener('click', function(e) {
+            if (e.target === this) cerrarModalCalculoNomina();
+        });
+        document.getElementById('modalCambiarEstatus')?.addEventListener('click', function(e) {
+            if (e.target === this) cerrarModalEstatus();
+        });
+        document.getElementById('modalConfirmacion')?.addEventListener('click', function(e) {
+            if (e.target === this) cerrarModalConfirmacion();
+        });
+        document.getElementById('modalDetalleNomina')?.addEventListener('click', function(e) {
+            if (e.target === this) cerrarModalDetalle();
+        });
+
+        document.addEventListener('click', function(e) {
+            const btnColumnas = document.getElementById('btnColumnas');
+            const columnSelector = document.getElementById('columnSelector');
+            if (btnColumnas && columnSelector && 
+                !e.target.closest('#btnColumnas') && 
+                !e.target.closest('#columnSelector')) {
+                columnSelector.style.display = 'none';
+            }
+        });
     });
 
     // ════════════════════════════════════════════════════════════════
-    // FUNCIONES DEL MODAL DE CÁLCULO
+    // MODAL DE CÁLCULO
     // ════════════════════════════════════════════════════════════════
-
     function actualizarContadorSeleccionados() {
         const checkboxes = document.querySelectorAll('.empleado-checkbox:checked');
         const contador = document.getElementById('contadorSeleccionados');
         const contadorEmpleadosSeleccionados = document.getElementById('contadorEmpleadosSeleccionados');
-        if (contador) {
-            contador.textContent = checkboxes.length;
-        }
-        if (contadorEmpleadosSeleccionados) {
-            contadorEmpleadosSeleccionados.textContent = `(${checkboxes.length} seleccionados)`;
-        }
+        if (contador) contador.textContent = checkboxes.length;
+        if (contadorEmpleadosSeleccionados) contadorEmpleadosSeleccionados.textContent = `(${checkboxes.length} seleccionados)`;
     }
 
     function toggleSeleccionarTodos() {
@@ -661,7 +639,9 @@
     }
 
     function actualizarFechasPeriodo() {
-        const tipo = document.querySelector('input[name="periodo_tipo_modal"]:checked').value;
+        const tipoRadio = document.querySelector('input[name="periodo_tipo_modal"]:checked');
+        if (!tipoRadio) return;
+        const tipo = tipoRadio.value;
         const fechaRef = document.getElementById('fechaReferencia').value;
         const fecha = new Date(fechaRef);
         let inicio, fin;
@@ -692,10 +672,6 @@
     }
 
     function abrirModalCalculoNomina() {
-        console.log('🔓 Abriendo modal de cálculo');
-        console.log('📋 Empleados disponibles en el modal:', empleados);
-        
-        // Resetear selecciones
         document.querySelectorAll('.empleado-checkbox').forEach(cb => cb.checked = false);
         document.getElementById('seleccionarTodos').checked = false;
         actualizarContadorSeleccionados();
@@ -710,7 +686,6 @@
         document.body.style.overflow = 'auto';
     }
 
-    // ✅ FUNCIÓN CORREGIDA - URL /rh/calcular
     async function calcularNomina() {
         if (calculandoNomina) {
             alert('⚠️ Ya se está procesando un cálculo. Por favor espera.');
@@ -721,13 +696,6 @@
         const periodoInicio = document.getElementById('periodoInicio').value;
         const periodoFin = document.getElementById('periodoFin').value;
         const empleadosSeleccionados = Array.from(document.querySelectorAll('.empleado-checkbox:checked')).map(cb => cb.value);
-        
-        console.log('📋 Datos del cálculo:', {
-            periodoTipo,
-            periodoInicio,
-            periodoFin,
-            empleados: empleadosSeleccionados
-        });
         
         if (!periodoInicio || !periodoFin) {
             alert('⚠️ Seleccione un período válido');
@@ -747,7 +715,6 @@
             botonCalcular.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Calculando...';
             botonCalcular.disabled = true;
             
-            // ✅ URL CORREGIDA - Sin /nomina
             const response = await fetch('/rh/calcular', {
                 method: 'POST',
                 headers: {
@@ -763,7 +730,6 @@
                 })
             });
             
-            // Verificar si la respuesta es JSON
             const contentType = response.headers.get('content-type');
             if (!contentType || !contentType.includes('application/json')) {
                 const text = await response.text();
@@ -772,7 +738,6 @@
             }
             
             const data = await response.json();
-            console.log('📥 Respuesta del servidor:', data);
             
             if (data.success) {
                 alert('✅ ' + data.message);
@@ -780,9 +745,6 @@
                 window.location.reload();
             } else {
                 alert('❌ Error: ' + (data.message || 'Error al calcular nómina'));
-                if (data.errors) {
-                    console.error('Errores de validación:', data.errors);
-                }
             }
         } catch (error) {
             console.error('❌ Error:', error);
@@ -795,14 +757,276 @@
     }
 
     // ════════════════════════════════════════════════════════════════
-    // FUNCIONES DE ACCIONES
+    // EXPORTAR EXCEL
     // ════════════════════════════════════════════════════════════════
-
-    // ✅ FUNCIÓN CORREGIDA - URL /rh/{id}
-    function verDetalle(id) {
-        window.open(`/rh/${id}`, '_blank');
+    function exportarExcel() {
+        try {
+            const params = new URLSearchParams();
+            const periodo = document.getElementById('periodoTipo')?.value;
+            const search = document.getElementById('buscador')?.value;
+            
+            if (periodo) params.set('periodo_tipo', periodo);
+            if (search) params.set('search', search);
+            
+            const url = '/rh/exportar?' + params.toString();
+            console.log('📊 Descargando Excel desde:', url);
+            window.location.href = url;
+            
+        } catch (error) {
+            console.error('❌ Error al exportar:', error);
+            alert('❌ Error al exportar Excel: ' + error.message);
+        }
     }
 
+    // ════════════════════════════════════════════════════════════════
+    // SELECCIONAR COLUMNAS
+    // ════════════════════════════════════════════════════════════════
+    function toggleColumnSelector() {
+        const selector = document.getElementById('columnSelector');
+        if (!selector) return;
+        
+        selector.style.display = selector.style.display === 'none' ? 'block' : 'none';
+        
+        if (selector.style.display === 'block') {
+            const columnas = [
+                { key: 'folio', label: 'Folio' },
+                { key: 'empleado', label: 'Empleado' },
+                { key: 'periodicidad', label: 'Periodicidad' },
+                { key: 'periodo_inicio', label: 'Inicio' },
+                { key: 'periodo_fin', label: 'Fin' },
+                { key: 'dias', label: 'Días' },
+                { key: 'sueldo_base', label: 'Sueldo' },
+                { key: 'total', label: 'Neto' },
+                { key: 'estatus', label: 'Estatus' },
+            ];
+            const lista = document.getElementById('columnasLista');
+            if (lista) {
+                lista.innerHTML = columnas.map(col => `
+                    <div style="padding: 5px 0; display: flex; align-items: center;">
+                        <input type="checkbox" id="chk_${col.key}" data-columna="${col.key}" 
+                               ${columnasOcultas.includes(col.key) ? '' : 'checked'}
+                               style="margin-right: 8px; cursor: pointer;"
+                               onchange="toggleColumna('${col.key}', this.checked)">
+                        <label for="chk_${col.key}" style="font-size: 12px; cursor: pointer;">${col.label}</label>
+                    </div>
+                `).join('');
+            }
+        }
+    }
+
+    window.toggleColumna = function(columna, visible) {
+        const th = document.querySelector(`#tablaCalculoNomina thead th[data-columna="${columna}"]`);
+        if (!th) return;
+        
+        const colIndex = Array.from(th.parentElement.children).indexOf(th) + 1;
+        
+        th.style.display = visible ? '' : 'none';
+        
+        document.querySelectorAll(`#tablaCalculoNomina tbody tr`).forEach(tr => {
+            const td = tr.querySelector(`td:nth-child(${colIndex})`);
+            if (td) td.style.display = visible ? '' : 'none';
+        });
+        
+        document.querySelectorAll(`#tablaCalculoNomina tfoot tr`).forEach(tr => {
+            const td = tr.querySelector(`td:nth-child(${colIndex})`);
+            if (td) td.style.display = visible ? '' : 'none';
+        });
+        
+        if (visible) {
+            columnasOcultas = columnasOcultas.filter(c => c !== columna);
+        } else {
+            if (!columnasOcultas.includes(columna)) columnasOcultas.push(columna);
+        }
+    };
+
+    window.cerrarColumnSelector = function() {
+        const selector = document.getElementById('columnSelector');
+        if (selector) selector.style.display = 'none';
+    };
+
+    // ════════════════════════════════════════════════════════════════
+    // ✅ VER DETALLE EN MODAL
+    // ════════════════════════════════════════════════════════════════
+    async function verDetalle(id) {
+        console.log('👁️ Abriendo detalle de nómina:', id);
+        
+        const modal = document.getElementById('modalDetalleNomina');
+        const contenido = document.getElementById('detalleContenido');
+        const folioSpan = document.getElementById('detalleFolio');
+        
+        if (!modal || !contenido) {
+            alert('❌ Error: modal de detalle no encontrado');
+            return;
+        }
+        
+        // Mostrar modal con spinner
+        contenido.innerHTML = `
+            <div style="text-align: center; padding: 40px;">
+                <i class="fas fa-spinner fa-spin" style="font-size: 32px; color: #083CAE;"></i>
+                <p style="margin-top: 15px; color: #6c757d;">Cargando detalle...</p>
+            </div>
+        `;
+        folioSpan.textContent = '-';
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+        
+        try {
+            const response = await fetch(`/rh/nomina/${id}`, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            
+            const data = await response.json();
+            
+            if (!data.success) {
+                throw new Error(data.message || 'Error al cargar nómina');
+            }
+            
+            const n = data.data;
+            nominaActualDetalle = n;
+            folioSpan.textContent = n.folio;
+            
+            contenido.innerHTML = `
+                <!-- Info del Empleado -->
+                <div style="background: #f8f9fa; padding: 15px; border-radius: 6px; margin-bottom: 20px; border-left: 4px solid #083CAE;">
+                    <h4 style="margin: 0 0 12px 0; color: #083CAE; font-size: 15px;">
+                        <i class="fas fa-user"></i> Información del Empleado
+                    </h4>
+                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; font-size: 13px;">
+                        <div><strong>Empleado:</strong> ${n.empleado_nombre}</div>
+                        <div><strong>Puesto:</strong> ${n.puesto}</div>
+                        <div><strong>Período:</strong> ${n.periodo_tipo}</div>
+                        <div><strong>Estatus:</strong> ${getBadgeEstatusHTML(n.estatus)}</div>
+                        <div><strong>Inicio:</strong> ${n.periodo_inicio}</div>
+                        <div><strong>Fin:</strong> ${n.periodo_fin}</div>
+                        <div><strong>Días trabajados:</strong> ${n.dias_trabajados}</div>
+                        <div><strong>Sueldo diario:</strong> $${n.sueldo_diario}</div>
+                        ${n.fecha_pago ? `<div><strong>Fecha de pago:</strong> ${n.fecha_pago}</div>` : ''}
+                    </div>
+                </div>
+                
+                <!-- Percepciones -->
+                <div style="margin-bottom: 20px;">
+                    <h4 style="color: #28a745; font-size: 15px; margin-bottom: 10px; padding-bottom: 5px; border-bottom: 2px solid #28a745;">
+                        <i class="fas fa-plus-circle"></i> Percepciones
+                    </h4>
+                    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                        <tr style="background: #f8f9fa;">
+                            <td style="padding: 8px; border: 1px solid #dee2e6;">Sueldo Base</td>
+                            <td style="padding: 8px; border: 1px solid #dee2e6; text-align: right;">$${n.sueldo_base}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px; border: 1px solid #dee2e6;">Bono Asistencia</td>
+                            <td style="padding: 8px; border: 1px solid #dee2e6; text-align: right;">$${n.bono_asistencia}</td>
+                        </tr>
+                        <tr style="background: #f8f9fa;">
+                            <td style="padding: 8px; border: 1px solid #dee2e6;">Bono Productividad</td>
+                            <td style="padding: 8px; border: 1px solid #dee2e6; text-align: right;">$${n.bono_productividad}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px; border: 1px solid #dee2e6;">Bono Administrativo</td>
+                            <td style="padding: 8px; border: 1px solid #dee2e6; text-align: right;">$${n.bono_administrativo}</td>
+                        </tr>
+                        <tr style="background: #d4edda; font-weight: bold;">
+                            <td style="padding: 10px; border: 1px solid #dee2e6;">Total Percepciones</td>
+                            <td style="padding: 10px; border: 1px solid #dee2e6; text-align: right; color: #28a745;">$${n.total_percepciones}</td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <!-- Deducciones -->
+                <div style="margin-bottom: 20px;">
+                    <h4 style="color: #dc3545; font-size: 15px; margin-bottom: 10px; padding-bottom: 5px; border-bottom: 2px solid #dc3545;">
+                        <i class="fas fa-minus-circle"></i> Deducciones
+                    </h4>
+                    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                        <tr style="background: #f8f9fa;">
+                            <td style="padding: 8px; border: 1px solid #dee2e6;">ISR</td>
+                            <td style="padding: 8px; border: 1px solid #dee2e6; text-align: right;">-$${n.isr}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px; border: 1px solid #dee2e6;">IMSS</td>
+                            <td style="padding: 8px; border: 1px solid #dee2e6; text-align: right;">-$${n.imss}</td>
+                        </tr>
+                        <tr style="background: #f8f9fa;">
+                            <td style="padding: 8px; border: 1px solid #dee2e6;">INFONAVIT</td>
+                            <td style="padding: 8px; border: 1px solid #dee2e6; text-align: right;">-$${n.infonavit}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px; border: 1px solid #dee2e6;">Pensión Alimenticia</td>
+                            <td style="padding: 8px; border: 1px solid #dee2e6; text-align: right;">-$${n.pension_alimenticia}</td>
+                        </tr>
+                        <tr style="background: #f8f9fa;">
+                            <td style="padding: 8px; border: 1px solid #dee2e6;">FONACOT</td>
+                            <td style="padding: 8px; border: 1px solid #dee2e6; text-align: right;">-$${n.fonacot}</td>
+                        </tr>
+                        <tr style="background: #f8d7da; font-weight: bold;">
+                            <td style="padding: 10px; border: 1px solid #dee2e6;">Total Deducciones</td>
+                            <td style="padding: 10px; border: 1px solid #dee2e6; text-align: right; color: #dc3545;">-$${n.total_deducciones}</td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <!-- Neto a Pagar -->
+                <div style="background: linear-gradient(135deg, #083CAE 0%, #1e5fd8 100%); padding: 20px; border-radius: 6px; text-align: center; color: white;">
+                    <div style="font-size: 14px; margin-bottom: 5px; opacity: 0.9;">NETO A PAGAR</div>
+                    <div style="font-size: 32px; font-weight: bold;">$${n.neto_pagar}</div>
+                </div>
+            `;
+            
+        } catch (error) {
+            console.error('❌ Error al cargar detalle:', error);
+            contenido.innerHTML = `
+                <div style="text-align: center; padding: 40px; color: #dc3545;">
+                    <i class="fas fa-exclamation-triangle" style="font-size: 48px; margin-bottom: 15px;"></i>
+                    <h4>Error al cargar el detalle</h4>
+                    <p style="color: #6c757d;">${error.message}</p>
+                    <button onclick="cerrarModalDetalle()" style="margin-top: 15px; padding: 10px 20px; border: none; border-radius: 4px; background: #083CAE; color: white; cursor: pointer;">
+                        Cerrar
+                    </button>
+                </div>
+            `;
+        }
+    }
+
+    function getBadgeEstatusHTML(estatus) {
+        const badges = {
+            'Pagada': '<span style="background:#28a745; color:white; padding:3px 10px; border-radius:3px; font-size:12px;">Pagada</span>',
+            'Calculada': '<span style="background:#ffc107; color:#212529; padding:3px 10px; border-radius:3px; font-size:12px;">Calculada</span>',
+            'Pendiente': '<span style="background:#17a2b8; color:white; padding:3px 10px; border-radius:3px; font-size:12px;">Pendiente</span>',
+            'Cancelada': '<span style="background:#dc3545; color:white; padding:3px 10px; border-radius:3px; font-size:12px;">Cancelada</span>',
+        };
+        return badges[estatus] || badges['Pendiente'];
+    }
+
+    function cerrarModalDetalle() {
+        const modal = document.getElementById('modalDetalleNomina');
+        if (modal) modal.style.display = 'none';
+        document.body.style.overflow = 'auto';
+        nominaActualDetalle = null;
+    }
+
+    function descargarPDFDesdeDetalle() {
+        if (nominaActualDetalle) {
+            window.open(`/rh/${nominaActualDetalle.id}/pdf`, '_blank');
+        }
+    }
+
+    function imprimirDesdeDetalle() {
+        if (nominaActualDetalle) {
+            window.open(`/rh/${nominaActualDetalle.id}/print`, '_blank');
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════════
+    // OTRAS ACCIONES
+    // ════════════════════════════════════════════════════════════════
     function editarEstatus(id) {
         const nominaElement = document.querySelector(`tr[data-id="${id}"]`);
         if (nominaElement) {
@@ -825,7 +1049,6 @@
         }
     }
 
-    // ✅ FUNCIÓN CORREGIDA - URL /rh/{id}/estatus
     async function guardarEstatus() {
         if (actualizandoEstatus) return;
         
@@ -862,12 +1085,13 @@
         }
     }
 
-    // ✅ FUNCIONES CORREGIDAS - URL /rh/{id}/print y /rh/{id}/pdf
     function imprimirRecibo(id) {
+        console.log('🖨️ Imprimiendo recibo:', id);
         window.open(`/rh/${id}/print`, '_blank');
     }
 
     function generarPDF(id) {
+        console.log('📄 Generando PDF:', id);
         window.open(`/rh/${id}/pdf`, '_blank');
     }
 
@@ -875,13 +1099,10 @@
         mostrarConfirmacion(
             '¿Estás seguro de cancelar esta nómina?',
             'Esta acción no se puede deshacer.',
-            function() {
-                ejecutarCancelarNomina(id);
-            }
+            function() { ejecutarCancelarNomina(id); }
         );
     }
 
-    // ✅ FUNCIÓN CORREGIDA - URL /rh/{id}/cancelar
     async function ejecutarCancelarNomina(id) {
         try {
             const response = await fetch(`/rh/${id}/cancelar`, {
@@ -909,14 +1130,11 @@
     function recalcularNomina(id) {
         mostrarConfirmacion(
             '¿Recalcular esta nómina?',
-            'Se recalcularán todos los conceptos basados en los datos actuales del empleado.',
-            function() {
-                ejecutarRecalcularNomina(id);
-            }
+            'Se recalcularán todos los conceptos basados en los datos actuales.',
+            function() { ejecutarRecalcularNomina(id); }
         );
     }
 
-    // ✅ FUNCIÓN CORREGIDA - URL /rh/{id}/recalcular
     async function ejecutarRecalcularNomina(id) {
         try {
             const response = await fetch(`/rh/${id}/recalcular`, {
@@ -933,7 +1151,7 @@
                 alert('✅ Nómina recalculada correctamente');
                 window.location.reload();
             } else {
-                alert('❌ Error: ' + (data.message || 'Error al recalcular nómina'));
+                alert('❌ Error: ' + (data.message || 'Error al recalcular'));
             }
         } catch (error) {
             console.error('❌ Error:', error);
@@ -945,10 +1163,6 @@
         document.getElementById('modalCambiarEstatus').style.display = 'none';
         document.body.style.overflow = 'auto';
     }
-
-    // ════════════════════════════════════════════════════════════════
-    // FUNCIONES DE CONFIRMACIÓN
-    // ════════════════════════════════════════════════════════════════
 
     function mostrarConfirmacion(titulo, mensaje, callback) {
         document.getElementById('mensajeConfirmacion').innerHTML = `
@@ -975,106 +1189,35 @@
     }
 
     // ════════════════════════════════════════════════════════════════
-    // EVENT LISTENERS
+    // DRAG & DROP + AGRUPACIÓN
     // ════════════════════════════════════════════════════════════════
-
-    // Botón calcular
-    document.getElementById('btnCalcular')?.addEventListener('click', abrirModalCalculoNomina);
-    document.getElementById('btnCalcularNomina')?.addEventListener('click', calcularNomina);
-
-    // Buscador
-    document.getElementById('buscador')?.addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') {
-            const term = e.target.value;
-            const url = new URL(window.location.href);
-            if (term) url.searchParams.set('search', term);
-            else url.searchParams.delete('search');
-            url.searchParams.set('page', 1);
-            window.location.href = url.toString();
-        }
-    });
-
-    // Selector de período
-    document.getElementById('periodoTipo')?.addEventListener('change', function(e) {
-        const url = new URL(window.location.href);
-        url.searchParams.set('periodo_tipo', e.target.value);
-        url.searchParams.set('page', 1);
-        window.location.href = url.toString();
-    });
-
-    // Cerrar modales con ESC
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            cerrarModalCalculoNomina();
-            cerrarModalEstatus();
-            cerrarModalConfirmacion();
-        }
-    });
-
-    // Cerrar modales click fuera
-    document.getElementById('modalCalculoNomina')?.addEventListener('click', function(e) {
-        if (e.target === this) cerrarModalCalculoNomina();
-    });
-
-    document.getElementById('modalCambiarEstatus')?.addEventListener('click', function(e) {
-        if (e.target === this) cerrarModalEstatus();
-    });
-
-    document.getElementById('modalConfirmacion')?.addEventListener('click', function(e) {
-        if (e.target === this) cerrarModalConfirmacion();
-    });
-
-    // ════════════════════════════════════════════════════════════════
-    // DRAG & DROP PARA AGRUPACIÓN
-    // ════════════════════════════════════════════════════════════════
-
-    document.addEventListener('DOMContentLoaded', function() {
-        let columnasAgrupadas = [];
-        
-        function actualizarGrupoColumnas() {
-            const container = document.getElementById('grupoColumnas');
-            const texto = document.getElementById('textoAgrupar');
-            if (container) container.innerHTML = '';
-            if (texto) {
-                texto.style.display = columnasAgrupadas.length === 0 ? 'inline' : 'none';
-            }
-            if (container) {
-                columnasAgrupadas.forEach(col => {
-                    const chip = document.createElement('span');
-                    chip.className = 'columna-agrupada';
-                    const nombreColumna = {
-                        'folio': 'Folio',
-                        'empleado': 'Empleado',
-                        'periodicidad': 'Periodicidad',
-                        'periodo_inicio': 'Inicio',
-                        'periodo_fin': 'Fin',
-                        'dias': 'Días',
-                        'sueldo_base': 'Sueldo',
-                        'total': 'Neto',
-                        'estatus': 'Estatus'
-                    }[col] || col;
-                    chip.innerHTML = `${nombreColumna} <span class="remover" onclick="removerColumna('${col}')">&times;</span>`;
-                    container.appendChild(chip);
-                });
-            }
-        }
-        
-        window.removerColumna = function(columna) {
-            columnasAgrupadas = columnasAgrupadas.filter(c => c !== columna);
-            actualizarGrupoColumnas();
-        };
-        
+    function inicializarDragDrop() {
         document.addEventListener('dragstart', (e) => {
             if (e.target.tagName === 'TH' && e.target.draggable) {
                 e.dataTransfer.setData('text/plain', e.target.dataset.columna);
+                e.target.style.opacity = '0.5';
             }
+        });
+
+        document.addEventListener('dragend', (e) => {
+            if (e.target.tagName === 'TH') e.target.style.opacity = '1';
         });
         
         const grupoAgrupacion = document.getElementById('grupoAgrupacion');
         if (grupoAgrupacion) {
-            grupoAgrupacion.addEventListener('dragover', (e) => e.preventDefault());
+            grupoAgrupacion.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                grupoAgrupacion.style.backgroundColor = '#e8f0fe';
+            });
+            
+            grupoAgrupacion.addEventListener('dragleave', () => {
+                grupoAgrupacion.style.backgroundColor = '';
+            });
+            
             grupoAgrupacion.addEventListener('drop', (e) => {
                 e.preventDefault();
+                grupoAgrupacion.style.backgroundColor = '';
+                
                 const columna = e.dataTransfer.getData('text/plain');
                 if (columna && !columnasAgrupadas.includes(columna)) {
                     columnasAgrupadas.push(columna);
@@ -1082,65 +1225,108 @@
                 }
             });
         }
-        
-        // Selector de columnas
-        window.toggleColumnSelector = function() {
-            const selector = document.getElementById('columnSelector');
-            if (selector) {
-                selector.style.display = selector.style.display === 'none' ? 'block' : 'none';
-                if (selector.style.display === 'block') {
-                    const columnas = ['folio', 'empleado', 'periodicidad', 'periodo_inicio', 'periodo_fin', 'dias', 'sueldo_base', 'total', 'estatus'];
-                    const lista = document.getElementById('columnasLista');
-                    if (lista) {
-                        lista.innerHTML = columnas.map(col => `
-                            <div style="padding: 5px 0; display: flex; align-items: center;">
-                                <input type="checkbox" id="chk_${col}" data-columna="${col}" checked style="margin-right: 8px;">
-                                <label style="font-size: 12px;">${col.replace('_', ' ').toUpperCase()}</label>
-                            </div>
-                        `).join('');
-                    }
-                }
-            }
-        };
-        
-        window.cerrarColumnSelector = function() {
-            const selector = document.getElementById('columnSelector');
-            if (selector) selector.style.display = 'none';
-        };
-        
-        document.addEventListener('click', function(e) {
-            const btnColumnas = document.getElementById('btnColumnas');
-            const columnSelector = document.getElementById('columnSelector');
-            if (btnColumnas && columnSelector && !e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector')) {
-                columnSelector.style.display = 'none';
-            }
-        });
-        
-        // ✅ Botón Excel CORREGIDO - URL /rh/exportar
-        document.getElementById('btnExcel')?.addEventListener('click', async function() {
-            try {
-                const response = await fetch('/rh/exportar', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                        'Accept': 'application/json'
-                    }
-                });
-                const data = await response.json();
-                if (data.success) {
-                    alert('📊 Exportación iniciada: ' + data.total_registros + ' registros');
-                } else {
-                    alert('❌ Error al exportar: ' + data.message);
-                }
-            } catch (error) {
-                console.error('❌ Error:', error);
-                alert('❌ Error al exportar');
-            }
-        });
+    }
 
-        // Botón Columnas
-        document.getElementById('btnColumnas')?.addEventListener('click', toggleColumnSelector);
-    });
+    function actualizarGrupoColumnas() {
+        const container = document.getElementById('grupoColumnas');
+        const texto = document.getElementById('textoAgrupar');
+        
+        if (container) container.innerHTML = '';
+        if (texto) texto.style.display = columnasAgrupadas.length === 0 ? 'inline' : 'none';
+        
+        if (container) {
+            columnasAgrupadas.forEach(col => {
+                const chip = document.createElement('span');
+                chip.className = 'columna-agrupada';
+                const nombreColumna = {
+                    'folio': 'Folio',
+                    'empleado': 'Empleado',
+                    'periodicidad': 'Periodicidad',
+                    'periodo_inicio': 'Inicio',
+                    'periodo_fin': 'Fin',
+                    'dias': 'Días',
+                    'sueldo_base': 'Sueldo',
+                    'total': 'Neto',
+                    'estatus': 'Estatus'
+                }[col] || col;
+                chip.innerHTML = `${nombreColumna} <span class="remover" onclick="removerColumna('${col}')">&times;</span>`;
+                container.appendChild(chip);
+            });
+        }
+        
+        aplicarAgrupacion();
+    }
+
+    window.removerColumna = function(columna) {
+        columnasAgrupadas = columnasAgrupadas.filter(c => c !== columna);
+        actualizarGrupoColumnas();
+    };
+
+    function aplicarAgrupacion() {
+        const tbody = document.getElementById('tablaBody');
+        if (!tbody) return;
+        
+        if (!tbody.dataset.originalHtml) {
+            tbody.dataset.originalHtml = tbody.innerHTML;
+        }
+        
+        const filas = Array.from(tbody.querySelectorAll('tr[data-id]'));
+        
+        if (columnasAgrupadas.length === 0) {
+            tbody.innerHTML = tbody.dataset.originalHtml;
+            return;
+        }
+        
+        const ths = Array.from(document.querySelectorAll('#tablaCalculoNomina thead th'));
+        const indices = columnasAgrupadas.map(col => 
+            ths.findIndex(th => th.dataset.columna === col)
+        ).filter(i => i >= 0);
+        
+        if (indices.length === 0) {
+            tbody.innerHTML = tbody.dataset.originalHtml;
+            return;
+        }
+        
+        const grupos = {};
+        filas.forEach(fila => {
+            const tds = fila.querySelectorAll('td');
+            const clave = indices.map(i => tds[i]?.innerText.trim() || '').join(' | ');
+            if (!grupos[clave]) grupos[clave] = [];
+            grupos[clave].push(fila);
+        });
+        
+        tbody.innerHTML = '';
+        Object.keys(grupos).forEach(clave => {
+            const grupoRow = document.createElement('tr');
+            grupoRow.className = 'fila-grupo';
+            grupoRow.style.cssText = 'background: #e8f0fe; font-weight: bold; cursor: pointer;';
+            grupoRow.innerHTML = `<td colspan="10" style="padding: 10px 8px; color: #083CAE; border: 1px solid #dee2e6;">
+                <span class="toggle-icon">▶</span> ${clave} (${grupos[clave].length} ${grupos[clave].length === 1 ? 'registro' : 'registros'})
+            </td>`;
+            grupoRow.onclick = () => toggleGrupo(grupoRow);
+            tbody.appendChild(grupoRow);
+            
+            grupos[clave].forEach(fila => {
+                fila.style.display = 'none';
+                fila.dataset.grupo = clave;
+                tbody.appendChild(fila);
+            });
+        });
+        
+        console.log(`📊 Agrupado por: ${columnasAgrupadas.join(', ')} - ${Object.keys(grupos).length} grupos`);
+    }
+
+    window.toggleGrupo = function(grupoRow) {
+        const icon = grupoRow.querySelector('.toggle-icon');
+        let next = grupoRow.nextElementSibling;
+        const isHidden = next && next.style.display === 'none';
+        
+        while (next && !next.classList.contains('fila-grupo')) {
+            next.style.display = isHidden ? '' : 'none';
+            next = next.nextElementSibling;
+        }
+        
+        if (icon) icon.textContent = isHidden ? '▼' : '▶';
+    };
 </script>
 @endsection

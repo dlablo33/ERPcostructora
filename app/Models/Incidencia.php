@@ -83,4 +83,10 @@ class Incidencia extends Model
         
         return $badges[$this->estatus] ?? '<span class="badge-pendiente">' . $this->estatus . '</span>';
     }
+
+    // app/Models/CatTipoIncidencia.php
+public function scopeActivos($query)
+{
+    return $query->where('activo', true);
+}
 }

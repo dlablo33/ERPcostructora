@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class Plantilla extends Model
 {
@@ -16,6 +17,8 @@ class Plantilla extends Model
 
     protected $table = 'plantillas';
     protected $primaryKey = 'plantilla_id';
+    public $incrementing = true;
+    protected $keyType = 'int';
 
     protected $fillable = [
         'nombre',
@@ -286,7 +289,6 @@ class Plantilla extends Model
 
     /**
      * Relación con Proyectos a través de la tabla asignacion_personal
-     * Un empleado puede estar asignado a múltiples proyectos
      */
     public function proyectos(): BelongsToMany
     {
@@ -296,14 +298,13 @@ class Plantilla extends Model
     }
 
     /**
-     * Relación con Proyectos activos actuales
-     * Filtra solo asignaciones activas y sin fecha de fin o con fecha de fin futura
+     * Proyectos activos actuales
      */
     public function proyectosActivos(): BelongsToMany
     {
         return $this->belongsToMany(Proyecto::class, 'asignacion_personal', 'plantilla_id', 'proyecto_id')
                     ->wherePivot('estatus', 'activo')
-                    ->where(function($q) {
+                    ->where(function ($q) {
                         $q->whereNull('pivot.fecha_fin')
                           ->orWhere('pivot.fecha_fin', '>=', now()->toDateString());
                     })
@@ -316,9 +317,14 @@ class Plantilla extends Model
      */
     public function getProyectoActualAttribute()
     {
-        return $this->proyectosActivos()
-                    ->latest('pivot.fecha_inicio')
-                    ->first();
+        try {
+            return $this->proyectosActivos()
+                        ->latest('pivot.fecha_inicio')
+                        ->first();
+        } catch (\Exception $e) {
+            Log::warning('Error al obtener proyecto actual para empleado ' . $this->plantilla_id . ': ' . $e->getMessage());
+            return null;
+        }
     }
 
     /**
@@ -326,13 +332,17 @@ class Plantilla extends Model
      */
     public function estaAsignadoAProyecto($proyectoId): bool
     {
-        return $this->proyectosActivos()
-                    ->where('proyectos.id', $proyectoId)
-                    ->exists();
+        try {
+            return $this->proyectosActivos()
+                        ->where('proyectos.id', $proyectoId)
+                        ->exists();
+        } catch (\Exception $e) {
+            return false;
+        }
     }
 
     /**
-     * Obtener todos los proyectos donde el empleado ha estado asignado (historial completo)
+     * Historial completo de proyectos
      */
     public function historialProyectos(): BelongsToMany
     {
@@ -343,24 +353,29 @@ class Plantilla extends Model
     }
 
     /**
-     * Obtener el proyecto principal (el que más tiempo ha estado asignado)
+     * Proyecto principal (el que más tiempo ha estado asignado)
      */
     public function getProyectoPrincipalAttribute()
     {
-        return $this->proyectos()
-                    ->withPivot('fecha_inicio', 'fecha_fin')
-                    ->get()
-                    ->sortByDesc(function($proyecto) {
-                        $inicio = $proyecto->pivot->fecha_inicio;
-                        $fin = $proyecto->pivot->fecha_fin ?? now();
-                        return $inicio->diffInDays($fin);
-                    })
-                    ->first();
+        try {
+            return $this->proyectos()
+                        ->withPivot('fecha_inicio', 'fecha_fin')
+                        ->get()
+                        ->sortByDesc(function ($proyecto) {
+                            $inicio = $proyecto->pivot->fecha_inicio;
+                            $fin = $proyecto->pivot->fecha_fin ?? now();
+                            if (!$inicio) return 0;
+                            return $inicio->diffInDays($fin);
+                        })
+                        ->first();
+        } catch (\Exception $e) {
+            Log::warning('Error al obtener proyecto principal para empleado ' . $this->plantilla_id . ': ' . $e->getMessage());
+            return null;
+        }
     }
 
     /**
-     * Obtener lista de proyectos del empleado como string (para mostrar)
-     * ✅ CON MANEJO DE ERRORES
+     * Lista de proyectos activos como string
      */
     public function getProyectosListaAttribute()
     {
@@ -377,12 +392,12 @@ class Plantilla extends Model
     }
 
     /**
-     * Obtener IDs de proyectos activos como array
+     * IDs de proyectos activos como array
      */
-    public function getProyectosActivosIdsAttribute()
+    public function getProyectosActivosIdsAttribute(): array
     {
         try {
-            return $this->proyectosActivos->pluck('id')->toArray();
+            return $this->proyectosActivos()->pluck('proyectos.id')->toArray();
         } catch (\Exception $e) {
             return [];
         }
@@ -410,7 +425,9 @@ class Plantilla extends Model
     // SCOPES
     // ============================================
 
-    // Scope para DataGrid (vista principal)
+    /**
+     * Scope para DataGrid (vista principal)
+     */
     public function scopeDataGrid($query)
     {
         return $query->select(
@@ -420,7 +437,7 @@ class Plantilla extends Model
         )
         ->selectRaw(
             "CONCAT(plantillas.nombre, ' ', COALESCE(plantillas.apellido_paterno, ''), ' ', COALESCE(plantillas.apellido_materno, '')) AS nombre_completo,
-            CASE 
+            CASE
                 WHEN plantillas.estatus = '1' OR plantillas.estatus = 'Activo' THEN 'Activo'
                 WHEN plantillas.estatus = '0' OR plantillas.estatus = 'Inactivo' THEN 'Inactivo'
                 WHEN plantillas.estatus = 'Vacaciones' THEN 'Vacaciones'
@@ -433,19 +450,24 @@ class Plantilla extends Model
         ->leftJoin('puestos', 'plantillas.cat_puesto_id', '=', 'puestos.id');
     }
 
-    // Scope para búsqueda
+    /**
+     * Scope de búsqueda (case-insensitive con ILIKE para PostgreSQL)
+     */
     public function scopeBuscar($query, $termino)
     {
         if ($termino) {
-            return $query->where(function($q) use ($termino) {
-                $q->where('plantillas.nombre', 'LIKE', "%{$termino}%")
-                  ->orWhere('plantillas.apellido_paterno', 'LIKE', "%{$termino}%")
-                  ->orWhere('plantillas.apellido_materno', 'LIKE', "%{$termino}%")
-                  ->orWhere('plantillas.rfc', 'LIKE', "%{$termino}%")
-                  ->orWhere('plantillas.curp', 'LIKE', "%{$termino}%")
-                  ->orWhere('plantillas.numero_empleado_interno', 'LIKE', "%{$termino}%")
-                  ->orWhere('plantillas.correo', 'LIKE', "%{$termino}%")
-                  ->orWhereRaw("CONCAT(plantillas.nombre, ' ', COALESCE(plantillas.apellido_paterno, ''), ' ', COALESCE(plantillas.apellido_materno, '')) LIKE ?", ["%{$termino}%"]);
+            return $query->where(function ($q) use ($termino) {
+                $q->where('plantillas.nombre', 'ILIKE', "%{$termino}%")
+                  ->orWhere('plantillas.apellido_paterno', 'ILIKE', "%{$termino}%")
+                  ->orWhere('plantillas.apellido_materno', 'ILIKE', "%{$termino}%")
+                  ->orWhere('plantillas.rfc', 'ILIKE', "%{$termino}%")
+                  ->orWhere('plantillas.curp', 'ILIKE', "%{$termino}%")
+                  ->orWhere('plantillas.numero_empleado_interno', 'ILIKE', "%{$termino}%")
+                  ->orWhere('plantillas.correo', 'ILIKE', "%{$termino}%")
+                  ->orWhereRaw(
+                      "CONCAT(plantillas.nombre, ' ', COALESCE(plantillas.apellido_paterno, ''), ' ', COALESCE(plantillas.apellido_materno, '')) ILIKE ?",
+                      ["%{$termino}%"]
+                  );
             });
         }
         return $query;
@@ -511,38 +533,38 @@ class Plantilla extends Model
         return $query;
     }
 
-    // ✅ Scope para filtrar por estatus de nómina
+    // Scope para filtrar por estatus de nómina
     public function scopeConNominas($query, $estatus = null)
     {
-        return $query->with(['nominas' => function($q) use ($estatus) {
+        return $query->with(['nominas' => function ($q) use ($estatus) {
             if ($estatus) {
                 $q->where('estatus', $estatus);
             }
         }]);
     }
 
-    // ✅ Scope para filtrar empleados por proyecto
+    // Scope para filtrar empleados por proyecto
     public function scopePorProyecto($query, $proyectoId)
     {
         if ($proyectoId) {
-            return $query->whereHas('proyectosActivos', function($q) use ($proyectoId) {
+            return $query->whereHas('proyectosActivos', function ($q) use ($proyectoId) {
                 $q->where('proyecto_id', $proyectoId);
             });
         }
         return $query;
     }
 
-    // ✅ Scope para filtrar empleados que NO están en ningún proyecto
+    // Scope para filtrar empleados que NO están en ningún proyecto
     public function scopeSinProyecto($query)
     {
         return $query->whereDoesntHave('proyectosActivos');
     }
 
-    // ✅ Scope para filtrar empleados por múltiples proyectos
+    // Scope para filtrar empleados por múltiples proyectos
     public function scopePorProyectos($query, $proyectosIds)
     {
         if (is_array($proyectosIds) && count($proyectosIds) > 0) {
-            return $query->whereHas('proyectosActivos', function($q) use ($proyectosIds) {
+            return $query->whereHas('proyectosActivos', function ($q) use ($proyectosIds) {
                 $q->whereIn('proyecto_id', $proyectosIds);
             });
         }
@@ -554,47 +576,53 @@ class Plantilla extends Model
     // ============================================
 
     // Obtener nombre completo
-    public function getNombreCompletoAttribute()
+    public function getNombreCompletoAttribute(): string
     {
-        return trim($this->nombre . ' ' . $this->apellido_paterno . ' ' . $this->apellido_materno);
+        return trim(
+            ($this->nombre ?? '') . ' ' .
+            ($this->apellido_paterno ?? '') . ' ' .
+            ($this->apellido_materno ?? '')
+        );
     }
 
     // Obtener nombre corto
-    public function getNombreCortoAttribute()
+    public function getNombreCortoAttribute(): string
     {
-        return trim($this->nombre . ' ' . $this->apellido_paterno);
+        return trim(($this->nombre ?? '') . ' ' . ($this->apellido_paterno ?? ''));
     }
 
     // Obtener iniciales
-    public function getInicialesAttribute()
+    public function getInicialesAttribute(): string
     {
         $iniciales = '';
-        if ($this->nombre) $iniciales .= $this->nombre[0];
-        if ($this->apellido_paterno) $iniciales .= $this->apellido_paterno[0];
-        if ($this->apellido_materno) $iniciales .= $this->apellido_materno[0];
+        if (!empty($this->nombre)) $iniciales .= $this->nombre[0];
+        if (!empty($this->apellido_paterno)) $iniciales .= $this->apellido_paterno[0];
+        if (!empty($this->apellido_materno)) $iniciales .= $this->apellido_materno[0];
         return strtoupper($iniciales);
     }
 
     // Obtener edad
     public function getEdadAttribute()
     {
-        if ($this->fecha_nacimiento) {
-            return $this->fecha_nacimiento->age;
+        try {
+            return $this->fecha_nacimiento ? $this->fecha_nacimiento->age : null;
+        } catch (\Exception $e) {
+            return null;
         }
-        return null;
     }
 
     // Obtener antigüedad en años
     public function getAntiguedadAttribute()
     {
-        if ($this->fecha_ingreso) {
-            return $this->fecha_ingreso->diffInYears(now());
+        try {
+            return $this->fecha_ingreso ? $this->fecha_ingreso->diffInYears(now()) : null;
+        } catch (\Exception $e) {
+            return null;
         }
-        return null;
     }
 
     // Obtener estatus en texto
-    public function getEstatusTxtAttribute()
+    public function getEstatusTxtAttribute(): string
     {
         $estatusMap = [
             '1' => 'Activo',
@@ -602,113 +630,110 @@ class Plantilla extends Model
             'Activo' => 'Activo',
             'Inactivo' => 'Inactivo',
             'Vacaciones' => 'Vacaciones',
-            'Baja' => 'Baja'
+            'Baja' => 'Baja',
         ];
-        
+
         return $estatusMap[$this->estatus] ?? 'Activo';
     }
 
     // Obtener si es operador en texto
-    public function getIsOperadorAttribute()
+    public function getIsOperadorAttribute(): string
     {
         return $this->operador ? 'Sí' : 'No';
     }
 
     // Obtener nombre del banco
-    public function getBancoNombreAttribute()
+    public function getBancoNombreAttribute(): string
     {
-        return $this->banco ? $this->banco->nombre_corto : '-';
+        return $this->banco ? ($this->banco->nombre_corto ?? '-') : '-';
     }
 
     // Obtener nombre del tipo de cuenta
-    public function getTipoCuentaNombreAttribute()
+    public function getTipoCuentaNombreAttribute(): string
     {
-        return $this->tipoCuenta ? $this->tipoCuenta->descripcion : '-';
+        return $this->tipoCuenta ? ($this->tipoCuenta->descripcion ?? '-') : '-';
     }
 
     // Obtener nombre del área
-    public function getAreaNombreAttribute()
+    public function getAreaNombreAttribute(): string
     {
-        return $this->area ? $this->area->nombre : '-';
+        return $this->area ? ($this->area->nombre ?? '-') : '-';
     }
 
     // Obtener nombre del puesto
-    public function getPuestoNombreAttribute()
+    public function getPuestoNombreAttribute(): string
     {
-        return $this->puesto ? $this->puesto->nombre : '-';
+        return $this->puesto ? ($this->puesto->nombre ?? '-') : '-';
     }
 
     // Obtener nombre del coordinador
-    public function getCoordinadorNombreAttribute()
+    public function getCoordinadorNombreAttribute(): string
     {
-        return $this->coordinador ? $this->coordinador->nombre_completo : '-';
+        return $this->coordinador ? ($this->coordinador->nombre_completo ?? '-') : '-';
     }
 
-    // Obtener sueldo diario calculado
-    public function getSueldoDiarioCalculadoAttribute()
+    // Sueldo diario calculado
+    public function getSueldoDiarioCalculadoAttribute(): float
     {
         if ($this->sueldo_diario && $this->sueldo_diario > 0) {
-            return $this->sueldo_diario;
+            return (float) $this->sueldo_diario;
         }
         if ($this->sueldo && $this->sueldo > 0) {
-            return $this->sueldo / 30;
+            return (float) ($this->sueldo / 30);
         }
-        return 0;
+        return 0.0;
     }
 
-    // Obtener sueldo mensual calculado
-    public function getSueldoMensualCalculadoAttribute()
+    // Sueldo mensual calculado
+    public function getSueldoMensualCalculadoAttribute(): float
     {
         if ($this->sueldo && $this->sueldo > 0) {
-            return $this->sueldo;
+            return (float) $this->sueldo;
         }
         if ($this->sueldo_diario && $this->sueldo_diario > 0) {
-            return $this->sueldo_diario * 30;
+            return (float) ($this->sueldo_diario * 30);
         }
-        return 0;
+        return 0.0;
     }
 
     // ============================================
     // MUTADORES
     // ============================================
 
-    // Asegurar que el estatus siempre sea string
     public function setEstatusAttribute($value)
     {
         $this->attributes['estatus'] = (string) $value;
     }
 
-    // Formatear sueldo al guardar
     public function setSueldoAttribute($value)
     {
-        $this->attributes['sueldo'] = str_replace(',', '', $value);
+        if ($value === null || $value === '') {
+            $this->attributes['sueldo'] = null;
+            return;
+        }
+        $this->attributes['sueldo'] = str_replace(',', '', (string) $value);
     }
 
-    // Asegurar que el RFC sea mayúscula
     public function setRfcAttribute($value)
     {
         $this->attributes['rfc'] = $value ? strtoupper(trim($value)) : null;
     }
 
-    // Asegurar que el CURP sea mayúscula
     public function setCurpAttribute($value)
     {
         $this->attributes['curp'] = $value ? strtoupper(trim($value)) : null;
     }
 
-    // Asegurar que el correo sea minúscula
     public function setCorreoAttribute($value)
     {
         $this->attributes['correo'] = $value ? strtolower(trim($value)) : null;
     }
 
-    // Asegurar que el nombre esté capitalizado
     public function setNombreAttribute($value)
     {
         $this->attributes['nombre'] = $value ? ucwords(strtolower(trim($value))) : null;
     }
 
-    // Asegurar que los apellidos estén capitalizados
     public function setApellidoPaternoAttribute($value)
     {
         $this->attributes['apellido_paterno'] = $value ? ucwords(strtolower(trim($value))) : null;
@@ -717,6 +742,20 @@ class Plantilla extends Model
     public function setApellidoMaternoAttribute($value)
     {
         $this->attributes['apellido_materno'] = $value ? ucwords(strtolower(trim($value))) : null;
+    }
+
+    public function setNumeroEmpleadoInternoAttribute($value)
+    {
+        if (!$value) {
+            $this->attributes['numero_empleado_interno'] = null;
+            return;
+        }
+        $value = strtoupper(trim((string) $value));
+        // Si viene solo el número, formatearlo como EMP-0001
+        if (preg_match('/^\d+$/', $value)) {
+            $value = 'EMP-' . str_pad($value, 4, '0', STR_PAD_LEFT);
+        }
+        $this->attributes['numero_empleado_interno'] = $value;
     }
 
     // ============================================
@@ -728,7 +767,7 @@ class Plantilla extends Model
      */
     public function isActivo(): bool
     {
-        return in_array($this->estatus, ['1', 'Activo']);
+        return in_array($this->estatus, ['1', 'Activo', 1, true], true);
     }
 
     /**
@@ -752,47 +791,61 @@ class Plantilla extends Model
      */
     public function tieneLicenciaVigente(): bool
     {
-        if (!$this->vencimiento_licencia) return false;
-        return $this->vencimiento_licencia->isFuture();
+        try {
+            if (!$this->vencimiento_licencia) return false;
+            return $this->vencimiento_licencia->isFuture();
+        } catch (\Exception $e) {
+            return false;
+        }
     }
 
     /**
      * Generar número de empleado automático
      */
-    public static function generarNumeroEmpleado()
+    public static function generarNumeroEmpleado(): string
     {
         $ultimo = self::orderBy('numero_empleado_interno', 'desc')
             ->whereNotNull('numero_empleado_interno')
             ->first();
-        
+
         if (!$ultimo || !$ultimo->numero_empleado_interno) {
             return 'EMP-0001';
         }
-        
+
         $numero = intval(substr($ultimo->numero_empleado_interno, 4)) + 1;
         return 'EMP-' . str_pad($numero, 4, '0', STR_PAD_LEFT);
     }
 
     /**
-     * Calcular total de nóminas del empleado
+     * Total de nóminas del empleado
      */
-    public function getTotalNominasAttribute()
+    public function getTotalNominasAttribute(): int
     {
-        return $this->nominas()->count();
+        try {
+            return $this->nominas()->count();
+        } catch (\Exception $e) {
+            Log::warning('Error al contar nóminas para empleado ' . $this->plantilla_id . ': ' . $e->getMessage());
+            return 0;
+        }
     }
 
     /**
-     * Calcular total pagado al empleado
+     * Total pagado al empleado
      */
     public function getTotalPagadoAttribute()
     {
-        return $this->nominasPagadas()->sum('neto_pagar');
+        try {
+            return $this->nominasPagadas()->sum('neto_pagar');
+        } catch (\Exception $e) {
+            Log::warning('Error al sumar pagos para empleado ' . $this->plantilla_id . ': ' . $e->getMessage());
+            return 0;
+        }
     }
 
     /**
      * Asignar el empleado a un proyecto
      */
-    public function asignarAProyecto($proyectoId, $data = [])
+    public function asignarAProyecto($proyectoId, array $data = [])
     {
         $defaultData = [
             'fecha_inicio' => now()->toDateString(),
@@ -804,7 +857,9 @@ class Plantilla extends Model
 
         $data = array_merge($defaultData, $data);
 
-        return $this->proyectos()->attach($proyectoId, $data);
+        return DB::transaction(function () use ($proyectoId, $data) {
+            return $this->proyectos()->attach($proyectoId, $data);
+        });
     }
 
     /**
@@ -813,19 +868,21 @@ class Plantilla extends Model
     public function desasignarDeProyecto($proyectoId, $fechaFin = null)
     {
         $fechaFin = $fechaFin ?? now()->toDateString();
-        
-        return $this->proyectos()
-                    ->wherePivot('proyecto_id', $proyectoId)
-                    ->updateExistingPivot($proyectoId, [
-                        'fecha_fin' => $fechaFin,
-                        'estatus' => 'inactivo'
-                    ]);
+
+        return DB::transaction(function () use ($proyectoId, $fechaFin) {
+            return $this->proyectos()
+                        ->wherePivot('proyecto_id', $proyectoId)
+                        ->updateExistingPivot($proyectoId, [
+                            'fecha_fin' => $fechaFin,
+                            'estatus' => 'inactivo',
+                        ]);
+        });
     }
 
     /**
      * Reactivar el empleado en un proyecto
      */
-    public function reactivarEnProyecto($proyectoId, $data = [])
+    public function reactivarEnProyecto($proyectoId, array $data = [])
     {
         $defaultData = [
             'fecha_fin' => null,
@@ -834,13 +891,15 @@ class Plantilla extends Model
 
         $data = array_merge($defaultData, $data);
 
-        return $this->proyectos()
-                    ->wherePivot('proyecto_id', $proyectoId)
-                    ->updateExistingPivot($proyectoId, $data);
+        return DB::transaction(function () use ($proyectoId, $data) {
+            return $this->proyectos()
+                        ->wherePivot('proyecto_id', $proyectoId)
+                        ->updateExistingPivot($proyectoId, $data);
+        });
     }
 
     /**
-     * Obtener el ID del proyecto actual (si solo puede estar en uno)
+     * ID del proyecto actual
      */
     public function getProyectoActualIdAttribute()
     {
@@ -857,11 +916,15 @@ class Plantilla extends Model
         parent::boot();
 
         static::creating(function ($model) {
-            // Generar número de empleado si no tiene
-            if (empty($model->numero_empleado_interno)) {
-                $model->numero_empleado_interno = self::generarNumeroEmpleado();
+            // Generar número de empleado si no tiene y la columna existe
+            if (empty($model->numero_empleado_interno) && Schema::hasColumn($model->getTable(), 'numero_empleado_interno')) {
+                try {
+                    $model->numero_empleado_interno = self::generarNumeroEmpleado();
+                } catch (\Exception $e) {
+                    Log::warning('No se pudo generar número de empleado: ' . $e->getMessage());
+                }
             }
-            
+
             // Establecer estatus por defecto
             if (empty($model->estatus)) {
                 $model->estatus = 'Activo';
@@ -869,9 +932,13 @@ class Plantilla extends Model
         });
 
         static::updating(function ($model) {
-            // Si se cambia el estatus a Baja, registrar fecha de baja
+            // Si cambia a Baja, registrar fecha de baja
             if ($model->isDirty('estatus') && $model->estatus === 'Baja' && empty($model->fecha_baja)) {
                 $model->fecha_baja = now();
+            }
+            // Si sale de Baja, limpiar fecha de baja
+            if ($model->isDirty('estatus') && $model->estatus !== 'Baja' && !empty($model->fecha_baja)) {
+                $model->fecha_baja = null;
             }
         });
     }

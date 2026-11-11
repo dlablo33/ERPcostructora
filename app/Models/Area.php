@@ -29,4 +29,10 @@ class Area extends Model
         }
         return $query;
     }
+
+    // app/Models/Area.php
+public function cuentaContable()
+{
+    return $this->belongsTo(CuentaContable::class, 'cuenta_contable_id');
+}
 }

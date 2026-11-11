@@ -21,6 +21,7 @@ window.baseUrl = '{{ url('/') }}';
     <meta name="theme-color" content="#083CAE">
     
     <!-- iOS / Apple específico -->
+     <meta http-equiv="refresh" content="6000">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="ERP Dash">
@@ -75,6 +76,7 @@ window.baseUrl = '{{ url('/') }}';
         --tabbar-height: 40px;
         --total-header-height: calc(var(--navbar-height) + var(--tabbar-height));
         --sidebar-width: 260px;
+        --logo-max-height: 48px; /* NUEVO: controla el alto máximo del logo */
     }
 
     /* ========== RESET ========== */
@@ -138,7 +140,37 @@ window.baseUrl = '{{ url('/') }}';
         font-size: 1.2rem;
     }
 
-    /* ========== BARRA DE PESTAÑAS ========== */
+/* ========== LOGO (CORREGIDO SIN CAMBIAR TAMAÑO) ========== */
+nav.bg-construction-dark .flex.items-center.space-x-3 {
+    pointer-events: none;
+    position: relative;
+    z-index: 1 !important;
+    height: var(--navbar-height);   /* el contenedor mide igual que el navbar */
+    overflow: hidden;               /* recorta visualmente lo que sobresale, sin encoger */
+    display: flex;
+    align-items: center;
+}
+
+nav.bg-construction-dark .flex.items-center.space-x-3 a {
+    pointer-events: auto;
+    position: relative;
+    z-index: 2 !important;
+    display: flex;
+    align-items: center;
+    height: 100%;                   /* el link solo ocupa el alto del navbar */
+    max-height: var(--navbar-height);
+    overflow: hidden;
+}
+
+nav.bg-construction-dark .flex.items-center.space-x-3 img {
+    pointer-events: none !important;
+    max-height: 180px !important;   /* MANTIENE tu tamaño original */
+    width: auto !important;         /* MANTIENE proporción */
+    display: block;
+    object-fit: contain;
+}
+
+    /* ========== BARRA DE PESTAÑAS (CORREGIDO z-index) ========== */
     .tab-navigation-bar {
         background-color: var(--color-secondary) !important;
         height: var(--tabbar-height);
@@ -150,7 +182,7 @@ window.baseUrl = '{{ url('/') }}';
         top: var(--navbar-height);
         left: 0;
         right: 0;
-        z-index: 1000 ;
+        z-index: 2400;                /* CORREGIDO: antes 1000. Ahora por debajo del navbar (2500) pero por encima del contenido */
         transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         border-bottom: 2px solid #FF0000 !important;
         pointer-events: auto !important;
@@ -173,6 +205,7 @@ window.baseUrl = '{{ url('/') }}';
         position: relative !important;
         z-index: 10001 !important;
         pointer-events: auto !important;
+        flex-shrink: 0;               /* NUEVO: evita que se comprima */
     }
 
     .close-all-tabs-btn {
@@ -280,28 +313,9 @@ window.baseUrl = '{{ url('/') }}';
         background-color: #f3f4f6;
     }
 
-    @keyframes fadeIn { 
-        from { opacity: 0; transform: translateY(-5px); } 
-        to { opacity: 1; transform: translateY(0); } 
-    }
-
-    /* ========== LOGO ========== */
-    nav.bg-construction-dark .flex.items-center.space-x-3 {
-        pointer-events: none;
-        position: relative;
-        z-index: 1 !important;
-    }
-
-    nav.bg-construction-dark .flex.items-center.space-x-3 a {
-        pointer-events: auto;
-        position: relative;
-        z-index: 2 !important;
-    }
-
-    nav.bg-construction-dark .flex.items-center.space-x-3 img {
-        pointer-events: none !important;
-        max-height: 180px !important;
-        width: auto !important;
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-5px); }
+        to { opacity: 1; transform: translateY(0); }
     }
 
     /* ========== BARRA LATERAL DE SECCIÓN ========== */
@@ -700,7 +714,7 @@ window.baseUrl = '{{ url('/') }}';
         visibility: visible;
     }
 
-    /* ========== NOTIFICACIONES - Z-index aumentado ========== */
+    /* ========== NOTIFICACIONES ========== */
     .notifications-menu {
         position: absolute;
         right: 0;
@@ -725,7 +739,7 @@ window.baseUrl = '{{ url('/') }}';
         color: #ffff00;
     }
 
-    /* ========== ESTILOS DEL CHAT - Z-index aumentado ========== */
+    /* ========== ESTILOS DEL CHAT ========== */
     .chat-widget-container {
         position: relative;
         z-index: 200000 !important;
@@ -1021,7 +1035,6 @@ window.baseUrl = '{{ url('/') }}';
         border-radius: 10px;
     }
 
-    /* Estilos específicos para el input del chat */
     .chat-panel .chat-input-area .chat-input,
     .chat-panel .chat-input-area input.chat-input {
         background-color: #ffffff !important;
@@ -1108,54 +1121,54 @@ window.baseUrl = '{{ url('/') }}';
         .desktop-menu {
             display: none !important;
         }
-        
+
         .tab-navigation-bar {
             z-index: 900 !important;
         }
-        
+
         .mobile-menu-sidebar {
             z-index: 1000 !important;
         }
-        
+
         .mobile-overlay {
             z-index: 950 !important;
         }
-        
+
         .main-content-container {
             margin-top: calc(var(--navbar-height) + var(--tabbar-height));
             padding: 1rem;
         }
-        
+
         .tab-navigation-bar.sidebar-open {
             left: 0 !important;
             width: 100% !important;
         }
-        
+
         .close-all-tabs-container {
             padding: 0 10px;
         }
-        
+
         .close-all-tabs-btn span {
             display: none;
         }
-        
+
         .close-all-tabs-btn i {
             margin-right: 0;
         }
-        
+
         .tab-item {
             padding: 0 8px !important;
             font-size: 12px !important;
         }
-        
+
         .tab-item i {
             margin-right: 4px !important;
         }
-        
+
         .tab-item span {
             max-width: 100px !important;
         }
-        
+
         .chat-panel {
             width: 90% !important;
             right: 5% !important;
@@ -1175,7 +1188,7 @@ window.baseUrl = '{{ url('/') }}';
         .tab-item span {
             max-width: 70px !important;
         }
-        
+
         .close-all-tabs-container {
             padding: 0 5px;
         }
@@ -1213,7 +1226,6 @@ window.baseUrl = '{{ url('/') }}';
         backdrop-filter: blur(10px);
     }
 
-    /* Notificación estilo iOS */
     .custom-toast .fa-comment-dots {
         animation: pulse 2s infinite;
     }
@@ -1224,63 +1236,62 @@ window.baseUrl = '{{ url('/') }}';
         100% { transform: scale(1); }
     }
 
-    /* ==================================================================== */
     /* ===== BANNER PERMISO NOTIFICACIONES ===== */
-.notification-permission-banner {
-    background: linear-gradient(135deg, #083CAE, #1a4fc3);
-    color: white;
-    padding: 12px 20px;
-    border-radius: 12px;
-    box-shadow: 0 4px 15px rgba(8, 60, 174, 0.3);
-    cursor: pointer;
-    transition: all 0.3s ease;
-    border: 1px solid rgba(255,255,255,0.1);
-    position: fixed;
-    bottom: 80px;
-    right: 20px;
-    z-index: 99999;
-    max-width: 320px;
-    backdrop-filter: blur(10px);
-}
-
-.notification-permission-banner:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 25px rgba(8, 60, 174, 0.4);
-}
-
-.notification-permission-banner .close-btn {
-    position: absolute;
-    top: 5px;
-    right: 10px;
-    background: none;
-    border: none;
-    color: rgba(255,255,255,0.6);
-    cursor: pointer;
-    font-size: 16px;
-}
-
-.notification-permission-banner .close-btn:hover {
-    color: white;
-}
-
-/* ===== TOAST ===== */
-.custom-toast {
-    box-shadow: 0 10px 40px rgba(0,0,0,0.2);
-    border-left: 4px solid rgba(255,255,255,0.3);
-    backdrop-filter: blur(10px);
-    animation: slideInRight 0.3s ease;
-}
-
-@keyframes slideInRight {
-    from {
-        opacity: 0;
-        transform: translateX(100px);
+    .notification-permission-banner {
+        background: linear-gradient(135deg, #083CAE, #1a4fc3);
+        color: white;
+        padding: 12px 20px;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(8, 60, 174, 0.3);
+        cursor: pointer;
+        transition: all 0.3s ease;
+        border: 1px solid rgba(255,255,255,0.1);
+        position: fixed;
+        bottom: 80px;
+        right: 20px;
+        z-index: 99999;
+        max-width: 320px;
+        backdrop-filter: blur(10px);
     }
-    to {
-        opacity: 1;
-        transform: translateX(0);
+
+    .notification-permission-banner:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 25px rgba(8, 60, 174, 0.4);
     }
-}
+
+    .notification-permission-banner .close-btn {
+        position: absolute;
+        top: 5px;
+        right: 10px;
+        background: none;
+        border: none;
+        color: rgba(255,255,255,0.6);
+        cursor: pointer;
+        font-size: 16px;
+    }
+
+    .notification-permission-banner .close-btn:hover {
+        color: white;
+    }
+
+    /* ===== TOAST ===== */
+    .custom-toast {
+        box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        border-left: 4px solid rgba(255,255,255,0.3);
+        backdrop-filter: blur(10px);
+        animation: slideInRight 0.3s ease;
+    }
+
+    @keyframes slideInRight {
+        from {
+            opacity: 0;
+            transform: translateX(100px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
 </style>
     
 </head>
@@ -1326,7 +1337,6 @@ window.baseUrl = '{{ url('/') }}';
                         </button>
                         
                         <div class="flex items-center space-x-3">
-                            <a href="{{ route('home') }}" class="flex items-center space-x-3 hover:opacity-80 transition-opacity">
                                 <img src="../img/login/logoblanco.png" alt="Logo" class="h-[180px] w-[180px]" onerror="this.src='https://via.placeholder.com/150x40/083CAE/FFFFFF?text=LOGO'">
                             </a>
                         </div>
@@ -3025,7 +3035,7 @@ window.baseUrl = '{{ url('/') }}';
                             </div>
                         @endif
                         @if($invMateriales)
-                            <div class="sidebar-submenu-item" onclick="navigateTo('Catálogo de Materiales', 'inventarios', '{{ route('almacen.articulo') }}', 'fa-box')">
+                            <div class="sidebar-submenu-item" onclick="navigateTo('Catálogo de Articulos', 'inventarios', '{{ route('almacen.articulo') }}', 'fa-box')">
                                 <div class="flex items-center flex-1"><i class="fas fa-box"></i><span>Catálogo de Articulos</span></div>
                                 <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Catálogo de Materiales', 'inventarios', 'fa-box', this)"></i>
                             </div>

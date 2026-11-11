@@ -17,15 +17,15 @@ class ArticuloController extends Controller
      * Si tienes una tabla de cuentas contables, reemplaza esto por una consulta.
      */
     protected function getCatalogoCuentasContables()
-{
-    return CuentaContable::activas()
-        ->orderBy('codigo')
-        ->get()
-        ->mapWithKeys(function ($cuenta) {
-            return [$cuenta->codigo => $cuenta->codigo . ' - ' . $cuenta->nombre];
-        })
-        ->toArray();
-}
+    {
+        return CuentaContable::activas()
+            ->orderBy('codigo')
+            ->get()
+            ->mapWithKeys(function ($cuenta) {
+                return [$cuenta->codigo => $cuenta->codigo . ' - ' . $cuenta->nombre];
+            })
+            ->toArray();
+    }
 
     /**
      * Display a listing of the resource.
@@ -330,19 +330,96 @@ class ArticuloController extends Controller
     }
 
     /**
-     * Export to Excel
+     * Exportar a Excel (CSV compatible con Excel).
+     * Respeta los mismos filtros que getArticulos().
      */
-    public function exportar()
+    public function exportar(Request $request)
     {
         try {
-            $articulos = Articulo::with(['familia', 'subfamilia'])->orderBy('codigo')->get();
+            $query = Articulo::with(['familia', 'subfamilia']);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Exportación en desarrollo',
-                'total' => $articulos->count()
-            ]);
+            // Mismos filtros que getArticulos
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $query->where(function ($q) use ($search) {
+                    $q->where('codigo', 'LIKE', "%{$search}%")
+                      ->orWhere('descripcion', 'LIKE', "%{$search}%")
+                      ->orWhere('numero_parte', 'LIKE', "%{$search}%")
+                      ->orWhere('ubicacion', 'LIKE', "%{$search}%");
+                });
+            }
+
+            if ($request->filled('familia_id')) {
+                $query->where('familia_id', $request->familia_id);
+            }
+
+            if ($request->filled('subfamilia_id')) {
+                $query->where('subfamilia_id', $request->subfamilia_id);
+            }
+
+            if ($request->filled('estatus')) {
+                $query->where('estatus', $request->estatus);
+            }
+
+            $articulos = $query->orderBy('codigo')->get();
+
+            $filename = 'articulos_' . date('Ymd_His') . '.csv';
+
+            $headers = [
+                'Content-Type'        => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+                'Pragma'              => 'no-cache',
+                'Cache-Control'       => 'must-revalidate, post-check=0, pre-check=0',
+                'Expires'             => '0',
+            ];
+
+            $callback = function () use ($articulos) {
+                $out = fopen('php://output', 'w');
+
+                // BOM UTF-8 para que Excel respete acentos y caracteres especiales
+                fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
+
+                // Encabezados
+                fputcsv($out, [
+                    'Estatus',
+                    'Código',
+                    'Familia',
+                    'Subfamilia',
+                    'Descripción',
+                    'N° Parte',
+                    'Ubicación',
+                    'Mínimo',
+                    'Máximo',
+                    'Reorden',
+                    'Unidad',
+                    'Cuenta Contable',
+                ]);
+
+                // Filas
+                foreach ($articulos as $a) {
+                    fputcsv($out, [
+                        $a->estatus,
+                        $a->codigo,
+                        $a->familia->nombre ?? '',
+                        $a->subfamilia->nombre ?? '',
+                        $a->descripcion,
+                        $a->numero_parte,
+                        $a->ubicacion,
+                        $a->minimo,
+                        $a->maximo,
+                        $a->punto_reorden,
+                        $a->unidad_medida,
+                        $a->cuenta_contable,
+                    ]);
+                }
+
+                fclose($out);
+            };
+
+            return response()->stream($callback, 200, $headers);
+
         } catch (\Exception $e) {
+            Log::error('Error al exportar artículos: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
                 'message' => 'Error al exportar: ' . $e->getMessage()

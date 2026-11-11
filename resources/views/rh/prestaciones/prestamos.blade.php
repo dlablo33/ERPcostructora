@@ -13,9 +13,10 @@
             <div class="card-body p-4">
                 <!-- Barra de herramientas -->
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
-                    <!-- Grupo de agrupación -->
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;" id="grupoAgrupacion">
-                        <i class="fas fa-layer-group" style="color: var(--color-primary); font-size: 14px; cursor: pointer;" title="Arrastrar columnas para agrupar"></i>
+                    <!-- Zona de agrupación (drop zone) -->
+                    <div id="grupoAgrupacion"
+                         style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 38px; padding: 4px 10px; border: 1px dashed #cbd5e1; border-radius: 4px; transition: all 0.2s; background-color: #fafbfc;">
+                        <i class="fas fa-layer-group" style="color: var(--color-primary); font-size: 14px;" title="Arrastra una columna aquí para agrupar"></i>
                         <span style="color: #6c757d; font-size: 12px; font-style: italic;" id="textoAgrupar">arrastra una columna aquí para agrupar</span>
                         <div id="grupoColumnas" style="display: flex; gap: 5px; flex-wrap: wrap;"></div>
                     </div>
@@ -66,23 +67,34 @@
                     <table class="table" id="tablaPrestamos" style="width: 100%; border-collapse: collapse; font-size: 12px; min-width: 1400px;">
                         <thead style="background-color: var(--color-primary);">
                             <tr>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="estatus">Estatus</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="folio">Folio</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="fecha_inicio">Fecha de Inicio</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="operador">Operador</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="motivo">Motivo</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="monto">Monto</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="monto_descuento">Monto Descuento</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="frecuencia">Frecuencia</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="monto_restante">Monto Restante</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="observaciones">Observaciones</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="gasto">Gasto</th>
+                                <th class="th-draggable" style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="estatus" data-caption="Estatus">Estatus</th>
+                                <th class="th-draggable" style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="folio" data-caption="Folio">Folio</th>
+                                <th class="th-draggable" style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="fecha_inicio" data-caption="Fecha de Inicio">Fecha de Inicio</th>
+                                <th class="th-draggable" style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="operador" data-caption="Operador">Operador</th>
+                                <th class="th-draggable" style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="motivo" data-caption="Motivo">Motivo</th>
+                                <th class="th-draggable" style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="monto" data-caption="Monto">Monto</th>
+                                <th class="th-draggable" style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="monto_descuento" data-caption="Monto Descuento">Monto Descuento</th>
+                                <th class="th-draggable" style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="frecuencia" data-caption="Frecuencia">Frecuencia</th>
+                                <th class="th-draggable" style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="monto_restante" data-caption="Monto Restante">Monto Restante</th>
+                                <th class="th-draggable" style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="observaciones" data-caption="Observaciones">Observaciones</th>
+                                <th class="th-draggable" style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center;" draggable="true" data-columna="gasto" data-caption="Gasto">Gasto</th>
                                 <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; position: sticky; right: 0; z-index: 35; box-shadow: -2px 0 5px rgba(0,0,0,0.1);">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tablaPrestamosBody">
                             @forelse($prestamos as $prestamo)
-                            <tr data-id="{{ $prestamo->id }}">
+                            <tr data-id="{{ $prestamo->id }}"
+                                data-estatus="{{ $prestamo->estatus }}"
+                                data-folio="{{ $prestamo->folio }}"
+                                data-fecha_inicio="{{ $prestamo->fecha_inicio->format('d/m/Y') }}"
+                                data-operador="{{ $prestamo->nombre_empleado }}"
+                                data-motivo="{{ $prestamo->motivo }}"
+                                data-monto="{{ $prestamo->monto }}"
+                                data-monto_descuento="{{ $prestamo->monto_descuento }}"
+                                data-frecuencia="{{ $prestamo->numero_pagos }} pagos"
+                                data-monto_restante="{{ $prestamo->monto_restante }}"
+                                data-observaciones="{{ $prestamo->observaciones ?? '-' }}"
+                                data-gasto="{{ $prestamo->gasto ?? '-' }}">
                                 <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">
                                     @php
                                         $badgeClass = match($prestamo->estatus) {
@@ -106,10 +118,10 @@
                                 <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">{{ $prestamo->observaciones ?? '-' }}</td>
                                 <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">{{ $prestamo->gasto ?? '-' }}</td>
                                 <td style="padding: 10px 8px; border: 1px solid #dee2e6; position: sticky; right: 0; background-color: white; box-shadow: -2px 0 5px rgba(0,0,0,0.1); text-align: center;">
-                                    <i class="fas fa-eye" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" onclick="verPrestamo({{ $prestamo->id }})"></i>
-                                    <i class="fas fa-edit" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" onclick="editarPrestamo({{ $prestamo->id }})"></i>
-                                    <i class="fas fa-trash" style="color: #dc3545; margin: 0 5px; cursor: pointer;" onclick="eliminarPrestamo({{ $prestamo->id }})"></i>
-                                    <i class="fas fa-file-pdf" style="color: #dc3545; margin: 0 5px; cursor: pointer;" onclick="generarPDF({{ $prestamo->id }})"></i>
+                                    <i class="fas fa-eye" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" title="Ver detalle" onclick="verPrestamo({{ $prestamo->id }})"></i>
+                                    <i class="fas fa-edit" style="color: var(--color-primary); margin: 0 5px; cursor: pointer;" title="Editar" onclick="editarPrestamo({{ $prestamo->id }})"></i>
+                                    <i class="fas fa-trash" style="color: #dc3545; margin: 0 5px; cursor: pointer;" title="Eliminar" onclick="eliminarPrestamo({{ $prestamo->id }})"></i>
+                                    <i class="fas fa-file-pdf" style="color: #dc3545; margin: 0 5px; cursor: pointer;" title="Generar PDF" onclick="generarPDF({{ $prestamo->id }})"></i>
                                 </td>
                             </tr>
                             @empty
@@ -239,6 +251,27 @@
     </div>
 </div>
 
+<!-- MODAL PARA VER DETALLE DEL PRÉSTAMO (SOLO LECTURA) -->
+<div id="modalVerPrestamo" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 100001; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 600px; max-height: 90vh; overflow-y: auto; position: relative; animation: slideIn 0.3s ease;">
+        <div style="background: var(--color-primary); padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="color: white; margin: 0; font-size: 18px;">Detalle del Préstamo</h3>
+            <button onclick="cerrarModalVerPrestamo()" style="background: none; border: none; color: white; font-size: 20px; cursor: pointer;">✕</button>
+        </div>
+        <div style="padding: 20px;">
+            <div id="verPrestamoContenido">
+                <p style="text-align:center; color:#6c757d;">Cargando...</p>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                <button type="button" onclick="cerrarModalVerPrestamo()" style="padding: 8px 20px; border: 1px solid #ced4da; border-radius: 4px; background: white; cursor: pointer;">Cerrar</button>
+                <button type="button" id="btnVerPrestamoPdf" style="padding: 8px 20px; border: none; border-radius: 4px; background: var(--color-primary); color: white; cursor: pointer;">
+                    <i class="fas fa-file-pdf"></i> Descargar PDF
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <style>
     :root {
         --color-primary: #083CAE;
@@ -328,6 +361,24 @@
     .table td:last-child i:hover {
         transform: scale(1.2);
     }
+
+    /* ===== DRAG & DROP ===== */
+    .th-draggable {
+        cursor: grab;
+        user-select: none;
+        transition: background-color 0.2s, opacity 0.2s;
+    }
+    .th-draggable:active { cursor: grabbing; }
+    .th-draggable.dragging { opacity: 0.5; }
+    .th-draggable:hover { background-color: #0a4dd6 !important; }
+
+    #grupoAgrupacion.drag-over {
+        border-color: var(--color-primary) !important;
+        background-color: #e8f0fe !important;
+        box-shadow: 0 0 0 3px rgba(8, 60, 174, 0.15);
+    }
+
+    /* ===== FIN DRAG & DROP ===== */
     
     .badge-activo {
         background-color: #28a745;
@@ -373,10 +424,6 @@
         text-align: center;
     }
     
-    [draggable="true"] {
-        cursor: grab;
-    }
-    
     .columna-agrupada {
         display: inline-flex;
         align-items: center;
@@ -386,59 +433,89 @@
         color: var(--color-primary);
         font-size: 11px;
         border: 1px solid var(--color-primary);
+        font-weight: 600;
     }
     
     .columna-agrupada .remover {
         margin-left: 5px;
         cursor: pointer;
-        font-size: 12px;
+        font-size: 14px;
         font-weight: bold;
         color: var(--color-primary);
+        line-height: 1;
     }
+    .columna-agrupada .remover:hover { color: #dc3545; }
+
+    /* Fila de grupo */
+    .fila-grupo {
+        background-color: #e8f0fe !important;
+        font-weight: 700;
+        color: var(--color-primary);
+    }
+    .fila-grupo td {
+        padding: 8px 12px !important;
+        font-size: 12px !important;
+        text-align: left !important;
+        border-left: 4px solid var(--color-primary) !important;
+    }
+    .fila-grupo .toggle-grupo {
+        cursor: pointer;
+        margin-right: 8px;
+        transition: transform 0.2s;
+        display: inline-block;
+    }
+    .fila-grupo .toggle-grupo.collapsed { transform: rotate(-90deg); }
     
-    #modalPrestamo {
+    #modalPrestamo, #modalVerPrestamo {
         display: none;
         align-items: center;
         justify-content: center;
     }
     
     @keyframes slideIn {
-        from {
-            opacity: 0;
-            transform: translateY(-50px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
+        from { opacity: 0; transform: translateY(-50px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .detalle-fila {
+        display: flex;
+        padding: 8px 0;
+        border-bottom: 1px solid #f0f0f0;
+        font-size: 13px;
+    }
+    .detalle-fila:last-child { border-bottom: none; }
+    .detalle-fila .etiqueta {
+        font-weight: 600;
+        color: var(--color-primary);
+        width: 42%;
+    }
+    .detalle-fila .valor {
+        color: #333;
+        width: 58%;
+    }
+    .detalle-seccion {
+        background-color: #f8f9fa;
+        padding: 8px 12px;
+        border-radius: 4px;
+        margin: 15px 0 8px 0;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--color-primary);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
     }
     
     @media (max-width: 768px) {
-        .hide-mobile {
-            display: none !important;
-        }
-        
-        .table-container {
-            max-height: 500px;
-        }
-        
-        .table td {
-            padding: 8px 4px;
-            font-size: 11px;
-        }
-        
-        .table td:last-child i {
-            margin: 0 3px;
-            font-size: 12px;
-        }
-        
+        .hide-mobile { display: none !important; }
+        .table-container { max-height: 500px; }
+        .table td { padding: 8px 4px; font-size: 11px; }
+        .table td:last-child i { margin: 0 3px; font-size: 12px; }
         #modalPrestamo > div {
             width: 100%;
             height: 100%;
             max-height: 100vh;
             border-radius: 0;
         }
-        
         #modalPrestamo div[style*="grid-template-columns: repeat(2, 1fr)"] {
             grid-template-columns: 1fr !important;
         }
@@ -449,16 +526,192 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
 <script>
-// Configuración CSRF para Laravel
+// ============================================================
+// CONFIG GLOBAL
+// ============================================================
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
 
-// Variables globales
-let columnasAgrupadas = [];
+let columnasAgrupadas = []; // [{columna, caption}, ...]
 
-// ============================================
-// FUNCIONES DEL MODAL
-// ============================================
+// Mapa de etiquetas amigables
+const ETIQUETAS = {
+    estatus: 'Estatus', folio: 'Folio', fecha_inicio: 'Fecha de Inicio',
+    operador: 'Operador', motivo: 'Motivo', monto: 'Monto',
+    monto_descuento: 'Monto Descuento', frecuencia: 'Frecuencia',
+    monto_restante: 'Monto Restante', observaciones: 'Observaciones',
+    gasto: 'Gasto'
+};
 
+// ============================================================
+// DRAG & DROP — INICIALIZACIÓN
+// ============================================================
+function initDragAndDrop() {
+    // 1) Asignar dragstart/dragend a cada th
+    document.querySelectorAll('.th-draggable').forEach(th => {
+        th.addEventListener('dragstart', (e) => {
+            const columna = th.dataset.columna;
+            const caption = th.dataset.caption || columna;
+            e.dataTransfer.effectAllowed = 'copy';
+            e.dataTransfer.setData('text/plain', columna);
+            e.dataTransfer.setData('application/x-columna', JSON.stringify({ columna, caption }));
+            th.classList.add('dragging');
+            console.log('[dragstart]', columna);
+        });
+
+        th.addEventListener('dragend', () => {
+            th.classList.remove('dragging');
+            document.getElementById('grupoAgrupacion').classList.remove('drag-over');
+        });
+    });
+
+    // 2) Drop zone
+    const zona = document.getElementById('grupoAgrupacion');
+    if (!zona) return;
+
+    zona.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        zona.classList.add('drag-over');
+    });
+
+    zona.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        zona.classList.add('drag-over');
+    });
+
+    zona.addEventListener('dragleave', (e) => {
+        // Solo quitar la clase si salimos de la zona (no de un hijo)
+        if (!zona.contains(e.relatedTarget)) {
+            zona.classList.remove('drag-over');
+        }
+    });
+
+    zona.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        zona.classList.remove('drag-over');
+
+        let columna, caption;
+        try {
+            const raw = e.dataTransfer.getData('application/x-columna');
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                columna = parsed.columna;
+                caption = parsed.caption;
+            } else {
+                columna = e.dataTransfer.getData('text/plain');
+                caption = ETIQUETAS[columna] || columna;
+            }
+        } catch (err) {
+            columna = e.dataTransfer.getData('text/plain');
+            caption = ETIQUETAS[columna] || columna;
+        }
+
+        console.log('[drop]', columna, caption);
+
+        if (!columna) return;
+
+        // Si ya existe, no duplicar
+        if (columnasAgrupadas.some(c => c.columna === columna)) {
+            return;
+        }
+
+        columnasAgrupadas.push({ columna, caption });
+        actualizarGrupoColumnas();
+        aplicarAgrupacion();
+    });
+}
+
+// ============================================================
+// CHIPS DE AGRUPACIÓN
+// ============================================================
+function actualizarGrupoColumnas() {
+    const container = document.getElementById('grupoColumnas');
+    const texto = document.getElementById('textoAgrupar');
+
+    container.innerHTML = '';
+
+    if (columnasAgrupadas.length === 0) {
+        texto.style.display = 'inline';
+    } else {
+        texto.style.display = 'none';
+        columnasAgrupadas.forEach((item) => {
+            const chip = document.createElement('span');
+            chip.className = 'columna-agrupada';
+            chip.innerHTML = `${item.caption} <span class="remover" onclick="removerColumna('${item.columna}')">&times;</span>`;
+            container.appendChild(chip);
+        });
+    }
+}
+
+window.removerColumna = function(columna) {
+    columnasAgrupadas = columnasAgrupadas.filter(c => c.columna !== columna);
+    actualizarGrupoColumnas();
+    aplicarAgrupacion();
+};
+
+// ============================================================
+// AGRUPACIÓN REAL DE LA TABLA
+// ============================================================
+function aplicarAgrupacion() {
+    const tbody = document.getElementById('tablaPrestamosBody');
+    if (!tbody) return;
+
+    // Eliminar encabezados de grupo previos
+    tbody.querySelectorAll('tr.fila-grupo').forEach(tr => tr.remove());
+
+    // Obtener filas de datos (excluyendo encabezados de grupo)
+    const filas = Array.from(tbody.querySelectorAll('tr[data-id]'));
+
+    if (filas.length === 0) return;
+
+    // Si no hay columnas agrupadas, solo mostrar todo y salir
+    if (columnasAgrupadas.length === 0) {
+        filas.forEach(f => { f.style.display = ''; });
+        return;
+    }
+
+    // Calcular clave de grupo para cada fila
+    filas.forEach(fila => {
+        fila._grupoValores = columnasAgrupadas.map(item => {
+            const v = fila.dataset[item.columna];
+            return (v === undefined || v === null || v === '') ? '(vacío)' : v;
+        });
+        fila._grupoKey = fila._grupoValores.join(' || ');
+    });
+
+    // Ordenar
+    filas.sort((a, b) => a._grupoKey.localeCompare(b._grupoKey, 'es', { numeric: true }));
+
+    // Reinsertar con encabezados
+    let ultimaKey = null;
+    filas.forEach(fila => {
+        if (fila._grupoKey !== ultimaKey) {
+            ultimaKey = fila._grupoKey;
+
+            const tr = document.createElement('tr');
+            tr.className = 'fila-grupo';
+
+            const totalCols = fila.querySelectorAll('td').length;
+            const td = document.createElement('td');
+            td.colSpan = totalCols;
+
+            const etiqueta = columnasAgrupadas.map((item, i) => {
+                return `<strong>${item.caption}:</strong> ${fila._grupoValores[i]}`;
+            }).join(' &nbsp;·&nbsp; ');
+
+            td.innerHTML = `<i class="fas fa-folder-open" style="margin-right:8px; color: var(--color-primary);"></i> ${etiqueta}`;
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+        }
+        tbody.appendChild(fila);
+        fila.style.display = '';
+    });
+}
+
+// ============================================================
+// MODAL PRÉSTAMO
+// ============================================================
 function abrirModalPrestamo(id = null) {
     const modal = document.getElementById('modalPrestamo');
     const titulo = document.getElementById('modalTitulo');
@@ -485,22 +738,14 @@ function cerrarModalPrestamo() {
 
 function calcularMontoRestante() {
     const monto = parseFloat(document.getElementById('monto').value) || 0;
-    const montoDescuento = parseFloat(document.getElementById('monto_descuento').value) || 0;
-    const numeroPagos = parseInt(document.getElementById('numero_pagos').value) || 1;
-    
-    // El monto restante es el monto total menos lo que ya se ha descontado
-    // En un nuevo préstamo, aún no se han realizado descuentos
-    const montoRestante = monto;
-    document.getElementById('monto_restante').value = montoRestante.toFixed(2);
+    document.getElementById('monto_restante').value = monto.toFixed(2);
 }
 
-// ============================================
-// FUNCIONES CRUD
-// ============================================
-
+// ============================================================
+// CRUD
+// ============================================================
 async function guardarPrestamo() {
     const id = document.getElementById('prestamo_id').value;
-    // CORREGIDO: Usar la ruta correcta con el prefijo rh
     const url = id ? `/rh/prestamos/${id}` : '/rh/prestamos';
     const method = id ? 'PUT' : 'POST';
     
@@ -518,31 +763,11 @@ async function guardarPrestamo() {
         observaciones: document.getElementById('observaciones').value
     };
     
-    // Validaciones básicas
-    if (!formData.plantilla_id) {
-        alert('Por favor seleccione un operador');
-        return;
-    }
-    
-    if (!formData.motivo) {
-        alert('Por favor ingrese el motivo del préstamo');
-        return;
-    }
-    
-    if (parseFloat(formData.monto) <= 0) {
-        alert('El monto debe ser mayor a 0');
-        return;
-    }
-    
-    if (parseFloat(formData.monto_descuento) <= 0) {
-        alert('El monto de descuento debe ser mayor a 0');
-        return;
-    }
-    
-    if (parseInt(formData.numero_pagos) <= 0) {
-        alert('El número de pagos debe ser mayor a 0');
-        return;
-    }
+    if (!formData.plantilla_id) { alert('Por favor seleccione un operador'); return; }
+    if (!formData.motivo) { alert('Por favor ingrese el motivo del préstamo'); return; }
+    if (parseFloat(formData.monto) <= 0) { alert('El monto debe ser mayor a 0'); return; }
+    if (parseFloat(formData.monto_descuento) <= 0) { alert('El monto de descuento debe ser mayor a 0'); return; }
+    if (parseInt(formData.numero_pagos) <= 0) { alert('El número de pagos debe ser mayor a 0'); return; }
     
     try {
         const response = await fetch(url, {
@@ -572,8 +797,9 @@ async function guardarPrestamo() {
 
 async function cargarPrestamo(id) {
     try {
-        // CORREGIDO: Usar la ruta correcta con el prefijo rh
-        const response = await fetch(`/rh/prestamos/${id}`);
+        const response = await fetch(`/rh/prestamos/${id}`, {
+            headers: { 'Accept': 'application/json' }
+        });
         const prestamo = await response.json();
         
         document.getElementById('prestamo_id').value = prestamo.id;
@@ -595,9 +821,75 @@ async function cargarPrestamo(id) {
     }
 }
 
-function verPrestamo(id) {
-    // Implementar vista de detalle
-    window.open(`/rh/prestamos/${id}`, '_blank');
+// ============================================================
+// VER PRÉSTAMO (modal de solo lectura)
+// ============================================================
+async function verPrestamo(id) {
+    const modal = document.getElementById('modalVerPrestamo');
+    const contenedor = document.getElementById('verPrestamoContenido');
+    contenedor.innerHTML = '<p style="text-align:center; color:#6c757d;">Cargando...</p>';
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+
+    try {
+        const response = await fetch(`/rh/prestamos/${id}`, {
+            headers: { 'Accept': 'application/json' }
+        });
+
+        if (!response.ok) throw new Error('No se pudo obtener el préstamo');
+
+        const p = await response.json();
+
+        const formatoFecha = (f) => {
+            if (!f) return '-';
+            const d = new Date(f);
+            return d.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        };
+
+        const formatoMoneda = (n) => {
+            if (n === null || n === undefined || n === '') return '-';
+            return '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        };
+
+        const nombreEmpleado = p.nombre_empleado || p.empleado?.nombre_completo || p.empleado?.nombre || 'N/D';
+
+        const estatusClass = {
+            'Activo': 'badge-activo', 'Pendiente': 'badge-pendiente',
+            'Finalizado': 'badge-finalizado', 'Cancelado': 'badge-cancelado'
+        }[p.estatus] || 'badge-activo';
+
+        contenedor.innerHTML = `
+            <div class="detalle-seccion">Información General</div>
+            <div class="detalle-fila"><span class="etiqueta">Folio:</span><span class="valor">${p.folio ?? '-'}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Estatus:</span><span class="valor"><span class="${estatusClass}">${p.estatus ?? '-'}</span></span></div>
+            <div class="detalle-fila"><span class="etiqueta">Fecha de Inicio:</span><span class="valor">${formatoFecha(p.fecha_inicio)}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Empleado:</span><span class="valor">${nombreEmpleado}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Motivo:</span><span class="valor">${p.motivo ?? '-'}</span></div>
+
+            <div class="detalle-seccion">Montos y Pagos</div>
+            <div class="detalle-fila"><span class="etiqueta">Monto Total:</span><span class="valor"><strong>${formatoMoneda(p.monto)}</strong></span></div>
+            <div class="detalle-fila"><span class="etiqueta">Monto Descuento:</span><span class="valor">${formatoMoneda(p.monto_descuento)}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Monto Restante:</span><span class="valor"><strong style="color:${Number(p.monto_restante) > 0 ? '#dc3545' : '#28a745'};">${formatoMoneda(p.monto_restante)}</strong></span></div>
+            <div class="detalle-fila"><span class="etiqueta">Número de Pagos:</span><span class="valor">${p.numero_pagos ?? '-'}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Frecuencia:</span><span class="valor">${p.frecuencia ?? '-'}</span></div>
+
+            <div class="detalle-seccion">Información Adicional</div>
+            <div class="detalle-fila"><span class="etiqueta">Gasto (Anticipo):</span><span class="valor">${p.gasto ?? '-'}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Observaciones:</span><span class="valor">${p.observaciones ?? 'Sin observaciones'}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Fecha de Registro:</span><span class="valor">${p.created_at ? new Date(p.created_at).toLocaleString('es-MX') : '-'}</span></div>
+        `;
+
+        document.getElementById('btnVerPrestamoPdf').onclick = () => generarPDF(p.id);
+
+    } catch (error) {
+        console.error('Error:', error);
+        contenedor.innerHTML = '<p style="text-align:center; color:#dc3545;">Error al cargar el préstamo.</p>';
+    }
+}
+
+function cerrarModalVerPrestamo() {
+    document.getElementById('modalVerPrestamo').style.display = 'none';
+    document.body.style.overflow = 'auto';
 }
 
 function editarPrestamo(id) {
@@ -605,18 +897,12 @@ function editarPrestamo(id) {
 }
 
 async function eliminarPrestamo(id) {
-    if (!confirm('¿Está seguro de eliminar este préstamo? Esta acción no se puede deshacer.')) {
-        return;
-    }
+    if (!confirm('¿Está seguro de eliminar este préstamo? Esta acción no se puede deshacer.')) return;
     
     try {
-        // CORREGIDO: Usar la ruta correcta con el prefijo rh
         const response = await fetch(`/rh/prestamos/${id}`, {
             method: 'DELETE',
-            headers: {
-                'X-CSRF-TOKEN': csrfToken,
-                'Accept': 'application/json'
-            }
+            headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' }
         });
         
         const data = await response.json();
@@ -637,34 +923,9 @@ function generarPDF(id) {
     window.open(`/rh/prestamos/${id}/pdf`, '_blank');
 }
 
-// ============================================
-// FUNCIONES DE INTERFAZ (Filtros, búsqueda, etc.)
-// ============================================
-
-function actualizarGrupoColumnas() {
-    const container = document.getElementById('grupoColumnas');
-    const texto = document.getElementById('textoAgrupar');
-    
-    container.innerHTML = '';
-    
-    if (columnasAgrupadas.length === 0) {
-        texto.style.display = 'inline';
-    } else {
-        texto.style.display = 'none';
-        columnasAgrupadas.forEach(col => {
-            const chip = document.createElement('span');
-            chip.className = 'columna-agrupada';
-            chip.innerHTML = `${col} <span class="remover" onclick="removerColumna('${col}')">&times;</span>`;
-            container.appendChild(chip);
-        });
-    }
-}
-
-window.removerColumna = function(columna) {
-    columnasAgrupadas = columnasAgrupadas.filter(c => c !== columna);
-    actualizarGrupoColumnas();
-};
-
+// ============================================================
+// SELECTOR DE COLUMNAS
+// ============================================================
 window.toggleColumnSelector = function() {
     const selector = document.getElementById('columnSelector');
     selector.style.display = selector.style.display === 'none' ? 'block' : 'none';
@@ -706,44 +967,25 @@ window.cerrarColumnSelector = function() {
 function toggleColumna(columna, visible) {
     const ths = document.querySelectorAll(`th[data-columna="${columna}"]`);
     const tds = document.querySelectorAll(`td[data-columna="${columna}"]`);
-    
     ths.forEach(th => th.style.display = visible ? '' : 'none');
     tds.forEach(td => td.style.display = visible ? '' : 'none');
 }
 
-// Búsqueda en tiempo real
+// ============================================================
+// BÚSQUEDA
+// ============================================================
 document.getElementById('buscador')?.addEventListener('input', function(e) {
     const termino = e.target.value.toLowerCase();
-    const filas = document.querySelectorAll('#tablaPrestamosBody tr');
-    
+    const filas = document.querySelectorAll('#tablaPrestamosBody tr[data-id]');
     filas.forEach(fila => {
-        if (fila.querySelector('td')) {
-            const texto = fila.innerText.toLowerCase();
-            fila.style.display = texto.includes(termino) ? '' : 'none';
-        }
+        const texto = fila.innerText.toLowerCase();
+        fila.style.display = texto.includes(termino) ? '' : 'none';
     });
 });
 
-// Drag & drop para agrupar
-document.addEventListener('dragstart', (e) => {
-    if (e.target.tagName === 'TH' && e.target.draggable) {
-        e.dataTransfer.setData('text/plain', e.target.dataset.columna);
-    }
-});
-
-document.getElementById('grupoAgrupacion')?.addEventListener('dragover', (e) => e.preventDefault());
-
-document.getElementById('grupoAgrupacion')?.addEventListener('drop', (e) => {
-    e.preventDefault();
-    const columna = e.dataTransfer.getData('text/plain');
-    if (columna && !columnasAgrupadas.includes(columna)) {
-        columnasAgrupadas.push(columna);
-        actualizarGrupoColumnas();
-        console.log('Agrupar por:', columna);
-    }
-});
-
-// Botón Excel - CORREGIDO
+// ============================================================
+// BOTÓN EXCEL
+// ============================================================
 document.getElementById('btnExcel')?.addEventListener('click', async () => {
     try {
         const response = await fetch('/rh/prestamos/export/excel');
@@ -766,12 +1008,13 @@ document.getElementById('btnExcel')?.addEventListener('click', async () => {
     }
 });
 
-// Botón Crear filtro
+// ============================================================
+// FILTRO / EVENTOS GLOBALES
+// ============================================================
 document.getElementById('btnCrearFiltro')?.addEventListener('click', () => {
     alert('Funcionalidad de filtros avanzados en desarrollo');
 });
 
-// Cerrar selector al hacer clic fuera
 document.addEventListener('click', function(e) {
     if (!e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector')) {
         const selector = document.getElementById('columnSelector');
@@ -779,22 +1022,25 @@ document.addEventListener('click', function(e) {
     }
 });
 
-// Cerrar modal con Escape
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         cerrarModalPrestamo();
+        cerrarModalVerPrestamo();
     }
 });
 
-// Cerrar modal al hacer clic fuera
 document.getElementById('modalPrestamo')?.addEventListener('click', function(e) {
-    if (e.target === this) {
-        cerrarModalPrestamo();
-    }
+    if (e.target === this) cerrarModalPrestamo();
+});
+document.getElementById('modalVerPrestamo')?.addEventListener('click', function(e) {
+    if (e.target === this) cerrarModalVerPrestamo();
 });
 
-// Inicializar
+// ============================================================
+// INIT
+// ============================================================
 document.addEventListener('DOMContentLoaded', function() {
+    initDragAndDrop();
     actualizarGrupoColumnas();
     calcularMontoRestante();
 });

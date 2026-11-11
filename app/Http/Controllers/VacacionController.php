@@ -6,6 +6,7 @@ use App\Models\Vacacion;
 use App\Models\Plantilla;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class VacacionController extends Controller
 {
@@ -159,4 +160,20 @@ class VacacionController extends Controller
             ], 500);
         }
     }
+
+public function pdf($id)
+{
+    try {
+        $vacacion = Vacacion::with('empleado')->findOrFail($id);
+
+        $pdf = Pdf::loadView('rh.prestaciones.vacaciones_pdf', compact('vacacion'))
+            ->setPaper('letter', 'portrait');
+
+        return $pdf->download("vacaciones_{$vacacion->folio}.pdf");
+        // Si prefieres verlo en el navegador en lugar de descargar:
+        // return $pdf->stream("vacaciones_{$vacacion->folio}.pdf");
+    } catch (\Exception $e) {
+        abort(404, 'Registro de vacaciones no encontrado: ' . $e->getMessage());
+    }
+}
 }

@@ -351,4 +351,43 @@ public function downloadExcel(Request $request)
         return back()->with('error', 'Error al descargar: ' . $e->getMessage());
     }
 }
+
+/**
+ * Obtener cuentas contables para selector
+ */
+public function cuentasContables(Request $request)
+{
+    try {
+        $query = \App\Models\CuentaContable::activas()
+            ->select('id', 'codigo', 'nombre', 'tipo', 'nivel');
+
+        // Búsqueda opcional (para selects con búsqueda)
+        if ($request->filled('q')) {
+            $q = $request->q;
+            $query->where(function ($sub) use ($q) {
+                $sub->where('codigo', 'like', "%{$q}%")
+                    ->orWhere('nombre', 'like', "%{$q}%");
+            });
+        }
+
+        // Si se requiere filtrar por tipo (activo, gasto, etc.)
+        if ($request->filled('tipo')) {
+            $query->porTipo($request->tipo);
+        }
+
+        $cuentas = $query->orderBy('codigo')->limit(200)->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $cuentas
+        ]);
+
+    } catch (\Exception $e) {
+        \Log::error('Error al cargar cuentas contables: ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => 'Error al cargar cuentas contables'
+        ], 500);
+    }
+}
 }

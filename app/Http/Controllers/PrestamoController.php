@@ -6,6 +6,7 @@ use App\Models\Prestamo;
 use App\Models\Plantilla;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Barryvdh\DomPDF\Facade\Pdf; 
 
 class PrestamoController extends Controller
 {
@@ -197,4 +198,31 @@ class PrestamoController extends Controller
             ], 500);
         }
     }
+
+/**
+ * Exportar préstamos a PDF
+ */
+
+/**
+ * Exportar un préstamo individual a PDF
+ */
+public function exportPdf($id)
+{
+    try {
+        $prestamo = Prestamo::with('empleado')->findOrFail($id);
+
+        $pdf = Pdf::loadView('rh.prestaciones.prestamo_pdf', compact('prestamo'))
+            ->setPaper('a4', 'portrait');
+
+        return $pdf->download('prestamo_' . $prestamo->folio . '.pdf');
+
+    } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+        abort(404, 'Préstamo no encontrado');
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Error al generar el PDF: ' . $e->getMessage()
+        ], 500);
+    }
+}
 }

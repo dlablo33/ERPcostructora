@@ -29,8 +29,7 @@ class CostoIndirectoController extends Controller
     }
 
     /**
-     * Obtiene todos los costos indirectos con filtros (para AJAX)
-     * SOPORTA FILTRO MÚLTIPLE DE PROYECTOS
+     * Lista con filtros, ordenamiento dinámico y estadísticas consistentes.
      */
     public function index(Request $request)
     {
@@ -42,12 +41,61 @@ class CostoIndirectoController extends Controller
 
             $this->aplicarFiltros($query, $request);
 
-            // Ordenar y paginar
-            $perPage = $request->get('per_page', 10);
-            $costos = $query->orderBy('fecha', 'desc')->paginate($perPage);
+            // ✅ ORDENAMIENTO DINÁMICO
+            $sortBy  = $request->get('sort_by', 'fecha');
+            $sortDir = strtolower($request->get('sort_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
 
-            // Calcular estadísticas para los 4 cuadros
-            // (aplicando LOS MISMOS filtros que la tabla)
+            $columnasPermitidas = [
+                'proyecto', 'categoria', 'concepto', 'fecha', 'proveedor',
+                'rfc', 'factura', 'descripcion', 'subtotal', 'iva', 'total',
+                'forma_pago', 'fecha_pago', 'estatus_pago', 'observaciones',
+            ];
+
+            if (!in_array($sortBy, $columnasPermitidas, true)) {
+                $sortBy = 'fecha';
+            }
+
+            switch ($sortBy) {
+                case 'proyecto':
+                    $query->leftJoin('proyectos', 'costos_indirectos.proyecto_id', '=', 'proyectos.id')
+                          ->orderBy('proyectos.nombre', $sortDir)
+                          ->select('costos_indirectos.*');
+                    break;
+
+                case 'proveedor':
+                    $query->leftJoin('proveedores', 'costos_indirectos.proveedor_id', '=', 'proveedores.id')
+                          ->orderByRaw("COALESCE(proveedores.nombre, costos_indirectos.proveedor_nombre) $sortDir")
+                          ->select('costos_indirectos.*');
+                    break;
+
+                case 'estatus_pago':
+                    $query->orderBy('estatus_pago', $sortDir);
+                    break;
+
+                default:
+                    $query->orderBy("costos_indirectos.{$sortBy}", $sortDir);
+                    break;
+            }
+
+            // Desempate estable
+            if ($sortBy !== 'fecha') {
+                $query->orderBy('costos_indirectos.fecha', 'desc');
+            }
+
+            $perPage = (int) $request->get('per_page', 10);
+            $costos  = $query->paginate($perPage);
+
+            // ✅ Forzar accessors críticos en cada item
+            $costos->getCollection()->transform(function ($costo) {
+                $data = $costo->toArray();
+                $data['nombre_proveedor']  = $costo->nombre_proveedor;
+                $data['proveedor_nombre']  = $costo->proveedor_nombre ?? $costo->nombre_proveedor;
+                $data['categoria_nombre']  = $costo->categoria_nombre;
+                $data['estatus_nombre']    = $costo->estatus_nombre;
+                $data['forma_pago_nombre'] = $costo->forma_pago_nombre ?? $costo->forma_pago;
+                return $data;
+            });
+
             $estadisticas = $this->calcularEstadisticas($request);
 
             return response()->json([
@@ -55,12 +103,14 @@ class CostoIndirectoController extends Controller
                 'data' => $costos,
                 'estadisticas' => $estadisticas,
                 'filtros_aplicados' => [
-                    'proyectos' => $request->input('proyecto_id'),
-                    'categoria' => $request->input('categoria'),
+                    'proyectos'    => $request->input('proyecto_id'),
+                    'categoria'    => $request->input('categoria'),
                     'estatus_pago' => $request->input('estatus_pago'),
                     'fecha_inicio' => $request->input('fecha_inicio'),
-                    'fecha_fin' => $request->input('fecha_fin'),
-                    'busqueda' => $request->input('busqueda'),
+                    'fecha_fin'    => $request->input('fecha_fin'),
+                    'busqueda'     => $request->input('busqueda'),
+                    'sort_by'      => $sortBy,
+                    'sort_dir'     => $sortDir,
                 ],
                 'message' => 'Costos indirectos obtenidos correctamente'
             ]);
@@ -86,9 +136,16 @@ class CostoIndirectoController extends Controller
         try {
             $costo = CostoIndirecto::with(['proyecto', 'proveedor', 'creador', 'documentos'])->findOrFail($id);
 
+            $data = $costo->toArray();
+            $data['nombre_proveedor']  = $costo->nombre_proveedor;
+            $data['proveedor_nombre']  = $costo->proveedor_nombre ?? $costo->nombre_proveedor;
+            $data['categoria_nombre']  = $costo->categoria_nombre;
+            $data['estatus_nombre']    = $costo->estatus_nombre;
+            $data['forma_pago_nombre'] = $costo->forma_pago_nombre ?? $costo->forma_pago;
+
             return response()->json([
                 'success' => true,
-                'data' => $costo,
+                'data' => $data,
                 'message' => 'Costo indirecto obtenido correctamente'
             ]);
 
@@ -112,29 +169,38 @@ class CostoIndirectoController extends Controller
         try {
             DB::beginTransaction();
 
+            $proveedorId = $request->filled('proveedor_id') ? $request->proveedor_id : null;
+
+            $proveedorNombre = $request->input('proveedor_nombre')
+                ?? $request->input('proveedor')
+                ?? null;
+
+            if (!$proveedorNombre && $proveedorId) {
+                $prov = Proveedor::find($proveedorId);
+                $proveedorNombre = $prov?->nombre;
+            }
+
             $costo = CostoIndirecto::create([
-                'proyecto_id' => $request->proyecto_id,
-                'proveedor_id' => $request->proveedor_id,
-                'categoria' => $request->categoria,
-                'concepto' => $request->concepto,
-                'fecha' => $request->fecha,
-                'proveedor_nombre' => $request->proveedor_nombre ?? $request->proveedor,
-                'rfc' => $request->rfc,
-                'factura' => $request->factura,
-                'descripcion' => $request->descripcion,
-                'subtotal' => $request->subtotal ?? 0,
-                'iva' => $request->iva ?? 0,
-                'forma_pago' => $request->forma_pago ?? 'transferencia',
-                'fecha_pago' => $request->fecha_pago,
-                'estatus_pago' => $request->estatus_pago ?? 'pendiente',
-                'observaciones' => $request->observaciones,
-                'created_by' => auth()->id()
+                'proyecto_id'      => $request->proyecto_id,
+                'proveedor_id'     => $proveedorId,
+                'categoria'        => $request->categoria,
+                'concepto'         => $request->concepto,
+                'fecha'            => $request->fecha,
+                'proveedor_nombre' => $proveedorNombre,
+                'rfc'              => $request->rfc,
+                'factura'          => $request->factura,
+                'descripcion'      => $request->descripcion,
+                'subtotal'         => $request->subtotal ?? 0,
+                'iva'              => $request->iva ?? 0,
+                'forma_pago'       => $request->forma_pago ?? 'transferencia',
+                'fecha_pago'       => $request->fecha_pago,
+                'estatus_pago'     => $request->estatus_pago ?? 'pendiente',
+                'observaciones'    => $request->observaciones,
+                'created_by'       => auth()->id()
             ]);
 
             Log::info('Costo indirecto creado con ID: ' . $costo->id);
 
-            // Procesar documentos si se subieron
-            // IMPORTANTE: se usa el método privado subirDocumentoArchivo (NO el público)
             if ($request->hasFile('documentos')) {
                 foreach ($request->file('documentos') as $file) {
                     $this->subirDocumentoArchivo($file, $costo->id);
@@ -142,6 +208,8 @@ class CostoIndirectoController extends Controller
             }
 
             DB::commit();
+
+            $costo->load(['proyecto', 'proveedor', 'documentos']);
 
             return response()->json([
                 'success' => true,
@@ -174,25 +242,35 @@ class CostoIndirectoController extends Controller
 
             $costo = CostoIndirecto::findOrFail($id);
 
+            $proveedorId = $request->filled('proveedor_id') ? $request->proveedor_id : null;
+
+            $proveedorNombre = $request->input('proveedor_nombre')
+                ?? $request->input('proveedor')
+                ?? null;
+
+            if (!$proveedorNombre && $proveedorId) {
+                $prov = Proveedor::find($proveedorId);
+                $proveedorNombre = $prov?->nombre;
+            }
+
             $costo->update([
-                'proyecto_id' => $request->proyecto_id,
-                'proveedor_id' => $request->proveedor_id,
-                'categoria' => $request->categoria,
-                'concepto' => $request->concepto,
-                'fecha' => $request->fecha,
-                'proveedor_nombre' => $request->proveedor_nombre ?? $request->proveedor,
-                'rfc' => $request->rfc,
-                'factura' => $request->factura,
-                'descripcion' => $request->descripcion,
-                'subtotal' => $request->subtotal ?? 0,
-                'iva' => $request->iva ?? 0,
-                'forma_pago' => $request->forma_pago ?? $costo->forma_pago,
-                'fecha_pago' => $request->fecha_pago,
-                'estatus_pago' => $request->estatus_pago ?? $costo->estatus_pago,
-                'observaciones' => $request->observaciones
+                'proyecto_id'      => $request->proyecto_id,
+                'proveedor_id'     => $proveedorId,
+                'categoria'        => $request->categoria,
+                'concepto'         => $request->concepto,
+                'fecha'            => $request->fecha,
+                'proveedor_nombre' => $proveedorNombre,
+                'rfc'              => $request->rfc,
+                'factura'          => $request->factura,
+                'descripcion'      => $request->descripcion,
+                'subtotal'         => $request->subtotal ?? 0,
+                'iva'              => $request->iva ?? 0,
+                'forma_pago'       => $request->forma_pago ?? $costo->forma_pago,
+                'fecha_pago'       => $request->fecha_pago,
+                'estatus_pago'     => $request->estatus_pago ?? $costo->estatus_pago,
+                'observaciones'    => $request->observaciones
             ]);
 
-            // Procesar documentos si se subieron en la edición
             if ($request->hasFile('documentos')) {
                 foreach ($request->file('documentos') as $file) {
                     $this->subirDocumentoArchivo($file, $costo->id);
@@ -202,6 +280,8 @@ class CostoIndirectoController extends Controller
             Log::info('Costo indirecto actualizado ID: ' . $costo->id);
 
             DB::commit();
+
+            $costo->load(['proyecto', 'proveedor', 'documentos']);
 
             return response()->json([
                 'success' => true,
@@ -233,7 +313,6 @@ class CostoIndirectoController extends Controller
 
             $costo = CostoIndirecto::findOrFail($id);
 
-            // Eliminar documentos asociados (archivos + registros)
             foreach ($costo->documentos as $documento) {
                 if ($documento->ruta && Storage::disk('public')->exists($documento->ruta)) {
                     Storage::disk('public')->delete($documento->ruta);
@@ -283,7 +362,7 @@ class CostoIndirectoController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => $costo,
+                'data' => $costo->fresh(),
                 'message' => 'Estatus actualizado a: ' . $costo->estatus_nombre
             ]);
 
@@ -319,21 +398,37 @@ class CostoIndirectoController extends Controller
     }
 
     /**
-     * Exporta costos indirectos a Excel/CSV
+     * Exporta costos indirectos a Excel/CSV (respeta filtros y ordenamiento)
      */
     public function exportar(Request $request)
     {
         Log::info('=== COSTOS INDIRECTOS: Exportando datos ===');
 
         try {
-            $query = CostoIndirecto::with(['proyecto']);
+            $query = CostoIndirecto::with(['proyecto', 'proveedor']);
 
-            // Se aplican LOS MISMOS filtros que en index/estadísticas
             $this->aplicarFiltros($query, $request);
 
-            $costos = $query->orderBy('fecha', 'desc')->get();
+            // ✅ Respetar ordenamiento
+            $sortBy  = $request->get('sort_by', 'fecha');
+            $sortDir = strtolower($request->get('sort_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
 
-            // Preparar datos para CSV
+            $columnasPermitidas = [
+                'proyecto', 'categoria', 'concepto', 'fecha', 'proveedor',
+                'rfc', 'factura', 'descripcion', 'subtotal', 'iva', 'total',
+                'forma_pago', 'fecha_pago', 'estatus_pago', 'observaciones',
+            ];
+
+            if (!in_array($sortBy, $columnasPermitidas, true)) {
+                $sortBy = 'fecha';
+            }
+
+            // Para exportar solo columnas reales simples
+            $columnaReal = in_array($sortBy, ['proyecto', 'proveedor'], true) ? 'fecha' : $sortBy;
+            $query->orderBy("costos_indirectos.{$columnaReal}", $sortDir);
+
+            $costos = $query->get();
+
             $headers = [
                 'Proyecto', 'Categoría', 'Concepto', 'Fecha', 'Proveedor', 'RFC',
                 'Factura', 'Descripción', 'Subtotal', 'IVA', 'Total',
@@ -353,7 +448,7 @@ class CostoIndirectoController extends Controller
                     $costo->subtotal,
                     $costo->iva,
                     $costo->total,
-                    $costo->forma_pago_nombre,
+                    $costo->forma_pago_nombre ?? $costo->forma_pago ?? '-',
                     $costo->fecha_pago?->format('d/m/Y') ?? '-',
                     $costo->estatus_nombre,
                     $costo->observaciones ?? '-'
@@ -381,7 +476,7 @@ class CostoIndirectoController extends Controller
     }
 
     /**
-     * Obtiene lista de proyectos para selects
+     * Catálogo de proyectos
      */
     public function proyectos()
     {
@@ -392,8 +487,10 @@ class CostoIndirectoController extends Controller
                 ->get()
                 ->map(function ($item) {
                     return [
-                        'id' => $item->id,
-                        'nombre' => $item->codigo . ' - ' . $item->nombre
+                        'id'              => $item->id,
+                        'codigo'          => $item->codigo,
+                        'nombre'          => $item->nombre,
+                        'nombre_completo' => trim(($item->codigo ? $item->codigo . ' - ' : '') . $item->nombre),
                     ];
                 });
 
@@ -413,15 +510,27 @@ class CostoIndirectoController extends Controller
     }
 
     /**
-     * Obtiene lista de proveedores para selects
+     * Catálogo de proveedores (incluye inactivos por defecto para históricos)
      */
-    public function proveedores()
+    public function proveedores(Request $request)
     {
         try {
-            $proveedores = Proveedor::where('activo', true)
-                ->select('id', 'nombre', 'rfc')
-                ->orderBy('nombre')
-                ->get();
+            $incluirInactivos = $request->boolean('incluir_inactivos', true);
+
+            $query = Proveedor::select('id', 'nombre', 'rfc', 'activo');
+
+            if (!$incluirInactivos) {
+                $query->where('activo', true);
+            }
+
+            $proveedores = $query->orderBy('nombre')->get()->map(function ($p) {
+                return [
+                    'id'     => $p->id,
+                    'nombre' => $p->nombre,
+                    'rfc'    => $p->rfc,
+                    'activo' => (bool) $p->activo,
+                ];
+            });
 
             return response()->json([
                 'success' => true,
@@ -450,7 +559,6 @@ class CostoIndirectoController extends Controller
                 'documento' => 'required|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx'
             ]);
 
-            // Verificar que el costo exista
             $costo = CostoIndirecto::findOrFail($id);
             $file = $request->file('documento');
 
@@ -514,7 +622,6 @@ class CostoIndirectoController extends Controller
     public function descargarDocumento($id, $documentoId)
     {
         try {
-            // Validar que el costo exista
             CostoIndirecto::findOrFail($id);
 
             $documento = CostoIndirectoDocumento::where('costo_indirecto_id', $id)
@@ -540,17 +647,13 @@ class CostoIndirectoController extends Controller
 
     /**
      * Aplica TODOS los filtros comunes a una query de CostoIndirecto.
-     * Se reutiliza en index(), exportar() y calcularEstadisticas()
-     * para garantizar que los totales coincidan con la tabla.
      */
     private function aplicarFiltros($query, Request $request): void
     {
-        // Búsqueda libre (scopeBuscar en el modelo)
         if ($request->filled('busqueda')) {
             $query->buscar($request->busqueda);
         }
 
-        // Filtro por múltiples proyectos
         if ($request->filled('proyecto_id')) {
             $proyectos = $request->input('proyecto_id');
 
@@ -567,17 +670,14 @@ class CostoIndirectoController extends Controller
             }
         }
 
-        // Filtro por categoría
         if ($request->filled('categoria') && $request->categoria !== 'todos') {
             $query->byCategoria($request->categoria);
         }
 
-        // Filtro por estatus de pago
         if ($request->filled('estatus_pago') && $request->estatus_pago !== '') {
             $query->byEstatusPago($request->estatus_pago);
         }
 
-        // Rango de fechas (cada una se aplica por separado)
         if ($request->filled('fecha_inicio')) {
             $query->whereDate('fecha', '>=', $request->fecha_inicio);
         }
@@ -587,19 +687,14 @@ class CostoIndirectoController extends Controller
     }
 
     /**
-     * Calcula las estadísticas para los 4 cuadros de la parte superior.
-     * Aplica EXACTAMENTE los mismos filtros que index() para que los
-     * montos concuerden con los datos mostrados en la tabla.
+     * Calcula las estadísticas para los 4 cuadros.
      */
     private function calcularEstadisticas(Request $request): array
     {
         try {
             $query = CostoIndirecto::query();
-
-            // ✅ Aplicar los mismos filtros (incluye fechas, estatus, búsqueda)
             $this->aplicarFiltros($query, $request);
 
-            // Totales por categoría
             $totalIndirectos  = (clone $query)->sum('total');
             $totalPersonal    = (clone $query)->where('categoria', 'personal_tecnico')->sum('total');
             $totalAdmin       = (clone $query)->where('categoria', 'administracion')->sum('total');
@@ -642,7 +737,6 @@ class CostoIndirectoController extends Controller
 
     /**
      * Sube un documento al almacenamiento y registra en BD.
-     * Método privado que recibe un UploadedFile directamente.
      */
     private function subirDocumentoArchivo($file, $costoId): CostoIndirectoDocumento
     {

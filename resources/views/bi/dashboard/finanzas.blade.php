@@ -3,1851 +3,852 @@
 @section('content')
 <div class="min-h-screen bg-gray-50 text-gray-800">
     <style>
-        /* ========== VARIABLES - PALETA CORPORATIVA ========== */
         :root {
-            --primary: #083CAE;        /* Azul corporativo específico */
-            --primary-light: #e6ecfa;
-            --primary-dark: #083CAE;
-            --secondary: #083CAE;       /* Azul acero */
-            --success: #2e7d32;         /* Verde oscuro profesional */
-            --success-light: #e8f5e9;
-            --warning: #b85e00;          /* Naranja quemado */
-            --warning-light: #fff3e0;
-            --danger: #b71c1c;           /* Rojo oscuro */
-            --danger-light: #ffebee;
-            --info: #006064;             /* Azul petróleo */
-            --info-light: #e0f7fa;
-            --gray-100: #f8f9fa;
-            --gray-200: #e9ecef;
-            --gray-300: #dee2e6;
-            --gray-400: #ced4da;
-            --gray-500: #adb5bd;
-            --gray-600: #6c757d;
-            --gray-700: #495057;
-            --gray-800: #343a40;
-            --gray-900: #212529;
-            --border-color: #e0e0e0;
-            --card-shadow: 0 2px 4px rgba(0,0,0,0.02), 0 1px 2px rgba(0,0,0,0.03);
+            --primary: #083CAE; --primary-dark: #063296; --primary-light: #e8f0fe;
+            --success: #28a745; --success-light: #d4edda;
+            --warning: #ffc107; --warning-light: #fff3cd;
+            --danger: #dc3545;  --danger-light: #f8d7da;
+            --info: #17a2b8;    --info-light: #d1ecf1;
+            --gray-100: #f8f9fa; --gray-200: #e9ecef; --gray-300: #dee2e6;
+            --gray-400: #ced4da; --gray-600: #6c757d; --gray-800: #343a40;
         }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px);} to { opacity: 1; transform: translateY(0);} }
 
-        /* ========== ANIMACIONES ========== */
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
+        .dashboard-container { animation: fadeIn .3s ease; padding: 20px; }
 
-        @keyframes slideIn {
-            from { transform: translateX(-10px); opacity: 0; }
-            to { transform: translateX(0); opacity: 1; }
-        }
-
-        /* ========== ESTILOS BASE ========== */
-        .dashboard-container {
-            animation: fadeIn 0.3s ease;
-            padding: 24px;
-        }
-
-        /* Header */
         .dashboard-header {
-            background: white;
-            border-radius: 8px;
-            padding: 16px 24px;
-            margin-bottom: 24px;
-            box-shadow: var(--card-shadow);
-            border: 1px solid var(--border-color);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 16px;
+            background: white; border-radius: 12px; padding: 16px 20px;
+            margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,.04);
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 12px;
         }
+        .header-title h1 { font-size: 20px; font-weight: 700; color: var(--primary); margin: 0; }
+        .header-title p { color: var(--gray-600); margin: 4px 0 0; font-size: 13px; }
 
-        .header-title h1 {
-            font-size: 20px;
-            font-weight: 600;
-            color: var(--primary);
-            margin: 0;
-        }
-
-        .header-title p {
-            color: var(--gray-600);
-            margin: 4px 0 0;
-            font-size: 13px;
-        }
-
-        .header-controls {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
+        .header-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
         .control-btn {
-            background: white;
-            border: 1px solid var(--gray-300);
-            border-radius: 6px;
-            padding: 8px 12px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            cursor: pointer;
-            transition: all 0.2s;
-            font-size: 12px;
-            color: var(--gray-700);
+            background: white; border: 1px solid var(--gray-300); border-radius: 6px;
+            padding: 8px 12px; display: flex; align-items: center; gap: 6px;
+            cursor: pointer; font-size: 12px; color: var(--gray-700); transition: all .2s;
+        }
+        .control-btn:hover { background: var(--gray-100); border-color: var(--gray-400); }
+        .control-btn.primary { background: var(--primary); border-color: var(--primary); color: white; }
+        .control-btn.primary:hover { background: var(--primary-dark); }
+
+        .filter-bar {
+            background: white; border-radius: 10px; padding: 12px 16px;
+            box-shadow: 0 1px 4px rgba(0,0,0,.04);
+            display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+            margin-bottom: 16px;
+        }
+        .filter-group { display: flex; flex-direction: column; gap: 3px; }
+        .filter-group label { font-size: 11px; font-weight: 600; color: var(--gray-600); text-transform: uppercase; }
+        .filter-group input, .filter-group select {
+            padding: 7px 10px; border: 1px solid var(--gray-300); border-radius: 6px;
+            font-size: 13px; background: white;
+        }
+        .filter-group input:focus, .filter-group select:focus { outline: none; border-color: var(--primary); }
+
+        .quick-periods { display: flex; gap: 4px; margin-left: auto; }
+        .quick-periods button {
+            padding: 6px 12px; background: var(--gray-100); border: 1px solid var(--gray-200);
+            border-radius: 6px; cursor: pointer; font-size: 12px; color: var(--gray-600);
+            transition: all .2s;
+        }
+        .quick-periods button:hover { background: var(--primary-light); color: var(--primary); border-color: var(--primary); }
+        .quick-periods button.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        .btn-apply { padding: 8px 18px; background: var(--primary); color: white; border: none; border-radius: 6px; font-size: 13px; cursor: pointer; font-weight: 600; }
+        .btn-apply:hover { background: var(--primary-dark); }
+        .btn-reset { padding: 8px 14px; background: white; color: var(--gray-600); border: 1px solid var(--gray-300); border-radius: 6px; font-size: 13px; cursor: pointer; }
+        .btn-reset:hover { color: var(--danger); border-color: var(--danger); }
+
+        /* Canvas */
+        #workspace {
+            position: relative; min-height: 900px;
+            background:
+                linear-gradient(to right, rgba(8,60,174,.04) 1px, transparent 1px) 0 0 / 20px 20px,
+                linear-gradient(to bottom, rgba(8,60,174,.04) 1px, transparent 1px) 0 0 / 20px 20px;
+            border: 1px dashed rgba(8,60,174,.15); border-radius: 12px; overflow: hidden;
         }
 
-        .control-btn:hover {
-            background: var(--gray-100);
-            border-color: var(--gray-400);
+        /* Ventana */
+        .win {
+            position: absolute; background: white; border-radius: 12px;
+            box-shadow: 0 6px 22px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.05);
+            border: 1px solid var(--gray-200); display: flex; flex-direction: column;
+            overflow: hidden; transition: box-shadow .15s ease;
         }
+        .win:hover { box-shadow: 0 10px 28px rgba(0,0,0,.12); }
+        .win.dragging, .win.resizing { z-index: 9999 !important; box-shadow: 0 20px 40px rgba(0,0,0,.2); }
 
-        .control-btn.primary {
-            background: var(--primary);
-            border-color: var(--primary);
-            color: white;
+        .win-header {
+            padding: 12px 16px; background: var(--primary); color: white;
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: move; user-select: none; flex-shrink: 0;
         }
+        .win-title { display: flex; align-items: center; gap: 10px; }
+        .win-title i { font-size: 16px; }
+        .win-title h3 { margin: 0; font-size: 14px; font-weight: 600; }
 
-        .control-btn.primary:hover {
-            background: var(--primary-dark);
+        .win-controls { display: flex; gap: 4px; }
+        .win-btn {
+            width: 28px; height: 28px; border-radius: 6px; border: none;
+            background: rgba(255,255,255,.15); color: white; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; font-size: 12px;
         }
+        .win-btn:hover { background: rgba(255,255,255,.3); }
+        .win-btn.close:hover { background: #dc3545; }
 
-        .period-selector {
-            display: flex;
-            gap: 2px;
-            background: var(--gray-100);
-            padding: 2px;
-            border-radius: 6px;
-            border: 1px solid var(--gray-200);
+        .win-type-selector {
+            display: flex; gap: 2px; background: rgba(255,255,255,.15);
+            padding: 2px; border-radius: 4px;
         }
-
-        .period-option {
-            padding: 6px 12px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 12px;
-            transition: all 0.2s;
-            color: var(--gray-600);
+        .win-type-btn {
+            width: 26px; height: 26px; border-radius: 4px; border: none;
+            background: transparent; color: rgba(255,255,255,.85); cursor: pointer; font-size: 12px;
         }
+        .win-type-btn:hover { background: rgba(255,255,255,.2); color: white; }
+        .win-type-btn.active { background: white; color: var(--primary); }
 
-        .period-option.active {
-            background: white;
-            color: var(--primary);
-            font-weight: 500;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-        }
+        .win-content { flex: 1; padding: 16px; overflow: auto; font-size: 13px; }
 
-        /* Grid con soporte para drag & drop */
-        .widget-grid {
-            display: grid;
-            grid-template-columns: repeat(12, 1fr);
-            gap: 20px;
-            min-height: 400px;
-            transition: all 0.2s;
-        }
+        /* Handles resize */
+        .resize-h { position: absolute; z-index: 10; }
+        .resize-h.e  { right: 0;  top: 30px; bottom: 12px; width: 8px;  cursor: ew-resize; }
+        .resize-h.w  { left: 0;   top: 30px; bottom: 12px; width: 8px;  cursor: ew-resize; }
+        .resize-h.n  { top: 0;    left: 12px; right: 12px; height: 8px; cursor: ns-resize; }
+        .resize-h.s  { bottom: 0; left: 12px; right: 12px; height: 8px; cursor: ns-resize; }
+        .resize-h.ne { top: 0; right: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+        .resize-h.nw { top: 0; left: 0;  width: 14px; height: 14px; cursor: nwse-resize; }
+        .resize-h.se { bottom: 0; right: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+        .resize-h.sw { bottom: 0; left: 0;  width: 14px; height: 14px; cursor: nesw-resize; }
 
-        .widget-item {
-            background: white;
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-            box-shadow: var(--card-shadow);
-            transition: all 0.2s;
-            overflow: hidden;
-            animation: slideIn 0.3s ease;
-            position: relative;
-        }
-
-        .widget-item:hover {
-            box-shadow: 0 4px 8px rgba(0,0,0,0.03);
-        }
-
-        .widget-item.dragging {
-            opacity: 0.5;
-            transform: scale(0.98);
-            cursor: grabbing;
-        }
-
-        .widget-item.drag-over {
-            border: 2px dashed var(--primary);
-            background: var(--primary-light);
-        }
-
-        /* Clases de tamaño */
-        .col-span-3 { grid-column: span 3; }
-        .col-span-4 { grid-column: span 4; }
-        .col-span-5 { grid-column: span 5; }
-        .col-span-6 { grid-column: span 6; }
-        .col-span-7 { grid-column: span 7; }
-        .col-span-8 { grid-column: span 8; }
-        .col-span-9 { grid-column: span 9; }
-        .col-span-12 { grid-column: span 12; }
-
-        /* Cabecera de widgets - Azul corporativo #083CAE */
-        .widget-header {
-            padding: 14px 18px;
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: var(--primary);
-            cursor: grab;
-            user-select: none;
-        }
-
-        .widget-header:active {
-            cursor: grabbing;
-        }
-
-        .widget-title {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-weight: 500;
-            color: white;
-            font-size: 15px;
-        }
-
-        .widget-title i {
-            color: white;
-            font-size: 18px;
-        }
-
-        .widget-controls {
-            display: flex;
-            gap: 6px;
-        }
-
-        .widget-control {
-            width: 32px;
-            height: 32px;
-            border-radius: 4px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            color: rgba(255,255,255,0.8);
-            transition: all 0.2s;
-            background: transparent;
-            border: none;
-        }
-
-        .widget-control:hover {
-            background: rgba(255,255,255,0.2);
-            color: white;
-        }
-
-        .widget-control.active {
-            background: white;
-            color: var(--primary);
-        }
-
-        /* Selector de tipo de gráfico */
-        .chart-type-selector {
-            display: flex;
-            gap: 2px;
-            background: rgba(255,255,255,0.15);
-            padding: 2px;
-            border-radius: 4px;
-            margin-right: 8px;
-        }
-
-        .chart-type-btn {
-            padding: 5px 10px;
-            border-radius: 3px;
-            font-size: 12px;
-            cursor: pointer;
-            background: transparent;
-            border: none;
-            color: rgba(255,255,255,0.8);
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
-
-        .chart-type-btn:hover {
-            background: rgba(255,255,255,0.2);
-            color: white;
-        }
-
-        .chart-type-btn.active {
-            background: white;
-            color: var(--primary);
-            font-weight: 500;
-        }
-
-        .widget-content {
-            padding: 20px;
-            transition: all 0.3s ease;
-            font-size: 14px;
-        }
-
-        /* Modal de personalización */
-        .modal-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0,0,0,0.5);
-            z-index: 10000;
-            display: none;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .modal-content {
-            background: white;
-            border-radius: 8px;
-            width: 90%;
-            max-width: 800px;
-            max-height: 80vh;
-            overflow-y: auto;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
-        }
-
-        .modal-header {
-            padding: 16px 20px;
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: var(--primary);
-            color: white;
-            position: sticky;
-            top: 0;
-            z-index: 10;
-        }
-
-        .modal-header h2 {
-            font-size: 18px;
-            font-weight: 600;
-            margin: 0;
-            color: white;
-        }
-
-        .modal-header .widget-control {
-            color: white;
-        }
-
-        .modal-header .widget-control:hover {
-            background: rgba(255,255,255,0.2);
-        }
-
-        .modal-body {
-            padding: 20px;
-        }
-
-        .modal-footer {
-            padding: 16px 20px;
-            border-top: 1px solid var(--border-color);
-            text-align: right;
-            background: var(--gray-100);
-            position: sticky;
-            bottom: 0;
-        }
-
-        .category-title {
-            font-weight: 600;
-            color: var(--primary);
-            margin: 20px 0 12px;
-            padding-bottom: 4px;
-            border-bottom: 1px solid var(--border-color);
-            font-size: 16px;
-        }
-
-        .widget-option {
-            display: flex;
-            align-items: center;
-            padding: 12px;
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            margin-bottom: 8px;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        .widget-option:hover {
-            background: var(--primary-light);
-            border-color: var(--primary);
-        }
-
-        .widget-option input[type="checkbox"] {
-            margin-right: 12px;
-            width: 18px;
-            height: 18px;
-        }
-
-        .widget-option-info {
-            flex: 1;
-        }
-
-        .widget-option-info h4 {
-            font-size: 15px;
-            margin: 0 0 4px;
-            color: var(--gray-800);
-        }
-
-        .widget-option-info p {
-            font-size: 12px;
-            color: var(--gray-600);
-            margin: 0;
-        }
-
-        .size-selector {
-            display: flex;
-            gap: 6px;
-            margin: 0 12px;
-        }
-
-        .size-btn {
-            padding: 5px 10px;
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
-            font-size: 12px;
-            cursor: pointer;
-            background: white;
-            color: var(--gray-600);
-        }
-
-        .size-btn.active {
-            background: var(--primary);
-            color: white;
-            border-color: var(--primary);
-        }
-
-        .apply-btn {
-            background: var(--primary);
-            color: white;
-            border: none;
-            padding: 12px 28px;
-            border-radius: 4px;
-            font-weight: 500;
-            cursor: pointer;
-            font-size: 14px;
-        }
-
-        .apply-btn:hover {
-            background: var(--primary-dark);
-        }
-
-        /* KPI Cards */
-        .kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-            gap: 16px;
-        }
-
-        .kpi-card {
-            background: var(--gray-100);
-            border-radius: 6px;
-            padding: 16px;
-            border: 1px solid var(--border-color);
-        }
-
-        .kpi-card .label {
-            font-size: 13px;
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
-            color: var(--gray-600);
-            margin-bottom: 6px;
-        }
-
-        .kpi-card .value {
-            font-size: 24px;
-            font-weight: 600;
-            color: var(--gray-900);
-            margin-bottom: 4px;
-        }
-
-        .kpi-card .trend {
-            font-size: 12px;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
-
+        /* KPI */
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+        .kpi-card { background: var(--gray-100); border-radius: 10px; padding: 12px; text-align: center; border: 1px solid var(--gray-200); }
+        .kpi-card .label { font-size: 11px; color: var(--gray-600); text-transform: uppercase; font-weight: 600; margin-bottom: 4px; }
+        .kpi-card .value { font-size: 22px; font-weight: 700; color: var(--gray-800); }
+        .kpi-card .trend { font-size: 11px; margin-top: 4px; }
         .trend.positive { color: var(--success); }
         .trend.negative { color: var(--danger); }
-        .trend.warning { color: var(--warning); }
+        .trend.warning  { color: var(--warning); }
 
         /* Tablas */
-        .finance-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 14px;
-        }
-
-        .finance-table th {
-            text-align: left;
-            padding: 12px 8px;
-            background: var(--primary-light);
-            color: var(--primary);
-            font-weight: 600;
-            font-size: 13px;
-            border-bottom: 2px solid var(--primary);
-        }
-
-        .finance-table td {
-            padding: 10px 8px;
-            border-bottom: 1px solid var(--gray-200);
-            color: var(--gray-800);
-        }
-
-        .finance-table tr:hover td {
-            background: var(--gray-100);
-        }
-
+        .finance-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .finance-table th { text-align: left; padding: 8px; background: var(--primary-light); color: var(--primary); font-weight: 600; border-bottom: 2px solid var(--primary); }
+        .finance-table td { padding: 8px; border-bottom: 1px solid var(--gray-200); }
+        .finance-table tr:hover td { background: var(--gray-100); }
         .finance-table .positive { color: var(--success); font-weight: 500; }
         .finance-table .negative { color: var(--danger); font-weight: 500; }
-        .finance-table .warning { color: var(--warning); font-weight: 500; }
+        .finance-table .warning  { color: var(--warning); font-weight: 500; }
 
-        /* Gráficos SVG mejorados */
-        .chart-container {
-            width: 100%;
-            height: 240px;
-            position: relative;
-            margin-top: 10px;
-        }
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; display: inline-block; }
+        .badge-success { background: var(--success-light); color: var(--success); }
+        .badge-warning { background: var(--warning-light); color: #856404; }
+        .badge-danger  { background: var(--danger-light); color: var(--danger); }
+        .badge-info    { background: var(--info-light); color: var(--info); }
 
-        .chart-bar {
-            fill: var(--primary);
-            transition: fill 0.2s;
-        }
-
-        .chart-bar:hover {
-            fill: var(--primary-dark);
-        }
-
-        .chart-bar-positive { fill: var(--success); }
-        .chart-bar-negative { fill: var(--danger); }
-        .chart-bar-warning { fill: var(--warning); }
-
-        .chart-line {
-            stroke: var(--primary);
-            stroke-width: 3;
-            fill: none;
-        }
-
-        .chart-line-positive { stroke: var(--success); }
-        .chart-line-warning { stroke: var(--warning); }
-
-        .chart-axis line, .chart-axis path {
-            stroke: var(--gray-400);
-        }
-
-        .chart-axis text {
-            fill: var(--gray-700);
-            font-size: 11px;
-        }
-
-        .chart-label {
-            font-size: 11px;
-            fill: var(--gray-600);
-        }
-
-        .chart-value {
-            font-size: 10px;
-            fill: var(--gray-800);
-            font-weight: 500;
-        }
-
-        /* Leyendas de gráficos */
-        .chart-legend {
-            display: flex;
-            gap: 20px;
-            flex-wrap: wrap;
-            margin: 15px 0 10px;
-            padding: 10px;
-            background: var(--gray-100);
-            border-radius: 4px;
-        }
-
-        .legend-item {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 13px;
-        }
-
-        .legend-color {
-            width: 16px;
-            height: 16px;
-            border-radius: 4px;
-        }
-
-        .legend-color.primary { background: var(--primary); }
-        .legend-color.success { background: var(--success); }
-        .legend-color.warning { background: var(--warning); }
-        .legend-color.danger { background: var(--danger); }
-        .legend-color.info { background: var(--info); }
-
-        /* Badges con colores */
-        .badge {
-            padding: 5px 10px;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
-        }
-
-        .badge-success { 
-            background: var(--success-light); 
-            color: var(--success);
-        }
-        .badge-warning { 
-            background: var(--warning-light); 
-            color: var(--warning);
-        }
-        .badge-danger { 
-            background: var(--danger-light); 
-            color: var(--danger);
-        }
-        .badge-info { 
-            background: var(--info-light); 
-            color: var(--info);
-        }
-        .badge-primary { 
-            background: var(--primary-light); 
-            color: var(--primary);
-        }
-
-        /* Alertas */
         .alert-item {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 14px 16px;
-            background: var(--gray-100);
-            border-radius: 6px;
-            margin-bottom: 8px;
-            font-size: 14px;
+            display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+            background: var(--gray-100); border-radius: 8px; margin-bottom: 8px;
             border-left: 4px solid transparent;
         }
+        .alert-item.warning { border-left-color: var(--warning); background: var(--warning-light); }
+        .alert-item.danger  { border-left-color: var(--danger);  background: var(--danger-light); }
+        .alert-item.success { border-left-color: var(--success); background: var(--success-light); }
+        .alert-item.info    { border-left-color: var(--info);    background: var(--info-light); }
 
-        .alert-item.warning { 
-            border-left-color: var(--warning);
-            background: var(--warning-light);
-        }
-        .alert-item.danger { 
-            border-left-color: var(--danger);
-            background: var(--danger-light);
-        }
-        .alert-item.success { 
-            border-left-color: var(--success);
-            background: var(--success-light);
-        }
-        .alert-item.info { 
-            border-left-color: var(--info);
-            background: var(--info-light);
-        }
+        .progress-bar-bg { width: 100%; height: 8px; background: var(--gray-200); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+        .progress-bar-fill { height: 100%; border-radius: 4px; }
 
-        /* Progress bars */
-        .progress-bar-container {
-            margin: 12px 0;
+        /* Modal selector */
+        .widget-selector-modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,.5);
+            z-index: 10000; display: none; align-items: center; justify-content: center;
         }
-
-        .progress-header {
-            display: flex;
-            justify-content: space-between;
-            font-size: 13px;
-            margin-bottom: 6px;
-            color: var(--gray-700);
+        .widget-selector-content {
+            background: white; border-radius: 12px;
+            width: 90%; max-width: 720px; max-height: 80vh; overflow-y: auto;
         }
-
-        .progress-bar-bg {
-            width: 100%;
-            height: 8px;
-            background: var(--gray-200);
-            border-radius: 4px;
-            overflow: hidden;
+        .widget-selector-header {
+            padding: 16px 20px; border-bottom: 1px solid var(--gray-200);
+            background: var(--primary); color: white;
+            display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0;
         }
-
-        .progress-bar-fill {
-            height: 100%;
-            border-radius: 4px;
-            transition: width 0.3s ease;
+        .widget-selector-header h2 { margin: 0; font-size: 18px; color: white; }
+        .widget-list { padding: 12px 20px 20px; }
+        .widget-category { margin: 16px 0 8px; padding: 0 20px; font-weight: 600; color: var(--primary); font-size: 13px; }
+        .widget-option {
+            display: flex; align-items: center; padding: 10px 12px;
+            border: 1px solid var(--gray-200); border-radius: 8px;
+            margin-bottom: 8px; cursor: pointer; transition: all .2s;
         }
+        .widget-option:hover { border-color: var(--primary); background: var(--primary-light); }
+        .widget-option input[type="checkbox"] { margin-right: 12px; width: 16px; height: 16px; }
+        .widget-option-info h4 { margin: 0 0 3px; font-size: 14px; }
+        .widget-option-info p { margin: 0; font-size: 12px; color: var(--gray-600); }
+        .modal-footer { padding: 14px 20px; border-top: 1px solid var(--gray-200); text-align: right; background: white; }
+        .apply-btn { padding: 10px 22px; background: var(--primary); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; }
 
-        .progress-bar-fill.success { background: var(--success); }
-        .progress-bar-fill.warning { background: var(--warning); }
-        .progress-bar-fill.danger { background: var(--danger); }
-        .progress-bar-fill.primary { background: var(--primary); }
-
-        /* Responsive */
-        @media (max-width: 1200px) {
-            .col-span-3, .col-span-4, .col-span-5, .col-span-6, .col-span-7, .col-span-8, .col-span-9 {
-                grid-column: span 6;
-            }
+        .loading-overlay {
+            position: fixed; inset: 0; background: rgba(255,255,255,.75);
+            display: none; align-items: center; justify-content: center;
+            z-index: 99999; flex-direction: column; gap: 15px;
         }
-
-        @media (max-width: 768px) {
-            .col-span-3, .col-span-4, .col-span-5, .col-span-6, .col-span-7, .col-span-8, .col-span-9 {
-                grid-column: span 12;
-            }
-            
-            .widget-content {
-                padding: 15px;
-            }
-            
-            .kpi-grid {
-                grid-template-columns: 1fr;
-            }
+        .loading-overlay.active { display: flex; }
+        .loading-spinner {
+            width: 50px; height: 50px; border: 4px solid var(--gray-200);
+            border-top-color: var(--primary); border-radius: 50%;
+            animation: spin .8s linear infinite;
         }
+        @keyframes spin { to { transform: rotate(360deg); } }
     </style>
 
     <!-- Header -->
     <div class="dashboard-header">
         <div class="header-title">
-            <h1>Panel de Control</h1>
-              <p>
-                <i class="fas fa-user"></i> 
-                Hola, {{ Auth::user()->name }} · 
+            <h1>Panel Financiero</h1>
+            <p>
+                <i class="fas fa-user"></i>
+                Hola, {{ Auth::user()->name }} ·
                 <span id="fechaActual"></span>
             </p>
         </div>
-        
         <div class="header-controls">
-            <div class="period-selector">
-                <div class="period-option active" onclick="cambiarPeriodo(this, 'ene-2026')">Ene 2026</div>
-                <div class="period-option" onclick="cambiarPeriodo(this, 'feb-2026')">Feb 2026</div>
-                <div class="period-option" onclick="cambiarPeriodo(this, 'mar-2026')">Mar 2026</div>
-                <div class="period-option" onclick="cambiarPeriodo(this, 'q1-2026')">Q1 2026</div>
+            <div class="control-btn" onclick="abrirSelectorWidgets()">
+                <i class="fas fa-plus"></i><span>Agregar Widget</span>
             </div>
-            
-            <div class="control-btn primary" onclick="abrirPersonalizador()">
-                <i class="fas fa-edit"></i>
-                <span>Personalizar Dashboard</span>
-            </div>
-            
             <div class="control-btn" onclick="guardarLayout()">
-                <i class="fas fa-save"></i>
-                <span>Guardar Vista</span>
+                <i class="fas fa-save"></i><span>Guardar Vista</span>
             </div>
-            
-            <div class="control-btn" onclick="resetearDashboard()">
-                <i class="fas fa-undo"></i>
-                <span>Resetear</span>
+            <div class="control-btn" onclick="resetearLayout()">
+                <i class="fas fa-undo"></i><span>Resetear</span>
             </div>
         </div>
     </div>
 
-    <!-- Grid de Widgets (se llena dinámicamente) -->
-    <div class="widget-grid" id="widgetGrid"></div>
+    <!-- Filtros -->
+    <div class="filter-bar">
+        <div class="filter-group">
+            <label>Fecha inicio</label>
+            <input type="date" id="filtroFechaInicio">
+        </div>
+        <div class="filter-group">
+            <label>Fecha fin</label>
+            <input type="date" id="filtroFechaFin">
+        </div>
+        <div class="filter-group">
+            <label>Proyecto</label>
+            <select id="filtroProyecto"><option value="">Todos</option></select>
+        </div>
+        <div class="quick-periods">
+            <button data-periodo="hoy">Hoy</button>
+            <button data-periodo="mes" class="active">Este Mes</button>
+            <button data-periodo="trimestre">Trimestre</button>
+            <button data-periodo="año">Este Año</button>
+        </div>
+        <button class="btn-apply" onclick="aplicarFiltros()"><i class="fas fa-search"></i> Aplicar</button>
+        <button class="btn-reset" onclick="limpiarFiltros()"><i class="fas fa-times"></i> Limpiar</button>
+    </div>
 
-    <!-- Modal de Personalización -->
-    <div class="modal-overlay" id="modalPersonalizar" onclick="cerrarPersonalizador(event)">
-        <div class="modal-content" onclick="event.stopPropagation()">
-            <div class="modal-header">
-                <h2><i class="fas fa-edit" style="margin-right: 8px;"></i> Personalizar Dashboard</h2>
-                <div class="widget-control" onclick="cerrarPersonalizador(event)">
-                    <i class="fas fa-times"></i>
-                </div>
+    <!-- Canvas de ventanas -->
+    <div id="workspace"></div>
+
+    <!-- Modal selector -->
+    <div class="widget-selector-modal" id="widgetSelectorModal" onclick="cerrarSelectorWidgets(event)">
+        <div class="widget-selector-content" onclick="event.stopPropagation()">
+            <div class="widget-selector-header">
+                <h2><i class="fas fa-edit"></i> Personalizar Dashboard Financiero</h2>
+                <button onclick="cerrarSelectorWidgets(event)" style="background:rgba(255,255,255,.2);border:none;font-size:18px;cursor:pointer;color:white;width:36px;height:36px;border-radius:50%;">&times;</button>
             </div>
-            
-            <div class="modal-body">
-                <div class="category-title">📊 KPIs y Resúmenes</div>
+
+            <div class="widget-category">📊 KPIs</div>
+            <div class="widget-list">
                 <div class="widget-option" data-widget="kpis-principales">
                     <input type="checkbox" class="widget-checkbox" checked>
-                    <div class="widget-option-info">
-                        <h4>KPIs Principales</h4>
-                        <p>Ingresos, EBITDA, Backlog y márgenes</p>
-                    </div>
-                    <div class="size-selector">
-                        <span class="size-btn" data-size="3">1/4</span>
-                        <span class="size-btn active" data-size="6">1/2</span>
-                        <span class="size-btn" data-size="8">2/3</span>
-                        <span class="size-btn" data-size="12">Completo</span>
-                    </div>
+                    <div class="widget-option-info"><h4>KPIs Principales</h4><p>Ingresos, EBITDA, Backlog, Márgenes</p></div>
                 </div>
+            </div>
 
-                <div class="category-title">📈 Estado de Resultados</div>
+            <div class="widget-category">📈 Estado de Resultados</div>
+            <div class="widget-list">
                 <div class="widget-option" data-widget="estado-resultados">
                     <input type="checkbox" class="widget-checkbox" checked>
-                    <div class="widget-option-info">
-                        <h4>Estado de Resultados</h4>
-                        <p>P&L completo con márgenes y análisis</p>
-                    </div>
-                    <div class="size-selector">
-                        <span class="size-btn" data-size="4">1/3</span>
-                        <span class="size-btn active" data-size="7">Mitad+</span>
-                        <span class="size-btn" data-size="12">Completo</span>
-                    </div>
+                    <div class="widget-option-info"><h4>Estado de Resultados</h4><p>P&L con márgenes</p></div>
                 </div>
+            </div>
 
-                <div class="category-title">🏗️ Tipos de Negocio</div>
-                <div class="widget-option" data-widget="tipos-negocio">
-                    <input type="checkbox" class="widget-checkbox" checked>
-                    <div class="widget-option-info">
-                        <h4>Análisis por Tipo de Negocio</h4>
-                        <p>Residencial, Obra Pública, Industrial, Infraestructura</p>
-                    </div>
-                    <div class="size-selector">
-                        <span class="size-btn" data-size="4">1/3</span>
-                        <span class="size-btn active" data-size="5">Media</span>
-                        <span class="size-btn" data-size="8">2/3</span>
-                    </div>
-                </div>
-
-                <div class="category-title">💰 Cuentas por Cobrar/Pagar</div>
+            <div class="widget-category">💰 Cuentas</div>
+            <div class="widget-list">
                 <div class="widget-option" data-widget="cuentas-cobrar">
                     <input type="checkbox" class="widget-checkbox" checked>
-                    <div class="widget-option-info">
-                        <h4>Cuentas por Cobrar</h4>
-                        <p>Antigüedad de cartera y rotación</p>
-                    </div>
-                    <div class="size-selector">
-                        <span class="size-btn active" data-size="3">1/4</span>
-                        <span class="size-btn" data-size="4">1/3</span>
-                        <span class="size-btn" data-size="6">1/2</span>
-                    </div>
+                    <div class="widget-option-info"><h4>Cuentas por Cobrar</h4><p>Cartera pendiente</p></div>
                 </div>
-
                 <div class="widget-option" data-widget="cuentas-pagar">
                     <input type="checkbox" class="widget-checkbox" checked>
-                    <div class="widget-option-info">
-                        <h4>Cuentas por Pagar</h4>
-                        <p>Antigüedad de obligaciones</p>
-                    </div>
-                    <div class="size-selector">
-                        <span class="size-btn active" data-size="3">1/4</span>
-                        <span class="size-btn" data-size="4">1/3</span>
-                        <span class="size-btn" data-size="6">1/2</span>
-                    </div>
+                    <div class="widget-option-info"><h4>Cuentas por Pagar</h4><p>Obligaciones</p></div>
                 </div>
+            </div>
 
-                <div class="category-title">📊 Ratios Financieros</div>
+            <div class="widget-category">📊 Ratios y Análisis</div>
+            <div class="widget-list">
                 <div class="widget-option" data-widget="ratios">
                     <input type="checkbox" class="widget-checkbox" checked>
-                    <div class="widget-option-info">
-                        <h4>Ratios Financieros</h4>
-                        <p>Liquidez, endeudamiento, rentabilidad</p>
-                    </div>
-                    <div class="size-selector">
-                        <span class="size-btn active" data-size="3">1/4</span>
-                        <span class="size-btn" data-size="4">1/3</span>
-                        <span class="size-btn" data-size="6">1/2</span>
-                    </div>
+                    <div class="widget-option-info"><h4>Ratios Financieros</h4><p>Liquidez, endeudamiento, ROE</p></div>
                 </div>
-
-                <div class="category-title">📋 Proyectos</div>
                 <div class="widget-option" data-widget="proyectos">
                     <input type="checkbox" class="widget-checkbox" checked>
-                    <div class="widget-option-info">
-                        <h4>Rentabilidad por Proyecto</h4>
-                        <p>Top proyectos con márgenes y avance</p>
-                    </div>
-                    <div class="size-selector">
-                        <span class="size-btn" data-size="6">1/2</span>
-                        <span class="size-btn active" data-size="8">2/3</span>
-                        <span class="size-btn" data-size="12">Completo</span>
-                    </div>
+                    <div class="widget-option-info"><h4>Rentabilidad por Proyecto</h4><p>Ingresos por proyecto</p></div>
                 </div>
+                <div class="widget-option" data-widget="ventas-mes">
+                    <input type="checkbox" class="widget-checkbox" checked>
+                    <div class="widget-option-info"><h4>Ventas por Mes</h4><p>Evolución mensual</p></div>
+                </div>
+            </div>
 
-                <div class="category-title">⚠️ Alertas</div>
+            <div class="widget-category">⚠️ Alertas</div>
+            <div class="widget-list">
                 <div class="widget-option" data-widget="alertas">
                     <input type="checkbox" class="widget-checkbox" checked>
-                    <div class="widget-option-info">
-                        <h4>Alertas y Seguimiento</h4>
-                        <p>Notificaciones y vencimientos</p>
-                    </div>
-                    <div class="size-selector">
-                        <span class="size-btn active" data-size="3">1/4</span>
-                        <span class="size-btn" data-size="4">1/3</span>
-                        <span class="size-btn" data-size="6">1/2</span>
-                    </div>
+                    <div class="widget-option-info"><h4>Alertas</h4><p>Notificaciones y seguimiento</p></div>
                 </div>
             </div>
 
             <div class="modal-footer">
-                <button class="apply-btn" onclick="aplicarPersonalizacion()">
+                <button class="apply-btn" onclick="aplicarCambiosWidgets()">
                     <i class="fas fa-check"></i> Aplicar Cambios
                 </button>
             </div>
         </div>
     </div>
+
+    <!-- Loading -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+        <div style="color: var(--gray-600); font-weight: 600;">Cargando datos...</div>
+    </div>
 </div>
 
 <script>
-    // Configuración de widgets disponibles
-    const widgetsConfig = {
-        'kpis-principales': {
-            titulo: 'KPIs Principales',
-            icono: 'fa-chart-line',
-            tamanios: { '3': '1/4', '6': '1/2', '8': '2/3', '12': 'Completo' },
-            tipos: ['kpi', 'tabla', 'barra'],
-            render: (tipo, tamaño) => renderKPIs(tipo, tamaño)
-        },
-        'estado-resultados': {
-            titulo: 'Estado de Resultados',
-            icono: 'fa-file-invoice',
-            tamanios: { '4': '1/3', '7': 'Mitad+', '12': 'Completo' },
-            tipos: ['tabla', 'barra', 'linea'],
-            render: (tipo, tamaño) => renderEstadoResultados(tipo, tamaño)
-        },
-        'tipos-negocio': {
-            titulo: 'Tipos de Negocio',
-            icono: 'fa-chart-pie',
-            tamanios: { '4': '1/3', '5': 'Media', '8': '2/3' },
-            tipos: ['pastel', 'barra', 'tabla'],
-            render: (tipo, tamaño) => renderTiposNegocio(tipo, tamaño)
-        },
-        'cuentas-cobrar': {
-            titulo: 'Cuentas por Cobrar',
-            icono: 'fa-arrow-down',
-            tamanios: { '3': '1/4', '4': '1/3', '6': '1/2' },
-            tipos: ['tabla', 'barra', 'pastel'],
-            render: (tipo, tamaño) => renderCuentasCobrar(tipo, tamaño)
-        },
-        'cuentas-pagar': {
-            titulo: 'Cuentas por Pagar',
-            icono: 'fa-arrow-up',
-            tamanios: { '3': '1/4', '4': '1/3', '6': '1/2' },
-            tipos: ['tabla', 'barra', 'pastel'],
-            render: (tipo, tamaño) => renderCuentasPagar(tipo, tamaño)
-        },
-        'ratios': {
-            titulo: 'Ratios Financieros',
-            icono: 'fa-calculator',
-            tamanios: { '3': '1/4', '4': '1/3', '6': '1/2' },
-            tipos: ['kpi', 'tabla', 'barra'],
-            render: (tipo, tamaño) => renderRatios(tipo, tamaño)
-        },
-        'proyectos': {
-            titulo: 'Rentabilidad por Proyecto',
-            icono: 'fa-hard-hat',
-            tamanios: { '6': '1/2', '8': '2/3', '12': 'Completo' },
-            tipos: ['tabla', 'barra', 'linea'],
-            render: (tipo, tamaño) => renderProyectos(tipo, tamaño)
-        },
-        'alertas': {
-            titulo: 'Alertas',
-            icono: 'fa-bell',
-            tamanios: { '3': '1/4', '4': '1/3', '6': '1/2' },
-            tipos: ['lista', 'tabla'],
-            render: (tipo, tamaño) => renderAlertas(tipo, tamaño)
-        }
-    };
+// ============================================
+// CONFIG
+// ============================================
+const API_DATA    = '{{ route("api.bi-finanzas.data") }}';
+const API_EXPORT  = '{{ route("api.bi-finanzas.export") }}';
+const API_PROYECTOS = '/api/proyectos/activos';
+const STORAGE_KEY = 'finanzasWindowsLayout_v1';
 
-    let draggingItem = null;
+const workspace = document.getElementById('workspace');
+let dashboardData = {};
+let filtrosActuales = { fecha_inicio: '', fecha_fin: '', proyecto_id: '' };
+let zTop = 10;
+const bumpZ = win => { win.style.zIndex = ++zTop; };
 
-    document.addEventListener('DOMContentLoaded', function() {
-        actualizarFecha();
-        cargarConfiguracionGuardada();
-        inicializarDragAndDrop();
-    });
+// ============================================
+// CONFIG WIDGETS
+// ============================================
+const widgetsConfig = {
+    'kpis-principales':   { titulo: 'KPIs Principales',   icono: 'fa-chart-line',     tipos: ['kpi','tabla'],      render: (t) => renderKPIs(t),       defaultSize: { w: 780, h: 240 } },
+    'estado-resultados':  { titulo: 'Estado de Resultados', icono: 'fa-file-invoice',  tipos: ['tabla','barra'],    render: (t) => renderEstadoResultados(t), defaultSize: { w: 620, h: 340 } },
+    'cuentas-cobrar':     { titulo: 'Cuentas por Cobrar', icono: 'fa-arrow-down',     tipos: ['kpi','tabla'],      render: (t) => renderCuentasCobrar(t), defaultSize: { w: 380, h: 240 } },
+    'cuentas-pagar':      { titulo: 'Cuentas por Pagar',  icono: 'fa-arrow-up',       tipos: ['kpi','tabla'],      render: (t) => renderCuentasPagar(t), defaultSize: { w: 380, h: 240 } },
+    'ratios':             { titulo: 'Ratios Financieros', icono: 'fa-calculator',     tipos: ['kpi','tabla','barra'], render: (t) => renderRatios(t),   defaultSize: { w: 500, h: 300 } },
+    'proyectos':          { titulo: 'Rentabilidad por Proyecto', icono: 'fa-hard-hat', tipos: ['tabla','barra'], render: (t) => renderProyectos(t),  defaultSize: { w: 620, h: 320 } },
+    'ventas-mes':         { titulo: 'Ventas por Mes',     icono: 'fa-chart-bar',      tipos: ['barra','tabla'],    render: (t) => renderVentasMes(t),  defaultSize: { w: 520, h: 300 } },
+    'alertas':            { titulo: 'Alertas',            icono: 'fa-bell',           tipos: ['lista'],            render: (t) => renderAlertas(t),    defaultSize: { w: 400, h: 320 } },
+};
 
-    // ========== FUNCIONES DE FECHA ==========
-    function actualizarFecha() {
-        const fecha = new Date();
-        document.getElementById('fechaActual').textContent = 
-            fecha.toLocaleDateString('es-MX', { 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric'
-            });
+// ============================================
+// UTILIDADES
+// ============================================
+const fmtMoney = n => '$' + Number(n || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 });
+const fmtPct   = n => (Number(n || 0).toFixed(1)) + '%';
+const fmtDate  = f => f ? String(f).substring(0, 10) : '—';
+
+function notificar(msg, tipo='info') {
+    const colores = { success: 'var(--success)', error: 'var(--danger)', info: 'var(--info)', warning: 'var(--warning)' };
+    const n = document.createElement('div');
+    n.style.cssText = `position:fixed;bottom:20px;right:20px;padding:12px 20px;background:${colores[tipo]||colores.info};color:#fff;border-radius:8px;box-shadow:0 5px 15px rgba(0,0,0,.2);z-index:100000;font-size:13px;`;
+    n.textContent = msg;
+    document.body.appendChild(n);
+    setTimeout(() => n.remove(), 2500);
+}
+function mostrarLoading(show) { document.getElementById('loadingOverlay').classList.toggle('active', show); }
+
+// ============================================
+// CARGA DE DATOS
+// ============================================
+async function cargarDatos() {
+    mostrarLoading(true);
+    try {
+        const params = new URLSearchParams();
+        Object.entries(filtrosActuales).forEach(([k, v]) => { if (v) params.append(k, v); });
+
+        const res = await fetch(`${API_DATA}?${params}`, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || 'Error backend');
+
+        dashboardData = data;
+        document.querySelectorAll('.win').forEach(win => {
+            const id = win.dataset.widgetId;
+            const tipo = win.dataset.tipo;
+            const cfg = widgetsConfig[id];
+            if (cfg && tipo) win.querySelector('.win-content').innerHTML = cfg.render(tipo);
+        });
+    } catch (e) {
+        console.error(e);
+        notificar('Error al cargar datos: ' + e.message, 'error');
+    } finally {
+        mostrarLoading(false);
     }
+}
 
-    function cambiarPeriodo(elemento, periodo) {
-        document.querySelectorAll('.period-option').forEach(el => {
-            el.classList.remove('active');
+async function cargarProyectosFiltro() {
+    try {
+        const res = await fetch(API_PROYECTOS, { headers: { 'Accept': 'application/json' } });
+        const data = await res.json();
+        const select = document.getElementById('filtroProyecto');
+        (data.data ?? data ?? []).forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = `${p.codigo ? p.codigo + ' · ' : ''}${p.nombre}`;
+            select.appendChild(opt);
         });
-        elemento.classList.add('active');
-        mostrarNotificacion(`Datos actualizados para ${periodo}`);
+    } catch (e) { console.error(e); }
+}
+
+// ============================================
+// FILTROS
+// ============================================
+function setFechas(desde, hasta) {
+    document.getElementById('filtroFechaInicio').value = desde;
+    document.getElementById('filtroFechaFin').value = hasta;
+}
+function aplicarPeriodo(periodo) {
+    const hoy = new Date();
+    let desde, hasta = hoy.toISOString().split('T')[0];
+    switch (periodo) {
+        case 'hoy': desde = hasta; break;
+        case 'mes': desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString().split('T')[0]; break;
+        case 'trimestre': const t = Math.floor(hoy.getMonth()/3); desde = new Date(hoy.getFullYear(), t*3, 1).toISOString().split('T')[0]; break;
+        case 'año': desde = new Date(hoy.getFullYear(), 0, 1).toISOString().split('T')[0]; break;
     }
+    setFechas(desde, hasta);
+    document.querySelectorAll('.quick-periods button').forEach(b => b.classList.toggle('active', b.dataset.periodo === periodo));
+    aplicarFiltros();
+}
+function aplicarFiltros() {
+    filtrosActuales.fecha_inicio = document.getElementById('filtroFechaInicio').value;
+    filtrosActuales.fecha_fin    = document.getElementById('filtroFechaFin').value;
+    filtrosActuales.proyecto_id  = document.getElementById('filtroProyecto').value;
+    cargarDatos();
+}
+function limpiarFiltros() {
+    document.getElementById('filtroProyecto').value = '';
+    aplicarPeriodo('mes');
+}
 
-    // ========== FUNCIONES DE DRAG & DROP ==========
-    function inicializarDragAndDrop() {
-        const grid = document.getElementById('widgetGrid');
-
-        grid.addEventListener('dragstart', (e) => {
-            const header = e.target.closest('.widget-header');
-            if (header) {
-                draggingItem = header.closest('.widget-item');
-                draggingItem.classList.add('dragging');
-                e.dataTransfer.setData('text/plain', '');
-                e.dataTransfer.effectAllowed = 'move';
-            }
-        });
-
-        grid.addEventListener('dragend', (e) => {
-            if (draggingItem) {
-                draggingItem.classList.remove('dragging');
-                draggingItem = null;
-            }
-            document.querySelectorAll('.widget-item').forEach(item => {
-                item.classList.remove('drag-over');
-            });
-        });
-
-        grid.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            
-            const target = e.target.closest('.widget-item');
-            if (target && target !== draggingItem) {
-                target.classList.add('drag-over');
-            }
-        });
-
-        grid.addEventListener('dragleave', (e) => {
-            const target = e.target.closest('.widget-item');
-            if (target) {
-                target.classList.remove('drag-over');
-            }
-        });
-
-        grid.addEventListener('drop', (e) => {
-            e.preventDefault();
-            const target = e.target.closest('.widget-item');
-            
-            if (target && draggingItem && target !== draggingItem) {
-                const items = [...grid.children];
-                const dragIndex = items.indexOf(draggingItem);
-                const dropIndex = items.indexOf(target);
-                
-                if (dragIndex < dropIndex) {
-                    target.insertAdjacentElement('afterend', draggingItem);
-                } else {
-                    target.insertAdjacentElement('beforebegin', draggingItem);
-                }
-            }
-            
-            document.querySelectorAll('.widget-item').forEach(item => {
-                item.classList.remove('drag-over');
-            });
-        });
+// ============================================
+// RENDERIZADO
+// ============================================
+function renderKPIs(tipo) {
+    const k = dashboardData.kpis || {};
+    if (tipo === 'tabla') {
+        return `<table class="finance-table">
+            <thead><tr><th>Métrica</th><th>Valor</th></tr></thead>
+            <tbody>
+                <tr><td>Ingresos</td><td class="positive">${fmtMoney(k.ingresos)}</td></tr>
+                <tr><td>Egresos</td><td class="negative">${fmtMoney(k.egresos)}</td></tr>
+                <tr><td>Utilidad Bruta</td><td class="${(k.utilidad_bruta||0)>=0?'positive':'negative'}">${fmtMoney(k.utilidad_bruta)}</td></tr>
+                <tr><td>Margen</td><td>${fmtPct(k.margen)}</td></tr>
+                <tr><td>Backlog</td><td>${fmtMoney(k.backlog)}</td></tr>
+            </tbody>
+        </table>`;
     }
+    return `<div class="kpi-grid">
+        <div class="kpi-card"><div class="label">Ingresos</div><div class="value">${fmtMoney(k.ingresos)}</div></div>
+        <div class="kpi-card"><div class="label">Egresos</div><div class="value" style="color:var(--danger)">${fmtMoney(k.egresos)}</div></div>
+        <div class="kpi-card"><div class="label">Utilidad Bruta</div><div class="value" style="color:var(--success)">${fmtMoney(k.utilidad_bruta)}</div></div>
+        <div class="kpi-card"><div class="label">Margen</div><div class="value">${fmtPct(k.margen)}</div></div>
+        <div class="kpi-card"><div class="label">Backlog</div><div class="value">${fmtMoney(k.backlog)}</div></div>
+        <div class="kpi-card"><div class="label">Facturas</div><div class="value">${k.num_facturas || 0}</div></div>
+    </div>`;
+}
 
-    // ========== PERSONALIZACIÓN ==========
-    function abrirPersonalizador() {
-        document.getElementById('modalPersonalizar').style.display = 'flex';
-        cargarEstadoCheckboxes();
+function renderEstadoResultados(tipo) {
+    const e = dashboardData.estado_resultados || {};
+    if (tipo === 'barra') {
+        const arr = [
+            { k: 'Ingresos', v: e.ingresos || 0, c: 'var(--primary)' },
+            { k: 'U. Bruta', v: e.utilidad_bruta || 0, c: 'var(--success)' },
+            { k: 'EBITDA', v: e.ebitda || 0, c: 'var(--warning)' },
+            { k: 'U. Neta', v: e.utilidad_neta || 0, c: 'var(--info)' },
+        ];
+        const max = Math.max(...arr.map(a => Math.abs(a.v)), 1);
+        return `<div style="display:flex;align-items:flex-end;gap:16px;height:180px;justify-content:center;padding:10px;">
+            ${arr.map(a => `
+                <div style="text-align:center;">
+                    <div style="height:${Math.max(20,(Math.abs(a.v)/max)*130)}px;width:40px;background:${a.c};border-radius:4px 4px 0 0;margin:0 auto;"></div>
+                    <div style="margin-top:5px;font-size:10px;color:#6c757d;">${a.k}</div>
+                </div>`).join('')}
+        </div>`;
     }
+    return `<table class="finance-table">
+        <thead><tr><th>Concepto</th><th>Monto</th></tr></thead>
+        <tbody>
+            <tr><td><strong>Ingresos</strong></td><td class="positive">${fmtMoney(e.ingresos)}</td></tr>
+            <tr><td>Costos Directos</td><td class="negative">-${fmtMoney(e.costos_directos)}</td></tr>
+            <tr><td><strong>Utilidad Bruta</strong></td><td class="positive">${fmtMoney(e.utilidad_bruta)}</td></tr>
+            <tr><td>Gastos Operativos</td><td class="negative">-${fmtMoney(e.gastos_operativos)}</td></tr>
+            <tr><td><strong>EBITDA</strong></td><td class="positive">${fmtMoney(e.ebitda)}</td></tr>
+            <tr><td>Gastos Financieros</td><td class="negative">-${fmtMoney(e.gastos_financieros)}</td></tr>
+            <tr><td><strong>Utilidad Neta</strong></td><td class="${(e.utilidad_neta||0)>=0?'positive':'negative'}">${fmtMoney(e.utilidad_neta)}</td></tr>
+        </tbody>
+    </table>`;
+}
 
-    function cerrarPersonalizador(event) {
-        if (event.target === document.getElementById('modalPersonalizar')) {
-            document.getElementById('modalPersonalizar').style.display = 'none';
-        }
+function renderCuentasCobrar(tipo) {
+    const c = dashboardData.cxc || {};
+    if (tipo === 'tabla') {
+        return `<table class="finance-table">
+            <thead><tr><th>Concepto</th><th>Valor</th></tr></thead>
+            <tbody>
+                <tr><td>Total por cobrar</td><td class="positive">${fmtMoney(c.total)}</td></tr>
+                <tr><td>Facturas pendientes</td><td>${c.facturas || 0}</td></tr>
+            </tbody>
+        </table>`;
     }
+    return `<div class="kpi-grid">
+        <div class="kpi-card"><div class="label">Total por cobrar</div><div class="value">${fmtMoney(c.total)}</div></div>
+        <div class="kpi-card"><div class="label">Facturas pendientes</div><div class="value">${c.facturas || 0}</div></div>
+    </div>`;
+}
 
-    function cargarEstadoCheckboxes() {
-        const widgets = document.querySelectorAll('.widget-item');
-        const checkboxes = document.querySelectorAll('.widget-checkbox');
-        
-        checkboxes.forEach(cb => {
-            const widgetOption = cb.closest('.widget-option');
-            const widgetId = widgetOption.dataset.widget;
-            
-            const existe = Array.from(widgets).some(w => w.dataset.widgetId === widgetId);
-            cb.checked = existe;
-        });
+function renderCuentasPagar(tipo) {
+    const c = dashboardData.cpp || {};
+    if (tipo === 'tabla') {
+        return `<table class="finance-table">
+            <thead><tr><th>Concepto</th><th>Valor</th></tr></thead>
+            <tbody>
+                <tr><td>Total por pagar</td><td class="negative">${fmtMoney(c.total)}</td></tr>
+                <tr><td>Pagos pendientes</td><td>${c.pagos || 0}</td></tr>
+            </tbody>
+        </table>`;
     }
+    return `<div class="kpi-grid">
+        <div class="kpi-card"><div class="label">Total por pagar</div><div class="value" style="color:var(--danger)">${fmtMoney(c.total)}</div></div>
+        <div class="kpi-card"><div class="label">Pagos pendientes</div><div class="value">${c.pagos || 0}</div></div>
+    </div>`;
+}
 
-    function aplicarPersonalizacion() {
-        const grid = document.getElementById('widgetGrid');
-        const seleccionados = [];
-        
-        document.querySelectorAll('.widget-option').forEach(option => {
-            const checkbox = option.querySelector('.widget-checkbox');
-            if (checkbox.checked) {
-                const widgetId = option.dataset.widget;
-                const sizeBtn = option.querySelector('.size-btn.active');
-                const tamaño = sizeBtn ? sizeBtn.dataset.size : '6';
-                seleccionados.push({ id: widgetId, tamaño: tamaño });
-            }
-        });
-
-        grid.innerHTML = '';
-
-        seleccionados.forEach(widget => {
-            const config = widgetsConfig[widget.id];
-            if (config) {
-                agregarWidget(widget.id, config, widget.tamaño, 'tabla');
-            }
-        });
-
-        document.getElementById('modalPersonalizar').style.display = 'none';
-        guardarLayout();
-        mostrarNotificacion('Dashboard personalizado guardado');
+function renderRatios(tipo) {
+    const r = dashboardData.ratios || {};
+    if (tipo === 'barra') {
+        const arr = [
+            { k: 'Liquidez', v: r.liquidez || 0, c: 'var(--primary)' },
+            { k: 'Endeud.', v: r.endeudamiento || 0, c: 'var(--warning)' },
+            { k: 'ROE', v: r.roe || 0, c: 'var(--success)' },
+            { k: 'ROA', v: r.roa || 0, c: 'var(--info)' },
+        ];
+        const max = Math.max(...arr.map(a => a.v), 1);
+        return `<div style="display:flex;align-items:flex-end;gap:16px;height:180px;justify-content:center;padding:10px;">
+            ${arr.map(a => `
+                <div style="text-align:center;">
+                    <div style="height:${Math.max(20,(a.v/max)*130)}px;width:40px;background:${a.c};border-radius:4px 4px 0 0;margin:0 auto;"></div>
+                    <div style="margin-top:5px;font-size:10px;color:#6c757d;">${a.k}</div>
+                    <div style="font-size:10px;font-weight:600;">${a.v}</div>
+                </div>`).join('')}
+        </div>`;
     }
+    if (tipo === 'kpi') {
+        return `<div class="kpi-grid">
+            <div class="kpi-card"><div class="label">Liquidez</div><div class="value">${r.liquidez || 0}</div></div>
+            <div class="kpi-card"><div class="label">Endeudamiento</div><div class="value">${fmtPct(r.endeudamiento)}</div></div>
+            <div class="kpi-card"><div class="label">ROE</div><div class="value">${fmtPct(r.roe)}</div></div>
+            <div class="kpi-card"><div class="label">ROA</div><div class="value">${fmtPct(r.roa)}</div></div>
+        </div>`;
+    }
+    return `<table class="finance-table">
+        <thead><tr><th>Ratio</th><th>Valor</th></tr></thead>
+        <tbody>
+            <tr><td>Liquidez</td><td>${r.liquidez || 0}</td></tr>
+            <tr><td>Prueba ácida</td><td>${r.prueba_acida || 0}</td></tr>
+            <tr><td>Endeudamiento</td><td>${fmtPct(r.endeudamiento)}</td></tr>
+            <tr><td>ROE</td><td>${fmtPct(r.roe)}</td></tr>
+            <tr><td>ROA</td><td>${fmtPct(r.roa)}</td></tr>
+            <tr><td>Cobertura</td><td>${r.cobertura || 0}x</td></tr>
+        </tbody>
+    </table>`;
+}
 
-    function agregarWidget(widgetId, config, tamaño, tipo) {
-        const grid = document.getElementById('widgetGrid');
-        const widgetHTML = `
-            <div class="widget-item col-span-${tamaño}" data-widget-id="${widgetId}" draggable="false">
-                <div class="widget-header" draggable="true">
-                    <div class="widget-title">
-                        <i class="fas ${config.icono}"></i>
-                        ${config.titulo}
+function renderProyectos(tipo) {
+    const items = dashboardData.rentabilidad_proyectos || [];
+    if (!items.length) return '<div style="text-align:center;padding:20px;color:#6c757d;">Sin proyectos con facturas en el rango</div>';
+    if (tipo === 'barra') {
+        const max = Math.max(...items.map(i => Number(i.ingresos || 0)), 1);
+        return `<div style="display:flex;flex-direction:column;gap:10px;">
+            ${items.slice(0, 6).map(i => `
+                <div>
+                    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
+                        <span>${i.proyecto}</span><strong>${fmtMoney(i.ingresos)}</strong>
                     </div>
-                    <div class="widget-controls">
-                        <div class="chart-type-selector">
-                            ${config.tipos.map(t => `
-                                <button class="chart-type-btn ${t === tipo ? 'active' : ''}" 
-                                        onclick="cambiarTipoWidget(this, '${widgetId}', '${t}')">
-                                    <i class="fas ${getIconoTipo(t)}"></i>
-                                </button>
-                            `).join('')}
-                        </div>
-                        <div class="widget-control" onclick="cambiarTamaño(this)">
-                            <i class="fas fa-expand-alt"></i>
-                        </div>
-                        <div class="widget-control" onclick="eliminarWidget(this)">
-                            <i class="fas fa-times"></i>
-                        </div>
-                    </div>
+                    <div class="progress-bar-bg"><div class="progress-bar-fill" style="background:var(--primary);width:${(i.ingresos/max)*100}%"></div></div>
+                </div>`).join('')}
+        </div>`;
+    }
+    return `<table class="finance-table">
+        <thead><tr><th>Proyecto</th><th>Ingresos</th><th>Facturas</th></tr></thead>
+        <tbody>${items.map(i => `
+            <tr><td><strong>${i.proyecto}</strong></td><td class="positive">${fmtMoney(i.ingresos)}</td><td>${i.facturas}</td></tr>
+        `).join('')}</tbody>
+    </table>`;
+}
+
+function renderVentasMes(tipo) {
+    const items = dashboardData.ventas_por_mes || [];
+    if (!items.length) return '<div style="text-align:center;padding:20px;color:#6c757d;">Sin ventas en el rango</div>';
+    if (tipo === 'barra') {
+        const max = Math.max(...items.map(i => Number(i.total || 0)), 1);
+        return `<div style="display:flex;align-items:flex-end;gap:12px;height:180px;justify-content:center;padding:10px;">
+            ${items.map(i => `
+                <div style="text-align:center;">
+                    <div style="height:${Math.max(20,(i.total/max)*130)}px;width:38px;background:var(--primary);border-radius:4px 4px 0 0;margin:0 auto;"></div>
+                    <div style="margin-top:5px;font-size:10px;">${i.mes.substring(5)}</div>
+                    <div style="font-size:9px;color:#6c757d;">${fmtMoney(i.total)}</div>
+                </div>`).join('')}
+        </div>`;
+    }
+    return `<table class="finance-table">
+        <thead><tr><th>Mes</th><th>Total</th></tr></thead>
+        <tbody>${items.map(i => `<tr><td>${i.mes}</td><td class="positive">${fmtMoney(i.total)}</td></tr>`).join('')}</tbody>
+    </table>`;
+}
+
+function renderAlertas(tipo) {
+    const items = dashboardData.alertas || [];
+    if (!items.length) return '<div style="text-align:center;padding:20px;color:#6c757d;">Sin alertas</div>';
+    return `<div style="display:flex;flex-direction:column;gap:8px;">
+        ${items.map(a => `
+            <div class="alert-item ${a.tipo}">
+                <i class="fas ${a.tipo==='danger'?'fa-exclamation-triangle':a.tipo==='warning'?'fa-exclamation-circle':a.tipo==='success'?'fa-check-circle':'fa-info-circle'}"></i>
+                <div style="flex:1;">
+                    <strong>${a.titulo}</strong>
+                    <div style="font-size:11px;color:#6c757d;">${a.detalle}</div>
                 </div>
-                <div class="widget-content">
-                    ${config.render(tipo, tamaño)}
+            </div>`).join('')}
+    </div>`;
+}
+
+// ============================================
+// VENTANAS
+// ============================================
+function crearVentana(widgetId, opts = {}) {
+    const cfg = widgetsConfig[widgetId];
+    if (!cfg) return;
+    const id = 'win_' + widgetId + '_' + Date.now();
+    const tipo = opts.tipo || cfg.tipos[0];
+    const size = opts.size || cfg.defaultSize;
+    const pos  = opts.pos || { x: 20, y: 20 };
+
+    const html = `
+        <div class="win" id="${id}" data-widget-id="${widgetId}" data-tipo="${tipo}"
+             style="left:${pos.x}px;top:${pos.y}px;width:${size.w}px;height:${size.h}px;z-index:${++zTop};">
+            <div class="win-header">
+                <div class="win-title"><i class="fas ${cfg.icono}"></i><h3>${cfg.titulo}</h3></div>
+                <div class="win-controls">
+                    <div class="win-type-selector">
+                        ${cfg.tipos.map(t => `<button class="win-type-btn ${t===tipo?'active':''}" onclick="cambiarTipo(this,'${t}')" title="${t}">${iconTipo(t)}</button>`).join('')}
+                    </div>
+                    <button class="win-btn" onclick="minimizarVentana(this)" title="Minimizar">—</button>
+                    <button class="win-btn close" onclick="cerrarVentana(this)" title="Cerrar">×</button>
                 </div>
             </div>
-        `;
-        
-        grid.insertAdjacentHTML('beforeend', widgetHTML);
-    }
+            <div class="win-content">${cfg.render(tipo)}</div>
+            <div class="resize-h e" data-dir="e"></div><div class="resize-h w" data-dir="w"></div>
+            <div class="resize-h n" data-dir="n"></div><div class="resize-h s" data-dir="s"></div>
+            <div class="resize-h ne" data-dir="ne"></div><div class="resize-h nw" data-dir="nw"></div>
+            <div class="resize-h se" data-dir="se"></div><div class="resize-h sw" data-dir="sw"></div>
+        </div>`;
+    workspace.insertAdjacentHTML('beforeend', html);
+    const win = document.getElementById(id);
+    activarDragYResize(win);
+    bumpZ(win);
+    return win;
+}
 
-    function getIconoTipo(tipo) {
-        const iconos = {
-            'tabla': 'fa-table',
-            'barra': 'fa-chart-bar',
-            'linea': 'fa-chart-line',
-            'pastel': 'fa-chart-pie',
-            'kpi': 'fa-chart-simple',
-            'lista': 'fa-list'
+function iconTipo(t) {
+    return { kpi: '📊', tabla: '📋', barra: '📈', lista: '📃' }[t] || '📊';
+}
+function cambiarTipo(btn, tipo) {
+    const win = btn.closest('.win');
+    const id = win.dataset.widgetId;
+    const cfg = widgetsConfig[id];
+    win.dataset.tipo = tipo;
+    win.querySelectorAll('.win-type-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    win.querySelector('.win-content').innerHTML = cfg.render(tipo);
+    guardarLayout();
+}
+function cerrarVentana(el) {
+    if (confirm('¿Cerrar esta ventana?')) { el.closest('.win').remove(); guardarLayout(); }
+}
+function minimizarVentana(el) {
+    const win = el.closest('.win');
+    const content = win.querySelector('.win-content');
+    const isMin = win.dataset.min === '1';
+    if (isMin) { win.style.height = win.dataset.prevH + 'px'; content.style.display=''; win.dataset.min='0'; el.textContent='—'; }
+    else { win.dataset.prevH = win.offsetHeight; win.style.height = 'auto'; content.style.display='none'; win.dataset.min='1'; el.textContent='▢'; }
+    guardarLayout();
+}
+
+// ============================================
+// DRAG + RESIZE
+// ============================================
+function activarDragYResize(win) {
+    const header = win.querySelector('.win-header');
+    header.addEventListener('mousedown', e => {
+        if (e.target.closest('.win-btn') || e.target.closest('.win-type-btn')) return;
+        e.preventDefault();
+        bumpZ(win); win.classList.add('dragging');
+        const sx=e.clientX, sy=e.clientY, sl=win.offsetLeft, st=win.offsetTop;
+        const onMove = ev => {
+            const mx = workspace.clientWidth - win.offsetWidth;
+            const my = workspace.clientHeight - win.offsetHeight;
+            win.style.left = Math.max(0, Math.min(mx, sl + ev.clientX - sx)) + 'px';
+            win.style.top  = Math.max(0, Math.min(my, st + ev.clientY - sy)) + 'px';
         };
-        return iconos[tipo] || 'fa-chart-bar';
-    }
-
-    function cambiarTipoWidget(btn, widgetId, tipo) {
-        const widget = btn.closest('.widget-item');
-        const config = widgetsConfig[widgetId];
-        const tamaño = widget.classList.value.match(/col-span-(\d+)/)[1];
-        
-        const btns = widget.querySelectorAll('.chart-type-btn');
-        btns.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        
-        const contenido = widget.querySelector('.widget-content');
-        contenido.innerHTML = config.render(tipo, tamaño);
-    }
-
-    function cambiarTamaño(btn) {
-        const widget = btn.closest('.widget-item');
-        const tamanios = ['3', '4', '5', '6', '7', '8', '9', '12'];
-        const actual = widget.classList.value.match(/col-span-(\d+)/)[1];
-        const index = tamanios.indexOf(actual);
-        const nuevo = tamanios[(index + 1) % tamanios.length];
-        
-        widget.classList.remove(`col-span-${actual}`);
-        widget.classList.add(`col-span-${nuevo}`);
-        
-        mostrarNotificacion(`Tamaño cambiado a ${nuevo}/12`);
-    }
-
-    function eliminarWidget(btn) {
-        if (confirm('¿Eliminar este widget del dashboard?')) {
-            btn.closest('.widget-item').remove();
-            mostrarNotificacion('Widget eliminado');
-        }
-    }
-
-    function guardarLayout() {
-        const layout = [];
-        document.querySelectorAll('.widget-item').forEach((widget, index) => {
-            const tamaño = widget.classList.value.match(/col-span-(\d+)/)[1];
-            layout.push({
-                id: widget.dataset.widgetId,
-                tamaño: tamaño,
-                order: index
-            });
+        const onUp = () => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); win.classList.remove('dragging'); guardarLayout(); };
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+    });
+    win.querySelectorAll('.resize-h').forEach(h => {
+        h.addEventListener('mousedown', e => {
+            e.preventDefault(); e.stopPropagation(); bumpZ(win); win.classList.add('resizing');
+            const dir = h.dataset.dir;
+            const sx=e.clientX, sy=e.clientY, sl=win.offsetLeft, st=win.offsetTop, sw=win.offsetWidth, sh=win.offsetHeight;
+            const onMove = ev => {
+                const dx=ev.clientX-sx, dy=ev.clientY-sy;
+                let nW=sw, nH=sh, nL=sl, nT=st;
+                if (dir.includes('e')) nW = Math.max(220, sw+dx);
+                if (dir.includes('w')) { nW = Math.max(220, sw-dx); nL = sl+(sw-nW); }
+                if (dir.includes('s')) nH = Math.max(120, sh+dy);
+                if (dir.includes('n')) { nH = Math.max(120, sh-dy); nT = st+(sh-nH); }
+                if (nL<0){ nW+=nL; nL=0; }
+                if (nT<0){ nH+=nT; nT=0; }
+                if (nL+nW>workspace.clientWidth)  nW = workspace.clientWidth - nL;
+                if (nT+nH>workspace.clientHeight) nH = workspace.clientHeight - nT;
+                win.style.width=nW+'px'; win.style.height=nH+'px'; win.style.left=nL+'px'; win.style.top=nT+'px';
+            };
+            const onUp = () => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); win.classList.remove('resizing'); guardarLayout(); };
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
         });
-        
-        localStorage.setItem('dashboardLayout', JSON.stringify(layout));
-        mostrarNotificacion('Layout guardado');
-    }
+    });
+    win.addEventListener('mousedown', () => bumpZ(win));
+}
 
-    function cargarConfiguracionGuardada() {
-        const guardado = localStorage.getItem('dashboardLayout');
-        const grid = document.getElementById('widgetGrid');
-        
-        if (guardado) {
-            const layout = JSON.parse(guardado);
-            layout.sort((a, b) => a.order - b.order).forEach(item => {
-                const config = widgetsConfig[item.id];
-                if (config) {
-                    agregarWidget(item.id, config, item.tamaño, 'tabla');
+// ============================================
+// LAYOUT
+// ============================================
+function guardarLayout() {
+    const wins = [];
+    document.querySelectorAll('.win').forEach(w => {
+        wins.push({ widgetId: w.dataset.widgetId, tipo: w.dataset.tipo,
+                    x: parseInt(w.style.left)||0, y: parseInt(w.style.top)||0,
+                    w: parseInt(w.style.width)||400, h: parseInt(w.style.height)||250,
+                    z: parseInt(w.style.zIndex)||1, min: w.dataset.min==='1' });
+    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(wins));
+    notificar('Layout guardado', 'success');
+}
+function cargarLayout() {
+    workspace.innerHTML = '';
+    const data = localStorage.getItem(STORAGE_KEY);
+    if (!data) {
+        const defaults = [
+            ['kpis-principales',  'kpi',   900, 220,  20,  20],
+            ['estado-resultados', 'tabla', 620, 340,  20, 260],
+            ['ventas-mes',        'barra', 520, 300, 660, 260],
+            ['cuentas-cobrar',    'kpi',   380, 200,  20, 620],
+            ['cuentas-pagar',     'kpi',   380, 200, 420, 620],
+            ['ratios',            'tabla', 500, 300, 820, 620],
+            ['proyectos',         'tabla', 620, 320,  20, 840],
+            ['alertas',           'lista', 400, 320, 660, 840],
+        ];
+        defaults.forEach(([wid, tipo, w, h, x, y]) => crearVentana(wid, { tipo, size: {w,h}, pos: {x,y} }));
+        guardarLayout();
+        return;
+    }
+    try {
+        JSON.parse(data).sort((a,b)=>(a.z||0)-(b.z||0)).forEach(item => {
+            const win = crearVentana(item.widgetId, { tipo: item.tipo, size: { w: item.w, h: item.h }, pos: { x: item.x, y: item.y } });
+            if (win) {
+                win.style.zIndex = item.z; zTop = Math.max(zTop, item.z);
+                if (item.min) {
+                    win.dataset.prevH = item.h;
+                    win.style.height = 'auto';
+                    win.querySelector('.win-content').style.display = 'none';
+                    win.dataset.min = '1';
                 }
-            });
-        } else {
-            agregarWidget('kpis-principales', widgetsConfig['kpis-principales'], '12', 'kpi');
-            agregarWidget('estado-resultados', widgetsConfig['estado-resultados'], '7', 'tabla');
-            agregarWidget('tipos-negocio', widgetsConfig['tipos-negocio'], '5', 'pastel');
-            agregarWidget('cuentas-cobrar', widgetsConfig['cuentas-cobrar'], '3', 'tabla');
-            agregarWidget('cuentas-pagar', widgetsConfig['cuentas-pagar'], '3', 'tabla');
-            agregarWidget('ratios', widgetsConfig['ratios'], '3', 'kpi');
-            agregarWidget('proyectos', widgetsConfig['proyectos'], '8', 'tabla');
-            agregarWidget('alertas', widgetsConfig['alertas'], '4', 'lista');
-        }
-    }
+            }
+        });
+    } catch (e) { console.error(e); }
+}
+function resetearLayout() {
+    if (confirm('¿Resetear el layout?')) { localStorage.removeItem(STORAGE_KEY); cargarLayout(); notificar('Layout restaurado', 'success'); }
+}
 
-    function resetearDashboard() {
-        if (confirm('¿Resetear al layout original?')) {
-            localStorage.removeItem('dashboardLayout');
-            location.reload();
-        }
-    }
+// ============================================
+// MODAL SELECTOR
+// ============================================
+function abrirSelectorWidgets() {
+    document.getElementById('widgetSelectorModal').style.display = 'flex';
+    const actuales = Array.from(document.querySelectorAll('.win')).map(w => w.dataset.widgetId);
+    document.querySelectorAll('.widget-option').forEach(opt => {
+        opt.querySelector('.widget-checkbox').checked = actuales.includes(opt.dataset.widget);
+    });
+}
+function cerrarSelectorWidgets(event) {
+    if (event && event.target.closest('.widget-selector-content') && !event.target.closest('button')) return;
+    document.getElementById('widgetSelectorModal').style.display = 'none';
+}
+function aplicarCambiosWidgets() {
+    const seleccionados = [];
+    document.querySelectorAll('.widget-option').forEach(opt => {
+        if (opt.querySelector('.widget-checkbox').checked) seleccionados.push(opt.dataset.widget);
+    });
+    workspace.innerHTML = '';
+    let x=20, y=20, rowH=0;
+    const maxW = workspace.clientWidth - 40;
+    seleccionados.forEach(wid => {
+        const cfg = widgetsConfig[wid]; if (!cfg) return;
+        const w = cfg.defaultSize.w, h = cfg.defaultSize.h;
+        if (x + w > maxW) { x = 20; y += rowH + 20; rowH = 0; }
+        crearVentana(wid, { size: { w, h }, pos: { x, y } });
+        x += w + 20; rowH = Math.max(rowH, h);
+    });
+    document.getElementById('widgetSelectorModal').style.display = 'none';
+    guardarLayout(); cargarDatos();
+    notificar('Dashboard actualizado', 'success');
+}
 
-    // ========== FUNCIONES DE RENDERIZADO MEJORADAS ==========
-    function renderKPIs(tipo, tamaño) {
-        if (tipo === 'barra') {
-            return `
-                <div class="chart-legend">
-                    <div class="legend-item"><span class="legend-color primary"></span> Ingresos</div>
-                    <div class="legend-item"><span class="legend-color success"></span> EBITDA</div>
-                    <div class="legend-item"><span class="legend-color warning"></span> Backlog</div>
-                </div>
-                <div class="chart-container">
-                    <svg width="100%" height="200" viewBox="0 0 400 200">
-                        <!-- Ejes -->
-                        <line x1="40" y1="180" x2="360" y2="180" stroke="#ccc" stroke-width="1"/>
-                        <line x1="40" y1="20" x2="40" y2="180" stroke="#ccc" stroke-width="1"/>
-                        
-                        <!-- Barras -->
-                        <rect x="70" y="70" width="40" height="110" fill="#083CAE" rx="4"/>
-                        <rect x="160" y="110" width="40" height="70" fill="#2e7d32" rx="4"/>
-                        <rect x="250" y="40" width="40" height="140" fill="#b85e00" rx="4"/>
-                        
-                        <!-- Valores -->
-                        <text x="75" y="60" fill="#083CAE" font-size="12" font-weight="bold">$18.5M</text>
-                        <text x="165" y="100" fill="#2e7d32" font-size="12" font-weight="bold">$3.8M</text>
-                        <text x="255" y="30" fill="#b85e00" font-size="12" font-weight="bold">$42.3M</text>
-                        
-                        <!-- Etiquetas -->
-                        <text x="70" y="195" fill="#666" font-size="11">Ingresos</text>
-                        <text x="160" y="195" fill="#666" font-size="11">EBITDA</text>
-                        <text x="250" y="195" fill="#666" font-size="11">Backlog</text>
-                    </svg>
-                </div>
-            `;
-        }
-        
-        return `
-            <div class="kpi-grid">
-                <div class="kpi-card">
-                    <div class="label">Ingresos Totales</div>
-                    <div class="value">$18.5M</div>
-                    <div class="trend positive"><i class="fas fa-arrow-up"></i> +15.3%</div>
-                </div>
-                <div class="kpi-card">
-                    <div class="label">EBITDA</div>
-                    <div class="value">$3.8M</div>
-                    <div class="trend positive"><i class="fas fa-arrow-up"></i> +18.2%</div>
-                </div>
-                <div class="kpi-card">
-                    <div class="label">Margen EBITDA</div>
-                    <div class="value">20.5%</div>
-                    <div class="trend positive"><i class="fas fa-arrow-up"></i> +210bps</div>
-                </div>
-                <div class="kpi-card">
-                    <div class="label">Backlog</div>
-                    <div class="value">$42.3M</div>
-                    <div class="trend positive"><i class="fas fa-arrow-up"></i> +8.7%</div>
-                </div>
-            </div>
-        `;
-    }
+// ============================================
+// INIT
+// ============================================
+document.addEventListener('DOMContentLoaded', async () => {
+    document.getElementById('fechaActual').textContent = new Date().toLocaleDateString('es-MX', {
+        year: 'numeric', month: 'long', day: 'numeric'
+    });
+    document.querySelectorAll('.quick-periods button').forEach(btn => btn.addEventListener('click', () => aplicarPeriodo(btn.dataset.periodo)));
+    ['filtroFechaInicio','filtroFechaFin','filtroProyecto'].forEach(id => document.getElementById(id).addEventListener('change', aplicarFiltros));
 
-    function renderEstadoResultados(tipo, tamaño) {
-        if (tipo === 'barra') {
-            return `
-                <div class="chart-legend">
-                    <div class="legend-item"><span class="legend-color primary"></span> Ingresos</div>
-                    <div class="legend-item"><span class="legend-color success"></span> Utilidad Bruta</div>
-                    <div class="legend-item"><span class="legend-color warning"></span> EBITDA</div>
-                    <div class="legend-item"><span class="legend-color info"></span> Utilidad Neta</div>
-                </div>
-                <div class="chart-container">
-                    <svg width="100%" height="200" viewBox="0 0 400 200">
-                        <!-- Ejes -->
-                        <line x1="40" y1="180" x2="360" y2="180" stroke="#ccc"/>
-                        <line x1="40" y1="20" x2="40" y2="180" stroke="#ccc"/>
-                        
-                        <!-- Barras -->
-                        <rect x="50" y="40" width="50" height="140" fill="#083CAE" rx="4"/>
-                        <rect x="130" y="90" width="50" height="90" fill="#2e7d32" rx="4"/>
-                        <rect x="210" y="110" width="50" height="70" fill="#b85e00" rx="4"/>
-                        <rect x="290" y="140" width="50" height="40" fill="#006064" rx="4"/>
-                        
-                        <!-- Valores -->
-                        <text x="55" y="30" fill="#083CAE" font-size="12" font-weight="bold">$18.5M</text>
-                        <text x="135" y="80" fill="#2e7d32" font-size="12" font-weight="bold">$5.2M</text>
-                        <text x="215" y="100" fill="#b85e00" font-size="12" font-weight="bold">$3.8M</text>
-                        <text x="295" y="130" fill="#006064" font-size="12" font-weight="bold">$2.4M</text>
-                        
-                        <!-- Etiquetas -->
-                        <text x="50" y="195" fill="#666" font-size="11">Ingresos</text>
-                        <text x="130" y="195" fill="#666" font-size="11">U. Bruta</text>
-                        <text x="210" y="195" fill="#666" font-size="11">EBITDA</text>
-                        <text x="290" y="195" fill="#666" font-size="11">U. Neta</text>
-                    </svg>
-                </div>
-            `;
-        } else if (tipo === 'linea') {
-            return `
-                <div class="chart-legend">
-                    <div class="legend-item"><span class="legend-color primary"></span> Ingresos</div>
-                    <div class="legend-item"><span class="legend-color success"></span> Costos</div>
-                    <div class="legend-item"><span class="legend-color warning"></span> Utilidad</div>
-                </div>
-                <div class="chart-container">
-                    <svg width="100%" height="200" viewBox="0 0 400 200">
-                        <!-- Ejes -->
-                        <line x1="40" y1="180" x2="360" y2="180" stroke="#ccc"/>
-                        <line x1="40" y1="20" x2="40" y2="180" stroke="#ccc"/>
-                        
-                        <!-- Líneas -->
-                        <polyline points="60,60 120,70 180,50 240,65 300,40 340,30" 
-                                  fill="none" stroke="#083CAE" stroke-width="3"/>
-                        <polyline points="60,90 120,100 180,80 240,95 300,70 340,60" 
-                                  fill="none" stroke="#2e7d32" stroke-width="3"/>
-                        <polyline points="60,120 120,130 180,110 240,125 300,100 340,90" 
-                                  fill="none" stroke="#b85e00" stroke-width="3"/>
-                        
-                        <!-- Puntos -->
-                        <circle cx="60" cy="60" r="4" fill="#083CAE"/>
-                        <circle cx="120" cy="70" r="4" fill="#083CAE"/>
-                        <circle cx="180" cy="50" r="4" fill="#083CAE"/>
-                        
-                        <!-- Etiquetas -->
-                        <text x="50" y="190" fill="#666" font-size="10">Ene</text>
-                        <text x="110" y="190" fill="#666" font-size="10">Feb</text>
-                        <text x="170" y="190" fill="#666" font-size="10">Mar</text>
-                        <text x="230" y="190" fill="#666" font-size="10">Abr</text>
-                        <text x="290" y="190" fill="#666" font-size="10">May</text>
-                        <text x="330" y="190" fill="#666" font-size="10">Jun</text>
-                    </svg>
-                </div>
-            `;
-        }
-        
-        return `
-            <table class="finance-table">
-                <thead>
-                    <tr>
-                        <th>Concepto</th>
-                        <th>Monto</th>
-                        <th>%</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Ingresos Totales</strong></td>
-                        <td class="positive">$18,500,000</td>
-                        <td>100%</td>
-                    </tr>
-                    <tr>
-                        <td>Costos Directos</td>
-                        <td class="negative">-$13,300,000</td>
-                        <td>71.9%</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Utilidad Bruta</strong></td>
-                        <td class="positive">$5,200,000</td>
-                        <td>28.1%</td>
-                    </tr>
-                    <tr>
-                        <td>Gastos Operacionales</td>
-                        <td class="negative">-$1,725,000</td>
-                        <td>9.3%</td>
-                    </tr>
-                    <tr>
-                        <td><strong>EBITDA</strong></td>
-                        <td class="positive">$3,475,000</td>
-                        <td>18.8%</td>
-                    </tr>
-                    <tr>
-                        <td>Gastos Financieros</td>
-                        <td class="negative">-$210,000</td>
-                        <td>1.1%</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Utilidad Neta</strong></td>
-                        <td class="positive">$2,416,300</td>
-                        <td>13.1%</td>
-                    </tr>
-                </tbody>
-            </table>
-        `;
-    }
-
-    function renderTiposNegocio(tipo, tamaño) {
-        if (tipo === 'pastel') {
-            return `
-                <div class="chart-legend">
-                    <div class="legend-item"><span class="legend-color" style="background:#083CAE"></span> Residencial 42%</div>
-                    <div class="legend-item"><span class="legend-color" style="background:#2e7d32"></span> Obra Pública 28%</div>
-                    <div class="legend-item"><span class="legend-color" style="background:#b85e00"></span> Industrial 20%</div>
-                    <div class="legend-item"><span class="legend-color" style="background:#006064"></span> Infraestructura 10%</div>
-                </div>
-                <div class="chart-container" style="height: 200px;">
-                    <svg width="100%" height="200" viewBox="0 0 250 200">
-                        <g transform="translate(100,100)">
-                            <!-- Segmentos del pastel -->
-                            <path d="M0,0 L80,0 A80,80 0 0,1 23,77 Z" fill="#083CAE"/>
-                            <path d="M0,0 L23,77 A80,80 0 0,1 -62,51 Z" fill="#2e7d32"/>
-                            <path d="M0,0 L-62,51 A80,80 0 0,1 -51,-62 Z" fill="#b85e00"/>
-                            <path d="M0,0 L-51,-62 A80,80 0 0,1 80,0 Z" fill="#006064"/>
-                            
-                            <!-- Centro blanco para efecto donut (opcional) -->
-                            <circle cx="0" cy="0" r="30" fill="white"/>
-                        </g>
-                        
-                        <!-- Etiquetas con valores -->
-                        <text x="180" y="40" fill="#083CAE" font-size="12">$7.8M</text>
-                        <text x="180" y="60" fill="#2e7d32" font-size="12">$5.2M</text>
-                        <text x="180" y="80" fill="#b85e00" font-size="12">$3.7M</text>
-                        <text x="180" y="100" fill="#006064" font-size="12">$1.8M</text>
-                    </svg>
-                </div>
-            `;
-        } else if (tipo === 'barra') {
-            return `
-                <div class="chart-legend">
-                    <div class="legend-item"><span class="legend-color" style="background:#083CAE"></span> Residencial</div>
-                    <div class="legend-item"><span class="legend-color" style="background:#2e7d32"></span> Obra Pública</div>
-                    <div class="legend-item"><span class="legend-color" style="background:#b85e00"></span> Industrial</div>
-                    <div class="legend-item"><span class="legend-color" style="background:#006064"></span> Infraestructura</div>
-                </div>
-                <div class="chart-container">
-                    <svg width="100%" height="200" viewBox="0 0 400 200">
-                        <!-- Ejes -->
-                        <line x1="40" y1="180" x2="360" y2="180" stroke="#ccc"/>
-                        <line x1="40" y1="20" x2="40" y2="180" stroke="#ccc"/>
-                        
-                        <!-- Barras -->
-                        <rect x="60" y="40" width="50" height="140" fill="#083CAE" rx="4"/>
-                        <rect x="140" y="80" width="50" height="100" fill="#2e7d32" rx="4"/>
-                        <rect x="220" y="100" width="50" height="80" fill="#b85e00" rx="4"/>
-                        <rect x="300" y="140" width="50" height="40" fill="#006064" rx="4"/>
-                        
-                        <!-- Valores -->
-                        <text x="70" y="30" fill="#083CAE" font-size="12" font-weight="bold">$7.8M</text>
-                        <text x="150" y="70" fill="#2e7d32" font-size="12" font-weight="bold">$5.2M</text>
-                        <text x="230" y="90" fill="#b85e00" font-size="12" font-weight="bold">$3.7M</text>
-                        <text x="310" y="130" fill="#006064" font-size="12" font-weight="bold">$1.8M</text>
-                        
-                        <!-- Etiquetas -->
-                        <text x="60" y="195" fill="#666" font-size="11">Resid.</text>
-                        <text x="140" y="195" fill="#666" font-size="11">O.Pub</text>
-                        <text x="220" y="195" fill="#666" font-size="11">Ind.</text>
-                        <text x="300" y="195" fill="#666" font-size="11">Infra.</text>
-                    </svg>
-                </div>
-            `;
-        }
-        
-        return `
-            <table class="finance-table">
-                <thead>
-                    <tr>
-                        <th>Tipo de Negocio</th>
-                        <th>Ingresos</th>
-                        <th>Margen</th>
-                        <th>Proyectos</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Residencial</strong></td>
-                        <td class="positive">$7,800,000</td>
-                        <td class="positive">24.5%</td>
-                        <td>8</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Obra Pública</strong></td>
-                        <td class="positive">$5,200,000</td>
-                        <td class="positive">18.2%</td>
-                        <td>5</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Industrial</strong></td>
-                        <td class="positive">$3,700,000</td>
-                        <td class="positive">21.8%</td>
-                        <td>4</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Infraestructura</strong></td>
-                        <td class="positive">$1,800,000</td>
-                        <td class="positive">16.5%</td>
-                        <td>3</td>
-                    </tr>
-                </tbody>
-            </table>
-        `;
-    }
-
-    function renderCuentasCobrar(tipo, tamaño) {
-        if (tipo === 'barra') {
-            return `
-                <div style="font-size: 22px; font-weight: 600; color: var(--primary); margin-bottom: 15px;">$4,850,000</div>
-                <div class="chart-legend">
-                    <div class="legend-item"><span class="legend-color success"></span> 0-30 días</div>
-                    <div class="legend-item"><span class="legend-color warning"></span> 31-60 días</div>
-                    <div class="legend-item"><span class="legend-color" style="background:#b85e00"></span> 61-90 días</div>
-                    <div class="legend-item"><span class="legend-color danger"></span> +90 días</div>
-                </div>
-                <div class="chart-container" style="height: 150px;">
-                    <svg width="100%" height="150" viewBox="0 0 400 150">
-                        <!-- Barras horizontales -->
-                        <rect x="120" y="20" width="180" height="20" fill="#2e7d32" rx="4"/>
-                        <text x="110" y="35" fill="#666" font-size="12">0-30:</text>
-                        <text x="310" y="35" fill="#2e7d32" font-size="12" font-weight="bold">$2.18M</text>
-                        
-                        <rect x="120" y="50" width="104" height="20" fill="#b85e00" rx="4"/>
-                        <text x="110" y="65" fill="#666" font-size="12">31-60:</text>
-                        <text x="234" y="65" fill="#b85e00" font-size="12" font-weight="bold">$1.26M</text>
-                        
-                        <rect x="120" y="80" width="68" height="20" fill="#ff9800" rx="4"/>
-                        <text x="110" y="95" fill="#666" font-size="12">61-90:</text>
-                        <text x="198" y="95" fill="#ff9800" font-size="12" font-weight="bold">$820K</text>
-                        
-                        <rect x="120" y="110" width="48" height="20" fill="#b71c1c" rx="4"/>
-                        <text x="110" y="125" fill="#666" font-size="12">+90:</text>
-                        <text x="178" y="125" fill="#b71c1c" font-size="12" font-weight="bold">$590K</text>
-                    </svg>
-                </div>
-            `;
-        }
-        
-        return `
-            <div style="font-size: 24px; font-weight: 600; color: var(--primary); margin-bottom: 15px;">$4,850,000</div>
-            <table class="finance-table">
-                <thead>
-                    <tr>
-                        <th>Período</th>
-                        <th>Monto</th>
-                        <th>%</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>0-30 días</td>
-                        <td class="positive">$2,180,000</td>
-                        <td>45%</td>
-                    </tr>
-                    <tr>
-                        <td>31-60 días</td>
-                        <td class="warning">$1,260,000</td>
-                        <td>26%</td>
-                    </tr>
-                    <tr>
-                        <td>61-90 días</td>
-                        <td class="warning">$820,000</td>
-                        <td>17%</td>
-                    </tr>
-                    <tr>
-                        <td>+90 días</td>
-                        <td class="negative">$590,000</td>
-                        <td>12%</td>
-                    </tr>
-                </tbody>
-            </table>
-        `;
-    }
-
-    function renderCuentasPagar(tipo, tamaño) {
-        if (tipo === 'barra') {
-            return `
-                <div style="font-size: 22px; font-weight: 600; color: var(--danger); margin-bottom: 15px;">$3,210,000</div>
-                <div class="chart-legend">
-                    <div class="legend-item"><span class="legend-color success"></span> 0-30 días</div>
-                    <div class="legend-item"><span class="legend-color warning"></span> 31-60 días</div>
-                    <div class="legend-item"><span class="legend-color" style="background:#b85e00"></span> 61-90 días</div>
-                    <div class="legend-item"><span class="legend-color danger"></span> +90 días</div>
-                </div>
-                <div class="chart-container" style="height: 150px;">
-                    <svg width="100%" height="150" viewBox="0 0 400 150">
-                        <!-- Barras horizontales -->
-                        <rect x="120" y="20" width="116" height="20" fill="#2e7d32" rx="4"/>
-                        <text x="110" y="35" fill="#666" font-size="12">0-30:</text>
-                        <text x="246" y="35" fill="#2e7d32" font-size="12" font-weight="bold">$1.45M</text>
-                        
-                        <rect x="120" y="50" width="71" height="20" fill="#b85e00" rx="4"/>
-                        <text x="110" y="65" fill="#666" font-size="12">31-60:</text>
-                        <text x="201" y="65" fill="#b85e00" font-size="12" font-weight="bold">$890K</text>
-                        
-                        <rect x="120" y="80" width="42" height="20" fill="#ff9800" rx="4"/>
-                        <text x="110" y="95" fill="#666" font-size="12">61-90:</text>
-                        <text x="172" y="95" fill="#ff9800" font-size="12" font-weight="bold">$520K</text>
-                        
-                        <rect x="120" y="110" width="28" height="20" fill="#b71c1c" rx="4"/>
-                        <text x="110" y="125" fill="#666" font-size="12">+90:</text>
-                        <text x="158" y="125" fill="#b71c1c" font-size="12" font-weight="bold">$350K</text>
-                    </svg>
-                </div>
-            `;
-        }
-        
-        return `
-            <div style="font-size: 24px; font-weight: 600; color: var(--danger); margin-bottom: 15px;">$3,210,000</div>
-            <table class="finance-table">
-                <thead>
-                    <tr>
-                        <th>Período</th>
-                        <th>Monto</th>
-                        <th>%</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>0-30 días</td>
-                        <td class="positive">$1,450,000</td>
-                        <td>45%</td>
-                    </tr>
-                    <tr>
-                        <td>31-60 días</td>
-                        <td class="warning">$890,000</td>
-                        <td>28%</td>
-                    </tr>
-                    <tr>
-                        <td>61-90 días</td>
-                        <td class="warning">$520,000</td>
-                        <td>16%</td>
-                    </tr>
-                    <tr>
-                        <td>+90 días</td>
-                        <td class="negative">$350,000</td>
-                        <td>11%</td>
-                    </tr>
-                </tbody>
-            </table>
-        `;
-    }
-
-    function renderRatios(tipo, tamaño) {
-        if (tipo === 'barra') {
-            return `
-                <div class="chart-container" style="height: 200px;">
-                    <svg width="100%" height="200" viewBox="0 0 400 200">
-                        <!-- Ejes -->
-                        <line x1="40" y1="180" x2="360" y2="180" stroke="#ccc"/>
-                        <line x1="40" y1="20" x2="40" y2="180" stroke="#ccc"/>
-                        
-                        <!-- Barras -->
-                        <rect x="60" y="40" width="40" height="140" fill="#083CAE" rx="4"/>
-                        <rect x="130" y="70" width="40" height="110" fill="#2e7d32" rx="4"/>
-                        <rect x="200" y="110" width="40" height="70" fill="#b85e00" rx="4"/>
-                        <rect x="270" y="130" width="40" height="50" fill="#006064" rx="4"/>
-                        
-                        <!-- Valores -->
-                        <text x="65" y="30" fill="#083CAE" font-size="12" font-weight="bold">2.1</text>
-                        <text x="135" y="60" fill="#2e7d32" font-size="12" font-weight="bold">1.4</text>
-                        <text x="205" y="100" fill="#b85e00" font-size="12" font-weight="bold">48%</text>
-                        <text x="275" y="120" fill="#006064" font-size="12" font-weight="bold">18.5%</text>
-                        
-                        <!-- Etiquetas -->
-                        <text x="50" y="195" fill="#666" font-size="11">Liquidez</text>
-                        <text x="120" y="195" fill="#666" font-size="11">P.Ácida</text>
-                        <text x="190" y="195" fill="#666" font-size="11">Endeud.</text>
-                        <text x="260" y="195" fill="#666" font-size="11">ROE</text>
-                    </svg>
-                </div>
-            `;
-        }
-        
-        return `
-            <table class="finance-table">
-                <thead>
-                    <tr>
-                        <th>Ratio</th>
-                        <th>Valor</th>
-                        <th>Referencia</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Liquidez Corriente</strong></td>
-                        <td class="positive">2.1</td>
-                        <td>> 1.5</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Prueba Ácida</strong></td>
-                        <td class="positive">1.4</td>
-                        <td>> 1.0</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Endeudamiento</strong></td>
-                        <td class="warning">48%</td>
-                        <td>< 50%</td>
-                    </tr>
-                    <tr>
-                        <td><strong>ROE</strong></td>
-                        <td class="positive">18.5%</td>
-                        <td>> 15%</td>
-                    </tr>
-                    <tr>
-                        <td><strong>ROA</strong></td>
-                        <td class="positive">9.2%</td>
-                        <td>> 8%</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Cobertura Intereses</strong></td>
-                        <td class="positive">5.8x</td>
-                        <td>> 3x</td>
-                    </tr>
-                </tbody>
-            </table>
-        `;
-    }
-
-    function renderProyectos(tipo, tamaño) {
-        if (tipo === 'barra') {
-            return `
-                <div class="chart-legend">
-                    <div class="legend-item"><span class="legend-color success"></span> Margen</div>
-                </div>
-                <div class="chart-container">
-                    <svg width="100%" height="200" viewBox="0 0 400 200">
-                        <!-- Ejes -->
-                        <line x1="40" y1="180" x2="360" y2="180" stroke="#ccc"/>
-                        <line x1="40" y1="20" x2="40" y2="180" stroke="#ccc"/>
-                        
-                        <!-- Barras de margen -->
-                        <rect x="60" y="60" width="40" height="120" fill="#2e7d32" rx="4"/>
-                        <rect x="130" y="100" width="40" height="80" fill="#2e7d32" rx="4"/>
-                        <rect x="200" y="80" width="40" height="100" fill="#b85e00" rx="4"/>
-                        <rect x="270" y="120" width="40" height="60" fill="#2e7d32" rx="4"/>
-                        
-                        <!-- Valores de margen -->
-                        <text x="65" y="50" fill="#2e7d32" font-size="12" font-weight="bold">28.5%</text>
-                        <text x="135" y="90" fill="#2e7d32" font-size="12" font-weight="bold">18.2%</text>
-                        <text x="205" y="70" fill="#b85e00" font-size="12" font-weight="bold">22.5%</text>
-                        <text x="275" y="110" fill="#2e7d32" font-size="12" font-weight="bold">16.5%</text>
-                        
-                        <!-- Etiquetas -->
-                        <text x="50" y="195" fill="#666" font-size="10">Torre</text>
-                        <text x="120" y="195" fill="#666" font-size="10">Puente</text>
-                        <text x="190" y="195" fill="#666" font-size="10">Parque</text>
-                        <text x="260" y="195" fill="#666" font-size="10">Hosp.</text>
-                    </svg>
-                </div>
-            `;
-        }
-        
-        return `
-            <table class="finance-table">
-                <thead>
-                    <tr>
-                        <th>Proyecto</th>
-                        <th>Avance</th>
-                        <th>Margen</th>
-                        <th>Estatus</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Torre Norte</strong></td>
-                        <td>65%</td>
-                        <td class="positive">28.5%</td>
-                        <td><span class="badge badge-success">On track</span></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Puente Sur</strong></td>
-                        <td>42%</td>
-                        <td class="positive">18.2%</td>
-                        <td><span class="badge badge-success">On track</span></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Parque Industrial</strong></td>
-                        <td>78%</td>
-                        <td class="warning">22.5%</td>
-                        <td><span class="badge badge-warning">Atención</span></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Hospital Regional</strong></td>
-                        <td>25%</td>
-                        <td class="positive">16.5%</td>
-                        <td><span class="badge badge-success">On track</span></td>
-                    </tr>
-                </tbody>
-            </table>
-        `;
-    }
-
-    function renderAlertas(tipo, tamaño) {
-        return `
-            <div style="display: flex; flex-direction: column; gap: 12px;">
-                <div class="alert-item warning">
-                    <i class="fas fa-exclamation-triangle" style="font-size: 16px;"></i>
-                    <div style="flex: 1;">
-                        <strong>Parque Industrial</strong>
-                        <div style="font-size: 12px; color: var(--gray-600);">Sobre costo en materiales (+8.5%)</div>
-                    </div>
-                </div>
-                
-                <div class="alert-item danger">
-                    <i class="fas fa-clock" style="font-size: 16px;"></i>
-                    <div style="flex: 1;">
-                        <strong>Vencimientos próximos</strong>
-                        <div style="font-size: 12px; color: var(--gray-600);">3 facturas por $540K vencen en 5 días</div>
-                    </div>
-                </div>
-                
-                <div class="alert-item info">
-                    <i class="fas fa-chart-line" style="font-size: 16px;"></i>
-                    <div style="flex: 1;">
-                        <strong>Oportunidad</strong>
-                        <div style="font-size: 12px; color: var(--gray-600);">Licitación obra pública por $8.5M</div>
-                    </div>
-                </div>
-                
-                <div class="alert-item success">
-                    <i class="fas fa-check-circle" style="font-size: 16px;"></i>
-                    <div style="flex: 1;">
-                        <strong>Hito cumplido</strong>
-                        <div style="font-size: 12px; color: var(--gray-600);">Torre Corporativa alcanza 65% de avance</div>
-                    </div>
-                </div>
-                
-                <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-color);">
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                        <span>Próximos cobros (7 días)</span>
-                        <span class="positive">$1,280,000</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                        <span>Próximos pagos (7 días)</span>
-                        <span class="negative">$890,000</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; font-weight: 600;">
-                        <span>Flujo neto</span>
-                        <span class="positive">$390,000</span>
-                    </div>
-                </div>
-            </div>
-        `;
-    }
-
-    function mostrarNotificacion(mensaje) {
-        const notificacion = document.createElement('div');
-        notificacion.style.cssText = `
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            background: var(--primary);
-            color: white;
-            padding: 12px 20px;
-            border-radius: 4px;
-            font-size: 14px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            z-index: 10001;
-            animation: fadeIn 0.3s ease;
-        `;
-        notificacion.textContent = mensaje;
-        
-        document.body.appendChild(notificacion);
-        
-        setTimeout(() => {
-            notificacion.remove();
-        }, 3000);
-    }
+    await cargarProyectosFiltro();
+    aplicarPeriodo('mes');
+    cargarLayout();
+    await cargarDatos();
+});
 </script>
 @endsection

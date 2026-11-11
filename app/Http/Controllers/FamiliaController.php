@@ -8,6 +8,10 @@ use App\Models\Subfamilia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
 
 class FamiliaController extends Controller
 {
@@ -28,7 +32,6 @@ class FamiliaController extends Controller
 
     /**
      * Obtiene las cuentas contables para el selector (formato estructurado).
-     * Útil si el frontend necesita más info (tipo, nivel, etc.).
      */
     protected function getCuentasContablesEstructuradas()
     {
@@ -220,7 +223,6 @@ class FamiliaController extends Controller
                 'estatus' => 'required|in:Activo,Inactivo'
             ]);
 
-            // Validar que la cuenta contable exista y esté activa
             if ($request->filled('cuenta_contable') && !$this->validarCuentaContable($request->cuenta_contable)) {
                 return response()->json([
                     'success' => false,
@@ -563,7 +565,6 @@ class FamiliaController extends Controller
 
     /**
      * Endpoint: catálogo de cuentas contables.
-     * Útil si el frontend quiere cargarlas vía AJAX (por ejemplo, para búsqueda).
      */
     public function getCuentasContables()
     {
@@ -581,39 +582,164 @@ class FamiliaController extends Controller
         }
     }
 
+    // ============================================================
+    // EXPORTACIÓN A EXCEL (XLSX) - Implementación real
+    // ============================================================
+
     /**
-     * Export to Excel.
+     * Aplica estilos de cabecera a una hoja.
+     */
+    protected function estilizarCabecera($sheet, string $rango)
+    {
+        $sheet->getStyle($rango)->applyFromArray([
+            'font' => [
+                'bold' => true,
+                'color' => ['rgb' => 'FFFFFF'],
+                'size' => 12,
+            ],
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => '083CAE'],
+            ],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
+        ]);
+    }
+
+    /**
+     * Exporta familias a Excel (.xlsx).
      */
     public function exportarFamilias()
     {
         try {
             $familias = Familia::orderBy('codigo')->get();
-            return response()->json([
-                'success' => true,
-                'message' => 'Exportación en desarrollo',
-                'total' => $familias->count()
+
+            $spreadsheet = new Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheet->setTitle('Familias');
+
+            // Cabeceras
+            $headers = ['Estatus', 'N° Familia', 'Nombre / Tipo', 'Descripción', 'Cuenta Contable', 'Subfamilias'];
+            $sheet->fromArray($headers, null, 'A1');
+
+            // Datos
+            $row = 2;
+            foreach ($familias as $f) {
+                $sheet->fromArray([
+                    $f->estatus,
+                    $f->codigo,
+                    $f->nombre,
+                    $f->descripcion,
+                    $f->cuenta_contable,
+                    $f->subfamilias()->count(),
+                ], null, 'A' . $row);
+                $row++;
+            }
+
+            // Estilos
+            $ultimaCol = 'F';
+            $ultimaFila = max(1, $row - 1);
+            $this->estilizarCabecera($sheet, "A1:{$ultimaCol}1");
+
+            foreach (range('A', $ultimaCol) as $col) {
+                $sheet->getColumnDimension($col)->setAutoSize(true);
+            }
+
+            // Filtro automático
+            if ($ultimaFila > 1) {
+                $sheet->setAutoFilter("A1:{$ultimaCol}{$ultimaFila}");
+            }
+
+            // Congelar cabecera
+            $sheet->freezePane('A2');
+
+            $writer = new Xlsx($spreadsheet);
+            $filename = 'familias_' . now()->format('Ymd_His') . '.xlsx';
+
+            return response()->streamDownload(function () use ($writer) {
+                $writer->save('php://output');
+            }, $filename, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+                'Cache-Control' => 'max-age=0',
             ]);
+
         } catch (\Exception $e) {
+            Log::error('Error al exportar familias: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Error al exportar: ' . $e->getMessage()
+                'message' => 'Error al exportar familias: ' . $e->getMessage()
             ], 500);
         }
     }
 
+    /**
+     * Exporta subfamilias a Excel (.xlsx).
+     */
     public function exportarSubfamilias()
     {
         try {
             $subfamilias = Subfamilia::with('familia')->orderBy('codigo')->get();
-            return response()->json([
-                'success' => true,
-                'message' => 'Exportación en desarrollo',
-                'total' => $subfamilias->count()
+
+            $spreadsheet = new Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheet->setTitle('Subfamilias');
+
+            // Cabeceras
+            $headers = ['Estatus', 'N° Subfamilia', 'Familia', 'Nombre / Tipo', 'Descripción', 'Cuenta Contable'];
+            $sheet->fromArray($headers, null, 'A1');
+
+            // Datos
+            $row = 2;
+            foreach ($subfamilias as $s) {
+                $familiaTxt = $s->familia
+                    ? $s->familia->codigo . ' - ' . $s->familia->nombre
+                    : '';
+
+                $sheet->fromArray([
+                    $s->estatus,
+                    $s->codigo,
+                    $familiaTxt,
+                    $s->nombre,
+                    $s->descripcion,
+                    $s->cuenta_contable,
+                ], null, 'A' . $row);
+                $row++;
+            }
+
+            // Estilos
+            $ultimaCol = 'F';
+            $ultimaFila = max(1, $row - 1);
+            $this->estilizarCabecera($sheet, "A1:{$ultimaCol}1");
+
+            foreach (range('A', $ultimaCol) as $col) {
+                $sheet->getColumnDimension($col)->setAutoSize(true);
+            }
+
+            if ($ultimaFila > 1) {
+                $sheet->setAutoFilter("A1:{$ultimaCol}{$ultimaFila}");
+            }
+
+            $sheet->freezePane('A2');
+
+            $writer = new Xlsx($spreadsheet);
+            $filename = 'subfamilias_' . now()->format('Ymd_His') . '.xlsx';
+
+            return response()->streamDownload(function () use ($writer) {
+                $writer->save('php://output');
+            }, $filename, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+                'Cache-Control' => 'max-age=0',
             ]);
+
         } catch (\Exception $e) {
+            Log::error('Error al exportar subfamilias: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Error al exportar: ' . $e->getMessage()
+                'message' => 'Error al exportar subfamilias: ' . $e->getMessage()
             ], 500);
         }
     }

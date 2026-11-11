@@ -87,13 +87,14 @@
 
                 <!-- Tabla de Usuarios -->
                 <div class="table-container" style="border: 1px solid #dee2e6; border-radius: 4px; overflow-x: auto; background-color: white; width: 100%;">
-                    <table class="table" id="tablaUsuarios" style="width: 100%; border-collapse: collapse; font-size: 13px; min-width: 800px;">
+                    <table class="table" id="tablaUsuarios" style="width: 100%; border-collapse: collapse; font-size: 13px; min-width: 850px;">
                         <thead style="background-color: var(--color-primary);">
                             <tr>
+                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 8%;" draggable="true" data-columna="id">ID</th>
                                 <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 12%;" draggable="true" data-columna="folio">Folio</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 25%;" draggable="true" data-columna="empleado">Empleado</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 25%;" draggable="true" data-columna="correo">Correo</th>
-                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 18%;" draggable="true" data-columna="rol">Rol</th>
+                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 22%;" draggable="true" data-columna="empleado">Empleado</th>
+                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 23%;" draggable="true" data-columna="correo">Correo</th>
+                                <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 15%;" draggable="true" data-columna="rol">Rol</th>
                                 <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; width: 10%;" draggable="true" data-columna="estatus">Estatus</th>
                                 <th style="padding: 12px 8px; border: 1px solid #dee2e6; background-color: var(--color-primary); color: white; text-align: center; position: sticky; right: 0; z-index: 35; box-shadow: -2px 0 5px rgba(0,0,0,0.1); width: 10%;">Acciones</th>
                             </tr>
@@ -719,7 +720,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!paginaActualDatos || paginaActualDatos.length === 0) {
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="6" style="padding: 30px; text-align: center; color: #6c757d;">
+                    <td colspan="7" style="padding: 30px; text-align: center; color: #6c757d;">
                         <i class="fas fa-info-circle" style="font-size: 24px; margin-bottom: 10px; display: block;"></i>
                         No hay usuarios registrados
                     </td>
@@ -738,7 +739,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 
                 html += `
                     <tr ${bgColor} style="background-color: #e3f2fd; font-weight: bold;">
-                        <td colspan="6" style="padding: 10px 8px; border: 1px solid #dee2e6;">
+                        <td colspan="7" style="padding: 10px 8px; border: 1px solid #dee2e6;">
                             <i class="fas fa-folder-open" style="color: var(--color-primary); margin-right: 8px;"></i>
                             ${columnasAgrupadas[0]}: ${grupo.valor} (${grupo.count} registros)
                         </td>
@@ -751,6 +752,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     
                     html += `
                         <tr>
+                            <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center; font-weight: 600; color: var(--color-primary);">${item.id || ''}</td>
                             <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center; padding-left: 30px;">${item.folio || ''}</td>
                             <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">${item.empleado || item.name || ''}</td>
                             <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">${item.email || ''}</td>
@@ -779,6 +781,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 
                 html += `
                     <tr ${bgColor}>
+                        <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center; font-weight: 600; color: var(--color-primary);">${usuario.id || ''}</td>
                         <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;">${usuario.folio || ''}</td>
                         <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">${usuario.empleado || usuario.name || ''}</td>
                         <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">${usuario.email || ''}</td>
@@ -807,11 +810,12 @@ document.addEventListener('DOMContentLoaded', function() {
     function aplicarVisibilidadColumnas() {
         const checkboxes = document.querySelectorAll('#columnasLista input[type="checkbox"]');
         const indices = {
-            folio: 0,
-            empleado: 1,
-            correo: 2,
-            rol: 3,
-            estatus: 4
+            id: 0,
+            folio: 1,
+            empleado: 2,
+            correo: 3,
+            rol: 4,
+            estatus: 5
         };
         
         checkboxes.forEach(checkbox => {
@@ -919,7 +923,7 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                alert(`Usuario: ${data.data.empleado || data.data.name}\nFolio: ${data.data.folio}\nCorreo: ${data.data.email}\nRol: ${data.data.rol}\nEstatus: ${data.data.estatus}`);
+                alert(`ID: ${data.data.id}\nUsuario: ${data.data.empleado || data.data.name}\nFolio: ${data.data.folio}\nCorreo: ${data.data.email}\nRol: ${data.data.rol}\nEstatus: ${data.data.estatus}`);
             }
         })
         .catch(error => {
@@ -1217,6 +1221,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         if (selector.style.display === 'block') {
             const columnas = [
+                { field: 'id', caption: 'ID' },
                 { field: 'folio', caption: 'Folio' },
                 { field: 'empleado', caption: 'Empleado' },
                 { field: 'correo', caption: 'Correo' },
@@ -1241,11 +1246,12 @@ document.addEventListener('DOMContentLoaded', function() {
     
     window.toggleColumna = function(columna, visible) {
         const indices = {
-            folio: 0,
-            empleado: 1,
-            correo: 2,
-            rol: 3,
-            estatus: 4
+            id: 0,
+            folio: 1,
+            empleado: 2,
+            correo: 3,
+            rol: 4,
+            estatus: 5
         };
         
         const index = indices[columna];
@@ -1294,7 +1300,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (visibleCount === 0 && termino !== '' && !noResultsRow) {
             const row = document.createElement('tr');
             row.id = 'noResults';
-            row.innerHTML = '<td colspan="6" style="padding: 20px; text-align: center; color: #6c757d;">No se encontraron usuarios que coincidan con la búsqueda</td>';
+            row.innerHTML = '<td colspan="7" style="padding: 20px; text-align: center; color: #6c757d;">No se encontraron usuarios que coincidan con la búsqueda</td>';
             tbody.appendChild(row);
         } else if (visibleCount > 0 && noResultsRow) {
             noResultsRow.remove();
@@ -1306,6 +1312,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Inicializar selectores de columnas
     function inicializarSelectoresColumnas() {
         const columnas = [
+            { field: 'id', caption: 'ID' },
             { field: 'folio', caption: 'Folio' },
             { field: 'empleado', caption: 'Empleado' },
             { field: 'correo', caption: 'Correo' },

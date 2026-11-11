@@ -50,7 +50,7 @@
                     </div>
 
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <!-- Filtro de Proyectos - Dropdown con checkboxes -->
+                        <!-- Filtro de Proyectos -->
                         <div style="position: relative; min-width: 220px;" id="proyectoFilterContainer">
                             <button type="button" id="btnFiltroProyectos" style="width: 100%; padding: 6px 12px; border: 1px solid #ced4da; border-radius: 4px; background-color: white; cursor: pointer; font-size: 14px; display: flex; justify-content: space-between; align-items: center; min-height: 38px;">
                                 <span id="filtroProyectosLabel">Todos los proyectos</span>
@@ -61,9 +61,7 @@
                                 <div style="padding: 0 12px 8px 12px; border-bottom: 1px solid #e9ecef;">
                                     <input type="text" id="filtroProyectosBuscar" placeholder="Buscar proyecto..." style="width: 100%; padding: 6px 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 13px;">
                                 </div>
-                                <div id="filtroProyectosLista" style="max-height: 180px; overflow-y: auto; padding: 8px 0;">
-                                    <!-- Los checkboxes se cargarán dinámicamente -->
-                                </div>
+                                <div id="filtroProyectosLista" style="max-height: 180px; overflow-y: auto; padding: 8px 0;"></div>
                                 <div style="padding: 8px 12px; border-top: 1px solid #e9ecef; display: flex; gap: 10px; flex-wrap: wrap;">
                                     <button id="btnSeleccionarTodos" style="background: none; border: none; color: #083CAE; cursor: pointer; font-size: 12px; font-weight: 600;">Seleccionar todos</button>
                                     <button id="btnDeseleccionarTodos" style="background: none; border: none; color: #6c757d; cursor: pointer; font-size: 12px;">Deseleccionar todos</button>
@@ -72,7 +70,7 @@
                             </div>
                         </div>
 
-                        <!-- Filtro de Categoría -->
+                        <!-- Filtro Categoría -->
                         <div>
                             <select id="filtroCategoria" style="padding: 6px 10px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; min-width: 150px; height: 38px;">
                                 <option value="todos">Todas las categorías</option>
@@ -84,7 +82,7 @@
                             </select>
                         </div>
 
-                        <!-- Filtro de Estatus de Pago -->
+                        <!-- Filtro Estatus Pago -->
                         <div>
                             <select id="filtroEstatusPago" style="padding: 6px 10px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; min-width: 150px; height: 38px;">
                                 <option value="">Todos los estatus</option>
@@ -92,6 +90,18 @@
                                 <option value="pendiente">Pendiente</option>
                                 <option value="programado">Programado</option>
                                 <option value="vencido">Vencido</option>
+                            </select>
+                        </div>
+
+                        <!-- Filtro Forma de Pago -->
+                        <div>
+                            <select id="filtroFormaPago" style="padding: 6px 10px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; min-width: 150px; height: 38px;">
+                                <option value="">Todas las formas de pago</option>
+                                <option value="efectivo">Efectivo</option>
+                                <option value="transferencia">Transferencia</option>
+                                <option value="cheque">Cheque</option>
+                                <option value="tarjeta">Tarjeta</option>
+                                <option value="credito">Crédito</option>
                             </select>
                         </div>
 
@@ -108,8 +118,7 @@
                         </div>
                         <div>
                             <button id="btnExcel" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #083CAE; height: 38px;" title="Exportar todo">
-                                <i class="fas fa-file-excel" style="color: #083CAE;"></i>
-                                Exportar
+                                <i class="fas fa-file-excel" style="color: #083CAE;"></i> Exportar
                             </button>
                         </div>
                         <div>
@@ -130,46 +139,82 @@
                     <p style="margin-top: 10px; color: #6c757d;">Cargando costos...</p>
                 </div>
 
-                <!-- Mensaje "Sin datos" -->
+                <!-- Sin datos -->
                 <div style="text-align: center; padding: 40px 20px; background-color: #f8f9fa; border: 1px dashed #dee2e6; border-radius: 8px; margin: 20px 0; display: none;" id="sinDatosMensaje">
                     <i class="fas fa-hard-hat" style="font-size: 48px; color: #ced4da; margin-bottom: 15px;"></i>
                     <h3 style="color: #6c757d; font-size: 18px; margin: 0;">Sin datos</h3>
                     <p style="color: #adb5bd; font-size: 14px; margin-top: 5px;">No hay registros para mostrar</p>
                 </div>
 
-                <!-- Tabla de Costos Directos -->
+                <!-- Tabla -->
                 <div class="table-responsive" style="margin-top: 20px; border: 1px solid #dee2e6; border-radius: 8px; max-height: 600px; overflow-y: auto; position: relative; display: block;" id="tablaContainer">
                     <table class="table table-bordered" id="tablaCostosDirectos" style="width: 100%; margin-bottom: 0; font-size: 12px; border-collapse: collapse;">
                         <thead style="position: sticky; top: 0; z-index: 20; background-color: #2378e1; color: white;">
-                            <tr>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="proyecto">Proyecto</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="categoria">Categoría</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="concepto">Concepto</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="fecha">Fecha</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="proveedor">Proveedor/Empleado</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="rfc">RFC</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="factura">Factura/Recibo</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="descripcion">Descripción</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="unidad">Unidad</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="cantidad">Cantidad</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="precio_unitario">Precio Unit.</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="subtotal">Subtotal</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="iva">IVA</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="total">Total</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="fecha_pago">Fecha Pago</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="estatus_pago">Estatus Pago</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0;" draggable="true" data-columna="observaciones">Observaciones</th>
-                                <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; right: 0; z-index: 30; box-shadow: -2px 0 5px rgba(0,0,0,0.1);">Acciones</th>
+                            <tr id="tablaHeadersRow">
+                                <th data-columna="proyecto" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Proyecto <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="categoria" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Categoría <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="concepto" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Concepto <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="fecha" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Fecha <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="proveedor" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Proveedor <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="rfc" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    RFC <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="factura" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Factura/Recibo <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="descripcion" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Descripción <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="unidad" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Unidad <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="cantidad" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Cantidad <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="precio_unitario" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Precio Unit. <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="subtotal" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Subtotal <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="iva" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    IVA <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="total" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Total <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="fecha_pago" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Fecha Pago <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="estatus_pago" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Estatus Pago <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="observaciones" data-sortable="true" draggable="true" class="th-sortable" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: pointer;">
+                                    Observaciones <span class="sort-indicator"></span>
+                                </th>
+                                <th data-columna="acciones" data-sortable="false" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; right: 0; z-index: 30; box-shadow: -2px 0 5px rgba(0,0,0,0.1);">
+                                    Acciones
+                                </th>
                             </tr>
                         </thead>
                         <tbody id="tablaBody"></tbody>
                         <tfoot id="tablaFoot" style="position: sticky; bottom: 0; z-index: 20; background-color: #e9ecef; font-weight: bold;">
                             <tr>
-                                <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #e9ecef; color: #000000;" colspan="11">Totales:</td>
+                                <td id="footColspan" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #e9ecef; color: #000000;" colspan="11">Totales:</td>
                                 <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: right; background-color: #e9ecef; color: #000000;" id="sumSubtotal">$0.00</td>
                                 <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: right; background-color: #e9ecef; color: #000000;" id="sumIva">$0.00</td>
                                 <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: right; background-color: #e9ecef; color: #000000;" id="sumTotal">$0.00</td>
-                                <td style="border: 1px solid #dee2e6; padding: 10px 4px; background-color: #e9ecef; color: #000000;" colspan="4"></td>
+                                <td id="footColspanRest" style="border: 1px solid #dee2e6; padding: 10px 4px; background-color: #e9ecef; color: #000000;" colspan="4"></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -193,7 +238,9 @@
     </section>
 </div>
 
-<!-- Modal para Agregar Costo Directo -->
+<!-- ============================================================
+     MODAL AGREGAR COSTO DIRECTO
+============================================================ -->
 <div id="modalAgregarCosto" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); z-index: 99999; align-items: center; justify-content: center;">
     <div style="background-color: white; border-radius: 12px; width: 90%; max-width: 900px; max-height: 90vh; overflow-y: auto; position: relative; z-index: 100000; box-shadow: 0 10px 40px rgba(0,0,0,0.3);">
         <div style="padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%); border-radius: 12px 12px 0 0;">
@@ -207,6 +254,7 @@
 
         <div style="padding: 20px;">
             <form id="formAgregarCosto">
+                <!-- Proyecto + Categoría -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                     <div>
                         <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
@@ -231,6 +279,7 @@
                     </div>
                 </div>
 
+                <!-- Concepto -->
                 <div style="margin-bottom: 15px;">
                     <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
                         Concepto <span style="color: #dc3545;">*</span>
@@ -238,6 +287,7 @@
                     <input type="text" id="campoConcepto" name="concepto" required placeholder="Ej. Concreto premezclado, Armado de acero, etc." style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                 </div>
 
+                <!-- Fecha + Proveedor -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                     <div>
                         <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
@@ -247,7 +297,7 @@
                     </div>
                     <div>
                         <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Proveedor/Empleado
+                            Proveedor (catálogo)
                         </label>
                         <select id="campoProveedor" name="proveedor_id" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                             <option value="">Seleccionar proveedor</option>
@@ -255,33 +305,36 @@
                     </div>
                 </div>
 
+                <!-- Proveedor manual -->
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
+                        O escribir proveedor manualmente
+                    </label>
+                    <input type="text" id="campoProveedorNombre" name="proveedor_nombre" placeholder="Nombre del proveedor (si no está en la lista)" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
+                </div>
+
+                <!-- RFC + Factura -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            RFC
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">RFC</label>
                         <input type="text" id="campoRFC" name="rfc" placeholder="RFC del proveedor" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Factura/Recibo
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Factura/Recibo</label>
                         <input type="text" id="campoFactura" name="factura" placeholder="Número de factura o recibo" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                     </div>
                 </div>
 
+                <!-- Descripción -->
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                        Descripción
-                    </label>
+                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Descripción</label>
                     <textarea id="campoDescripcion" name="descripcion" rows="2" placeholder="Descripción detallada del concepto" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; resize: vertical;"></textarea>
                 </div>
 
+                <!-- Unidad + Cantidad + Precio -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Unidad
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Unidad</label>
                         <select id="campoUnidad" name="unidad" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                             <option value="Pieza">Pieza</option>
                             <option value="Metro">Metro</option>
@@ -297,51 +350,39 @@
                         </select>
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Cantidad <span style="color: #dc3545;">*</span>
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Cantidad <span style="color: #dc3545;">*</span></label>
                         <input type="number" id="campoCantidad" name="cantidad" step="0.01" min="0" value="1.00" required style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Precio Unitario <span style="color: #dc3545;">*</span>
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Precio Unitario <span style="color: #dc3545;">*</span></label>
                         <input type="number" id="campoPrecioUnitario" name="precio_unitario" step="0.01" min="0" value="0.00" required style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                     </div>
                 </div>
 
+                <!-- Subtotal + IVA + Total -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Subtotal
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Subtotal</label>
                         <input type="number" id="campoSubtotal" step="0.01" min="0" value="0.00" readonly style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; background-color: #e9ecef;">
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            IVA
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">IVA</label>
                         <input type="number" id="campoIva" name="iva" step="0.01" min="0" value="0.00" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Total
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Total</label>
                         <input type="number" id="campoTotal" step="0.01" min="0" value="0.00" readonly style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; background-color: #e9ecef;">
                     </div>
                 </div>
 
+                <!-- Fecha Pago + Estatus Pago -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Fecha de Pago
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Fecha de Pago</label>
                         <input type="date" id="campoFechaPago" name="fecha_pago" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Estatus de Pago
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Estatus de Pago</label>
                         <select id="campoEstatusPago" name="estatus_pago" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                             <option value="pagado">Pagado</option>
                             <option value="pendiente" selected>Pendiente</option>
@@ -351,19 +392,35 @@
                     </div>
                 </div>
 
+                <!-- ✅ NUEVO: Forma de Pago + Referencia -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+                    <div>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Forma de Pago</label>
+                        <select id="campoFormaPago" name="forma_pago" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
+                            <option value="">Seleccionar</option>
+                            <option value="efectivo">Efectivo</option>
+                            <option value="transferencia">Transferencia</option>
+                            <option value="cheque">Cheque</option>
+                            <option value="tarjeta">Tarjeta</option>
+                            <option value="credito">Crédito</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Referencia de Pago</label>
+                        <input type="text" id="campoReferenciaPago" name="referencia_pago" placeholder="Folio / número de operación" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
+                    </div>
+                </div>
+
+                <!-- Observaciones -->
                 <div style="margin-bottom: 20px;">
-                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                        Observaciones
-                    </label>
+                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Observaciones</label>
                     <textarea id="campoObservaciones" name="observaciones" rows="2" placeholder="Observaciones adicionales" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; resize: vertical;"></textarea>
                 </div>
 
                 <div id="erroresAgregar" style="display: none; background-color: #f8d7da; border: 1px solid #f5c6cb; border-radius: 4px; padding: 10px 15px; margin-bottom: 15px; color: #721c24; font-size: 13px;"></div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #dee2e6; padding-top: 20px;">
-                    <button type="button" id="btnCancelarAgregar" style="padding: 8px 20px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">
-                        Cancelar
-                    </button>
+                    <button type="button" id="btnCancelarAgregar" style="padding: 8px 20px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">Cancelar</button>
                     <button type="submit" id="btnGuardarAgregar" style="padding: 8px 20px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px;">
                         <i class="fas fa-save"></i> Guardar Costo
                     </button>
@@ -373,7 +430,9 @@
     </div>
 </div>
 
-<!-- Modal para Editar Costo Directo -->
+<!-- ============================================================
+     MODAL EDITAR COSTO DIRECTO
+============================================================ -->
 <div id="modalEditarCosto" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); z-index: 99999; align-items: center; justify-content: center;">
     <div style="background-color: white; border-radius: 12px; width: 90%; max-width: 900px; max-height: 90vh; overflow-y: auto; position: relative; z-index: 100000; box-shadow: 0 10px 40px rgba(0,0,0,0.3);">
         <div style="padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #ffc107 0%, #d39e00 100%); border-radius: 12px 12px 0 0;">
@@ -390,17 +449,13 @@
                 <input type="hidden" id="editId">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Proyecto <span style="color: #dc3545;">*</span>
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Proyecto <span style="color: #dc3545;">*</span></label>
                         <select id="editProyecto" name="proyecto_id" required style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                             <option value="">Seleccionar proyecto</option>
                         </select>
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Categoría <span style="color: #dc3545;">*</span>
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Categoría <span style="color: #dc3545;">*</span></label>
                         <select id="editCategoria" name="categoria" required style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                             <option value="">Seleccionar categoría</option>
                             <option value="materiales">Materiales</option>
@@ -413,56 +468,47 @@
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                        Concepto <span style="color: #dc3545;">*</span>
-                    </label>
+                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Concepto <span style="color: #dc3545;">*</span></label>
                     <input type="text" id="editConcepto" name="concepto" required placeholder="Ej. Concreto premezclado, Armado de acero, etc." style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Fecha <span style="color: #dc3545;">*</span>
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Fecha <span style="color: #dc3545;">*</span></label>
                         <input type="date" id="editFecha" name="fecha" required style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Proveedor/Empleado
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Proveedor (catálogo)</label>
                         <select id="editProveedor" name="proveedor_id" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                             <option value="">Seleccionar proveedor</option>
                         </select>
                     </div>
                 </div>
 
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">O escribir proveedor manualmente</label>
+                    <input type="text" id="editProveedorNombre" name="proveedor_nombre" placeholder="Nombre del proveedor (si no está en la lista)" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
+                </div>
+
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            RFC
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">RFC</label>
                         <input type="text" id="editRFC" name="rfc" placeholder="RFC del proveedor" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Factura/Recibo
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Factura/Recibo</label>
                         <input type="text" id="editFactura" name="factura" placeholder="Número de factura o recibo" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                     </div>
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                        Descripción
-                    </label>
+                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Descripción</label>
                     <textarea id="editDescripcion" name="descripcion" rows="2" placeholder="Descripción detallada del concepto" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; resize: vertical;"></textarea>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Unidad
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Unidad</label>
                         <select id="editUnidad" name="unidad" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                             <option value="Pieza">Pieza</option>
                             <option value="Metro">Metro</option>
@@ -478,51 +524,37 @@
                         </select>
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Cantidad <span style="color: #dc3545;">*</span>
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Cantidad <span style="color: #dc3545;">*</span></label>
                         <input type="number" id="editCantidad" name="cantidad" step="0.01" min="0" required style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Precio Unitario <span style="color: #dc3545;">*</span>
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Precio Unitario <span style="color: #dc3545;">*</span></label>
                         <input type="number" id="editPrecioUnitario" name="precio_unitario" step="0.01" min="0" required style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                     </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Subtotal
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Subtotal</label>
                         <input type="number" id="editSubtotal" step="0.01" min="0" readonly style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; background-color: #e9ecef;">
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            IVA
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">IVA</label>
                         <input type="number" id="editIva" name="iva" step="0.01" min="0" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Total
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Total</label>
                         <input type="number" id="editTotal" step="0.01" min="0" readonly style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; background-color: #e9ecef;">
                     </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Fecha de Pago
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Fecha de Pago</label>
                         <input type="date" id="editFechaPago" name="fecha_pago" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                     </div>
                     <div>
-                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                            Estatus de Pago
-                        </label>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Estatus de Pago</label>
                         <select id="editEstatusPago" name="estatus_pago" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                             <option value="pagado">Pagado</option>
                             <option value="pendiente">Pendiente</option>
@@ -532,19 +564,48 @@
                     </div>
                 </div>
 
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+                    <div>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Forma de Pago</label>
+                        <select id="editFormaPago" name="forma_pago" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
+                            <option value="">Seleccionar</option>
+                            <option value="efectivo">Efectivo</option>
+                            <option value="transferencia">Transferencia</option>
+                            <option value="cheque">Cheque</option>
+                            <option value="tarjeta">Tarjeta</option>
+                            <option value="credito">Crédito</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Referencia de Pago</label>
+                        <input type="text" id="editReferenciaPago" name="referencia_pago" placeholder="Folio / número de operación" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
+                    </div>
+                </div>
+
                 <div style="margin-bottom: 20px;">
-                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">
-                        Observaciones
-                    </label>
+                    <label style="display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #495057;">Observaciones</label>
                     <textarea id="editObservaciones" name="observaciones" rows="2" placeholder="Observaciones adicionales" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; resize: vertical;"></textarea>
+                </div>
+
+                <!-- Documentos adjuntos -->
+                <div style="margin-bottom: 20px; background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; padding: 12px;">
+                    <label style="display: block; margin-bottom: 8px; font-weight: 600; font-size: 13px; color: #495057;">
+                        <i class="fas fa-paperclip" style="color: #083CAE;"></i> Documentos adjuntos
+                    </label>
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px;">
+                        <button type="button" id="btnSubirDocumentoEditar" style="padding: 8px 14px; background-color: #083CAE; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                            <i class="fas fa-upload"></i> Adjuntar documento
+                        </button>
+                        <input type="file" id="editDocumentosInput" multiple style="display: none;">
+                        <span style="font-size: 12px; color: #6c757d;">PDF, JPG, PNG, DOC, XLS — máx. 10MB c/u</span>
+                    </div>
+                    <div id="listaDocumentosEditar" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
                 </div>
 
                 <div id="erroresEditar" style="display: none; background-color: #f8d7da; border: 1px solid #f5c6cb; border-radius: 4px; padding: 10px 15px; margin-bottom: 15px; color: #721c24; font-size: 13px;"></div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #dee2e6; padding-top: 20px;">
-                    <button type="button" id="btnCancelarEditar" style="padding: 8px 20px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">
-                        Cancelar
-                    </button>
+                    <button type="button" id="btnCancelarEditar" style="padding: 8px 20px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">Cancelar</button>
                     <button type="submit" style="padding: 8px 20px; background-color: #ffc107; color: #856404; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px;">
                         <i class="fas fa-save"></i> Actualizar Costo
                     </button>
@@ -554,7 +615,9 @@
     </div>
 </div>
 
-<!-- Modal para Ver Detalle de Costo -->
+<!-- ============================================================
+     MODAL VER DETALLE
+============================================================ -->
 <div id="modalVerDetalle" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); z-index: 99999; align-items: center; justify-content: center;">
     <div style="background-color: white; border-radius: 12px; width: 90%; max-width: 700px; max-height: 80vh; overflow-y: auto; position: relative; z-index: 100000; box-shadow: 0 10px 40px rgba(0,0,0,0.3);">
         <div style="padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #2378e1 0%, #1a5cb0 100%); border-radius: 12px 12px 0 0;">
@@ -566,6 +629,37 @@
             </button>
         </div>
         <div style="padding: 20px;" id="modalContenidoDetalle"></div>
+    </div>
+</div>
+
+<!-- ============================================================
+     MODAL SELECTOR DE COLUMNAS
+============================================================ -->
+<div id="modalColumnas" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); z-index: 99999; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 12px; width: 90%; max-width: 500px; max-height: 80vh; overflow-y: auto; position: relative; z-index: 100000; box-shadow: 0 10px 40px rgba(0,0,0,0.3);">
+        <div style="padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #083CAE 0%, #052a7a 100%); border-radius: 12px 12px 0 0;">
+            <h3 style="margin: 0; color: white; display: flex; align-items: center; gap: 10px;">
+                <i class="fas fa-columns"></i> Seleccionar Columnas
+            </h3>
+            <button id="btnCerrarModalColumnas" style="background: rgba(255,255,255,0.2); border: none; font-size: 20px; cursor: pointer; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div style="padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #dee2e6;">
+                <span style="font-size: 13px; color: #6c757d;">Selecciona las columnas que deseas visualizar</span>
+                <div style="display: flex; gap: 10px;">
+                    <button type="button" id="btnSeleccionarTodasColumnas" style="background: none; border: none; color: #083CAE; cursor: pointer; font-size: 12px; font-weight: 600;">Todas</button>
+                    <button type="button" id="btnRestablecerColumnas" style="background: none; border: none; color: #6c757d; cursor: pointer; font-size: 12px;">Restablecer</button>
+                </div>
+            </div>
+            <div id="listaColumnasModal" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;"></div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #dee2e6; padding-top: 20px; margin-top: 20px;">
+                <button type="button" id="btnAplicarColumnas" style="padding: 8px 20px; background-color: #083CAE; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px;">
+                    <i class="fas fa-check"></i> Aplicar
+                </button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -595,7 +689,6 @@
 
     @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 
-    /* Estilos para agrupación de columnas */
     [draggable="true"] { cursor: grab; }
     [draggable="true"]:active { cursor: grabbing; opacity: 0.7; }
     .columna-agrupada { display: inline-flex; align-items: center; padding: 4px 10px; background-color: #f0f4ff; border-radius: 16px; color: #2378e1; font-size: 12px; margin: 2px; border: 1px solid #2378e1; }
@@ -610,30 +703,27 @@
     .fila-detalle td:first-child { padding-left: 30px !important; }
     .drag-over #grupoColumnas { background-color: rgba(35, 120, 225, 0.1); border-radius: 4px; }
 
-    /* Estilo para el dropdown de proyectos */
-    #filtroProyectosDropdown {
-        min-width: 250px;
-    }
-    #filtroProyectosLista label {
-        display: flex;
-        align-items: center;
-        padding: 4px 12px;
-        cursor: pointer;
-        font-size: 13px;
-        transition: background 0.2s;
-    }
-    #filtroProyectosLista label:hover {
-        background-color: #f0f4ff;
-    }
-    #filtroProyectosLista input[type="checkbox"] {
-        margin-right: 8px;
-        cursor: pointer;
-    }
-    #filtroProyectosLista .item-count {
-        color: #6c757d;
-        font-size: 11px;
-        margin-left: auto;
-    }
+    #filtroProyectosDropdown { min-width: 250px; }
+    #filtroProyectosLista label { display: flex; align-items: center; padding: 4px 12px; cursor: pointer; font-size: 13px; transition: background 0.2s; }
+    #filtroProyectosLista label:hover { background-color: #f0f4ff; }
+    #filtroProyectosLista input[type="checkbox"] { margin-right: 8px; cursor: pointer; }
+
+    .columna-oculta { display: none !important; }
+
+    .th-sortable { transition: background-color 0.2s; }
+    .th-sortable:hover { background-color: #1a5cb0 !important; }
+    .sort-indicator { font-size: 10px; margin-left: 4px; opacity: 0.9; }
+    .th-sortable.sort-asc .sort-indicator::after { content: '▲'; color: #ffc107; }
+    .th-sortable.sort-desc .sort-indicator::after { content: '▼'; color: #ffc107; }
+    .th-sortable:not(.sort-asc):not(.sort-desc) .sort-indicator::after { content: '⇅'; opacity: 0.4; }
+
+    .columna-item { display: flex; align-items: center; padding: 6px 10px; border-radius: 4px; cursor: pointer; transition: background 0.15s; font-size: 13px; }
+    .columna-item:hover { background-color: #f0f4ff; }
+    .columna-item input[type="checkbox"] { margin-right: 8px; cursor: pointer; }
+
+    .doc-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: #f0f4ff; border: 1px solid #083CAE; border-radius: 16px; font-size: 12px; color: #083CAE; }
+    .doc-chip a { color: #083CAE; text-decoration: none; }
+    .doc-chip .del { color: #dc3545; cursor: pointer; }
 
     @media (max-width: 768px) {
         input[type="date"] { width: 100% !important; }
@@ -641,7 +731,8 @@
         #proyectoFilterContainer { min-width: 100% !important; }
         #filtroProyectosDropdown { min-width: 100% !important; }
         #paginacionContainer { flex-direction: column; align-items: flex-start; }
-        #modalAgregarCosto > div, #modalEditarCosto > div, #modalVerDetalle > div { width: 95%; margin: 10px; }
+        #modalAgregarCosto > div, #modalEditarCosto > div, #modalVerDetalle > div, #modalColumnas > div { width: 95%; margin: 10px; }
+        #listaColumnasModal { grid-template-columns: 1fr !important; }
     }
 </style>
 
@@ -658,23 +749,52 @@
     let expandedGroups = new Set();
     let proyectosLista = [];
 
-    // Cache del último set de datos para re-render sin re-fetch
     let ultimosDatos = [];
     let ultimaPaginacion = null;
+
+    let currentSortBy = 'fecha';
+    let currentSortDir = 'desc';
+
+    const COLUMNAS_DISPONIBLES = [
+        { key: 'proyecto', label: 'Proyecto', sortable: true },
+        { key: 'categoria', label: 'Categoría', sortable: true },
+        { key: 'concepto', label: 'Concepto', sortable: true },
+        { key: 'fecha', label: 'Fecha', sortable: true },
+        { key: 'proveedor', label: 'Proveedor', sortable: true },
+        { key: 'rfc', label: 'RFC', sortable: true },
+        { key: 'factura', label: 'Factura/Recibo', sortable: true },
+        { key: 'descripcion', label: 'Descripción', sortable: true },
+        { key: 'unidad', label: 'Unidad', sortable: true },
+        { key: 'cantidad', label: 'Cantidad', sortable: true },
+        { key: 'precio_unitario', label: 'Precio Unit.', sortable: true },
+        { key: 'subtotal', label: 'Subtotal', sortable: true },
+        { key: 'iva', label: 'IVA', sortable: true },
+        { key: 'total', label: 'Total', sortable: true },
+        { key: 'fecha_pago', label: 'Fecha Pago', sortable: true },
+        { key: 'estatus_pago', label: 'Estatus Pago', sortable: true },
+        { key: 'observaciones', label: 'Observaciones', sortable: true }
+    ];
+
+    const STORAGE_KEY_COLUMNAS = 'costos_directos_columnas_visibles';
+
+    let columnasVisibles = cargarColumnasVisibles();
 
     let currentFilters = {
         busqueda: '',
         proyecto_id: [],
         categoria: 'todos',
         estatus_pago: '',
+        forma_pago: '',
         fecha_inicio: '',
         fecha_fin: '',
+        sort_by: currentSortBy,
+        sort_dir: currentSortDir,
         page: 1,
         per_page: 10
     };
 
     // ============================================
-    // HELPERS DE FECHA (evitan bugs de UTC)
+    // HELPERS
     // ============================================
     function fechaLocalISO(date) {
         const y = date.getFullYear();
@@ -687,13 +807,176 @@
         return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     }
 
-    // ============================================
-    // FUNCIONES PRINCIPALES
-    // ============================================
+    function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
 
+    // ============================================
+    // COLUMNAS VISIBLES
+    // ============================================
+    function cargarColumnasVisibles() {
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY_COLUMNAS);
+            if (saved) {
+                const arr = JSON.parse(saved);
+                if (Array.isArray(arr) && arr.length > 0) {
+                    const keysValidas = COLUMNAS_DISPONIBLES.map(c => c.key);
+                    return arr.filter(k => keysValidas.includes(k));
+                }
+            }
+        } catch (e) { console.warn('[CostosDirectos] Error leyendo columnas:', e); }
+        return COLUMNAS_DISPONIBLES.map(c => c.key);
+    }
+
+    function guardarColumnasVisibles() {
+        try { localStorage.setItem(STORAGE_KEY_COLUMNAS, JSON.stringify(columnasVisibles)); }
+        catch (e) { console.warn('[CostosDirectos] Error guardando columnas:', e); }
+    }
+
+    function aplicarColumnasVisibles() {
+        document.querySelectorAll('#tablaHeadersRow th[data-columna]').forEach(th => {
+            const key = th.dataset.columna;
+            if (key === 'acciones') return;
+            th.classList.toggle('columna-oculta', !columnasVisibles.includes(key));
+        });
+
+        document.querySelectorAll('#tablaBody tr').forEach(tr => {
+            tr.querySelectorAll('td[data-columna]').forEach(td => {
+                const key = td.dataset.columna;
+                if (key === 'acciones') return;
+                td.classList.toggle('columna-oculta', !columnasVisibles.includes(key));
+            });
+        });
+
+        actualizarColspanGrupos();
+        actualizarTfootColspan();
+    }
+
+    function actualizarColspanGrupos() {
+        const colspan = columnasVisibles.length + 1;
+        document.querySelectorAll('#tablaBody .fila-grupo td[colspan]').forEach(td => {
+            td.colSpan = colspan;
+        });
+    }
+
+    function actualizarTfootColspan() {
+        const columnasAntesDeSubtotal = ['proyecto','categoria','concepto','fecha','proveedor','rfc','factura','descripcion','unidad','cantidad','precio_unitario'];
+        const columnasDespuesDeTotal = ['fecha_pago','estatus_pago','observaciones'];
+
+        let colspanInicio = columnasAntesDeSubtotal.filter(k => columnasVisibles.includes(k)).length;
+        let colspanFin = columnasDespuesDeTotal.filter(k => columnasVisibles.includes(k)).length;
+
+        const subtotalVisible = columnasVisibles.includes('subtotal');
+        const ivaVisible = columnasVisibles.includes('iva');
+        const totalVisible = columnasVisibles.includes('total');
+
+        if (!subtotalVisible) colspanInicio += 1;
+        if (!ivaVisible) colspanFin += 1;
+        if (!totalVisible) colspanFin += 1;
+
+        const footColspan = document.getElementById('footColspan');
+        const footColspanRest = document.getElementById('footColspanRest');
+        if (footColspan) footColspan.colSpan = Math.max(1, colspanInicio);
+        if (footColspanRest) footColspanRest.colSpan = Math.max(0, colspanFin);
+
+        const sumSubtotal = document.getElementById('sumSubtotal');
+        const sumIva = document.getElementById('sumIva');
+        const sumTotal = document.getElementById('sumTotal');
+        if (sumSubtotal) sumSubtotal.style.display = subtotalVisible ? '' : 'none';
+        if (sumIva) sumIva.style.display = ivaVisible ? '' : 'none';
+        if (sumTotal) sumTotal.style.display = totalVisible ? '' : 'none';
+    }
+
+    function renderizarListaColumnasModal() {
+        const cont = document.getElementById('listaColumnasModal');
+        if (!cont) return;
+        cont.innerHTML = '';
+        COLUMNAS_DISPONIBLES.forEach(col => {
+            const checked = columnasVisibles.includes(col.key) ? 'checked' : '';
+            const item = document.createElement('label');
+            item.className = 'columna-item';
+            item.innerHTML = `<input type="checkbox" value="${col.key}" ${checked}><span>${escapeHtml(col.label)}</span>`;
+            cont.appendChild(item);
+        });
+    }
+
+    function aplicarSeleccionColumnas() {
+        const checkboxes = document.querySelectorAll('#listaColumnasModal input[type="checkbox"]:checked');
+        const nuevas = [];
+        checkboxes.forEach(cb => nuevas.push(cb.value));
+
+        if (nuevas.length === 0) {
+            mostrarNotificacion('Debes seleccionar al menos una columna', 'warning');
+            return;
+        }
+
+        columnasVisibles = nuevas;
+        guardarColumnasVisibles();
+        aplicarColumnasVisibles();
+        cerrarModalColumnas();
+        mostrarNotificacion('Columnas actualizadas', 'success');
+    }
+
+    function abrirModalColumnas() {
+        renderizarListaColumnasModal();
+        abrirModal('modalColumnas');
+    }
+
+    function cerrarModalColumnas() { cerrarModal('modalColumnas'); }
+    function seleccionarTodasColumnas() {
+        document.querySelectorAll('#listaColumnasModal input[type="checkbox"]').forEach(cb => cb.checked = true);
+    }
+    function restablecerColumnas() {
+        document.querySelectorAll('#listaColumnasModal input[type="checkbox"]').forEach(cb => cb.checked = true);
+        mostrarNotificacion('Selección restablecida (recuerda Aplicar)', 'info');
+    }
+
+    // ============================================
+    // ORDENAMIENTO
+    // ============================================
+    function setupSortHeaders() {
+        document.querySelectorAll('#tablaHeadersRow th.th-sortable').forEach(th => {
+            th.addEventListener('click', function() {
+                const key = this.dataset.columna;
+                if (!key) return;
+
+                if (currentSortBy === key) {
+                    currentSortDir = currentSortDir === 'asc' ? 'desc' : 'asc';
+                } else {
+                    currentSortBy = key;
+                    currentSortDir = 'asc';
+                }
+
+                currentFilters.sort_by = currentSortBy;
+                currentFilters.sort_dir = currentSortDir;
+                currentFilters.page = 1;
+
+                actualizarIndicadoresSort();
+                cargarCostos();
+            });
+        });
+    }
+
+    function actualizarIndicadoresSort() {
+        document.querySelectorAll('#tablaHeadersRow th.th-sortable').forEach(th => {
+            th.classList.remove('sort-asc', 'sort-desc');
+            if (th.dataset.columna === currentSortBy) {
+                th.classList.add(currentSortDir === 'asc' ? 'sort-asc' : 'sort-desc');
+            }
+        });
+    }
+
+    // ============================================
+    // CARGA
+    // ============================================
     async function cargarCostos() {
         mostrarLoading(true);
-
         try {
             if (!currentFilters.fecha_inicio) {
                 const hoy = new Date();
@@ -712,21 +995,19 @@
             params.append('busqueda', currentFilters.busqueda || '');
             params.append('categoria', currentFilters.categoria || 'todos');
             params.append('estatus_pago', currentFilters.estatus_pago || '');
+            params.append('forma_pago', currentFilters.forma_pago || '');
             params.append('fecha_inicio', currentFilters.fecha_inicio || '');
             params.append('fecha_fin', currentFilters.fecha_fin || '');
+            params.append('sort_by', currentFilters.sort_by || 'fecha');
+            params.append('sort_dir', currentFilters.sort_dir || 'desc');
             params.append('page', currentFilters.page || 1);
             params.append('per_page', currentFilters.per_page || 10);
 
             if (proyectosSeleccionados.length > 0) {
-                proyectosSeleccionados.forEach(id => {
-                    params.append('proyecto_id[]', id);
-                });
+                proyectosSeleccionados.forEach(id => params.append('proyecto_id[]', id));
             }
 
-            const url = `${API_BASE}?${params.toString()}`;
-            console.log('[CostosDirectos] GET:', url);
-
-            const response = await fetch(url, {
+            const response = await fetch(`${API_BASE}?${params.toString()}`, {
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
                     'Accept': 'application/json',
@@ -736,13 +1017,9 @@
                 cache: 'no-store'
             });
 
-            if (!response.ok) {
-                const errorText = await response.text();
-                throw new Error(`HTTP ${response.status}: ${errorText.substring(0, 200)}`);
-            }
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
             const result = await response.json();
-            console.log('[CostosDirectos] Respuesta:', result);
 
             if (result.success) {
                 const data = result.data.data || [];
@@ -755,6 +1032,7 @@
                 renderizarTabla(data);
                 calcularTotales(data);
                 actualizarPaginacion(pagination);
+                actualizarIndicadoresSort();
 
                 currentPage = pagination.current_page || 1;
                 totalPages = pagination.last_page || 1;
@@ -771,31 +1049,20 @@
         }
     }
 
-    /**
-     * Deja la tabla vacía y las estadísticas en 0 si falla el fetch
-     */
     function limpiarTablaEnError() {
         ultimosDatos = [];
         renderizarTabla([]);
         calcularTotales([]);
-        actualizarEstadisticas({
-            total_directos: 0,
-            total_materiales: 0,
-            total_mano_obra: 0,
-            total_maquinaria: 0
-        });
+        actualizarEstadisticas({ total_directos: 0, total_materiales: 0, total_mano_obra: 0, total_maquinaria: 0 });
     }
 
     // ============================================
-    // FILTRO DE PROYECTOS - DROPDOWN CON CHECKBOXES
+    // FILTRO PROYECTOS
     // ============================================
-
     function getProyectosSeleccionados() {
         const checkboxes = document.querySelectorAll('#filtroProyectosLista input[type="checkbox"]:checked');
         const selected = [];
-        checkboxes.forEach(cb => {
-            if (cb.value) selected.push(cb.value);
-        });
+        checkboxes.forEach(cb => { if (cb.value) selected.push(cb.value); });
         return selected;
     }
 
@@ -803,7 +1070,6 @@
         const total = document.querySelectorAll('#filtroProyectosLista input[type="checkbox"]').length;
         const selected = getProyectosSeleccionados().length;
         const label = document.getElementById('filtroProyectosLabel');
-
         if (selected === 0 || selected === total) {
             label.textContent = 'Todos los proyectos';
         } else {
@@ -815,7 +1081,6 @@
         const dropdown = document.getElementById('filtroProyectosDropdown');
         dropdown.style.display = dropdown.style.display === 'block' ? 'none' : 'block';
     }
-
     function cerrarDropdown() {
         document.getElementById('filtroProyectosDropdown').style.display = 'none';
     }
@@ -825,7 +1090,6 @@
         const seleccionadosPrevios = preservarSeleccion ? getProyectosSeleccionados() : [];
 
         lista.innerHTML = '';
-
         if (!proyectos || proyectos.length === 0) {
             lista.innerHTML = '<div style="padding: 8px 12px; color: #6c757d; font-size: 13px;">No hay proyectos disponibles</div>';
             return;
@@ -835,8 +1099,8 @@
             const checked = seleccionadosPrevios.includes(String(proyecto.id)) ? 'checked' : '';
             const label = document.createElement('label');
             label.innerHTML = `
-                <input type="checkbox" value="${proyecto.id}" ${checked}>
-                <span>${proyecto.nombre}</span>
+                <input type="checkbox" value="${escapeHtml(proyecto.id)}" ${checked}>
+                <span>${escapeHtml(proyecto.nombre_completo || proyecto.nombre)}</span>
             `;
             lista.appendChild(label);
         });
@@ -847,7 +1111,6 @@
     function filtrarProyectosLista(busqueda) {
         const labels = document.querySelectorAll('#filtroProyectosLista label');
         const term = busqueda.toLowerCase().trim();
-
         labels.forEach(label => {
             const text = label.textContent.toLowerCase();
             label.style.display = text.includes(term) ? 'flex' : 'none';
@@ -855,8 +1118,7 @@
     }
 
     function seleccionarTodosProyectos() {
-        const labelsVisibles = document.querySelectorAll('#filtroProyectosLista label:not([style*="display: none"])');
-        labelsVisibles.forEach(label => {
+        document.querySelectorAll('#filtroProyectosLista label:not([style*="display: none"])').forEach(label => {
             const cb = label.querySelector('input[type="checkbox"]');
             if (cb) cb.checked = true;
         });
@@ -865,62 +1127,51 @@
     }
 
     function deseleccionarTodosProyectos() {
-        const checkboxes = document.querySelectorAll('#filtroProyectosLista input[type="checkbox"]');
-        checkboxes.forEach(cb => cb.checked = false);
+        document.querySelectorAll('#filtroProyectosLista input[type="checkbox"]').forEach(cb => cb.checked = false);
         actualizarLabelProyectos();
         aplicarFiltrosGenerales();
     }
 
-    /**
-     * Resetea a página 1 y recarga con los filtros actuales.
-     * Centraliza lo que antes se hacía repetido.
-     */
     function aplicarFiltrosGenerales() {
         currentFilters.page = 1;
         cargarCostos();
     }
 
     // ============================================
-    // CATÁLOGOS PARA SELECTS EN MODALES
+    // CATÁLOGOS
     // ============================================
-
     async function cargarCatalogos() {
         try {
             const proyectosResp = await fetch(`${API_BASE}/catalogos/proyectos`, {
                 headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCSRFToken() },
-                credentials: 'same-origin',
-                cache: 'no-store'
+                credentials: 'same-origin', cache: 'no-store'
             });
             const proyectosResult = await proyectosResp.json();
 
             if (proyectosResult.success) {
-                const selectAgregar = document.getElementById('campoProyecto');
-                const selectEditar = document.getElementById('editProyecto');
                 const options = proyectosResult.data.map(p =>
-                    `<option value="${p.id}">${p.nombre}</option>`
+                    `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nombre_completo || p.nombre)}</option>`
                 ).join('');
-                selectAgregar.innerHTML = `<option value="">Seleccionar proyecto</option>${options}`;
-                selectEditar.innerHTML = `<option value="">Seleccionar proyecto</option>${options}`;
+                document.getElementById('campoProyecto').innerHTML = `<option value="">Seleccionar proyecto</option>${options}`;
+                document.getElementById('editProyecto').innerHTML = `<option value="">Seleccionar proyecto</option>${options}`;
 
                 proyectosLista = proyectosResult.data;
                 renderizarCheckboxesProyectos(proyectosLista, true);
             }
 
-            const proveedoresResp = await fetch(`${API_BASE}/catalogos/proveedores`, {
+            const proveedoresResp = await fetch(`${API_BASE}/catalogos/proveedores?incluir_inactivos=1`, {
                 headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCSRFToken() },
-                credentials: 'same-origin',
-                cache: 'no-store'
+                credentials: 'same-origin', cache: 'no-store'
             });
             const proveedoresResult = await proveedoresResp.json();
 
             if (proveedoresResult.success) {
-                const selectAgregar = document.getElementById('campoProveedor');
-                const selectEditar = document.getElementById('editProveedor');
-                const options = proveedoresResult.data.map(p =>
-                    `<option value="${p.id}">${p.nombre} ${p.rfc ? '- ' + p.rfc : ''}</option>`
-                ).join('');
-                selectAgregar.innerHTML = `<option value="">Seleccionar proveedor</option>${options}`;
-                selectEditar.innerHTML = `<option value="">Seleccionar proveedor</option>${options}`;
+                const options = proveedoresResult.data.map(p => {
+                    const sufijo = p.activo ? '' : ' (inactivo)';
+                    return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nombre)}${p.rfc ? ' - ' + escapeHtml(p.rfc) : ''}${sufijo}</option>`;
+                }).join('');
+                document.getElementById('campoProveedor').innerHTML = `<option value="">Seleccionar proveedor</option>${options}`;
+                document.getElementById('editProveedor').innerHTML = `<option value="">Seleccionar proveedor</option>${options}`;
             }
         } catch (error) {
             console.error('[CostosDirectos] Error cargando catálogos:', error);
@@ -928,20 +1179,14 @@
     }
 
     // ============================================
-    // RENDERIZADO
+    // RENDER
     // ============================================
-
     function renderizarTabla(costos) {
         const tbody = document.getElementById('tablaBody');
         const sinDatos = document.getElementById('sinDatosMensaje');
         const tablaContainer = document.getElementById('tablaContainer');
-        const textoAgrupar = document.getElementById('textoAgrupar');
 
         if (!tbody) return;
-
-        if (textoAgrupar) {
-            textoAgrupar.style.display = columnasAgrupadas.length > 0 ? 'none' : 'inline';
-        }
 
         const { grupos } = agruparDatos(costos, columnasAgrupadas);
         const hayGrupos = grupos.length > 0 && columnasAgrupadas.length > 0;
@@ -950,6 +1195,8 @@
 
         if (!costos || costos.length === 0) {
             sinDatos.style.display = 'block';
+            sinDatos.querySelector('h3').textContent = 'Sin datos';
+            sinDatos.querySelector('p').textContent = 'No hay registros para mostrar';
             tablaContainer.style.display = 'none';
             document.getElementById('tablaFoot').style.display = 'none';
             return;
@@ -965,17 +1212,15 @@
                 const grupoRow = document.createElement('tr');
                 grupoRow.className = 'fila-grupo';
                 grupoRow.dataset.grupoId = grupo.id;
+                if (expandedGroups.has(grupo.id)) grupoRow.classList.add('expandido');
 
-                if (expandedGroups.has(grupo.id)) {
-                    grupoRow.classList.add('expandido');
-                }
-
+                const colspan = columnasVisibles.length + 1;
                 grupoRow.innerHTML = `
-                    <td style="border: 1px solid #dee2e6; padding: 10px 4px;" colspan="18">
+                    <td style="border: 1px solid #dee2e6; padding: 10px 4px;" colspan="${colspan}">
                         <div style="display: flex; align-items: center; justify-content: space-between;">
                             <div>
                                 <i class="fas fa-caret-right" style="margin-right: 8px; color: #2378e1;"></i>
-                                <strong style="color: #2378e1;">${grupo.valor}</strong>
+                                <strong style="color: #2378e1;">${escapeHtml(grupo.valor)}</strong>
                                 <span style="color: #6c757d; font-size: 11px; margin-left: 10px;">
                                     (${grupo.items.length} registros - Total: ${formatCurrency(grupo.totalGeneral)})
                                 </span>
@@ -986,18 +1231,16 @@
                 tbody.appendChild(grupoRow);
 
                 if (expandedGroups.has(grupo.id)) {
-                    grupo.items.forEach(item => {
-                        tbody.appendChild(crearFilaDetalle(item));
-                    });
+                    grupo.items.forEach(item => tbody.appendChild(crearFilaDetalle(item)));
                 }
             });
         } else {
             document.getElementById('tablaFoot').style.display = 'table-footer-group';
-
-            costos.forEach(item => {
-                tbody.appendChild(crearFila(item));
-            });
+            costos.forEach(item => tbody.appendChild(crearFila(item)));
         }
+
+        aplicarColumnasVisibles();
+        actualizarIndicadoresSort();
     }
 
     function crearFila(item) {
@@ -1010,25 +1253,27 @@
         const iva = parseFloat(item.iva) || 0;
         const total = parseFloat(item.total) || 0;
 
+        const nombreProveedor = item.nombre_proveedor || item.proveedor_nombre || item.proveedor?.nombre || '-';
+
         row.innerHTML = `
-            <td style="padding: 10px 4px;">${item.proyecto?.nombre || '-'}</td>
-            <td style="padding: 10px 4px;">${item.categoria_nombre || '-'}</td>
-            <td style="padding: 10px 4px;">${item.concepto || '-'}</td>
-            <td style="padding: 10px 4px;">${formatDate(item.fecha)}</td>
-            <td style="padding: 10px 4px;">${item.nombre_proveedor || '-'}</td>
-            <td style="padding: 10px 4px;">${item.rfc || '-'}</td>
-            <td style="padding: 10px 4px;">${item.factura || '-'}</td>
-            <td style="padding: 10px 4px;">${item.descripcion || '-'}</td>
-            <td style="padding: 10px 4px;">${item.unidad || '-'}</td>
-            <td style="padding: 10px 4px; text-align: right;">${cantidad ? cantidad.toFixed(2) : '-'}</td>
-            <td style="padding: 10px 4px; text-align: right;">${precioUnitario ? formatCurrency(precioUnitario) : '-'}</td>
-            <td style="padding: 10px 4px; text-align: right;">${subtotal ? formatCurrency(subtotal) : '-'}</td>
-            <td style="padding: 10px 4px; text-align: right;">${iva ? formatCurrency(iva) : '-'}</td>
-            <td style="padding: 10px 4px; text-align: right; font-weight: 600; color: #083CAE;">${total ? formatCurrency(total) : '-'}</td>
-            <td style="padding: 10px 4px;">${formatDate(item.fecha_pago)}</td>
-            <td style="padding: 10px 4px;"><span class="badge ${badgeClass}">${item.estatus_nombre || '-'}</span></td>
-            <td style="padding: 10px 4px;">${item.observaciones || '-'}</td>
-            <td style="padding: 10px 4px; background-color: white; position: sticky; right: 0;">
+            <td data-columna="proyecto" style="padding: 10px 4px;">${escapeHtml(item.proyecto?.nombre || '-')}</td>
+            <td data-columna="categoria" style="padding: 10px 4px;">${escapeHtml(item.categoria_nombre || '-')}</td>
+            <td data-columna="concepto" style="padding: 10px 4px;">${escapeHtml(item.concepto || '-')}</td>
+            <td data-columna="fecha" style="padding: 10px 4px;">${formatDate(item.fecha)}</td>
+            <td data-columna="proveedor" style="padding: 10px 4px;">${escapeHtml(nombreProveedor)}</td>
+            <td data-columna="rfc" style="padding: 10px 4px;">${escapeHtml(item.rfc || '-')}</td>
+            <td data-columna="factura" style="padding: 10px 4px;">${escapeHtml(item.factura || '-')}</td>
+            <td data-columna="descripcion" style="padding: 10px 4px;">${escapeHtml(item.descripcion || '-')}</td>
+            <td data-columna="unidad" style="padding: 10px 4px;">${escapeHtml(item.unidad || '-')}</td>
+            <td data-columna="cantidad" style="padding: 10px 4px; text-align: right;">${cantidad ? cantidad.toFixed(2) : '-'}</td>
+            <td data-columna="precio_unitario" style="padding: 10px 4px; text-align: right;">${precioUnitario ? formatCurrency(precioUnitario) : '-'}</td>
+            <td data-columna="subtotal" style="padding: 10px 4px; text-align: right;">${subtotal ? formatCurrency(subtotal) : '-'}</td>
+            <td data-columna="iva" style="padding: 10px 4px; text-align: right;">${iva ? formatCurrency(iva) : '-'}</td>
+            <td data-columna="total" style="padding: 10px 4px; text-align: right; font-weight: 600; color: #083CAE;">${total ? formatCurrency(total) : '-'}</td>
+            <td data-columna="fecha_pago" style="padding: 10px 4px;">${formatDate(item.fecha_pago)}</td>
+            <td data-columna="estatus_pago" style="padding: 10px 4px;"><span class="badge ${badgeClass}">${escapeHtml(item.estatus_nombre || '-')}</span></td>
+            <td data-columna="observaciones" style="padding: 10px 4px;">${escapeHtml(item.observaciones || '-')}</td>
+            <td data-columna="acciones" style="padding: 10px 4px; background-color: white; position: sticky; right: 0;">
                 <div style="display: flex; gap: 8px; justify-content: center;">
                     <i class="fas fa-eye" style="color: #083CAE; cursor: pointer; font-size: 14px;" title="Ver detalle" onclick="verDetalle(${item.id})"></i>
                     <i class="fas fa-edit" style="color: #083CAE; cursor: pointer; font-size: 14px;" title="Editar" onclick="editarCosto(${item.id})"></i>
@@ -1040,42 +1285,10 @@
     }
 
     function crearFilaDetalle(item) {
-        const row = document.createElement('tr');
-        row.className = 'fila-detalle';
-        const badgeClass = getEstatusBadge(item.estatus_pago);
-
-        const cantidad = parseFloat(item.cantidad) || 0;
-        const precioUnitario = parseFloat(item.precio_unitario) || 0;
-        const subtotal = parseFloat(item.subtotal) || 0;
-        const iva = parseFloat(item.iva) || 0;
-        const total = parseFloat(item.total) || 0;
-
-        row.innerHTML = `
-            <td style="padding: 10px 4px; padding-left: 30px;">${item.proyecto?.nombre || '-'}</td>
-            <td style="padding: 10px 4px;">${item.categoria_nombre || '-'}</td>
-            <td style="padding: 10px 4px;">${item.concepto || '-'}</td>
-            <td style="padding: 10px 4px;">${formatDate(item.fecha)}</td>
-            <td style="padding: 10px 4px;">${item.nombre_proveedor || '-'}</td>
-            <td style="padding: 10px 4px;">${item.rfc || '-'}</td>
-            <td style="padding: 10px 4px;">${item.factura || '-'}</td>
-            <td style="padding: 10px 4px;">${item.descripcion || '-'}</td>
-            <td style="padding: 10px 4px;">${item.unidad || '-'}</td>
-            <td style="padding: 10px 4px; text-align: right;">${cantidad ? cantidad.toFixed(2) : '-'}</td>
-            <td style="padding: 10px 4px; text-align: right;">${precioUnitario ? formatCurrency(precioUnitario) : '-'}</td>
-            <td style="padding: 10px 4px; text-align: right;">${subtotal ? formatCurrency(subtotal) : '-'}</td>
-            <td style="padding: 10px 4px; text-align: right;">${iva ? formatCurrency(iva) : '-'}</td>
-            <td style="padding: 10px 4px; text-align: right; font-weight: 600; color: #083CAE;">${total ? formatCurrency(total) : '-'}</td>
-            <td style="padding: 10px 4px;">${formatDate(item.fecha_pago)}</td>
-            <td style="padding: 10px 4px;"><span class="badge ${badgeClass}">${item.estatus_nombre || '-'}</span></td>
-            <td style="padding: 10px 4px;">${item.observaciones || '-'}</td>
-            <td style="padding: 10px 4px; background-color: white; position: sticky; right: 0;">
-                <div style="display: flex; gap: 8px; justify-content: center;">
-                    <i class="fas fa-eye" style="color: #083CAE; cursor: pointer; font-size: 14px;" title="Ver detalle" onclick="verDetalle(${item.id})"></i>
-                    <i class="fas fa-edit" style="color: #083CAE; cursor: pointer; font-size: 14px;" title="Editar" onclick="editarCosto(${item.id})"></i>
-                    <i class="fas fa-trash-alt" style="color: #dc3545; cursor: pointer; font-size: 14px;" title="Eliminar" onclick="eliminarCosto(${item.id})"></i>
-                </div>
-            </td>
-        `;
+        const row = crearFila(item);
+        row.classList.add('fila-detalle');
+        const firstTd = row.querySelector('td');
+        if (firstTd) firstTd.style.paddingLeft = '30px';
         return row;
     }
 
@@ -1108,9 +1321,8 @@
     }
 
     // ============================================
-    // FUNCIONES AUXILIARES
+    // AUX
     // ============================================
-
     function formatCurrency(amount) {
         return '$' + parseFloat(amount || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     }
@@ -1123,19 +1335,14 @@
                 const [_, y, m, d] = match;
                 return `${d}/${m}/${y}`;
             }
-            const date = new Date(dateString);
-            return date.toLocaleDateString('es-MX');
-        } catch {
-            return '-';
-        }
+            return new Date(dateString).toLocaleDateString('es-MX');
+        } catch { return '-'; }
     }
 
     function getEstatusBadge(estatus) {
         const badges = {
-            'pagado': 'badge-pagado',
-            'pendiente': 'badge-pendiente',
-            'programado': 'badge-programado',
-            'vencido': 'badge-vencido'
+            'pagado': 'badge-pagado', 'pendiente': 'badge-pendiente',
+            'programado': 'badge-programado', 'vencido': 'badge-vencido'
         };
         return badges[estatus] || 'badge-pendiente';
     }
@@ -1150,7 +1357,7 @@
         let icono = 'fa-check-circle';
         if (tipo === 'error') icono = 'fa-exclamation-circle';
         else if (tipo === 'warning') icono = 'fa-exclamation-triangle';
-        notificacion.innerHTML = `<i class="fas ${icono}"></i> ${mensaje}`;
+        notificacion.innerHTML = `<i class="fas ${icono}"></i> ${escapeHtml(mensaje)}`;
         document.body.appendChild(notificacion);
         setTimeout(() => notificacion.remove(), 3500);
     }
@@ -1162,19 +1369,14 @@
         Object.keys(errors || {}).forEach(k => {
             (errors[k] || []).forEach(m => mensajes.push(`• ${m}`));
         });
-        if (mensajes.length === 0) {
-            box.style.display = 'none';
-            box.innerHTML = '';
-            return;
-        }
-        box.innerHTML = `<strong>Corrige los siguientes errores:</strong><ul style="margin: 8px 0 0 0; padding-left: 20px;">${mensajes.map(m => `<li>${m}</li>`).join('')}</ul>`;
+        if (mensajes.length === 0) { box.style.display = 'none'; box.innerHTML = ''; return; }
+        box.innerHTML = `<strong>Corrige los siguientes errores:</strong><ul style="margin: 8px 0 0 0; padding-left: 20px;">${mensajes.map(m => `<li>${escapeHtml(m)}</li>`).join('')}</ul>`;
         box.style.display = 'block';
     }
 
     // ============================================
     // AGRUPACIÓN
     // ============================================
-
     function generarGrupoId(item, columnas) {
         return columnas.map(col => {
             switch(col) {
@@ -1188,12 +1390,10 @@
 
     function agruparDatos(datos, columnas) {
         if (columnas.length === 0 || !datos) return { grupos: [], items: datos || [] };
-
         const gruposMap = new Map();
 
         datos.forEach(item => {
             const grupoId = generarGrupoId(item, columnas);
-
             if (!gruposMap.has(grupoId)) {
                 const valorGrupo = columnas.map(col => {
                     switch(col) {
@@ -1205,10 +1405,8 @@
                 }).join(' - ');
 
                 gruposMap.set(grupoId, {
-                    id: grupoId,
-                    valor: valorGrupo,
-                    items: [item],
-                    totalGeneral: parseFloat(item.total || 0)
+                    id: grupoId, valor: valorGrupo,
+                    items: [item], totalGeneral: parseFloat(item.total || 0)
                 });
             } else {
                 const grupo = gruposMap.get(grupoId);
@@ -1217,40 +1415,26 @@
             }
         });
 
-        return {
-            grupos: Array.from(gruposMap.values()),
-            items: []
-        };
+        return { grupos: Array.from(gruposMap.values()), items: [] };
     }
 
     function actualizarGrupoColumnas() {
         const grupoContainer = document.getElementById('grupoColumnas');
-        const textoAgrupar = document.getElementById('textoAgrupar');
-
         if (!grupoContainer) return;
         grupoContainer.innerHTML = '';
 
-        if (columnasAgrupadas.length === 0) {
-            if (textoAgrupar) textoAgrupar.style.display = 'inline';
-        } else {
-            if (textoAgrupar) textoAgrupar.style.display = 'none';
+        columnasAgrupadas.forEach(col => {
+            const nombreColumna = {
+                'proyecto': 'Proyecto', 'categoria': 'Categoría', 'estatus_pago': 'Estatus Pago'
+            }[col] || col;
 
-            columnasAgrupadas.forEach(col => {
-                const nombreColumna = {
-                    'proyecto': 'Proyecto',
-                    'categoria': 'Categoría',
-                    'estatus_pago': 'Estatus Pago'
-                }[col] || col;
-
-                const chip = document.createElement('span');
-                chip.className = 'columna-agrupada';
-                chip.innerHTML = `${nombreColumna} <span class="remover" data-columna="${col}">&times;</span>`;
-                grupoContainer.appendChild(chip);
-            });
-        }
+            const chip = document.createElement('span');
+            chip.className = 'columna-agrupada';
+            chip.innerHTML = `${escapeHtml(nombreColumna)} <span class="remover" data-columna="${escapeHtml(col)}">&times;</span>`;
+            grupoContainer.appendChild(chip);
+        });
 
         expandedGroups.clear();
-        // Re-render local, sin HTTP
         renderizarTabla(ultimosDatos);
         calcularTotales(ultimosDatos);
     }
@@ -1265,9 +1449,7 @@
                 e.dataTransfer.effectAllowed = 'copy';
                 th.style.opacity = '0.5';
             });
-            th.addEventListener('dragend', () => {
-                th.style.opacity = '1';
-            });
+            th.addEventListener('dragend', () => { th.style.opacity = '1'; });
         });
 
         if (grupoAgrupacion) {
@@ -1276,9 +1458,7 @@
                 e.dataTransfer.dropEffect = 'copy';
                 grupoAgrupacion.classList.add('drag-over');
             });
-            grupoAgrupacion.addEventListener('dragleave', () => {
-                grupoAgrupacion.classList.remove('drag-over');
-            });
+            grupoAgrupacion.addEventListener('dragleave', () => grupoAgrupacion.classList.remove('drag-over'));
             grupoAgrupacion.addEventListener('drop', (e) => {
                 e.preventDefault();
                 grupoAgrupacion.classList.remove('drag-over');
@@ -1302,35 +1482,35 @@
     // ============================================
     // ACCIONES
     // ============================================
-
     window.verDetalle = async function(id) {
         try {
             const response = await fetch(`${API_BASE}/${id}`, {
                 headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCSRFToken() },
-                credentials: 'same-origin',
-                cache: 'no-store'
+                credentials: 'same-origin', cache: 'no-store'
             });
             const result = await response.json();
 
             if (result.success) {
                 const item = result.data;
                 const badgeClass = getEstatusBadge(item.estatus_pago);
+                const nombreProveedor = item.nombre_proveedor || item.proveedor_nombre || item.proveedor?.nombre || '-';
 
-                document.getElementById('modalTitulo').textContent = `${item.concepto} - ${item.proyecto?.nombre || 'Sin proyecto'}`;
+                document.getElementById('modalTitulo').textContent =
+                    `${item.concepto} - ${item.proyecto?.nombre || 'Sin proyecto'}`;
 
                 const contenido = `
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
                         <div>
                             <div style="color: #6c757d; font-size: 12px;">Proyecto</div>
-                            <div style="font-size: 16px; font-weight: 600;">${item.proyecto?.nombre || '-'}</div>
+                            <div style="font-size: 16px; font-weight: 600;">${escapeHtml(item.proyecto?.nombre || '-')}</div>
                         </div>
                         <div>
                             <div style="color: #6c757d; font-size: 12px;">Categoría</div>
-                            <div style="font-size: 16px; font-weight: 600;">${item.categoria_nombre}</div>
+                            <div style="font-size: 16px; font-weight: 600;">${escapeHtml(item.categoria_nombre)}</div>
                         </div>
                         <div>
                             <div style="color: #6c757d; font-size: 12px;">Concepto</div>
-                            <div style="font-size: 16px; font-weight: 600;">${item.concepto}</div>
+                            <div style="font-size: 16px; font-weight: 600;">${escapeHtml(item.concepto)}</div>
                         </div>
                         <div>
                             <div style="color: #6c757d; font-size: 12px;">Fecha</div>
@@ -1342,7 +1522,7 @@
                         <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
                             <div>
                                 <div style="color: #6c757d; font-size: 11px;">Cantidad</div>
-                                <div style="font-size: 16px; font-weight: 600;">${item.cantidad} ${item.unidad || ''}</div>
+                                <div style="font-size: 16px; font-weight: 600;">${item.cantidad} ${escapeHtml(item.unidad || '')}</div>
                             </div>
                             <div>
                                 <div style="color: #6c757d; font-size: 11px;">Precio Unitario</div>
@@ -1362,7 +1542,7 @@
                             </div>
                             <div>
                                 <div style="color: #6c757d; font-size: 11px;">Estatus</div>
-                                <div><span class="badge ${badgeClass}">${item.estatus_nombre}</span></div>
+                                <div><span class="badge ${badgeClass}">${escapeHtml(item.estatus_nombre)}</span></div>
                             </div>
                         </div>
                     </div>
@@ -1370,32 +1550,59 @@
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                         <div>
                             <div style="color: #6c757d; font-size: 12px;">Proveedor</div>
-                            <div style="font-size: 14px;">${item.nombre_proveedor || '-'}</div>
+                            <div style="font-size: 14px;">${escapeHtml(nombreProveedor)}</div>
                         </div>
                         <div>
                             <div style="color: #6c757d; font-size: 12px;">RFC</div>
-                            <div style="font-size: 14px;">${item.rfc || '-'}</div>
+                            <div style="font-size: 14px;">${escapeHtml(item.rfc || '-')}</div>
                         </div>
                         <div>
                             <div style="color: #6c757d; font-size: 12px;">Factura</div>
-                            <div style="font-size: 14px;">${item.factura || '-'}</div>
+                            <div style="font-size: 14px;">${escapeHtml(item.factura || '-')}</div>
                         </div>
                         <div>
                             <div style="color: #6c757d; font-size: 12px;">Fecha de Pago</div>
                             <div style="font-size: 14px;">${formatDate(item.fecha_pago)}</div>
                         </div>
+                        ${item.forma_pago ? `
+                        <div>
+                            <div style="color: #6c757d; font-size: 12px;">Forma de Pago</div>
+                            <div style="font-size: 14px;">${escapeHtml(item.forma_pago_nombre || item.forma_pago)}</div>
+                        </div>` : ''}
+                        ${item.referencia_pago ? `
+                        <div>
+                            <div style="color: #6c757d; font-size: 12px;">Referencia de Pago</div>
+                            <div style="font-size: 14px;">${escapeHtml(item.referencia_pago)}</div>
+                        </div>` : ''}
                     </div>
 
                     ${item.descripcion ? `
                     <div style="margin-bottom: 15px;">
                         <div style="color: #6c757d; font-size: 12px;">Descripción</div>
-                        <div style="background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 10px; font-size: 13px;">${item.descripcion}</div>
+                        <div style="background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 10px; font-size: 13px;">${escapeHtml(item.descripcion)}</div>
                     </div>` : ''}
 
                     ${item.observaciones ? `
                     <div style="margin-bottom: 15px;">
                         <div style="color: #6c757d; font-size: 12px;">Observaciones</div>
-                        <div style="background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 10px; font-size: 13px;">${item.observaciones}</div>
+                        <div style="background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 10px; font-size: 13px;">${escapeHtml(item.observaciones)}</div>
+                    </div>` : ''}
+
+                    ${item.documentos && item.documentos.length > 0 ? `
+                    <div style="margin-bottom: 15px;">
+                        <div style="color: #6c757d; font-size: 12px; margin-bottom: 8px;">Documentos adjuntos</div>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            ${item.documentos.map(doc => {
+                                const icon = doc.tipo?.includes('pdf') ? 'fa-file-pdf'
+                                           : doc.tipo?.includes('image') ? 'fa-file-image'
+                                           : 'fa-file';
+                                return `<a href="${API_BASE}/${item.id}/documentos/${doc.id}/descargar" target="_blank"
+                                           style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; background:#f0f4ff; border:1px solid #083CAE; border-radius:16px; font-size:12px; color:#083CAE; text-decoration:none;">
+                                    <i class="fas ${icon}"></i> ${escapeHtml(doc.nombre_original)}
+                                    <i class="fas fa-download"></i>
+                                </a>`;
+                            }).join('')}
+                        </div>
                     </div>` : ''}
 
                     <div style="border-top: 1px solid #dee2e6; padding-top: 15px; margin-top: 15px; display: flex; justify-content: flex-end; gap: 10px;">
@@ -1415,8 +1622,7 @@
         try {
             const response = await fetch(`${API_BASE}/${id}`, {
                 headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCSRFToken() },
-                credentials: 'same-origin',
-                cache: 'no-store'
+                credentials: 'same-origin', cache: 'no-store'
             });
             const result = await response.json();
 
@@ -1429,6 +1635,7 @@
                 document.getElementById('editConcepto').value = item.concepto || '';
                 document.getElementById('editFecha').value = item.fecha || '';
                 document.getElementById('editProveedor').value = item.proveedor_id || '';
+                document.getElementById('editProveedorNombre').value = item.proveedor_nombre || '';
                 document.getElementById('editRFC').value = item.rfc || '';
                 document.getElementById('editFactura').value = item.factura || '';
                 document.getElementById('editDescripcion').value = item.descripcion || '';
@@ -1440,14 +1647,61 @@
                 document.getElementById('editTotal').value = item.total || 0;
                 document.getElementById('editFechaPago').value = item.fecha_pago || '';
                 document.getElementById('editEstatusPago').value = item.estatus_pago || 'pendiente';
+                document.getElementById('editFormaPago').value = item.forma_pago || '';
+                document.getElementById('editReferenciaPago').value = item.referencia_pago || '';
                 document.getElementById('editObservaciones').value = item.observaciones || '';
 
                 document.getElementById('erroresEditar').style.display = 'none';
-
+                renderizarDocumentosEditar(item);
                 abrirModal('modalEditarCosto');
             }
         } catch (error) {
             mostrarNotificacion('Error al cargar el costo para editar', 'error');
+        }
+    };
+
+    function renderizarDocumentosEditar(item) {
+        const docsContainer = document.getElementById('listaDocumentosEditar');
+        if (!docsContainer) return;
+        docsContainer.innerHTML = '';
+
+        (item.documentos || []).forEach(doc => {
+            const icon = doc.tipo?.includes('pdf') ? 'fa-file-pdf'
+                       : doc.tipo?.includes('image') ? 'fa-file-image'
+                       : 'fa-file';
+            const chip = document.createElement('span');
+            chip.className = 'doc-chip';
+            chip.innerHTML = `
+                <i class="fas ${icon}"></i>
+                <span>${escapeHtml(doc.nombre_original)}</span>
+                <a href="${API_BASE}/${item.id}/documentos/${doc.id}/descargar" target="_blank" title="Descargar"><i class="fas fa-download"></i></a>
+                <i class="fas fa-times del" title="Eliminar" onclick="eliminarDocumento(${item.id}, ${doc.id})"></i>
+            `;
+            docsContainer.appendChild(chip);
+        });
+
+        if (!item.documentos || item.documentos.length === 0) {
+            docsContainer.innerHTML = '<span style="font-size: 12px; color: #6c757d;">Sin documentos adjuntos</span>';
+        }
+    }
+
+    window.eliminarDocumento = async function(costoId, docId) {
+        if (!confirm('¿Eliminar este documento?')) return;
+        try {
+            const resp = await fetch(`${API_BASE}/${costoId}/documentos/${docId}`, {
+                method: 'DELETE',
+                headers: { 'X-CSRF-TOKEN': getCSRFToken(), 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            });
+            const result = await resp.json();
+            if (result.success) {
+                mostrarNotificacion('Documento eliminado', 'success');
+                editarCosto(costoId);
+            } else {
+                mostrarNotificacion(result.message || 'Error al eliminar', 'error');
+            }
+        } catch {
+            mostrarNotificacion('Error al eliminar documento', 'error');
         }
     };
 
@@ -1456,10 +1710,7 @@
 
         fetch(`${API_BASE}/${id}`, {
             method: 'DELETE',
-            headers: {
-                'X-CSRF-TOKEN': getCSRFToken(),
-                'Accept': 'application/json'
-            },
+            headers: { 'X-CSRF-TOKEN': getCSRFToken(), 'Accept': 'application/json' },
             credentials: 'same-origin'
         })
         .then(response => response.json())
@@ -1472,14 +1723,10 @@
                 mostrarNotificacion(result.message || 'Error al eliminar', 'error');
             }
         })
-        .catch(error => {
-            mostrarNotificacion('Error al eliminar el costo', 'error');
-        });
+        .catch(() => mostrarNotificacion('Error al eliminar el costo', 'error'));
     };
 
-    window.cerrarModalDetalle = function() {
-        cerrarModal('modalVerDetalle');
-    };
+    window.cerrarModalDetalle = function() { cerrarModal('modalVerDetalle'); };
 
     async function exportarExcel() {
         try {
@@ -1489,19 +1736,19 @@
             params.append('busqueda', currentFilters.busqueda || '');
             params.append('categoria', currentFilters.categoria || 'todos');
             params.append('estatus_pago', currentFilters.estatus_pago || '');
+            params.append('forma_pago', currentFilters.forma_pago || '');
             params.append('fecha_inicio', currentFilters.fecha_inicio || '');
             params.append('fecha_fin', currentFilters.fecha_fin || '');
+            params.append('sort_by', currentFilters.sort_by || 'fecha');
+            params.append('sort_dir', currentFilters.sort_dir || 'desc');
 
             if (proyectosSeleccionados.length > 0) {
-                proyectosSeleccionados.forEach(id => {
-                    params.append('proyecto_id[]', id);
-                });
+                proyectosSeleccionados.forEach(id => params.append('proyecto_id[]', id));
             }
 
             const response = await fetch(`${API_BASE}/exportar?${params.toString()}`, {
                 headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCSRFToken() },
-                credentials: 'same-origin',
-                cache: 'no-store'
+                credentials: 'same-origin', cache: 'no-store'
             });
             const result = await response.json();
 
@@ -1514,10 +1761,10 @@
                     return;
                 }
 
-                const escape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
                 const csvContent = [
-                    headers.map(escape).join(','),
-                    ...rows.map(row => row.map(escape).join(','))
+                    headers.map(esc).join(','),
+                    ...rows.map(row => row.map(esc).join(','))
                 ].join('\n');
 
                 const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -1527,6 +1774,8 @@
                 link.click();
                 URL.revokeObjectURL(link.href);
                 mostrarNotificacion('Exportación completada', 'success');
+            } else {
+                mostrarNotificacion(result.message || 'No se pudo exportar', 'warning');
             }
         } catch (error) {
             mostrarNotificacion('Error al exportar', 'error');
@@ -1534,14 +1783,12 @@
     }
 
     // ============================================
-    // FORMULARIO - CREAR/EDITAR COSTO
+    // CÁLCULOS FORM
     // ============================================
-
     function calcularSubtotal() {
         const cantidad = parseFloat(document.getElementById('campoCantidad').value) || 0;
         const precio = parseFloat(document.getElementById('campoPrecioUnitario').value) || 0;
-        const subtotal = cantidad * precio;
-        document.getElementById('campoSubtotal').value = subtotal.toFixed(2);
+        document.getElementById('campoSubtotal').value = (cantidad * precio).toFixed(2);
         calcularTotal();
     }
 
@@ -1554,8 +1801,7 @@
     function calcularSubtotalEditar() {
         const cantidad = parseFloat(document.getElementById('editCantidad').value) || 0;
         const precio = parseFloat(document.getElementById('editPrecioUnitario').value) || 0;
-        const subtotal = cantidad * precio;
-        document.getElementById('editSubtotal').value = subtotal.toFixed(2);
+        document.getElementById('editSubtotal').value = (cantidad * precio).toFixed(2);
         calcularTotalEditar();
     }
 
@@ -1566,7 +1812,7 @@
     }
 
     // ============================================
-    // MANEJO DE MODALES (evita romper scroll)
+    // MODALES
     // ============================================
     function abrirModal(id) {
         document.getElementById(id).style.display = 'flex';
@@ -1575,7 +1821,7 @@
 
     function cerrarModal(id) {
         document.getElementById(id).style.display = 'none';
-        const abiertos = ['modalAgregarCosto', 'modalEditarCosto', 'modalVerDetalle']
+        const abiertos = ['modalAgregarCosto', 'modalEditarCosto', 'modalVerDetalle', 'modalColumnas']
             .some(mid => document.getElementById(mid).style.display === 'flex');
         if (!abiertos) document.body.style.overflow = 'auto';
     }
@@ -1588,9 +1834,13 @@
         document.getElementById('campoTotal').value = '0.00';
         document.getElementById('campoCantidad').value = '1.00';
         document.getElementById('campoPrecioUnitario').value = '0.00';
+        document.getElementById('campoProveedorNombre').value = '';
 
-        const hoy = new Date();
-        const hoyISO = fechaLocalISO(hoy);
+        // ✅ Limpiar forma de pago y referencia
+        document.getElementById('campoFormaPago').value = '';
+        document.getElementById('campoReferenciaPago').value = '';
+
+        const hoyISO = fechaLocalISO(new Date());
         document.getElementById('campoFecha').value = hoyISO;
         document.getElementById('campoFechaPago').value = hoyISO;
 
@@ -1601,9 +1851,8 @@
     function cerrarModalEditar()  { cerrarModal('modalEditarCosto'); }
 
     // ============================================
-    // ENVÍO DE FORMULARIOS
+    // ENVÍO
     // ============================================
-
     async function enviarFormularioAgregar(e) {
         e.preventDefault();
         const form = e.target;
@@ -1617,10 +1866,7 @@
             const formData = new FormData(form);
             const response = await fetch(API_BASE, {
                 method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': getCSRFToken(),
-                    'Accept': 'application/json'
-                },
+                headers: { 'X-CSRF-TOKEN': getCSRFToken(), 'Accept': 'application/json' },
                 credentials: 'same-origin',
                 body: formData
             });
@@ -1662,15 +1908,11 @@
 
         try {
             const formData = new FormData(form);
-            // Laravel necesita _method=PUT para update si envías multipart
             formData.append('_method', 'PUT');
 
             const response = await fetch(`${API_BASE}/${id}`, {
                 method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': getCSRFToken(),
-                    'Accept': 'application/json'
-                },
+                headers: { 'X-CSRF-TOKEN': getCSRFToken(), 'Accept': 'application/json' },
                 credentials: 'same-origin',
                 body: formData
             });
@@ -1700,13 +1942,11 @@
     }
 
     // ============================================
-    // EVENTOS E INICIALIZACIÓN
+    // INICIALIZACIÓN
     // ============================================
-
     document.addEventListener('DOMContentLoaded', async function() {
         console.log('[CostosDirectos] DOM cargado. API_BASE =', API_BASE);
 
-        // Fechas por defecto (últimos 6 meses, en hora LOCAL)
         const hoy = new Date();
         const seisMesesAtras = new Date();
         seisMesesAtras.setMonth(hoy.getMonth() - 6);
@@ -1716,53 +1956,44 @@
         currentFilters.fecha_fin = document.getElementById('fechaFin').value;
 
         setupDragAndDrop();
+        setupSortHeaders();
 
-        // Primero catálogos (para que el dropdown de proyectos esté listo),
-        // luego la tabla.
         await cargarCatalogos();
         await cargarCostos();
 
-        // --- Dropdown de proyectos ---
-        document.getElementById('btnFiltroProyectos')?.addEventListener('click', function(e) {
+        // Dropdown proyectos
+        document.getElementById('btnFiltroProyectos')?.addEventListener('click', (e) => {
             e.stopPropagation();
             toggleDropdown();
         });
-
-        document.getElementById('btnCerrarFiltro')?.addEventListener('click', function(e) {
+        document.getElementById('btnCerrarFiltro')?.addEventListener('click', (e) => {
             e.stopPropagation();
             cerrarDropdown();
         });
-
-        document.getElementById('btnSeleccionarTodos')?.addEventListener('click', function(e) {
+        document.getElementById('btnSeleccionarTodos')?.addEventListener('click', (e) => {
             e.stopPropagation();
             seleccionarTodosProyectos();
         });
-
-        document.getElementById('btnDeseleccionarTodos')?.addEventListener('click', function(e) {
+        document.getElementById('btnDeseleccionarTodos')?.addEventListener('click', (e) => {
             e.stopPropagation();
             deseleccionarTodosProyectos();
         });
-
-        document.getElementById('filtroProyectosBuscar')?.addEventListener('input', function(e) {
+        document.getElementById('filtroProyectosBuscar')?.addEventListener('input', (e) => {
             e.stopPropagation();
-            filtrarProyectosLista(this.value);
+            filtrarProyectosLista(e.target.value);
         });
-
-        document.getElementById('filtroProyectosLista')?.addEventListener('change', function(e) {
+        document.getElementById('filtroProyectosLista')?.addEventListener('change', (e) => {
             if (e.target.type === 'checkbox') {
                 actualizarLabelProyectos();
                 aplicarFiltrosGenerales();
             }
         });
-
-        document.addEventListener('click', function(e) {
+        document.addEventListener('click', (e) => {
             const container = document.getElementById('proyectoFilterContainer');
-            if (container && !container.contains(e.target)) {
-                cerrarDropdown();
-            }
+            if (container && !container.contains(e.target)) cerrarDropdown();
         });
 
-        // --- Filtros ---
+        // Filtros
         let buscadorTimeout;
         document.getElementById('buscador')?.addEventListener('input', (e) => {
             clearTimeout(buscadorTimeout);
@@ -1772,35 +2003,39 @@
                 aplicarFiltrosGenerales();
             }, 300);
         });
-
         document.getElementById('fechaInicio')?.addEventListener('change', (e) => {
             currentFilters.fecha_inicio = e.target.value;
             aplicarFiltrosGenerales();
         });
-
         document.getElementById('fechaFin')?.addEventListener('change', (e) => {
             currentFilters.fecha_fin = e.target.value;
             aplicarFiltrosGenerales();
         });
-
         document.getElementById('filtroCategoria')?.addEventListener('change', (e) => {
             currentFilters.categoria = e.target.value || 'todos';
             aplicarFiltrosGenerales();
         });
-
         document.getElementById('filtroEstatusPago')?.addEventListener('change', (e) => {
             currentFilters.estatus_pago = e.target.value || '';
             aplicarFiltrosGenerales();
         });
-
-        // --- Botones principales ---
-        document.getElementById('btnAgregarCosto')?.addEventListener('click', abrirModalAgregar);
-        document.getElementById('btnExcel')?.addEventListener('click', exportarExcel);
-        document.getElementById('btnColumnas')?.addEventListener('click', () => {
-            mostrarNotificacion('Selector de columnas en desarrollo', 'warning');
+        document.getElementById('filtroFormaPago')?.addEventListener('change', (e) => {
+            currentFilters.forma_pago = e.target.value || '';
+            aplicarFiltrosGenerales();
         });
 
-        // --- Paginación ---
+        // Botones
+        document.getElementById('btnAgregarCosto')?.addEventListener('click', abrirModalAgregar);
+        document.getElementById('btnExcel')?.addEventListener('click', exportarExcel);
+        document.getElementById('btnColumnas')?.addEventListener('click', abrirModalColumnas);
+
+        // Modal columnas
+        document.getElementById('btnCerrarModalColumnas')?.addEventListener('click', cerrarModalColumnas);
+        document.getElementById('btnAplicarColumnas')?.addEventListener('click', aplicarSeleccionColumnas);
+        document.getElementById('btnSeleccionarTodasColumnas')?.addEventListener('click', seleccionarTodasColumnas);
+        document.getElementById('btnRestablecerColumnas')?.addEventListener('click', restablecerColumnas);
+
+        // Paginación
         document.getElementById('btnPrimera')?.addEventListener('click', () => {
             if (currentPage > 1) { currentFilters.page = 1; cargarCostos(); }
         });
@@ -1814,14 +2049,14 @@
             if (currentPage < totalPages) { currentFilters.page = totalPages; cargarCostos(); }
         });
 
-        // --- Modales: cerrar ---
+        // Cerrar modales
         document.getElementById('btnCerrarModalAgregar')?.addEventListener('click', cerrarModalAgregar);
         document.getElementById('btnCancelarAgregar')?.addEventListener('click', cerrarModalAgregar);
         document.getElementById('btnCerrarModalEditar')?.addEventListener('click', cerrarModalEditar);
         document.getElementById('btnCancelarEditar')?.addEventListener('click', cerrarModalEditar);
         document.getElementById('btnCerrarModalDetalle')?.addEventListener('click', cerrarModalDetalle);
 
-        // --- Cálculos automáticos ---
+        // Cálculos
         document.getElementById('campoCantidad')?.addEventListener('input', calcularSubtotal);
         document.getElementById('campoPrecioUnitario')?.addEventListener('input', calcularSubtotal);
         document.getElementById('campoIva')?.addEventListener('input', calcularTotal);
@@ -1830,24 +2065,49 @@
         document.getElementById('editPrecioUnitario')?.addEventListener('input', calcularSubtotalEditar);
         document.getElementById('editIva')?.addEventListener('input', calcularTotalEditar);
 
-        // --- Submit forms ---
+        // Subir documentos en editar
+        document.getElementById('btnSubirDocumentoEditar')?.addEventListener('click', () => {
+            document.getElementById('editDocumentosInput').click();
+        });
+
+        document.getElementById('editDocumentosInput')?.addEventListener('change', async function() {
+            const id = document.getElementById('editId').value;
+            if (!id || !this.files || this.files.length === 0) return;
+
+            for (const file of this.files) {
+                const fd = new FormData();
+                fd.append('documento', file);
+                try {
+                    await fetch(`${API_BASE}/${id}/documentos`, {
+                        method: 'POST',
+                        headers: { 'X-CSRF-TOKEN': getCSRFToken(), 'Accept': 'application/json' },
+                        credentials: 'same-origin',
+                        body: fd
+                    });
+                } catch (err) { console.error('Error subiendo documento:', err); }
+            }
+            mostrarNotificacion('Documentos subidos', 'success');
+            editarCosto(id);
+        });
+
+        // Submit forms
         document.getElementById('formAgregarCosto')?.addEventListener('submit', enviarFormularioAgregar);
         document.getElementById('formEditarCosto')?.addEventListener('submit', enviarFormularioEditar);
 
-        // --- Cerrar modales al click fuera ---
+        // Click fuera cierra
         window.addEventListener('click', (event) => {
             if (event.target === document.getElementById('modalAgregarCosto')) cerrarModalAgregar();
             if (event.target === document.getElementById('modalEditarCosto')) cerrarModalEditar();
             if (event.target === document.getElementById('modalVerDetalle')) cerrarModalDetalle();
+            if (event.target === document.getElementById('modalColumnas')) cerrarModalColumnas();
         });
 
-        // --- Expandir/colapsar grupos (SIN recargar del servidor) ---
+        // Expandir/colapsar grupos
         document.getElementById('tablaBody')?.addEventListener('click', function(e) {
             const filaGrupo = e.target.closest('.fila-grupo');
             if (!filaGrupo) return;
 
             const grupoId = filaGrupo.dataset.grupoId;
-
             if (expandedGroups.has(grupoId)) {
                 expandedGroups.delete(grupoId);
                 filaGrupo.classList.remove('expandido');

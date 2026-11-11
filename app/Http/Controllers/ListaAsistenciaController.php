@@ -5,9 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\ListaAsistencia;
 use App\Models\DetalleListaAsistencia;
 use App\Models\Plantilla;
+use App\Exports\ListaAsistenciaExport;
+use App\Exports\DetalleAsistenciaExport;      // ← asegúrate de que esta línea exista
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Maatwebsite\Excel\Facades\Excel;
 
 class ListaAsistenciaController extends Controller
 {
@@ -417,4 +421,154 @@ class ListaAsistenciaController extends Controller
             ], 500);
         }
     }
+
+/**
+ * Generar y descargar PDF de la lista de asistencia para una fecha
+ */
+public function generarPDFDia($fecha)
+{
+    try {
+        $lista = ListaAsistencia::where('fecha', $fecha)
+            ->with('detalles')
+            ->first();
+
+        if (!$lista) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No existe lista de asistencia para la fecha ' . $fecha,
+            ], 404);
+        }
+
+        $fechaFormateada = \Carbon\Carbon::parse($fecha)->format('d/m/Y');
+        $nombreDia       = \Carbon\Carbon::parse($fecha)->translatedFormat('l');
+
+        $resumen = [
+            'total'        => $lista->total_empleados,
+            'presentes'    => $lista->presentes,
+            'retardos'     => $lista->retardos,
+            'ausentes'     => $lista->ausentes,
+            'justificados' => $lista->justificados,
+        ];
+
+        $data = [
+            'lista'           => $lista,
+            'detalles'        => $lista->detalles,
+            'fechaFormateada' => $fechaFormateada,
+            'nombreDia'       => $nombreDia,
+            'resumen'         => $resumen,
+            'folio'           => $lista->folio,
+            'generadoEn'      => now()->format('d/m/Y H:i'),
+        ];
+
+        $pdf = Pdf::loadView('rh.asistencia.pdf_lista_dia', $data)
+            ->setPaper('letter', 'landscape');
+
+        $nombreArchivo = 'Asistencia_' . \Carbon\Carbon::parse($fecha)->format('Y-m-d') . '.pdf';
+
+        return $pdf->download($nombreArchivo);
+
+    } catch (\Exception $e) {
+        Log::error('Error en generarPDFDia: ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => 'Error al generar el PDF: ' . $e->getMessage(),
+        ], 500);
+    }
+}
+
+/**
+ * Devuelve el PDF como respuesta "inline" (por si quieres probar en el navegador)
+ */
+public function verPDFDia($fecha)
+{
+    try {
+        $lista = ListaAsistencia::where('fecha', $fecha)->with('detalles')->first();
+        if (!$lista) {
+            abort(404, 'Sin lista para esta fecha');
+        }
+
+        $data = [
+            'lista'           => $lista,
+            'detalles'        => $lista->detalles,
+            'fechaFormateada' => \Carbon\Carbon::parse($fecha)->format('d/m/Y'),
+            'nombreDia'       => \Carbon\Carbon::parse($fecha)->translatedFormat('l'),
+            'resumen'         => [
+                'total'        => $lista->total_empleados,
+                'presentes'    => $lista->presentes,
+                'retardos'     => $lista->retardos,
+                'ausentes'     => $lista->ausentes,
+                'justificados' => $lista->justificados,
+            ],
+            'folio'      => $lista->folio,
+            'generadoEn' => now()->format('d/m/Y H:i'),
+        ];
+
+        return Pdf::loadView('rh.asistencia.pdf_lista_dia', $data)
+            ->setPaper('letter', 'landscape')
+            ->stream('Asistencia_' . $fecha . '.pdf');
+
+    } catch (\Exception $e) {
+        Log::error('Error en verPDFDia: ' . $e->getMessage());
+        abort(500, $e->getMessage());
+    }
+}
+
+/**
+ * Exporta el listado de listas de asistencia (una fila por día) a Excel.
+ */
+public function exportarExcel(Request $request)
+{
+    try {
+        $query = ListaAsistencia::with('detalles')->orderBy('fecha', 'desc');
+
+        if ($request->filled('fecha_inicio')) {
+            $query->whereDate('fecha', '>=', $request->fecha_inicio);
+        }
+        if ($request->filled('fecha_fin')) {
+            $query->whereDate('fecha', '<=', $request->fecha_fin);
+        }
+
+        $listas = $query->get();
+
+        $nombreArchivo = 'Listas_Asistencia_' . now()->format('Y-m-d_His') . '.xlsx';
+
+        return Excel::download(new ListaAsistenciaExport($listas), $nombreArchivo);
+
+    } catch (\Exception $e) {
+        Log::error('Error en exportarExcel: ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => 'Error al exportar: ' . $e->getMessage(),
+        ], 500);
+    }
+}
+
+/**
+ * Exporta el detalle de un día específico a Excel.
+ */
+public function exportarExcelDia($fecha)
+{
+    try {
+        $lista = ListaAsistencia::where('fecha', $fecha)->with('detalles')->first();
+
+        if (!$lista) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No existe lista de asistencia para la fecha ' . $fecha,
+            ], 404);
+        }
+
+        $nombreArchivo = 'Asistencia_' . \Carbon\Carbon::parse($fecha)->format('Y-m-d') . '.xlsx';
+
+        return Excel::download(new DetalleAsistenciaExport($lista), $nombreArchivo);
+
+    } catch (\Exception $e) {
+        Log::error('Error en exportarExcelDia: ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => 'Error al exportar: ' . $e->getMessage(),
+        ], 500);
+    }
+}
+    
 }

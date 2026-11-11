@@ -8,6 +8,9 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+ use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\AlmacenesExport;
+use App\Models\Inventario;
 
 class AlmacenController extends Controller
 {
@@ -405,23 +408,41 @@ class AlmacenController extends Controller
     /**
      * Export to Excel
      */
-    public function exportar()
-    {
-        try {
-            $almacenes = Almacen::orderBy('codigo')->get();
+   
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Exportación en desarrollo',
-                'total'   => $almacenes->count()
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al exportar: ' . $e->getMessage()
-            ], 500);
+public function exportar(Request $request)
+{
+    try {
+        $query = Almacen::query();
+
+        if ($request->filled('search')) {
+            $s = $request->search;
+            $query->where(function ($q) use ($s) {
+                $q->where('codigo', 'LIKE', "%{$s}%")
+                  ->orWhere('nombre', 'LIKE', "%{$s}%")
+                  ->orWhere('tipo', 'LIKE', "%{$s}%")
+                  ->orWhere('responsable', 'LIKE', "%{$s}%")
+                  ->orWhere('cuenta_contable', 'LIKE', "%{$s}%");
+            });
         }
+        if ($request->filled('tipo'))    $query->where('tipo', $request->tipo);
+        if ($request->filled('estatus')) $query->where('estatus', $request->estatus);
+
+        $almacenes = $query->orderBy('codigo')->get();
+
+        return Excel::download(
+            new AlmacenesExport($almacenes),
+            'almacenes_' . now()->format('Y-m-d_H-i') . '.xlsx'
+        );
+
+    } catch (\Exception $e) {
+        Log::error('Error al exportar almacenes: ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => 'Error al exportar: ' . $e->getMessage()
+        ], 500);
     }
+}
 
     /**
      * Get statistics
