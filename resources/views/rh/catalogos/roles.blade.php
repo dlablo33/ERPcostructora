@@ -230,13 +230,6 @@
                         <span style="color: #ffc107;">Inactivos: <span id="puestosInactivos">0</span></span>
                     </div>
                 </div>
-                
-                <!-- Crear filtro -->
-                <div style="margin-top: 15px; display: flex; justify-content: flex-start;">
-                    <button id="btnCrearFiltro" style="background: transparent; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 25px; cursor: pointer; color: var(--color-primary); font-size: 13px; display: flex; align-items: center; gap: 8px;">
-                        <i class="fas fa-filter" style="font-size: 12px;"></i> Crear filtro
-                    </button>
-                </div>
             </div>
         </div>
     </section>
@@ -1603,11 +1596,6 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!e.target.closest('#btnColumnasPuestos') && !e.target.closest('#columnSelectorPuestos')) {
             document.getElementById('columnSelectorPuestos').style.display = 'none';
         }
-    });
-
-    // ===== Crear filtro =====
-    document.getElementById('btnCrearFiltro').addEventListener('click', () => {
-        mostrarNotificacion('info', 'Funcionalidad de filtro en desarrollo');
     });
 
     // ===== Buscadores =====

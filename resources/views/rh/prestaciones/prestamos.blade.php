@@ -145,12 +145,7 @@
                         </tfoot>
                     </table>
                 </div>
-                
-                <div style="margin-top: 15px; display: flex; justify-content: flex-start;">
-                    <button id="btnCrearFiltro" style="background: transparent; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 25px; cursor: pointer; color: var(--color-primary); font-size: 13px; display: flex; align-items: center; gap: 8px;">
-                        <i class="fas fa-filter" style="font-size: 12px;"></i> Crear filtro
-                    </button>
-                </div>
+                <!-- Botón "Crear filtro" eliminado -->
             </div>
         </div>
     </section>
@@ -546,7 +541,6 @@ const ETIQUETAS = {
 // DRAG & DROP — INICIALIZACIÓN
 // ============================================================
 function initDragAndDrop() {
-    // 1) Asignar dragstart/dragend a cada th
     document.querySelectorAll('.th-draggable').forEach(th => {
         th.addEventListener('dragstart', (e) => {
             const columna = th.dataset.columna;
@@ -555,7 +549,6 @@ function initDragAndDrop() {
             e.dataTransfer.setData('text/plain', columna);
             e.dataTransfer.setData('application/x-columna', JSON.stringify({ columna, caption }));
             th.classList.add('dragging');
-            console.log('[dragstart]', columna);
         });
 
         th.addEventListener('dragend', () => {
@@ -564,7 +557,6 @@ function initDragAndDrop() {
         });
     });
 
-    // 2) Drop zone
     const zona = document.getElementById('grupoAgrupacion');
     if (!zona) return;
 
@@ -580,7 +572,6 @@ function initDragAndDrop() {
     });
 
     zona.addEventListener('dragleave', (e) => {
-        // Solo quitar la clase si salimos de la zona (no de un hijo)
         if (!zona.contains(e.relatedTarget)) {
             zona.classList.remove('drag-over');
         }
@@ -607,11 +598,8 @@ function initDragAndDrop() {
             caption = ETIQUETAS[columna] || columna;
         }
 
-        console.log('[drop]', columna, caption);
-
         if (!columna) return;
 
-        // Si ya existe, no duplicar
         if (columnasAgrupadas.some(c => c.columna === columna)) {
             return;
         }
@@ -657,21 +645,17 @@ function aplicarAgrupacion() {
     const tbody = document.getElementById('tablaPrestamosBody');
     if (!tbody) return;
 
-    // Eliminar encabezados de grupo previos
     tbody.querySelectorAll('tr.fila-grupo').forEach(tr => tr.remove());
 
-    // Obtener filas de datos (excluyendo encabezados de grupo)
     const filas = Array.from(tbody.querySelectorAll('tr[data-id]'));
 
     if (filas.length === 0) return;
 
-    // Si no hay columnas agrupadas, solo mostrar todo y salir
     if (columnasAgrupadas.length === 0) {
         filas.forEach(f => { f.style.display = ''; });
         return;
     }
 
-    // Calcular clave de grupo para cada fila
     filas.forEach(fila => {
         fila._grupoValores = columnasAgrupadas.map(item => {
             const v = fila.dataset[item.columna];
@@ -680,10 +664,8 @@ function aplicarAgrupacion() {
         fila._grupoKey = fila._grupoValores.join(' || ');
     });
 
-    // Ordenar
     filas.sort((a, b) => a._grupoKey.localeCompare(b._grupoKey, 'es', { numeric: true }));
 
-    // Reinsertar con encabezados
     let ultimaKey = null;
     filas.forEach(fila => {
         if (fila._grupoKey !== ultimaKey) {
@@ -822,68 +804,114 @@ async function cargarPrestamo(id) {
 }
 
 // ============================================================
-// VER PRÉSTAMO (modal de solo lectura)
+// VER PRÉSTAMO (modal de solo lectura) — CORREGIDO
 // ============================================================
 async function verPrestamo(id) {
     const modal = document.getElementById('modalVerPrestamo');
     const contenedor = document.getElementById('verPrestamoContenido');
+    const btnPdf = document.getElementById('btnVerPrestamoPdf');
+
+    // Estado inicial del modal
     contenedor.innerHTML = '<p style="text-align:center; color:#6c757d;">Cargando...</p>';
+    btnPdf.disabled = true;
+    btnPdf.style.opacity = '0.6';
+    btnPdf.onclick = null;
+
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
 
     try {
         const response = await fetch(`/rh/prestamos/${id}`, {
-            headers: { 'Accept': 'application/json' }
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
         });
 
-        if (!response.ok) throw new Error('No se pudo obtener el préstamo');
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status} - No se pudo obtener el préstamo`);
+        }
 
         const p = await response.json();
+
+        if (!p || !p.id) {
+            throw new Error('Respuesta inválida del servidor');
+        }
+
+        // Helpers de formato con escape defensivo
+        const esc = (val) => {
+            if (val === null || val === undefined) return '';
+            return String(val)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        };
 
         const formatoFecha = (f) => {
             if (!f) return '-';
             const d = new Date(f);
+            if (isNaN(d.getTime())) return '-';
             return d.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
         };
 
         const formatoMoneda = (n) => {
             if (n === null || n === undefined || n === '') return '-';
-            return '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const num = Number(n);
+            if (isNaN(num)) return '-';
+            return '$' + num.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         };
 
-        const nombreEmpleado = p.nombre_empleado || p.empleado?.nombre_completo || p.empleado?.nombre || 'N/D';
+        // Nombre del empleado con múltiples fallbacks
+        const nombreEmpleado =
+            p.nombre_empleado ||
+            (p.empleado && p.empleado.nombre_completo) ||
+            (p.empleado && [p.empleado.nombre, p.empleado.apellido_paterno, p.empleado.apellido_materno].filter(Boolean).join(' ')) ||
+            'N/D';
 
+        const estatusTexto = esc(p.estatus || 'Activo');
         const estatusClass = {
-            'Activo': 'badge-activo', 'Pendiente': 'badge-pendiente',
-            'Finalizado': 'badge-finalizado', 'Cancelado': 'badge-cancelado'
+            'Activo': 'badge-activo',
+            'Pendiente': 'badge-pendiente',
+            'Finalizado': 'badge-finalizado',
+            'Cancelado': 'badge-cancelado'
         }[p.estatus] || 'badge-activo';
+
+        const restante = Number(p.monto_restante) || 0;
 
         contenedor.innerHTML = `
             <div class="detalle-seccion">Información General</div>
-            <div class="detalle-fila"><span class="etiqueta">Folio:</span><span class="valor">${p.folio ?? '-'}</span></div>
-            <div class="detalle-fila"><span class="etiqueta">Estatus:</span><span class="valor"><span class="${estatusClass}">${p.estatus ?? '-'}</span></span></div>
+            <div class="detalle-fila"><span class="etiqueta">Folio:</span><span class="valor">${esc(p.folio ?? '-')}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Estatus:</span><span class="valor"><span class="${estatusClass}">${estatusTexto}</span></span></div>
             <div class="detalle-fila"><span class="etiqueta">Fecha de Inicio:</span><span class="valor">${formatoFecha(p.fecha_inicio)}</span></div>
-            <div class="detalle-fila"><span class="etiqueta">Empleado:</span><span class="valor">${nombreEmpleado}</span></div>
-            <div class="detalle-fila"><span class="etiqueta">Motivo:</span><span class="valor">${p.motivo ?? '-'}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Empleado:</span><span class="valor">${esc(nombreEmpleado)}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Motivo:</span><span class="valor">${esc(p.motivo ?? '-')}</span></div>
 
             <div class="detalle-seccion">Montos y Pagos</div>
             <div class="detalle-fila"><span class="etiqueta">Monto Total:</span><span class="valor"><strong>${formatoMoneda(p.monto)}</strong></span></div>
             <div class="detalle-fila"><span class="etiqueta">Monto Descuento:</span><span class="valor">${formatoMoneda(p.monto_descuento)}</span></div>
-            <div class="detalle-fila"><span class="etiqueta">Monto Restante:</span><span class="valor"><strong style="color:${Number(p.monto_restante) > 0 ? '#dc3545' : '#28a745'};">${formatoMoneda(p.monto_restante)}</strong></span></div>
-            <div class="detalle-fila"><span class="etiqueta">Número de Pagos:</span><span class="valor">${p.numero_pagos ?? '-'}</span></div>
-            <div class="detalle-fila"><span class="etiqueta">Frecuencia:</span><span class="valor">${p.frecuencia ?? '-'}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Monto Restante:</span><span class="valor"><strong style="color:${restante > 0 ? '#dc3545' : '#28a745'};">${formatoMoneda(p.monto_restante)}</strong></span></div>
+            <div class="detalle-fila"><span class="etiqueta">Número de Pagos:</span><span class="valor">${esc(p.numero_pagos ?? '-')}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Frecuencia:</span><span class="valor">${esc(p.frecuencia ?? '-')}</span></div>
 
             <div class="detalle-seccion">Información Adicional</div>
-            <div class="detalle-fila"><span class="etiqueta">Gasto (Anticipo):</span><span class="valor">${p.gasto ?? '-'}</span></div>
-            <div class="detalle-fila"><span class="etiqueta">Observaciones:</span><span class="valor">${p.observaciones ?? 'Sin observaciones'}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Gasto (Anticipo):</span><span class="valor">${esc(p.gasto ?? '-')}</span></div>
+            <div class="detalle-fila"><span class="etiqueta">Observaciones:</span><span class="valor">${esc(p.observaciones ?? 'Sin observaciones')}</span></div>
             <div class="detalle-fila"><span class="etiqueta">Fecha de Registro:</span><span class="valor">${p.created_at ? new Date(p.created_at).toLocaleString('es-MX') : '-'}</span></div>
         `;
 
-        document.getElementById('btnVerPrestamoPdf').onclick = () => generarPDF(p.id);
+        // Botón PDF solo se activa si tenemos id válido
+        btnPdf.disabled = false;
+        btnPdf.style.opacity = '1';
+        btnPdf.onclick = () => generarPDF(p.id);
 
     } catch (error) {
-        console.error('Error:', error);
-        contenedor.innerHTML = '<p style="text-align:center; color:#dc3545;">Error al cargar el préstamo.</p>';
+        console.error('Error al cargar detalle del préstamo:', error);
+        contenedor.innerHTML = `
+            <div style="text-align:center; padding:20px;">
+                <i class="fas fa-exclamation-triangle" style="font-size:36px; color:#dc3545; margin-bottom:10px;"></i>
+                <p style="color:#dc3545; font-weight:600; margin:0;">No se pudo cargar el detalle</p>
+                <p style="color:#6c757d; font-size:12px; margin-top:6px;">${esc(error.message || 'Error desconocido')}</p>
+            </div>
+        `;
     }
 }
 
@@ -964,11 +992,23 @@ window.cerrarColumnSelector = function() {
     document.getElementById('columnSelector').style.display = 'none';
 };
 
+// Oculta/muestra la columna completa (th + tds de la fila)
 function toggleColumna(columna, visible) {
     const ths = document.querySelectorAll(`th[data-columna="${columna}"]`);
-    const tds = document.querySelectorAll(`td[data-columna="${columna}"]`);
     ths.forEach(th => th.style.display = visible ? '' : 'none');
-    tds.forEach(td => td.style.display = visible ? '' : 'none');
+
+    // Buscar la posición del th dentro del thead para ocultar los td correspondientes
+    const thead = document.querySelector('#tablaPrestamos thead tr');
+    if (!thead) return;
+    const headers = Array.from(thead.querySelectorAll('th'));
+    const idx = headers.findIndex(th => th.dataset.columna === columna);
+    if (idx === -1) return;
+
+    const filas = document.querySelectorAll('#tablaPrestamosBody tr[data-id]');
+    filas.forEach(fila => {
+        const tds = fila.querySelectorAll('td');
+        if (tds[idx]) tds[idx].style.display = visible ? '' : 'none';
+    });
 }
 
 // ============================================================
@@ -1009,12 +1049,8 @@ document.getElementById('btnExcel')?.addEventListener('click', async () => {
 });
 
 // ============================================================
-// FILTRO / EVENTOS GLOBALES
+// EVENTOS GLOBALES
 // ============================================================
-document.getElementById('btnCrearFiltro')?.addEventListener('click', () => {
-    alert('Funcionalidad de filtros avanzados en desarrollo');
-});
-
 document.addEventListener('click', function(e) {
     if (!e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector')) {
         const selector = document.getElementById('columnSelector');

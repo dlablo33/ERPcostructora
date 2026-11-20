@@ -354,7 +354,21 @@ function configurarEventos() {
     document.getElementById('btnUltima')?.addEventListener('click', () => { currentPage = totalPages; cargarRequisiciones(); });
     document.getElementById('porPagina')?.addEventListener('change', (e) => { perPage = parseInt(e.target.value); currentPage = 1; cargarRequisiciones(); });
     
-    document.getElementById('btnExportar')?.addEventListener('click', () => alert('Exportación en desarrollo'));
+    document.getElementById('btnExportar')?.addEventListener('click', () => {
+    const proyectoId = document.getElementById('filtroProyecto')?.value || '';
+    const estatus = document.getElementById('filtroEstatus')?.value || '';
+    const fechaInicio = document.getElementById('fechaInicio')?.value || '';
+    const fechaFin = document.getElementById('fechaFin')?.value || '';
+
+    let url = '/inventario/api/requisiciones/exportar?';
+    if (proyectoId) url += `proyecto_id=${encodeURIComponent(proyectoId)}&`;
+    if (estatus) url += `estatus=${encodeURIComponent(estatus)}&`;
+    if (fechaInicio) url += `fecha_inicio=${encodeURIComponent(fechaInicio)}&`;
+    if (fechaFin) url += `fecha_fin=${encodeURIComponent(fechaFin)}&`;
+
+    // Descargar el archivo
+    window.location.href = url.replace(/&$/, '');
+});
 }
 
 // Modal Requisición

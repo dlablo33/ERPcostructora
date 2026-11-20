@@ -293,7 +293,28 @@ document.addEventListener('DOMContentLoaded', function() {
     if (filtroArea) filtroArea.addEventListener('change', cargarRequisiciones);
     if (filtroProyecto) filtroProyecto.addEventListener('change', cargarRequisiciones);
     if (buscador) buscador.addEventListener('keyup', cargarRequisiciones);
-    if (btnExcel) btnExcel.addEventListener('click', function() { alert('Exportación en desarrollo'); });
+    if (btnExcel) {
+    btnExcel.addEventListener('click', function () {
+        // Recolectar filtros actuales
+        const params = new URLSearchParams();
+        const fechaInicioVal = document.getElementById('fechaInicio')?.value;
+        const fechaFinVal    = document.getElementById('fechaFin')?.value;
+        const estatusVal     = document.getElementById('filtroEstatus')?.value;
+        const areaIdVal      = document.getElementById('filtroArea')?.value;
+        const proyectoIdVal  = document.getElementById('filtroProyecto')?.value;
+        const buscarVal      = document.getElementById('buscador')?.value;
+
+        if (fechaInicioVal) params.append('fecha_inicio', fechaInicioVal);
+        if (fechaFinVal)    params.append('fecha_fin', fechaFinVal);
+        if (estatusVal)     params.append('estatus', estatusVal);
+        if (areaIdVal)      params.append('area_id', areaIdVal);
+        if (proyectoIdVal)  params.append('proyecto_id', proyectoIdVal);
+        if (buscarVal)      params.append('buscar', buscarVal);
+
+        // Descarga directa (el navegador se encarga del archivo)
+        window.location.href = BASE_URL + '/exportar?' + params.toString();
+    });
+}
 });
 
 // ============================================================

@@ -90,4 +90,9 @@ class Finiquito extends Model
             }
         });
     }
+
+    public function plantilla()
+{
+    return $this->belongsTo(Plantilla::class, 'plantilla_id', 'plantilla_id');
+}
 }

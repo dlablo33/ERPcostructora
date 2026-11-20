@@ -128,9 +128,7 @@
                 
                 <!-- Paginación -->
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px;">
-                    <button id="btnCrearFiltro" class="btn btn-link" style="background: transparent; border: none; color: #083CAE; cursor: pointer;">
-                        <i class="fas fa-filter"></i> Crear filtro
-                    </button>
+
                     
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <button id="btnPrimeraPagina" class="btn btn-sm" style="border: none; background: none; color: #083CAE; cursor: pointer;">
@@ -239,8 +237,8 @@
 </div>
 
 <!-- MODAL DETALLES -->
-<div id="modalDetalles" style="display: none; position: fixed; z-index: 10002; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7);">
-    <div style="background-color: white; margin: 5% auto; width: 90%; max-width: 700px; border-radius: 12px;">
+<div id="modalDetalles" style="display: none; position: fixed; z-index: 10002; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); overflow-y: auto; padding: 20px 0; box-sizing: border-box;">
+    <div style="background-color: white; margin: 0 auto; width: 90%; max-width: 700px; max-height: calc(100vh - 40px); overflow-y: auto; border-radius: 12px;">
         <div style="background: linear-gradient(135deg, #083CAE 0%, #0a4bc9 100%); color: white; padding: 15px 20px; border-radius: 12px 12px 0 0;">
             <h3 id="detalleTitulo" style="margin: 0;">Detalles de Solicitud</h3>
         </div>
@@ -1299,35 +1297,6 @@ function cambiarPagina(direccion) {
     cargarTabla();
 }
 
-function guardarFiltro() {
-    Swal.fire({
-        title: 'Guardar Filtro',
-        input: 'text',
-        inputLabel: 'Nombre del filtro',
-        inputPlaceholder: 'Ej: Facturas pendientes',
-        showCancelButton: true,
-        confirmButtonText: 'Guardar',
-        cancelButtonText: 'Cancelar',
-        preConfirm: (nombre) => {
-            if (!nombre) {
-                Swal.showValidationMessage('Ingrese un nombre para el filtro');
-                return false;
-            }
-            const filtro = {
-                nombre: nombre,
-                fecha_inicio: document.getElementById('fechaInicio').value,
-                fecha_fin: document.getElementById('fechaFin').value,
-                busqueda: document.getElementById('buscador').value
-            };
-            
-            const filtros = JSON.parse(localStorage.getItem('factoraje_filtros') || '[]');
-            filtros.push(filtro);
-            localStorage.setItem('factoraje_filtros', JSON.stringify(filtros));
-            
-            Swal.fire('Filtro guardado', `Filtro "${nombre}" guardado exitosamente`, 'success');
-        }
-    });
-}
 
 // ============================================
 // INICIALIZACIÓN
@@ -1344,7 +1313,6 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('btnGuardar')?.addEventListener('click', guardarSolicitud);
     document.getElementById('btnExcel')?.addEventListener('click', exportarExcel);
     document.getElementById('btnColumnas')?.addEventListener('click', configurarColumnas);
-    document.getElementById('btnCrearFiltro')?.addEventListener('click', guardarFiltro);
     
     document.getElementById('btnPrimeraPagina')?.addEventListener('click', () => cambiarPagina('primera'));
     document.getElementById('btnAnteriorPagina')?.addEventListener('click', () => cambiarPagina('anterior'));

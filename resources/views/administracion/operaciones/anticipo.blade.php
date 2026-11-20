@@ -48,13 +48,26 @@
                             </button>
                         </div>
 
-                        <!-- Botón Seleccionar Columnas -->
-                        <div>
-                            <button id="btnColumnas"
-                                    style="background-color: white; border: 1px solid #2378e1; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #2378e1;"
-                                    title="Seleccionar columnas">
+                        <!-- Botón Seleccionar Columnas + panel -->
+                        <div id="selectorColumnasWrap" style="position: relative;">
+                            <button id="btnColumnas" type="button"
+                                    style="background-color: white; border: 1px solid #2378e1; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #2378e1; position: relative;"
+                                    title="Seleccionar columnas" aria-haspopup="true" aria-expanded="false">
                                 <i class="fas fa-columns" style="color: #2378e1;"></i>
+                                <span id="badgeColumnasOcultas" style="display: none; background-color: #dc3545; color: white; font-size: 10px; font-weight: 700; border-radius: 10px; min-width: 16px; height: 16px; line-height: 16px; text-align: center; padding: 0 4px;">0</span>
                             </button>
+
+                            <div id="panelColumnas" style="display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; width: 250px; background-color: white; border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.18);">
+                                <div style="padding: 10px 14px; border-bottom: 1px solid #e9ecef; display: flex; align-items: center; justify-content: space-between;">
+                                    <strong style="font-size: 13px; color: #083CAE;">Columnas visibles</strong>
+                                    <span style="font-size: 11px; color: #6c757d;" id="contadorColumnas">13/13</span>
+                                </div>
+                                <div id="listaColumnas" style="max-height: 300px; overflow-y: auto; padding: 6px 0;"></div>
+                                <div style="padding: 8px 12px; border-top: 1px solid #e9ecef; display: flex; gap: 8px; justify-content: space-between; background-color: #f8f9fa; border-radius: 0 0 8px 8px;">
+                                    <button type="button" id="btnMostrarTodas" style="flex: 1; padding: 5px 8px; border: 1px solid #2378e1; background-color: white; color: #2378e1; border-radius: 4px; cursor: pointer; font-size: 12px;">Mostrar todas</button>
+                                    <button type="button" id="btnRestablecerColumnas" style="flex: 1; padding: 5px 8px; border: 1px solid #6c757d; background-color: white; color: #6c757d; border-radius: 4px; cursor: pointer; font-size: 12px;">Restablecer</button>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Buscador -->
@@ -167,23 +180,15 @@
                             <!-- Las filas se insertarán dinámicamente -->
                         </tbody>
                         <tfoot id="tablaFoot" style="position: sticky; bottom: 0; z-index: 20; background-color: #e9ecef; font-weight: bold; display: table-footer-group;">
-                            <tr>
-                                <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: left; background-color: #e9ecef; color: #000000;" colspan="8">Registros: <span id="totalRegistros">0</span></td>
-                                <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: right; background-color: #e9ecef; color: #000000;" id="sumMontoPesos">$0.00</td>
-                                <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: right; background-color: #e9ecef; color: #000000;" id="sumMontoRestante">$0.00</td>
-                                <td style="border: 1px solid #dee2e6; padding: 10px 4px; background-color: #e9ecef; color: #000000;" colspan="4"></td>
+                            <tr id="tablaFootRow">
+                                <!-- El pie se genera dinámicamente según las columnas visibles -->
                             </tr>
                         </tfoot>
                     </table>
                 </div>
 
                 <!-- Paginación -->
-                <div id="paginacionContainer" style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; gap: 5px; background: transparent !important; background-color: transparent !important; border: none !important; box-shadow: none !important;">
-                    <button id="btnCrearFiltro" style="background: transparent !important; background-color: transparent !important; border: none !important; padding: 8px 15px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 8px; color: #2378e1; box-shadow: none !important; outline: none !important; margin: 0;">
-                        <i class="fas fa-filter" style="font-size: 16px; color: #2378e1;"></i>
-                        <span style="color: #2378e1;">Crear filtro</span>
-                    </button>
-
+                <div id="paginacionContainer" style="display: flex; justify-content: flex-end; align-items: center; margin-top: 15px; gap: 5px; background: transparent !important; background-color: transparent !important; border: none !important; box-shadow: none !important;">
                     <div style="display: flex; align-items: center; gap: 5px; background: transparent; background-color: transparent;">
                         <button style="padding: 5px 10px; border: none; background: none; border-radius: 4px; cursor: pointer; color: #2378e1; font-size: 14px;" title="Primera página" id="btnPrimera">
                             <i class="fas fa-angle-double-left" style="color: #2378e1;"></i>
@@ -323,7 +328,7 @@
 </div>
 
 <!-- ============================ -->
-<!-- MODAL VER DETALLES (NUEVO)   -->
+<!-- MODAL VER DETALLES           -->
 <!-- ============================ -->
 <div id="modalDetalles" style="display: none; position: fixed; inset: 0; background-color: rgba(0,0,0,0.55); z-index: 9999; align-items: center; justify-content: center; padding: 20px;">
     <div style="background-color: white; border-radius: 10px; max-width: 640px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.35);">
@@ -408,6 +413,9 @@
 <!-- ============================ -->
 <div id="toastContainer" style="position: fixed; top: 20px; right: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 10px;"></div>
 
+<!-- Reglas dinámicas para ocultar columnas -->
+<style id="estiloColumnasOcultas"></style>
+
 <style>
     .semaforo .card-header { background-color: #f4f6f9; border-bottom: 2px solid #2378e1; }
     .semaforo .card-header h2 { color: #2378e1 !important; }
@@ -449,8 +457,6 @@
     #paginacionContainer button { background: transparent !important; border: none !important; color: #2378e1 !important; cursor: pointer; }
     #paginacionContainer button:hover { opacity: 0.7; }
     #paginacionContainer button i { color: #2378e1 !important; }
-    #btnCrearFiltro, #btnCrearFiltro:hover, #btnCrearFiltro:focus, #btnCrearFiltro:active { background: transparent !important; background-color: transparent !important; border: none !important; box-shadow: none !important; outline: none !important; }
-    #btnCrearFiltro i, #btnCrearFiltro span { color: #2378e1 !important; }
     #paginacionInfo { color: #2378e1 !important; }
     /* Toast */
     .toast-item { padding: 12px 20px; border-radius: 6px; color: white; font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: slideIn 0.3s ease; display: flex; align-items: center; gap: 10px; min-width: 260px; }
@@ -461,6 +467,15 @@
     /* Icono liquidar deshabilitado */
     .accion-deshabilitada { opacity: 0.25; cursor: not-allowed !important; }
     .accion-deshabilitada:hover { transform: none !important; }
+
+    /* Selector de columnas */
+    #btnColumnas.activo { background-color: #f0f7ff !important; }
+    .columna-opcion { display: flex; align-items: center; gap: 10px; padding: 7px 14px; font-size: 13px; color: #212529; cursor: pointer; user-select: none; margin: 0; }
+    .columna-opcion:hover { background-color: #f0f7ff; }
+    .columna-opcion input[type="checkbox"] { width: 15px; height: 15px; accent-color: #2378e1; cursor: pointer; margin: 0; }
+    .columna-opcion.bloqueada { opacity: 0.55; cursor: not-allowed; }
+    .columna-opcion.bloqueada input { cursor: not-allowed; }
+
     @media (max-width: 768px) {
         div[style*="justify-content: flex-end"] { justify-content: center !important; }
         input[type="date"], select { width: 100% !important; }
@@ -470,6 +485,7 @@
         #paginacionContainer { flex-direction: column; align-items: flex-start; }
         #formAnticipo { grid-template-columns: 1fr !important; }
         #modalDetalles > div > div[style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr !important; }
+        #panelColumnas { left: 0; right: auto; width: 100% !important; }
     }
 </style>
 
@@ -494,6 +510,24 @@ document.addEventListener('DOMContentLoaded', function () {
     };
     const ruta = (name, id = null) => ROUTES[name].replace(':id', id);
 
+    // Definición de columnas (el orden es el mismo que el de la tabla)
+    const COLUMNAS = [
+        { key: 'estatus',         label: 'Estatus' },
+        { key: 'folio',           label: 'Folio' },
+        { key: 'proveedor',       label: 'Proveedor' },
+        { key: 'forma_pago',      label: 'Forma de Pago' },
+        { key: 'cuenta_bancaria', label: 'Cuenta Bancaria' },
+        { key: 'fecha',           label: 'Fecha' },
+        { key: 'referencia',      label: 'Referencia' },
+        { key: 'ref_bancaria',    label: 'Ref. Bancaria' },
+        { key: 'monto_pesos',     label: 'Monto Pesos' },
+        { key: 'monto_restante',  label: 'Monto Restante' },
+        { key: 'moneda',          label: 'Moneda' },
+        { key: 'tipo_cambio',     label: 'Tipo de Cambio' },
+        { key: 'descripcion',     label: 'Descripción' },
+    ];
+    const STORAGE_KEY_COLUMNAS = 'anticipos_columnas_visibles_v1';
+
     // ============================
     // ESTADO
     // ============================
@@ -504,24 +538,28 @@ document.addEventListener('DOMContentLoaded', function () {
     let paginaActual = 1;
     const registrosPorPagina = 8;
     let catalogosCargados = false;
+    let columnasVisibles = new Set(COLUMNAS.map(c => c.key));
 
     // ============================
     // DOM
     // ============================
     const fechaInicio = document.getElementById('fechaInicio');
     const fechaFin = document.getElementById('fechaFin');
-    const btnCrearFiltro = document.getElementById('btnCrearFiltro');
     const btnAgregar = document.getElementById('btnAgregar');
     const btnExcel = document.getElementById('btnExcel');
     const btnColumnas = document.getElementById('btnColumnas');
+    const panelColumnas = document.getElementById('panelColumnas');
+    const listaColumnas = document.getElementById('listaColumnas');
+    const contadorColumnas = document.getElementById('contadorColumnas');
+    const badgeColumnasOcultas = document.getElementById('badgeColumnasOcultas');
+    const selectorColumnasWrap = document.getElementById('selectorColumnasWrap');
+    const estiloColumnasOcultas = document.getElementById('estiloColumnasOcultas');
     const buscador = document.getElementById('buscador');
     const tablaBody = document.getElementById('tablaBody');
     const sinDatosMensaje = document.getElementById('sinDatosMensaje');
     const tablaContainer = document.getElementById('tablaContainer');
     const tablaFoot = document.getElementById('tablaFoot');
-    const totalRegistros = document.getElementById('totalRegistros');
-    const sumMontoPesos = document.getElementById('sumMontoPesos');
-    const sumMontoRestante = document.getElementById('sumMontoRestante');
+    const tablaFootRow = document.getElementById('tablaFootRow');
     const paginacionInfo = document.getElementById('paginacionInfo');
     const textoAgrupar = document.getElementById('textoAgrupar');
     const btnPrimera = document.getElementById('btnPrimera');
@@ -595,6 +633,115 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!res.ok) throw { status: res.status, data };
         return data;
     };
+
+    // ============================
+    // SELECTOR DE COLUMNAS
+    // ============================
+    const cargarColumnasGuardadas = () => {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY_COLUMNAS);
+            if (!raw) return;
+            const guardadas = JSON.parse(raw);
+            if (!Array.isArray(guardadas)) return;
+            const validas = guardadas.filter(k => COLUMNAS.some(c => c.key === k));
+            if (validas.length > 0) columnasVisibles = new Set(validas);
+        } catch (e) {
+            console.warn('No se pudo leer la configuración de columnas', e);
+        }
+    };
+
+    const guardarColumnas = () => {
+        try {
+            localStorage.setItem(STORAGE_KEY_COLUMNAS, JSON.stringify([...columnasVisibles]));
+        } catch (e) {
+            console.warn('No se pudo guardar la configuración de columnas', e);
+        }
+    };
+
+    // Genera CSS que oculta encabezados y celdas de las columnas desmarcadas
+    const aplicarVisibilidadColumnas = () => {
+        const reglas = COLUMNAS
+            .filter(c => !columnasVisibles.has(c.key))
+            .map(c => `th[data-columna="${c.key}"], td[data-col="${c.key}"] { display: none !important; }`)
+            .join('\n');
+        estiloColumnasOcultas.textContent = reglas;
+
+        const ocultas = COLUMNAS.length - columnasVisibles.size;
+        badgeColumnasOcultas.textContent = ocultas;
+        badgeColumnasOcultas.style.display = ocultas > 0 ? 'inline-block' : 'none';
+        btnColumnas.classList.toggle('activo', ocultas > 0);
+        btnColumnas.title = ocultas > 0 ? `Seleccionar columnas (${ocultas} oculta${ocultas > 1 ? 's' : ''})` : 'Seleccionar columnas';
+        contadorColumnas.textContent = `${columnasVisibles.size}/${COLUMNAS.length}`;
+    };
+
+    const renderListaColumnas = () => {
+        const soloUna = columnasVisibles.size === 1;
+        listaColumnas.innerHTML = COLUMNAS.map(c => {
+            const checked = columnasVisibles.has(c.key);
+            const bloqueada = checked && soloUna;
+            return `
+                <label class="columna-opcion${bloqueada ? ' bloqueada' : ''}" title="${bloqueada ? 'Debe quedar al menos una columna visible' : ''}">
+                    <input type="checkbox" data-key="${c.key}" ${checked ? 'checked' : ''} ${bloqueada ? 'disabled' : ''}>
+                    <span>${c.label}</span>
+                </label>`;
+        }).join('');
+    };
+
+    const actualizarColumnas = () => {
+        aplicarVisibilidadColumnas();
+        renderListaColumnas();
+        guardarColumnas();
+        cargarTabla(datosFiltrados); // reconstruye colspans de grupos y pie
+    };
+
+    const abrirPanelColumnas = () => {
+        renderListaColumnas();
+        panelColumnas.style.display = 'block';
+        btnColumnas.setAttribute('aria-expanded', 'true');
+    };
+    const cerrarPanelColumnas = () => {
+        panelColumnas.style.display = 'none';
+        btnColumnas.setAttribute('aria-expanded', 'false');
+    };
+
+    btnColumnas.addEventListener('click', e => {
+        e.stopPropagation();
+        panelColumnas.style.display === 'block' ? cerrarPanelColumnas() : abrirPanelColumnas();
+    });
+
+    listaColumnas.addEventListener('change', e => {
+        const cb = e.target.closest('input[type="checkbox"][data-key]');
+        if (!cb) return;
+        const key = cb.dataset.key;
+        if (cb.checked) {
+            columnasVisibles.add(key);
+        } else {
+            if (columnasVisibles.size <= 1) { cb.checked = true; return; }
+            columnasVisibles.delete(key);
+        }
+        actualizarColumnas();
+    });
+
+    document.getElementById('btnMostrarTodas').addEventListener('click', () => {
+        columnasVisibles = new Set(COLUMNAS.map(c => c.key));
+        actualizarColumnas();
+    });
+    document.getElementById('btnRestablecerColumnas').addEventListener('click', () => {
+        columnasVisibles = new Set(COLUMNAS.map(c => c.key));
+        try { localStorage.removeItem(STORAGE_KEY_COLUMNAS); } catch (e) {}
+        actualizarColumnas();
+        showToast('Columnas restablecidas', 'info');
+    });
+
+    // Cerrar al hacer clic fuera o con Escape
+    document.addEventListener('click', e => {
+        if (panelColumnas.style.display === 'block' && !selectorColumnasWrap.contains(e.target)) {
+            cerrarPanelColumnas();
+        }
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') cerrarPanelColumnas();
+    });
 
     // ============================
     // CARGAR CATÁLOGOS
@@ -724,19 +871,48 @@ document.addEventListener('DOMContentLoaded', function () {
         paginacionInfo.textContent = `Mostrando ${inicio}-${fin} de ${total} registros`;
     };
 
-    const calcularTotales = (datos) => {
+    // Pie de tabla dinámico: respeta las columnas visibles
+    const renderFooter = (datos) => {
         const sumaM = datos.reduce((s, i) => s + (Number(i.monto) || 0), 0);
         const sumaR = datos.reduce((s, i) => s + (Number(i.monto_restante) || 0), 0);
-        totalRegistros.textContent = datos.length;
-        sumMontoPesos.textContent = formatCurrency(sumaM);
-        sumMontoRestante.textContent = formatCurrency(sumaR);
+        const base = 'border: 1px solid #dee2e6; padding: 10px 4px; background-color: #e9ecef; color: #000000;';
+
+        let html = '';
+        let span = 0;
+        let etiquetaColocada = false;
+
+        const vaciarSpan = () => {
+            if (span > 0) {
+                html += `<td colspan="${span}" style="${base} text-align: left;">${
+                    etiquetaColocada ? '' : `Registros: <span id="totalRegistros">${datos.length}</span>`
+                }</td>`;
+                etiquetaColocada = true;
+                span = 0;
+            }
+        };
+
+        COLUMNAS.forEach(c => {
+            if (!columnasVisibles.has(c.key)) return;
+            if (c.key === 'monto_pesos') {
+                vaciarSpan();
+                html += `<td style="${base} text-align: right;" id="sumMontoPesos">${formatCurrency(sumaM)}</td>`;
+            } else if (c.key === 'monto_restante') {
+                vaciarSpan();
+                html += `<td style="${base} text-align: right;" id="sumMontoRestante">${formatCurrency(sumaR)}</td>`;
+            } else {
+                span++;
+            }
+        });
+        span++; // columna Acciones (siempre visible)
+        vaciarSpan();
+
+        tablaFootRow.innerHTML = html;
     };
 
     // ============================
     // RENDERIZAR ACCIONES
     // ============================
     const renderAcciones = (item) => {
-        // ✅ Arreglo 1: ocultar "Liquidar" si ya está liquidado / cancelado / sin restante
         const mostrarLiquidar = puedeLiquidarse(item);
         const liquidarBtn = mostrarLiquidar
             ? `<i class="fas fa-check-circle" style="color: #083CAE; cursor: pointer;" title="Liquidar" data-action="liquidar" data-id="${item.anticipo_id}"></i>`
@@ -753,21 +929,21 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     const renderFilaItem = (item, esDetalle = false) => `
-        <td style="border: 1px solid #dee2e6; padding: 10px 4px; ${esDetalle ? 'padding-left:30px;' : ''}">
+        <td data-col="estatus" style="border: 1px solid #dee2e6; padding: 10px 4px; ${esDetalle ? 'padding-left:30px;' : ''}">
             <span class="badge ${badgeClass(item.estatus)}">${item.estatus || '-'}</span>
         </td>
-        <td style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.anticipo_id || '-'}</td>
-        <td style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.proveedor || '-'}</td>
-        <td style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.forma_pago || '-'}</td>
-        <td style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.cuenta_bancaria || '-'}</td>
-        <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center;">${formatDate(item.fecha)}</td>
-        <td style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.referencia || '-'}</td>
-        <td style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.referencia_bancaria || '-'}</td>
-        <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: right;">${formatCurrency(item.monto)}</td>
-        <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: right;">${formatCurrency(item.monto_restante)}</td>
-        <td style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.moneda || '-'}</td>
-        <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: right;">${Number(item.tipo_cambio || 0).toFixed(2)}</td>
-        <td style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.descripcion || '-'}</td>
+        <td data-col="folio" style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.anticipo_id || '-'}</td>
+        <td data-col="proveedor" style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.proveedor || '-'}</td>
+        <td data-col="forma_pago" style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.forma_pago || '-'}</td>
+        <td data-col="cuenta_bancaria" style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.cuenta_bancaria || '-'}</td>
+        <td data-col="fecha" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center;">${formatDate(item.fecha)}</td>
+        <td data-col="referencia" style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.referencia || '-'}</td>
+        <td data-col="ref_bancaria" style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.referencia_bancaria || '-'}</td>
+        <td data-col="monto_pesos" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: right;">${formatCurrency(item.monto)}</td>
+        <td data-col="monto_restante" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: right;">${formatCurrency(item.monto_restante)}</td>
+        <td data-col="moneda" style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.moneda || '-'}</td>
+        <td data-col="tipo_cambio" style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: right;">${Number(item.tipo_cambio || 0).toFixed(2)}</td>
+        <td data-col="descripcion" style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.descripcion || '-'}</td>
         <td style="border: 1px solid #dee2e6; padding: 10px 4px; background-color: white; position: sticky; right: 0; box-shadow: -2px 0 5px rgba(0,0,0,0.1);">${renderAcciones(item)}</td>`;
 
     const cargarTabla = (datos) => {
@@ -775,6 +951,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const { grupos } = agruparDatos(datos, columnasAgrupadas);
         const hayGrupos = columnasAgrupadas.length > 0;
+        const totalColumnasVisibles = columnasVisibles.size + 1; // + Acciones
         tablaBody.innerHTML = '';
 
         if (datos.length === 0) {
@@ -797,7 +974,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 grupo.items.forEach(i => counts[i.estatus] = (counts[i.estatus] || 0) + 1);
                 const estatusPred = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Pendiente';
                 tr.innerHTML = `
-                    <td colspan="14" style="border: 1px solid #dee2e6; padding: 10px 4px;">
+                    <td colspan="${totalColumnasVisibles}" style="border: 1px solid #dee2e6; padding: 10px 4px;">
                         <div style="display: flex; align-items: center; justify-content: space-between;">
                             <div>
                                 <i class="fas fa-caret-right" style="margin-right: 8px; color: #2378e1;"></i>
@@ -828,7 +1005,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 tr.innerHTML = renderFilaItem(item);
                 tablaBody.appendChild(tr);
             });
-            calcularTotales(datos);
+            renderFooter(datos);
             actualizarPaginacion(datos.length);
         }
     };
@@ -1070,7 +1247,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // ============================
-    // ✅ MODAL VER DETALLES (arreglado visualmente)
+    // MODAL VER DETALLES
     // ============================
     const abrirDetalles = async (id) => {
         try {
@@ -1159,10 +1336,8 @@ document.addEventListener('DOMContentLoaded', function () {
     fechaFin.addEventListener('change', () => { paginaActual = 1; cargarDatos(); });
 
     // ============================
-    // OTROS BOTONES
+    // FILTRO POR COLUMNA (pendiente, ticket aparte)
     // ============================
-    btnCrearFiltro.addEventListener('click', () => showToast('Crear filtro - próximamente', 'info'));
-    btnColumnas.addEventListener('click', () => showToast('Selector de columnas - próximamente', 'info'));
     document.querySelectorAll('.table th i.fa-filter').forEach(ic => {
         ic.addEventListener('click', () => showToast('Filtro de columna - próximamente', 'info'));
     });
@@ -1170,6 +1345,9 @@ document.addEventListener('DOMContentLoaded', function () {
     // ============================
     // INICIALIZAR
     // ============================
+    cargarColumnasGuardadas();
+    aplicarVisibilidadColumnas();
+    renderListaColumnas();
     cargarDatos();
 });
 </script>

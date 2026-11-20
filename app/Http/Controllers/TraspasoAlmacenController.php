@@ -21,7 +21,7 @@ class TraspasoAlmacenController extends Controller
         $proyectos = Proyecto::where('status', 'activo')->orderBy('nombre')->get();
         $articulos = Articulo::where('estatus', 'Activo')->orderBy('codigo')->get();
         $almacenes = Almacen::where('estatus', 'Activo')->orderBy('nombre')->get();
-        
+
         return view('almacen.movimiento.traspasos', compact('proyectos', 'articulos', 'almacenes'));
     }
 
@@ -34,8 +34,7 @@ class TraspasoAlmacenController extends Controller
             $proyectoId = $request->get('proyecto_id');
             $articuloId = $request->get('articulo_id');
             $almacenId = $request->get('almacen_id');
-            
-            // Validar parámetros
+
             if (!$proyectoId || !$articuloId || !$almacenId) {
                 return response()->json([
                     'success' => false,
@@ -45,16 +44,14 @@ class TraspasoAlmacenController extends Controller
                     'unidad_medida' => 'Pieza'
                 ]);
             }
-            
-            // Buscar en inventario_fisico
+
             $inventario = InventarioFisico::where('proyecto_id', $proyectoId)
                 ->where('articulo_id', $articuloId)
                 ->where('almacen_id', $almacenId)
                 ->first();
-            
-            // Obtener unidad de medida del artículo
+
             $articulo = Articulo::find($articuloId);
-            
+
             return response()->json([
                 'success' => true,
                 'disponible' => $inventario ? floatval($inventario->disponible) : 0,
@@ -62,7 +59,7 @@ class TraspasoAlmacenController extends Controller
                 'unidad_medida' => $articulo ? ($articulo->unidad_medida ?? 'Pieza') : 'Pieza',
                 'ubicacion' => $inventario ? $inventario->ubicaciones : null
             ]);
-            
+
         } catch (\Exception $e) {
             \Log::error('Error en getStockPorProyecto: ' . $e->getMessage());
             return response()->json([
@@ -82,20 +79,20 @@ class TraspasoAlmacenController extends Controller
         try {
             $proyectoId = $request->get('proyecto_id');
             $articuloId = $request->get('articulo_id');
-            
+
             if (!$proyectoId || !$articuloId) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Faltan parámetros requeridos'
                 ]);
             }
-            
+
             $inventarios = InventarioFisico::where('proyecto_id', $proyectoId)
                 ->where('articulo_id', $articuloId)
                 ->get();
-            
+
             $articulo = Articulo::find($articuloId);
-            
+
             $ubicaciones = [];
             foreach ($inventarios as $inv) {
                 $almacen = Almacen::find($inv->almacen_id);
@@ -106,7 +103,7 @@ class TraspasoAlmacenController extends Controller
                     'stock_actual' => $inv->stock_actual
                 ];
             }
-            
+
             return response()->json([
                 'success' => true,
                 'data' => [
@@ -117,7 +114,7 @@ class TraspasoAlmacenController extends Controller
                     'ubicaciones' => $ubicaciones
                 ]
             ]);
-            
+
         } catch (\Exception $e) {
             \Log::error('Error en getSaldoArticulo: ' . $e->getMessage());
             return response()->json([
@@ -140,10 +137,10 @@ class TraspasoAlmacenController extends Controller
             $fechaFin = $request->get('fecha_fin');
             $proyectoId = $request->get('proyecto_id');
             $articuloId = $request->get('articulo_id');
-            
+
             $query = MovimientoInventario::where('tipo_movimiento', $tipo)
                 ->with(['proyecto', 'articulo', 'almacenOrigen', 'almacenDestino', 'usuario']);
-            
+
             if ($fechaInicio) {
                 $query->whereDate('fecha_movimiento', '>=', $fechaInicio);
             }
@@ -156,11 +153,11 @@ class TraspasoAlmacenController extends Controller
             if ($articuloId) {
                 $query->where('articulo_id', $articuloId);
             }
-            
+
             $movimientos = $query->orderBy('fecha_movimiento', 'desc')
                 ->orderBy('id', 'desc')
                 ->paginate($perPage, ['*'], 'page', $page);
-            
+
             $data = [];
             foreach ($movimientos as $mov) {
                 $data[] = [
@@ -177,7 +174,7 @@ class TraspasoAlmacenController extends Controller
                     'creado_por' => $mov->usuario ? $mov->usuario->name : 'N/A'
                 ];
             }
-            
+
             return response()->json([
                 'success' => true,
                 'data' => $data,
@@ -186,7 +183,7 @@ class TraspasoAlmacenController extends Controller
                 'per_page' => $movimientos->perPage(),
                 'total' => $movimientos->total()
             ]);
-            
+
         } catch (\Exception $e) {
             \Log::error('Error en getMovimientos: ' . $e->getMessage());
             return response()->json([
@@ -207,7 +204,7 @@ class TraspasoAlmacenController extends Controller
         try {
             $movimiento = MovimientoInventario::with(['proyecto', 'articulo', 'almacenOrigen', 'almacenDestino', 'usuario'])
                 ->findOrFail($id);
-            
+
             return response()->json([
                 'success' => true,
                 'data' => [
@@ -224,7 +221,7 @@ class TraspasoAlmacenController extends Controller
                     'creado_por' => $movimiento->usuario ? $movimiento->usuario->name : 'N/A'
                 ]
             ]);
-            
+
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
@@ -240,7 +237,7 @@ class TraspasoAlmacenController extends Controller
     {
         try {
             DB::beginTransaction();
-            
+
             $request->validate([
                 'proyecto_id' => 'required|exists:proyectos,id',
                 'articulo_id' => 'required|exists:articulos,id',
@@ -250,15 +247,15 @@ class TraspasoAlmacenController extends Controller
                 'fecha_movimiento' => 'required|date',
                 'observaciones' => 'nullable|string'
             ]);
-            
+
             $cantidad = floatval($request->cantidad);
-            
+
             // Verificar stock en almacén origen
             $inventarioOrigen = InventarioFisico::where('proyecto_id', $request->proyecto_id)
                 ->where('articulo_id', $request->articulo_id)
                 ->where('almacen_id', $request->almacen_origen_id)
                 ->first();
-            
+
             if (!$inventarioOrigen || floatval($inventarioOrigen->disponible) < $cantidad) {
                 $disponible = $inventarioOrigen ? $inventarioOrigen->disponible : 0;
                 return response()->json([
@@ -266,24 +263,23 @@ class TraspasoAlmacenController extends Controller
                     'message' => "Stock insuficiente en almacén origen. Disponible: {$disponible}, Solicitado: {$cantidad}"
                 ]);
             }
-            
+
             // Descontar del almacén origen
             $inventarioOrigen->stock_actual -= $cantidad;
             $inventarioOrigen->disponible -= $cantidad;
             $inventarioOrigen->save();
-            
+
             // Agregar al almacén destino
             $inventarioDestino = InventarioFisico::where('proyecto_id', $request->proyecto_id)
                 ->where('articulo_id', $request->articulo_id)
                 ->where('almacen_id', $request->almacen_destino_id)
                 ->first();
-            
+
             if ($inventarioDestino) {
                 $inventarioDestino->stock_actual += $cantidad;
                 $inventarioDestino->disponible += $cantidad;
                 $inventarioDestino->save();
             } else {
-                // Crear nuevo registro en inventario_fisico
                 InventarioFisico::create([
                     'proyecto_id' => $request->proyecto_id,
                     'articulo_id' => $request->articulo_id,
@@ -296,7 +292,7 @@ class TraspasoAlmacenController extends Controller
                     'estado' => 'Normal'
                 ]);
             }
-            
+
             // Registrar el movimiento
             $movimiento = MovimientoInventario::create([
                 'proyecto_id' => $request->proyecto_id,
@@ -310,15 +306,15 @@ class TraspasoAlmacenController extends Controller
                 'usuario_id' => Auth::id(),
                 'referencia' => 'TRASPASO-' . date('YmdHis')
             ]);
-            
+
             DB::commit();
-            
+
             return response()->json([
                 'success' => true,
                 'message' => 'Traspaso realizado exitosamente',
                 'data' => $movimiento
             ]);
-            
+
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,
@@ -335,7 +331,8 @@ class TraspasoAlmacenController extends Controller
     }
 
     /**
-     * Exportar movimientos a Excel/CSV
+     * Exportar movimientos a CSV (Excel compatible)
+     * ✅ Genera un archivo descargable real, ya no devuelve "Exportación en desarrollo"
      */
     public function exportarMovimientos(Request $request)
     {
@@ -343,30 +340,52 @@ class TraspasoAlmacenController extends Controller
             $tipo = $request->get('tipo', 'Transferencia');
             $fechaInicio = $request->get('fecha_inicio');
             $fechaFin = $request->get('fecha_fin');
-            
+            $proyectoId = $request->get('proyecto_id');
+            $articuloId = $request->get('articulo_id');
+
             $query = MovimientoInventario::where('tipo_movimiento', $tipo)
                 ->with(['proyecto', 'articulo', 'almacenOrigen', 'almacenDestino', 'usuario']);
-            
+
             if ($fechaInicio) {
                 $query->whereDate('fecha_movimiento', '>=', $fechaInicio);
             }
             if ($fechaFin) {
                 $query->whereDate('fecha_movimiento', '<=', $fechaFin);
             }
-            
-            $movimientos = $query->orderBy('fecha_movimiento', 'desc')->get();
-            
-            // Generar CSV
+            if ($proyectoId) {
+                $query->where('proyecto_id', $proyectoId);
+            }
+            if ($articuloId) {
+                $query->where('articulo_id', $articuloId);
+            }
+
+            $movimientos = $query->orderBy('fecha_movimiento', 'desc')
+                ->orderBy('id', 'desc')
+                ->get();
+
             $filename = "traspasos_" . date('Ymd_His') . ".csv";
+
+            // Generar CSV en memoria
             $handle = fopen('php://temp', 'w');
-            
+
+            // BOM UTF-8 para que Excel abra correctamente los acentos
+            fwrite($handle, "\xEF\xBB\xBF");
+
             // Cabeceras
             fputcsv($handle, [
-                'ID', 'Fecha', 'Proyecto', 'Artículo Código', 'Artículo Descripción',
-                'Cantidad', 'Unidad', 'Almacén Origen', 'Almacén Destino',
-                'Observaciones', 'Registrado Por'
+                'ID',
+                'Fecha',
+                'Proyecto',
+                'Artículo Código',
+                'Artículo Descripción',
+                'Cantidad',
+                'Unidad',
+                'Almacén Origen',
+                'Almacén Destino',
+                'Observaciones',
+                'Registrado Por'
             ]);
-            
+
             // Datos
             foreach ($movimientos as $mov) {
                 fputcsv($handle, [
@@ -383,21 +402,24 @@ class TraspasoAlmacenController extends Controller
                     $mov->usuario ? $mov->usuario->name : 'N/A'
                 ]);
             }
-            
+
             rewind($handle);
             $csvContent = stream_get_contents($handle);
             fclose($handle);
-            
+
             return response($csvContent, 200)
-                ->header('Content-Type', 'text/csv')
-                ->header('Content-Disposition', "attachment; filename=\"$filename\"");
-                
+                ->header('Content-Type', 'text/csv; charset=UTF-8')
+                ->header('Content-Disposition', "attachment; filename=\"$filename\"")
+                ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+                ->header('Pragma', 'no-cache')
+                ->header('Expires', '0');
+
         } catch (\Exception $e) {
             \Log::error('Error en exportarMovimientos: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
                 'message' => 'Error al exportar: ' . $e->getMessage()
-            ]);
+            ], 500);
         }
     }
 }

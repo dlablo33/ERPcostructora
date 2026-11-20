@@ -13,7 +13,7 @@
             </div>
 
             <div class="card-body p-4">
-                <!-- 4 CUADROS DE DESVIACIONES CENTRADOS CON TEXTO EN NEGRO -->
+                <!-- 4 CUADROS DE DESVIACIONES -->
                 <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; justify-content: center;">
                     <div style="flex: 0 1 calc(25% - 15px); min-width: 150px;">
                         <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%; min-height: 90px; text-align: center; display: flex; flex-direction: column; justify-content: center;">
@@ -43,7 +43,6 @@
 
                 <!-- Barra de herramientas -->
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
-                    <!-- ✅ FIX: Zona de drop mejorada con estilos visuales claros -->
                     <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 250px;" id="grupoAgrupacion">
                         <div id="grupoColumnas" style="display: flex; gap: 5px; flex-wrap: wrap; min-height: 32px; padding: 4px 8px; border: 2px dashed transparent; border-radius: 6px; transition: all 0.2s; align-items: center;">
                             <!-- Aquí se mostrarán las columnas agrupadas -->
@@ -68,19 +67,21 @@
                             <input type="date" id="fechaFin" value="{{ date('Y-m-d') }}" style="padding: 6px 10px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; width: 140px;">
                         </div>
 
+                        <!-- ✅ Botón Excel (izquierda) en verde -->
                         <div>
                             <button id="btnExcel" 
-                                    style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #083CAE;"
+                                    style="background-color: #28a745; border: 1px solid #28a745; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: white;"
                                     title="Exportar a Excel">
-                                <i class="fas fa-file-excel" style="color: #083CAE;"></i>
+                                <i class="fas fa-file-excel" style="color: white;"></i>
                             </button>
                         </div>
 
+                        <!-- ✅ Botón PDF (derecha) en rojo -->
                         <div>
                             <button id="btnReporte" 
-                                    style="background-color: white; border: 1px solid #28a745; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #28a745;"
+                                    style="background-color: #dc3545; border: 1px solid #dc3545; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: white;"
                                     title="Generar Reporte">
-                                <i class="fas fa-file-pdf"></i>
+                                <i class="fas fa-file-pdf" style="color: white;"></i>
                             </button>
                         </div>
 
@@ -224,7 +225,6 @@
                         <table class="table table-bordered" id="tablaCostos" style="width: 100%; margin-bottom: 0; font-size: 12px; border-collapse: collapse;">
                             <thead style="position: sticky; top: 0; z-index: 20; background-color: #2378e1; color: white;">
                                 <tr>
-                                    <!-- ✅ FIX: Columnas con data-columna y evento de filtro clickeable -->
                                     <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; top: 0; cursor: grab;" draggable="true" data-columna="proyecto">
                                         <div style="display: flex; align-items: center; justify-content: space-between;">
                                             <span>Proyecto</span>
@@ -368,12 +368,7 @@
                 </div>
                 
                 <!-- Paginación -->
-                <div id="paginacionContainer" style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; gap: 5px; background: transparent !important;">
-                    <button id="btnCrearFiltro" style="background: transparent !important; border: none !important; padding: 8px 15px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 8px; color: #2378e1;">
-                        <i class="fas fa-filter" style="font-size: 16px; color: #2378e1;"></i>
-                        <span style="color: #2378e1;">Crear filtro</span>
-                    </button>
-                    
+                <div id="paginacionContainer" style="display: flex; justify-content: flex-end; align-items: center; margin-top: 15px; gap: 5px; background: transparent !important;">
                     <div style="display: flex; align-items: center; gap: 5px;">
                         <button style="padding: 5px 10px; border: none; background: none; cursor: pointer; color: #2378e1; font-size: 14px;" title="Primera página" id="btnPrimera">
                             <i class="fas fa-angle-double-left" style="color: #2378e1;"></i>
@@ -382,7 +377,6 @@
                             <i class="fas fa-angle-left" style="color: #2378e1;"></i>
                         </button>
                         <span style="padding: 5px 10px; background-color: #2378e1; color: white; border-radius: 4px; font-size: 14px;" id="paginaActual">1</span>
-                        <!-- ✅ FIX: botones de página dinámicos -->
                         <span id="paginasDinamicas" style="display: flex; gap: 5px;"></span>
                         <button style="padding: 5px 10px; border: none; background: none; cursor: pointer; color: #2378e1; font-size: 14px;" title="Página siguiente" id="btnSiguiente">
                             <i class="fas fa-angle-right" style="color: #2378e1;"></i>
@@ -398,12 +392,12 @@
     </section>
 </div>
 
-<!-- Modal Ver Detalle -->
+<!-- ✅ FIX: Modal Ver Detalle - MODO SOLO LECTURA -->
 <div id="modalVerDetalle" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center;">
     <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 700px; max-height: 90vh; overflow-y: auto;">
         <div style="padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #083CAE 0%, #052a6b 100%); border-radius: 8px 8px 0 0;">
             <h3 style="margin: 0; color: white; display: flex; align-items: center; gap: 10px;">
-                <i class="fas fa-chart-line"></i> Detalle de Desviación
+                <i class="fas fa-eye"></i> Detalle de Desviación
             </h3>
             <button id="btnCerrarDetalle" style="background: rgba(255,255,255,0.2); border: none; font-size: 20px; cursor: pointer; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
                 <i class="fas fa-times"></i>
@@ -445,10 +439,9 @@
                 </div>
             </div>
 
-            <!-- ✅ FIX: Campo de causa editable -->
             <div style="margin-bottom: 15px;">
-                <div style="color: #6c757d; font-size: 12px;">Causa Principal <span style="color: #dc3545;">*</span></div>
-                <textarea id="detalleCausa" rows="2" style="width: 100%; font-size: 14px; background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 10px; resize: vertical;" placeholder="Describe la causa principal...">Sin información</textarea>
+                <div style="color: #6c757d; font-size: 12px;">Causa Principal</div>
+                <div id="detalleCausaView" style="font-size: 14px; background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 10px; min-height: 40px;">Sin información</div>
             </div>
 
             <div style="margin-bottom: 15px;">
@@ -456,21 +449,12 @@
                 <div style="font-size: 14px;" id="detalleImpacto">Sin información</div>
             </div>
 
-            <!-- ✅ FIX: Campo de acciones correctivas editable -->
             <div style="margin-bottom: 20px;">
                 <div style="color: #6c757d; font-size: 12px;">Acciones Correctivas</div>
-                <textarea id="detalleAcciones" rows="3" style="width: 100%; font-size: 14px; background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 10px; resize: vertical;" placeholder="Describe las acciones correctivas...">Sin acciones registradas</textarea>
+                <div id="detalleAccionesView" style="font-size: 14px; background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 10px; min-height: 40px;">Sin acciones registradas</div>
             </div>
 
-            <!-- ✅ FIX: data-attributes guardados para guardar cambios -->
-            <input type="hidden" id="detalleTipoRegistro" value="">
-            <input type="hidden" id="detalleProyectoId" value="">
-            <input type="hidden" id="detalleRegistroId" value="">
-
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                <button style="padding: 8px 15px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer;" onclick="guardarCambiosDetalle()">
-                    <i class="fas fa-save"></i> Guardar
-                </button>
                 <button style="padding: 8px 15px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;" onclick="cerrarModalDetalle()">
                     Cerrar
                 </button>
@@ -479,7 +463,85 @@
     </div>
 </div>
 
-<!-- ✅ FIX: Modal de filtro por columna -->
+<!-- ✅ FIX: Modal Editar - MODO EDICIÓN (solo causa/acciones) -->
+<div id="modalEditarDetalle" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 700px; max-height: 90vh; overflow-y: auto;">
+        <div style="padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #083CAE 0%, #052a6b 100%); border-radius: 8px 8px 0 0;">
+            <h3 style="margin: 0; color: white; display: flex; align-items: center; gap: 10px;">
+                <i class="fas fa-edit"></i> Editar Desviación
+            </h3>
+            <button id="btnCerrarEditar" style="background: rgba(255,255,255,0.2); border: none; font-size: 20px; cursor: pointer; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <div style="padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <div>
+                    <div style="font-size: 12px; color: #6c757d;">Proyecto / Partida</div>
+                    <div style="font-size: 18px; font-weight: 600;" id="editarConcepto">-</div>
+                </div>
+                <div>
+                    <span style="background-color: #dc3545; color: white; padding: 6px 15px; border-radius: 20px; font-size: 14px; font-weight: 600;" id="editarTipo">-</span>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                <div>
+                    <div style="color: #6c757d; font-size: 12px;">Presupuestado</div>
+                    <div style="font-size: 20px; font-weight: 700;" id="editarPresupuestado">$0</div>
+                </div>
+                <div>
+                    <div style="color: #6c757d; font-size: 12px;">Real</div>
+                    <div style="font-size: 20px; font-weight: 700;" id="editarReal">$0</div>
+                </div>
+            </div>
+
+            <div style="background-color: #f8f9fa; border-radius: 8px; padding: 15px; margin-bottom: 20px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="color: #6c757d; font-size: 11px;">Desviación</div>
+                        <div style="font-size: 24px; font-weight: 700; color: #dc3545;" id="editarDesviacion">$0</div>
+                    </div>
+                    <div>
+                        <div style="color: #6c757d; font-size: 11px;">Porcentaje</div>
+                        <div style="font-size: 20px; font-weight: 700; color: #dc3545;" id="editarPorcentaje">0%</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 15px;">
+                <div style="color: #6c757d; font-size: 12px;">Causa Principal <span style="color: #dc3545;">*</span></div>
+                <textarea id="editarCausa" rows="2" style="width: 100%; font-size: 14px; background-color: #fff; border: 1px solid #083CAE; border-radius: 4px; padding: 10px; resize: vertical;" placeholder="Describe la causa principal...">Sin información</textarea>
+            </div>
+
+            <div style="margin-bottom: 15px;">
+                <div style="color: #6c757d; font-size: 12px;">Impacto en Proyecto</div>
+                <div style="font-size: 14px;" id="editarImpacto">Sin información</div>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <div style="color: #6c757d; font-size: 12px;">Acciones Correctivas</div>
+                <textarea id="editarAcciones" rows="3" style="width: 100%; font-size: 14px; background-color: #fff; border: 1px solid #083CAE; border-radius: 4px; padding: 10px; resize: vertical;" placeholder="Describe las acciones correctivas...">Sin acciones registradas</textarea>
+            </div>
+
+            <input type="hidden" id="editarTipoRegistro" value="">
+            <input type="hidden" id="editarProyectoId" value="">
+            <input type="hidden" id="editarRegistroId" value="">
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                <button style="padding: 8px 15px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer;" onclick="guardarCambiosDetalle()">
+                    <i class="fas fa-save"></i> Guardar
+                </button>
+                <button style="padding: 8px 15px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;" onclick="cerrarModalEditar()">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de filtro por columna -->
 <div id="modalFiltroColumna" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 1100; align-items: center; justify-content: center;">
     <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 400px;">
         <div style="padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background-color: #2378e1; border-radius: 8px 8px 0 0;">
@@ -598,20 +660,9 @@
         font-weight: 600;
     }
     
-    .badge-positiva {
-        background-color: #28a745;
-        color: white;
-    }
-    
-    .badge-negativa {
-        background-color: #dc3545;
-        color: white;
-    }
-    
-    .badge-neutra {
-        background-color: #ffc107;
-        color: #856404;
-    }
+    .badge-positiva { background-color: #28a745; color: white; }
+    .badge-negativa { background-color: #dc3545; color: white; }
+    .badge-neutra { background-color: #ffc107; color: #856404; }
     
     .badge-impacto {
         font-size: 11px;
@@ -621,20 +672,9 @@
         font-weight: 600;
     }
     
-    .badge-alto {
-        background-color: #dc3545;
-        color: white;
-    }
-    
-    .badge-medio {
-        background-color: #ffc107;
-        color: #856404;
-    }
-    
-    .badge-bajo {
-        background-color: #28a745;
-        color: white;
-    }
+    .badge-alto { background-color: #dc3545; color: white; }
+    .badge-medio { background-color: #ffc107; color: #856404; }
+    .badge-bajo { background-color: #28a745; color: white; }
     
     tfoot td {
         font-weight: bold;
@@ -656,18 +696,10 @@
         cursor: pointer;
     }
     
-    #paginacionContainer button:hover {
-        opacity: 0.7;
-    }
+    #paginacionContainer button:hover { opacity: 0.7; }
     
-    [draggable="true"] {
-        cursor: grab;
-    }
-    
-    [draggable="true"]:active {
-        cursor: grabbing;
-        opacity: 0.7;
-    }
+    [draggable="true"] { cursor: grab; }
+    [draggable="true"]:active { cursor: grabbing; opacity: 0.7; }
     
     .columna-agrupada {
         display: inline-flex;
@@ -689,42 +721,8 @@
         color: #2378e1;
     }
     
-    .columna-agrupada .remover:hover {
-        opacity: 0.7;
-    }
+    .columna-agrupada .remover:hover { opacity: 0.7; }
     
-    .fila-grupo {
-        background-color: #f0f7ff !important;
-        font-weight: 500;
-        cursor: pointer;
-    }
-    
-    .fila-grupo:hover {
-        background-color: #e1f0ff !important;
-    }
-    
-    .fila-grupo td:first-child i {
-        transition: transform 0.2s;
-        margin-right: 8px;
-    }
-    
-    .fila-grupo:not(.expandido) td:first-child i {
-        transform: rotate(-90deg);
-    }
-    
-    .fila-detalle {
-        background-color: #ffffff;
-    }
-    
-    .fila-detalle td {
-        border-top: none !important;
-    }
-    
-    .fila-detalle td:first-child {
-        padding-left: 30px !important;
-    }
-    
-    /* ✅ FIX: Zona de drop activa */
     #grupoColumnas.drag-over {
         border-color: #2378e1 !important;
         background-color: rgba(35, 120, 225, 0.1);
@@ -744,14 +742,9 @@
         color: white !important;
     }
     
-    .vista-content {
-        animation: fadeIn 0.3s ease;
-    }
+    .vista-content { animation: fadeIn 0.3s ease; }
     
-    @keyframes fadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
-    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     
     .spinner-border {
         display: inline-block;
@@ -764,11 +757,8 @@
         animation: spinner-border .75s linear infinite;
     }
     
-    @keyframes spinner-border {
-        to { transform: rotate(360deg); }
-    }
+    @keyframes spinner-border { to { transform: rotate(360deg); } }
     
-    /* ✅ FIX: Estilos para filtro activo */
     .filtro-activo {
         background-color: #ffc107 !important;
         color: #856404 !important;
@@ -792,35 +782,13 @@
     }
     
     @media (max-width: 768px) {
-        div[style*="justify-content: flex-end"] {
-            justify-content: center !important;
-        }
-        
-        input[type="date"] {
-            width: 100% !important;
-        }
-        
-        button {
-            width: 100%;
-        }
-        
-        div[style*="position: relative"] {
-            width: 100%;
-        }
-        
-        input#buscador {
-            width: 100% !important;
-        }
-        
-        #paginacionContainer {
-            flex-direction: column;
-            align-items: flex-start;
-        }
-        
-        .vista-tab {
-            padding: 8px 12px !important;
-            font-size: 12px !important;
-        }
+        div[style*="justify-content: flex-end"] { justify-content: center !important; }
+        input[type="date"] { width: 100% !important; }
+        button { width: 100%; }
+        div[style*="position: relative"] { width: 100%; }
+        input#buscador { width: 100% !important; }
+        #paginacionContainer { flex-direction: column; align-items: flex-start; }
+        .vista-tab { padding: 8px 12px !important; font-size: 12px !important; }
     }
 </style>
 
@@ -840,26 +808,19 @@
     let lastPage = 1;
     let vistaActual = 'resumen';
 
-    // ✅ FIX: Almacén de filtros por columna
     let filtrosColumnas = { costos: {}, tiempo: {} };
-
-    // ✅ FIX: Almacén temporal del registro que se está editando
     let registroEnEdicion = null;
-
-    // ✅ FIX: Almacén de datos crudos para el modal (evita JSON en onclick)
     let registrosCostos = [];
     let registrosTiempo = [];
 
     // ════════════════════════════════════════════════════════════════
-    // FUNCIONES DE CARGA DE DATOS
+    // CARGA DE DATOS
     // ════════════════════════════════════════════════════════════════
 
     async function cargarTodosLosDatos() {
         mostrarLoader(true);
         ocultarErrores();
-        
         try {
-            // ✅ FIX: el resumen se carga con los filtros actuales
             await Promise.all([
                 cargarResumen(),
                 cargarProyectos(),
@@ -867,7 +828,6 @@
                 cargarTiempos(),
                 cargarGraficos()
             ]);
-            
             mostrarLoader(false);
         } catch (error) {
             console.error('Error al cargar datos:', error);
@@ -876,15 +836,11 @@
         }
     }
 
-    /**
-     * ✅ FIX: construirQueryParams centralizado para todos los endpoints
-     */
     function construirQueryParams() {
         const proyectoId = document.getElementById('selectorProyecto')?.value || '';
         const search = document.getElementById('buscador')?.value || '';
         const fechaInicio = document.getElementById('fechaInicio')?.value || '';
         const fechaFin = document.getElementById('fechaFin')?.value || '';
-        
         const params = new URLSearchParams();
         if (proyectoId) params.append('proyecto_id', proyectoId);
         if (search) params.append('search', search);
@@ -895,18 +851,14 @@
 
     async function cargarResumen() {
         try {
-            // ✅ FIX: enviar filtros al resumen
             const params = construirQueryParams();
             const response = await fetch('/desviaciones-api/resumen?' + params.toString());
             if (!response.ok) throw new Error('Error al cargar resumen');
-            
             const data = await response.json();
-            
             document.getElementById('desviacionCosto').textContent = data.desviacion_costo || '$0';
             document.getElementById('desviacionTiempo').textContent = data.desviacion_tiempo || '0 días';
             document.getElementById('cpi').textContent = data.cpi || '1.00';
             document.getElementById('spi').textContent = data.spi || '1.00';
-            
         } catch (error) {
             console.error('Error en resumen:', error);
         }
@@ -914,11 +866,9 @@
 
     async function cargarProyectos() {
         try {
-            // ✅ FIX: enviar filtros a proyectos
             const params = construirQueryParams();
             const response = await fetch('/desviaciones-api/proyectos?' + params.toString());
             if (!response.ok) throw new Error('Error al cargar proyectos');
-            
             const data = await response.json();
             const tbody = document.getElementById('tablaResumenBody');
             
@@ -963,9 +913,7 @@
                     </tr>
                 `;
             });
-            
             tbody.innerHTML = html;
-            
         } catch (error) {
             console.error('Error en proyectos:', error);
         }
@@ -976,19 +924,15 @@
             const params = construirQueryParams();
             params.append('per_page', rowsPerPage);
             params.append('page', currentPage);
-            
             const response = await fetch('/desviaciones-api/costos?' + params.toString());
             if (!response.ok) throw new Error('Error al cargar costos');
-            
             const data = await response.json();
             datosOriginalesCostos = data.data || [];
             registrosCostos = datosOriginalesCostos;
             totalRegistros = data.pagination?.total || 0;
             lastPage = data.pagination?.last_page || 1;
-            
             aplicarFiltrosYRenderizar('costos');
             actualizarPaginacion(data.pagination);
-            
         } catch (error) {
             console.error('Error en costos:', error);
         }
@@ -999,21 +943,15 @@
             const params = construirQueryParams();
             params.append('per_page', rowsPerPage);
             params.append('page', currentPage);
-            
             const response = await fetch('/desviaciones-api/tiempos?' + params.toString());
             if (!response.ok) throw new Error('Error al cargar tiempos');
-            
             const data = await response.json();
             datosOriginalesTiempo = data.data || [];
             registrosTiempo = datosOriginalesTiempo;
             totalRegistros = data.pagination?.total || 0;
             lastPage = data.pagination?.last_page || 1;
-            
             aplicarFiltrosYRenderizar('tiempo');
-            
-            // ✅ FIX: actualizar paginación también en tiempo
             actualizarPaginacion(data.pagination);
-            
         } catch (error) {
             console.error('Error en tiempos:', error);
         }
@@ -1024,7 +962,6 @@
             const params = construirQueryParams();
             const response = await fetch('/desviaciones-api/graficos?' + params.toString());
             if (!response.ok) throw new Error('Error al cargar gráficos');
-            
             const data = await response.json();
             
             if (data.kpis) {
@@ -1047,34 +984,28 @@
             } else {
                 renderizarGraficoDesviaciones([]);
             }
-            
         } catch (error) {
             console.error('Error en gráficos:', error);
         }
     }
 
     // ════════════════════════════════════════════════════════════════
-    // ✅ FIX: FILTROS POR COLUMNA
+    // FILTROS POR COLUMNA
     // ════════════════════════════════════════════════════════════════
 
     function aplicarFiltrosYRenderizar(tipo) {
         const datos = tipo === 'costos' ? datosOriginalesCostos : datosOriginalesTiempo;
         const filtros = filtrosColumnas[tipo];
-        
         let datosFiltrados = [...datos];
         
-        // Aplicar filtros por columna
         Object.keys(filtros).forEach(columna => {
             const valorFiltro = (filtros[columna] || '').toString().toLowerCase().trim();
             if (valorFiltro) {
                 datosFiltrados = datosFiltrados.filter(item => {
                     let valorItem = item[columna];
-                    
-                    // ✅ FIX: normalizar fechas antes de comparar
                     if (columna === 'fecha_plan' || columna === 'fecha_real') {
                         valorItem = normalizarFecha(valorItem);
                     }
-                    
                     return (valorItem || '').toString().toLowerCase().includes(valorFiltro);
                 });
             }
@@ -1090,12 +1021,10 @@
     function abrirModalFiltro(columna, tabla, headerElement) {
         document.getElementById('filtroColumnaNombre').textContent = headerElement.querySelector('span').textContent;
         document.getElementById('filtroColumnaValor').value = filtrosColumnas[tabla][columna] || '';
-        
         const modal = document.getElementById('modalFiltroColumna');
         modal.style.display = 'flex';
         modal.dataset.columna = columna;
         modal.dataset.tabla = tabla;
-        
         setTimeout(() => document.getElementById('filtroColumnaValor').focus(), 100);
     }
 
@@ -1104,16 +1033,13 @@
         const columna = modal.dataset.columna;
         const tabla = modal.dataset.tabla;
         const valor = document.getElementById('filtroColumnaValor').value.trim();
-        
         if (valor) {
             filtrosColumnas[tabla][columna] = valor;
-            // ✅ FIX: marcar icono de filtro como activo
             marcarFiltroActivo(tabla, columna, true);
         } else {
             delete filtrosColumnas[tabla][columna];
             marcarFiltroActivo(tabla, columna, false);
         }
-        
         cerrarModalFiltro();
         aplicarFiltrosYRenderizar(tabla);
     };
@@ -1122,10 +1048,8 @@
         const modal = document.getElementById('modalFiltroColumna');
         const columna = modal.dataset.columna;
         const tabla = modal.dataset.tabla;
-        
         delete filtrosColumnas[tabla][columna];
         marcarFiltroActivo(tabla, columna, false);
-        
         cerrarModalFiltro();
         aplicarFiltrosYRenderizar(tabla);
     };
@@ -1133,11 +1057,8 @@
     function marcarFiltroActivo(tabla, columna, activo) {
         const icono = document.querySelector(`.filtro-columna[data-tabla="${tabla}"][data-columna="${columna}"]`);
         if (icono) {
-            if (activo) {
-                icono.classList.add('filtro-activo');
-            } else {
-                icono.classList.remove('filtro-activo');
-            }
+            if (activo) icono.classList.add('filtro-activo');
+            else icono.classList.remove('filtro-activo');
         }
     }
 
@@ -1146,11 +1067,10 @@
     }
 
     // ════════════════════════════════════════════════════════════════
-    // ✅ FIX: DRAG & DROP DE COLUMNAS
+    // DRAG & DROP
     // ════════════════════════════════════════════════════════════════
 
     function inicializarDragDrop() {
-        // Columnas arrastrables
         document.querySelectorAll('th[draggable="true"]').forEach(th => {
             th.addEventListener('dragstart', function(e) {
                 e.dataTransfer.setData('text/plain', this.dataset.columna);
@@ -1158,13 +1078,9 @@
                 e.dataTransfer.effectAllowed = 'move';
                 this.style.opacity = '0.5';
             });
-            
-            th.addEventListener('dragend', function() {
-                this.style.opacity = '1';
-            });
+            th.addEventListener('dragend', function() { this.style.opacity = '1'; });
         });
         
-        // Zona de drop
         const dropZone = document.getElementById('grupoColumnas');
         if (dropZone) {
             dropZone.addEventListener('dragover', function(e) {
@@ -1172,28 +1088,17 @@
                 e.dataTransfer.dropEffect = 'move';
                 this.classList.add('drag-over');
             });
-            
-            dropZone.addEventListener('dragleave', function() {
-                this.classList.remove('drag-over');
-            });
-            
+            dropZone.addEventListener('dragleave', function() { this.classList.remove('drag-over'); });
             dropZone.addEventListener('drop', function(e) {
                 e.preventDefault();
                 this.classList.remove('drag-over');
-                
                 const columna = e.dataTransfer.getData('text/plain');
                 const tabla = e.dataTransfer.getData('text/tabla');
-                
                 if (columna && !columnasAgrupadas.find(c => c.columna === columna && c.tabla === tabla)) {
                     columnasAgrupadas.push({ columna, tabla });
                     renderizarColumnasAgrupadas();
-                    
-                    // ✅ FIX: aplicar agrupación visual
-                    if (tabla === 'costos') {
-                        aplicarFiltrosYRenderizar('costos');
-                    } else {
-                        aplicarFiltrosYRenderizar('tiempo');
-                    }
+                    if (tabla === 'costos') aplicarFiltrosYRenderizar('costos');
+                    else aplicarFiltrosYRenderizar('tiempo');
                 }
             });
         }
@@ -1202,16 +1107,13 @@
     function renderizarColumnasAgrupadas() {
         const container = document.getElementById('grupoColumnas');
         const texto = document.getElementById('textoAgrupar');
-        
         if (columnasAgrupadas.length === 0) {
             container.innerHTML = '';
-            texto.style.display = 'inline';
+            if (texto) texto.style.display = 'inline';
             return;
         }
-        
-        texto.style.display = 'none';
+        if (texto) texto.style.display = 'none';
         let html = '';
-        
         columnasAgrupadas.forEach((item, index) => {
             const nombre = obtenerNombreColumna(item.columna);
             html += `
@@ -1222,7 +1124,6 @@
                 </span>
             `;
         });
-        
         container.innerHTML = html;
     }
 
@@ -1230,81 +1131,50 @@
         const item = columnasAgrupadas[index];
         columnasAgrupadas.splice(index, 1);
         renderizarColumnasAgrupadas();
-        
-        if (item.tabla === 'costos') {
-            aplicarFiltrosYRenderizar('costos');
-        } else {
-            aplicarFiltrosYRenderizar('tiempo');
-        }
+        if (item.tabla === 'costos') aplicarFiltrosYRenderizar('costos');
+        else aplicarFiltrosYRenderizar('tiempo');
     };
 
     function obtenerNombreColumna(columna) {
         const nombres = {
-            'proyecto': 'Proyecto',
-            'partida': 'Partida',
-            'categoria': 'Categoría',
-            'presupuestado': 'Presupuestado',
-            'real': 'Real',
-            'desviacion': 'Desviación',
-            'porcentaje': '% Desviación',
-            'causa': 'Causa',
-            'actividad': 'Actividad',
-            'fecha_plan': 'Fecha Plan',
-            'fecha_real': 'Fecha Real',
-            'impacto': 'Impacto'
+            'proyecto': 'Proyecto', 'partida': 'Partida', 'categoria': 'Categoría',
+            'presupuestado': 'Presupuestado', 'real': 'Real', 'desviacion': 'Desviación',
+            'porcentaje': '% Desviación', 'causa': 'Causa', 'actividad': 'Actividad',
+            'fecha_plan': 'Fecha Plan', 'fecha_real': 'Fecha Real', 'impacto': 'Impacto'
         };
         return nombres[columna] || columna;
     }
 
-    // ════════════════════════════════════════════════════════════════
-    // ✅ FIX: NORMALIZACIÓN DE FECHAS
-    // ════════════════════════════════════════════════════════════════
-
     function normalizarFecha(fecha) {
-    if (!fecha || fecha === '-' || fecha === null || fecha === undefined) return '-';
-    
-    // Si es un objeto Date
-    if (fecha instanceof Date) {
-        const dia = String(fecha.getDate()).padStart(2, '0');
-        const mes = String(fecha.getMonth() + 1).padStart(2, '0');
-        const anio = fecha.getFullYear();
-        return `${dia}/${mes}/${anio}`;
-    }
-    
-    // Si es string con formato ISO
-    const fechaStr = fecha.toString().trim();
-    
-    // Formato YYYY-MM-DD
-    if (/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
-        const [anio, mes, dia] = fechaStr.split('-');
-        return `${dia}/${mes}/${anio}`;
-    }
-    
-    // Formato YYYY-MM-DDTHH:MM:SS
-    if (/^\d{4}-\d{2}-\d{2}T/.test(fechaStr)) {
-        const [fechaParte] = fechaStr.split('T');
-        const [anio, mes, dia] = fechaParte.split('-');
-        return `${dia}/${mes}/${anio}`;
-    }
-    
-    // Formato DD/MM/YYYY (ya está bien)
-    if (/^\d{2}\/\d{2}\/\d{4}$/.test(fechaStr)) {
-        return fechaStr;
-    }
-    
-    // Intentar parsear con Date
-    try {
-        const d = new Date(fechaStr);
-        if (!isNaN(d.getTime())) {
-            const dia = String(d.getDate()).padStart(2, '0');
-            const mes = String(d.getMonth() + 1).padStart(2, '0');
-            const anio = d.getFullYear();
+        if (!fecha || fecha === '-' || fecha === null || fecha === undefined) return '-';
+        if (fecha instanceof Date) {
+            const dia = String(fecha.getDate()).padStart(2, '0');
+            const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+            const anio = fecha.getFullYear();
             return `${dia}/${mes}/${anio}`;
         }
-    } catch (e) {}
-    
-    return fechaStr;
-}
+        const fechaStr = fecha.toString().trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
+            const [anio, mes, dia] = fechaStr.split('-');
+            return `${dia}/${mes}/${anio}`;
+        }
+        if (/^\d{4}-\d{2}-\d{2}T/.test(fechaStr)) {
+            const [fechaParte] = fechaStr.split('T');
+            const [anio, mes, dia] = fechaParte.split('-');
+            return `${dia}/${mes}/${anio}`;
+        }
+        if (/^\d{2}\/\d{2}\/\d{4}$/.test(fechaStr)) return fechaStr;
+        try {
+            const d = new Date(fechaStr);
+            if (!isNaN(d.getTime())) {
+                const dia = String(d.getDate()).padStart(2, '0');
+                const mes = String(d.getMonth() + 1).padStart(2, '0');
+                const anio = d.getFullYear();
+                return `${dia}/${mes}/${anio}`;
+            }
+        } catch (e) {}
+        return fechaStr;
+    }
 
     // ════════════════════════════════════════════════════════════════
     // RENDERIZADO DE TABLAS
@@ -1327,19 +1197,15 @@
         }
         
         let html = '';
-        let totalPresupuesto = 0;
-        let totalReal = 0;
-        let totalDesviacion = 0;
+        let totalPresupuesto = 0, totalReal = 0, totalDesviacion = 0;
         
         datos.forEach((item, index) => {
             const badgeClass = getDesviacionBadgeClass(item.desviacion);
             const colorDesviacion = item.desviacion > 0 ? '#dc3545' : item.desviacion < 0 ? '#28a745' : '#ffc107';
-            
             totalPresupuesto += item.presupuestado || 0;
             totalReal += item.real || 0;
             totalDesviacion += item.desviacion || 0;
             
-            // ✅ FIX: usar índice en lugar de JSON inline
             html += `
                 <tr>
                     <td style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.proyecto || '-'}</td>
@@ -1356,8 +1222,8 @@
                     <td style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.causa || '-'}</td>
                     <td style="border: 1px solid #dee2e6; padding: 10px 4px; background-color: white; position: sticky; right: 0; box-shadow: -2px 0 5px rgba(0,0,0,0.1);">
                         <div style="display: flex; gap: 8px; justify-content: center;">
-                            <i class="fas fa-eye" style="color: #083CAE; cursor: pointer;" onclick="verDetallePorIndice('costos', ${index})" title="Ver detalle"></i>
-                            <i class="fas fa-edit" style="color: #083CAE; cursor: pointer;" onclick="editarRegistro('costos', ${index})" title="Editar causa"></i>
+                            <i class="fas fa-eye" style="color: #083CAE; cursor: pointer;" onclick="verDetalle('costos', ${index})" title="Ver detalle"></i>
+                            <i class="fas fa-edit" style="color: #28a745; cursor: pointer;" onclick="editarRegistro('costos', ${index})" title="Editar causa"></i>
                         </div>
                     </td>
                 </tr>
@@ -1387,8 +1253,6 @@
         datos.forEach((item, index) => {
             const impactoBadge = getImpactoBadgeClass(item.impacto);
             const colorDesviacion = item.desviacion > 0 ? '#dc3545' : item.desviacion < 0 ? '#28a745' : '#ffc107';
-            
-            // ✅ FIX: normalizar fechas antes de mostrar
             const fechaPlan = normalizarFecha(item.fecha_plan);
             const fechaReal = normalizarFecha(item.fecha_real);
             
@@ -1405,14 +1269,13 @@
                     <td style="border: 1px solid #dee2e6; padding: 10px 4px;">${item.causa || '-'}</td>
                     <td style="border: 1px solid #dee2e6; padding: 10px 4px; background-color: white; position: sticky; right: 0; box-shadow: -2px 0 5px rgba(0,0,0,0.1);">
                         <div style="display: flex; gap: 8px; justify-content: center;">
-                            <i class="fas fa-eye" style="color: #083CAE; cursor: pointer;" onclick="verDetallePorIndice('tiempo', ${index})" title="Ver detalle"></i>
-                            <i class="fas fa-edit" style="color: #083CAE; cursor: pointer;" onclick="editarRegistro('tiempo', ${index})" title="Editar causa"></i>
+                            <i class="fas fa-eye" style="color: #083CAE; cursor: pointer;" onclick="verDetalle('tiempo', ${index})" title="Ver detalle"></i>
+                            <i class="fas fa-edit" style="color: #28a745; cursor: pointer;" onclick="editarRegistro('tiempo', ${index})" title="Editar causa"></i>
                         </div>
                     </td>
                 </tr>
             `;
         });
-        
         tablaBody.innerHTML = html;
     }
 
@@ -1432,20 +1295,14 @@
         
         const maxAbs = Math.max(...datos.map(d => Math.abs(d.desviacion || 0)), 1);
         const maxHeight = 150;
-        
         let html = '';
-        const colores = {
-            'sobrecosto': '#dc3545',
-            'ahorro': '#28a745',
-            'neutro': '#ffc107'
-        };
+        const colores = { 'sobrecosto': '#dc3545', 'ahorro': '#28a745', 'neutro': '#ffc107' };
         
         datos.forEach(item => {
             const valor = item.desviacion || 0;
             const altura = maxAbs > 0 ? (Math.abs(valor) / maxAbs) * maxHeight : 0;
             const color = colores[item.tipo] || '#6c757d';
             const signo = valor > 0 ? '+' : '';
-            
             html += `
                 <div style="text-align: center; width: 70px; flex-shrink: 0;">
                     <div style="height: ${Math.max(altura, 5)}px; background-color: ${color}; width: 40px; margin: 0 auto; border-radius: 4px 4px 0 0; transition: height 0.5s;"></div>
@@ -1454,7 +1311,6 @@
                 </div>
             `;
         });
-        
         container.innerHTML = html;
     }
 
@@ -1462,22 +1318,17 @@
         document.getElementById('totalPresupuesto').textContent = formatCurrency(totales.totalPresupuesto || 0);
         document.getElementById('totalReal').textContent = formatCurrency(totales.totalReal || 0);
         document.getElementById('totalDesviacion').textContent = formatCurrency(totales.totalDesviacion || 0);
-        
         const promedio = (totales.totalPresupuesto || 0) > 0 
-            ? ((totales.totalDesviacion || 0) / (totales.totalPresupuesto || 1)) * 100 
-            : 0;
+            ? ((totales.totalDesviacion || 0) / (totales.totalPresupuesto || 1)) * 100 : 0;
         document.getElementById('promDesviacion').textContent = (promedio > 0 ? '+' : '') + promedio.toFixed(1) + '%';
     }
 
-    // ✅ FIX: generar botones de página dinámicos
     function actualizarPaginacion(pagination) {
         if (!pagination) return;
-        
         const total = pagination.total || 0;
         const perPage = pagination.per_page || 10;
         const current = pagination.current_page || 1;
         const last = pagination.last_page || 1;
-        
         const inicio = total > 0 ? ((current - 1) * perPage) + 1 : 0;
         const fin = Math.min(current * perPage, total);
         
@@ -1485,27 +1336,18 @@
         document.getElementById('paginacionInfo').textContent = 
             total > 0 ? `Mostrando ${inicio}-${fin} de ${total} registros` : 'Mostrando 0-0 de 0 registros';
         
-        // Generar botones de páginas dinámicos
         const paginasContainer = document.getElementById('paginasDinamicas');
         if (!paginasContainer) return;
-        
         let html = '';
         const maxBotones = 5;
         let start = Math.max(1, current - 2);
         let end = Math.min(last, start + maxBotones - 1);
-        
-        if (end - start < maxBotones - 1) {
-            start = Math.max(1, end - maxBotones + 1);
-        }
-        
+        if (end - start < maxBotones - 1) start = Math.max(1, end - maxBotones + 1);
         for (let i = start; i <= end; i++) {
-            if (i === current) continue; // el actual ya está en paginaActual
+            if (i === current) continue;
             html += `<button class="pagina-btn" data-pagina="${i}">${i}</button>`;
         }
-        
         paginasContainer.innerHTML = html;
-        
-        // Re-asignar event listeners
         paginasContainer.querySelectorAll('.pagina-btn').forEach(btn => {
             btn.addEventListener('click', function() {
                 const page = parseInt(this.dataset.pagina);
@@ -1518,13 +1360,9 @@
     }
 
     function cargarSegunVista() {
-        if (vistaActual === 'costos') {
-            cargarCostos();
-        } else if (vistaActual === 'tiempo') {
-            cargarTiempos();
-        } else {
-            cargarCostos();
-        }
+        if (vistaActual === 'costos') cargarCostos();
+        else if (vistaActual === 'tiempo') cargarTiempos();
+        else cargarCostos();
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -1573,10 +1411,10 @@
     }
 
     // ════════════════════════════════════════════════════════════════
-    // MODAL DE DETALLE / EDICIÓN
+    // MODAL VER (SOLO LECTURA) Y EDITAR (EDITABLE)
     // ════════════════════════════════════════════════════════════════
 
-    window.verDetallePorIndice = function(tipo, index) {
+    window.verDetalle = function(tipo, index) {
         const datos = tipo === 'costos' ? registrosCostos : registrosTiempo;
         const item = datos[index];
         if (!item) return;
@@ -1590,15 +1428,9 @@
         document.getElementById('detalleReal').textContent = formatCurrency(item.real || 0);
         document.getElementById('detalleDesviacion').textContent = formatCurrency(item.desviacion || 0);
         document.getElementById('detallePorcentaje').textContent = (item.porcentaje || 0) + '%';
-        document.getElementById('detalleCausa').value = item.causa || 'Sin información';
+        document.getElementById('detalleCausaView').textContent = item.causa || 'Sin información';
         document.getElementById('detalleImpacto').textContent = item.impacto || 'Sin información';
-        document.getElementById('detalleAcciones').value = item.acciones_correctivas || 'Sin acciones registradas';
-        
-        // ✅ FIX: guardar referencia para edición
-        registroEnEdicion = { tipo, index, item };
-        document.getElementById('detalleTipoRegistro').value = tipo;
-        document.getElementById('detalleProyectoId').value = item.proyecto_id || '';
-        document.getElementById('detalleRegistroId').value = item.id || index;
+        document.getElementById('detalleAccionesView').textContent = item.acciones_correctivas || 'Sin acciones registradas';
         
         const tipoElement = document.getElementById('detalleTipo');
         const desviacion = item.desviacion || 0;
@@ -1620,18 +1452,54 @@
         document.body.style.overflow = 'hidden';
     };
 
-    // ✅ FIX: abrir directamente en modo edición
     window.editarRegistro = function(tipo, index) {
-        verDetallePorIndice(tipo, index);
-        setTimeout(() => document.getElementById('detalleCausa').focus(), 200);
+        const datos = tipo === 'costos' ? registrosCostos : registrosTiempo;
+        const item = datos[index];
+        if (!item) return;
+        
+        const concepto = tipo === 'costos' 
+            ? `${item.proyecto} - ${item.partida}` 
+            : `${item.proyecto} - ${item.actividad}`;
+        
+        document.getElementById('editarConcepto').textContent = concepto;
+        document.getElementById('editarPresupuestado').textContent = formatCurrency(item.presupuestado || 0);
+        document.getElementById('editarReal').textContent = formatCurrency(item.real || 0);
+        document.getElementById('editarDesviacion').textContent = formatCurrency(item.desviacion || 0);
+        document.getElementById('editarPorcentaje').textContent = (item.porcentaje || 0) + '%';
+        document.getElementById('editarCausa').value = item.causa || '';
+        document.getElementById('editarImpacto').textContent = item.impacto || 'Sin información';
+        document.getElementById('editarAcciones').value = item.acciones_correctivas || '';
+        
+        registroEnEdicion = { tipo, index, item };
+        document.getElementById('editarTipoRegistro').value = tipo;
+        document.getElementById('editarProyectoId').value = item.proyecto_id || '';
+        document.getElementById('editarRegistroId').value = item.id || index;
+        
+        const tipoElement = document.getElementById('editarTipo');
+        const desviacion = item.desviacion || 0;
+        if (desviacion > 0) {
+            tipoElement.textContent = tipo === 'costos' ? 'Sobrecosto' : 'Atraso';
+            tipoElement.style.backgroundColor = '#dc3545';
+            tipoElement.style.color = 'white';
+        } else if (desviacion < 0) {
+            tipoElement.textContent = tipo === 'costos' ? 'Ahorro' : 'Adelanto';
+            tipoElement.style.backgroundColor = '#28a745';
+            tipoElement.style.color = 'white';
+        } else {
+            tipoElement.textContent = 'Neutro';
+            tipoElement.style.backgroundColor = '#ffc107';
+            tipoElement.style.color = '#856404';
+        }
+        
+        document.getElementById('modalEditarDetalle').style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+        setTimeout(() => document.getElementById('editarCausa').focus(), 200);
     };
 
-    // ✅ FIX: guardar cambios de causa y acciones
     window.guardarCambiosDetalle = async function() {
         if (!registroEnEdicion) return;
-        
-        const causa = document.getElementById('detalleCausa').value.trim();
-        const acciones = document.getElementById('detalleAcciones').value.trim();
+        const causa = document.getElementById('editarCausa').value.trim();
+        const acciones = document.getElementById('editarAcciones').value.trim();
         
         if (!causa) {
             alert('La causa principal es obligatoria');
@@ -1640,21 +1508,17 @@
         
         const { tipo, index } = registroEnEdicion;
         const item = tipo === 'costos' ? registrosCostos[index] : registrosTiempo[index];
-        
-        // Actualizar localmente
         item.causa = causa;
         item.acciones_correctivas = acciones;
         
-        // Actualizar también en datosOriginales
         const datosOriginales = tipo === 'costos' ? datosOriginalesCostos : datosOriginalesTiempo;
         if (datosOriginales[index]) {
             datosOriginales[index].causa = causa;
             datosOriginales[index].acciones_correctivas = acciones;
         }
         
-        // ✅ FIX: persistir en backend
         try {
-            const response = await fetch('/desviaciones-api/actualizar-causa', {
+            await fetch('/desviaciones-api/actualizar-causa', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1662,28 +1526,20 @@
                 },
                 body: JSON.stringify({
                     tipo: tipo,
-                    proyecto_id: document.getElementById('detalleProyectoId').value,
-                    registro_id: document.getElementById('detalleRegistroId').value,
+                    proyecto_id: document.getElementById('editarProyectoId').value,
+                    registro_id: document.getElementById('editarRegistroId').value,
                     causa: causa,
                     acciones_correctivas: acciones
                 })
             });
-            
-            if (!response.ok) {
-                console.warn('No se pudo persistir en backend, solo se actualizó localmente');
-            }
         } catch (e) {
             console.warn('Error persistiendo cambios:', e);
         }
         
-        // Re-renderizar
-        if (tipo === 'costos') {
-            aplicarFiltrosYRenderizar('costos');
-        } else {
-            aplicarFiltrosYRenderizar('tiempo');
-        }
+        if (tipo === 'costos') aplicarFiltrosYRenderizar('costos');
+        else aplicarFiltrosYRenderizar('tiempo');
         
-        cerrarModalDetalle();
+        cerrarModalEditar();
     };
 
     window.cerrarModalDetalle = function() {
@@ -1692,38 +1548,35 @@
             modal.style.display = 'none';
             document.body.style.overflow = 'auto';
         }
+    };
+
+    window.cerrarModalEditar = function() {
+        const modal = document.getElementById('modalEditarDetalle');
+        if (modal) {
+            modal.style.display = 'none';
+            document.body.style.overflow = 'auto';
+        }
         registroEnEdicion = null;
     };
 
     // ════════════════════════════════════════════════════════════════
-    // ✅ FIX: EXPORTAR EXCEL Y PDF
+    // EXPORTAR
     // ════════════════════════════════════════════════════════════════
 
     function exportarExcel() {
         const params = construirQueryParams();
         params.append('vista', vistaActual);
-        
-        // Filtros de columna activos
         const filtrosActivos = vistaActual === 'costos' ? filtrosColumnas.costos : filtrosColumnas.tiempo;
-        Object.keys(filtrosActivos).forEach(col => {
-            params.append(`filtro_${col}`, filtrosActivos[col]);
-        });
-        
-        const url = `/desviaciones-api/exportar/excel?${params.toString()}`;
-        window.location.href = url;
+        Object.keys(filtrosActivos).forEach(col => params.append(`filtro_${col}`, filtrosActivos[col]));
+        window.location.href = `/desviaciones-api/exportar/excel?${params.toString()}`;
     }
 
     function exportarPDF() {
         const params = construirQueryParams();
         params.append('vista', vistaActual);
-        
         const filtrosActivos = vistaActual === 'costos' ? filtrosColumnas.costos : filtrosColumnas.tiempo;
-        Object.keys(filtrosActivos).forEach(col => {
-            params.append(`filtro_${col}`, filtrosActivos[col]);
-        });
-        
-        const url = `/desviaciones-api/reporte/pdf?${params.toString()}`;
-        window.open(url, '_blank');
+        Object.keys(filtrosActivos).forEach(col => params.append(`filtro_${col}`, filtrosActivos[col]));
+        window.open(`/desviaciones-api/reporte/pdf?${params.toString()}`, '_blank');
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -1732,11 +1585,9 @@
 
     document.addEventListener('DOMContentLoaded', function() {
         console.log('DOM cargado - Iniciando carga de datos...');
-        
         cargarTodosLosDatos();
         inicializarDragDrop();
         
-        // ✅ FIX: listeners de filtros de columna
         document.querySelectorAll('.filtro-columna').forEach(icono => {
             icono.addEventListener('click', function(e) {
                 e.stopPropagation();
@@ -1747,7 +1598,6 @@
             });
         });
         
-        // Tabs
         const vistaTabs = document.querySelectorAll('.vista-tab');
         const vistaContents = document.querySelectorAll('.vista-content');
         
@@ -1755,36 +1605,27 @@
             tab.addEventListener('click', function() {
                 const vista = this.dataset.vista;
                 vistaActual = vista;
-                
                 vistaTabs.forEach(t => {
                     t.classList.remove('active');
                     t.style.backgroundColor = '#e9ecef';
                     t.style.color = '#495057';
                 });
-                
                 this.classList.add('active');
                 this.style.backgroundColor = '#083CAE';
                 this.style.color = 'white';
-                
                 vistaContents.forEach(content => content.style.display = 'none');
                 document.getElementById('vista' + vista.charAt(0).toUpperCase() + vista.slice(1)).style.display = 'block';
-                
                 currentPage = 1;
-                if (vista === 'costos') {
-                    cargarCostos();
-                } else if (vista === 'tiempo') {
-                    cargarTiempos();
-                }
+                if (vista === 'costos') cargarCostos();
+                else if (vista === 'tiempo') cargarTiempos();
             });
         });
         
-        // ✅ FIX: filtro de proyecto — recargar TODO
         document.getElementById('selectorProyecto')?.addEventListener('change', function() {
             currentPage = 1;
             recargarTodoConFiltros();
         });
         
-        // ✅ FIX: buscador con debounce — recargar TODO
         let searchTimeout;
         document.getElementById('buscador')?.addEventListener('input', function() {
             clearTimeout(searchTimeout);
@@ -1794,97 +1635,52 @@
             }, 500);
         });
         
-        // ✅ FIX: fechas — recargar TODO
         document.getElementById('fechaInicio')?.addEventListener('change', function() {
             currentPage = 1;
             recargarTodoConFiltros();
         });
-        
         document.getElementById('fechaFin')?.addEventListener('change', function() {
             currentPage = 1;
             recargarTodoConFiltros();
         });
         
-        // Paginación
         document.getElementById('btnPrimera')?.addEventListener('click', function() {
-            if (currentPage > 1) {
-                currentPage = 1;
-                cargarSegunVista();
-            }
+            if (currentPage > 1) { currentPage = 1; cargarSegunVista(); }
         });
-        
         document.getElementById('btnAnterior')?.addEventListener('click', function() {
-            if (currentPage > 1) {
-                currentPage--;
-                cargarSegunVista();
-            }
+            if (currentPage > 1) { currentPage--; cargarSegunVista(); }
         });
-        
         document.getElementById('btnSiguiente')?.addEventListener('click', function() {
-            if (currentPage < lastPage) {
-                currentPage++;
-                cargarSegunVista();
-            }
+            if (currentPage < lastPage) { currentPage++; cargarSegunVista(); }
         });
-        
         document.getElementById('btnUltima')?.addEventListener('click', function() {
-            if (currentPage < lastPage) {
-                currentPage = lastPage;
-                cargarSegunVista();
-            }
+            if (currentPage < lastPage) { currentPage = lastPage; cargarSegunVista(); }
         });
         
-        // ✅ FIX: botones de exportar funcionales
         document.getElementById('btnExcel')?.addEventListener('click', exportarExcel);
         document.getElementById('btnReporte')?.addEventListener('click', exportarPDF);
         
-        document.getElementById('btnCrearFiltro')?.addEventListener('click', function() {
-            const columna = prompt('Nombre de la columna a filtrar (proyecto, partida, categoria, causa):');
-            if (columna && vistaActual !== 'resumen') {
-                const tabla = vistaActual === 'costos' ? 'costos' : 'tiempo';
-                const valor = prompt('Valor a filtrar:');
-                if (valor) {
-                    filtrosColumnas[tabla][columna] = valor;
-                    marcarFiltroActivo(tabla, columna, true);
-                    aplicarFiltrosYRenderizar(tabla);
-                }
-            }
-        });
-        
-        // Modal detalle
         document.getElementById('btnCerrarDetalle')?.addEventListener('click', window.cerrarModalDetalle);
-        
-        // Modal filtro columna
+        document.getElementById('btnCerrarEditar')?.addEventListener('click', window.cerrarModalEditar);
         document.getElementById('btnCerrarFiltro')?.addEventListener('click', cerrarModalFiltro);
         document.getElementById('filtroColumnaValor')?.addEventListener('keypress', function(e) {
             if (e.key === 'Enter') aplicarFiltroColumna();
         });
         
-        // Cerrar modales al hacer click fuera
         window.addEventListener('click', function(event) {
-            if (event.target === document.getElementById('modalVerDetalle')) {
-                window.cerrarModalDetalle();
-            }
-            if (event.target === document.getElementById('modalFiltroColumna')) {
-                cerrarModalFiltro();
-            }
+            if (event.target === document.getElementById('modalVerDetalle')) window.cerrarModalDetalle();
+            if (event.target === document.getElementById('modalEditarDetalle')) window.cerrarModalEditar();
+            if (event.target === document.getElementById('modalFiltroColumna')) cerrarModalFiltro();
         });
     });
 
-    // ✅ FIX: función que recarga todo respetando filtros globales
     function recargarTodoConFiltros() {
         cargarResumen();
         cargarProyectos();
         cargarGraficos();
-        if (vistaActual === 'costos') {
-            cargarCostos();
-        } else if (vistaActual === 'tiempo') {
-            cargarTiempos();
-        } else {
-            // En resumen, recargamos ambas por si el usuario cambia de pestaña
-            cargarCostos();
-            cargarTiempos();
-        }
+        if (vistaActual === 'costos') cargarCostos();
+        else if (vistaActual === 'tiempo') cargarTiempos();
+        else { cargarCostos(); cargarTiempos(); }
     }
 
     window.cargarTodosLosDatos = cargarTodosLosDatos;

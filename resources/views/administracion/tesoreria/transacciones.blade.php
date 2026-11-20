@@ -11,33 +11,7 @@
             </div>
 
             <div class="card-body p-4">
-                <!-- Barra de herramientas -->
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
-                    <div style="display: flex; align-items: center; gap: 8px;" id="grupoAgrupacion">
-                        <i class="fas fa-layer-group" style="color: #2378e1; font-size: 14px; cursor: pointer;" title="Arrastrar columnas para agrupar" id="iconoAgrupar"></i>
-                        <span style="color: #6c757d; font-size: 12px; font-style: italic;" id="textoAgrupar">arrastra una columna para agrupar</span>
-                        <div id="grupoColumnas" style="display: flex; gap: 5px; flex-wrap: wrap; min-height: 30px;"></div>
-                    </div>
-                    
-                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <div>
-                            <input type="date" id="fechaInicio" class="form-control" style="width: 140px;" 
-                                value="{{ $fechaInicioDefault ?? date('Y-m-01') }}" placeholder="Fecha inicio">
-                        </div>
-                        <div>
-                            <input type="date" id="fechaFin" class="form-control" style="width: 140px;" 
-                                value="{{ $fechaFinDefault ?? date('Y-m-t') }}" placeholder="Fecha fin">
-                        </div>
-                        <div><button id="btnAgregar" class="btn" style="background-color: white; border: 1px solid #2378e1; border-radius: 4px; width: 36px; height: 36px;"><i class="fas fa-plus" style="color: #2378e1;"></i></button></div>
-                        <div><button id="btnExcel" class="btn" style="background-color: white; border: 1px solid #2378e1; border-radius: 4px; padding: 8px 12px;"><i class="fas fa-file-excel" style="color: #2378e1;"></i> Excel</button></div>
-                        <div style="position: relative;">
-                            <i class="fas fa-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #2378e1;"></i>
-                            <input type="text" id="buscador" placeholder="Buscar..." class="form-control" style="padding: 8px 8px 8px 35px; border: 1px solid #2378e1; border-radius: 4px; width: 200px;">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Vista resumen estandarizada con tarjetas -->
+                <!-- 1) RESUMEN ARRIBA -->
                 <div class="row mb-3" id="resumenTraspasos" style="row-gap: 15px;">
                     <div class="col-md-3">
                         <div class="card border-0 shadow-sm">
@@ -97,8 +71,54 @@
                     </div>
                 </div>
 
-                <!-- Tabla de Traspasos -->
-                <div class="table-responsive" style="margin-top: 20px; border: 1px solid #dee2e6; border-radius: 8px; overflow-x: auto;" id="tablaContainer">
+                <!-- 2) ZONA DE AGRUPACIÓN (destacada y amplia) -->
+                <div id="zonaAgrupacion" class="mb-3 p-2 rounded" 
+                     style="background:#f4f6f9; border:1px solid #dee2e6;">
+                    <div class="d-flex align-items-center flex-wrap" style="gap:10px;">
+                        <div style="font-size:12px;color:#6c757d;font-weight:600;">
+                            <i class="fas fa-layer-group" style="color:#2378e1;"></i>
+                            Agrupar por:
+                        </div>
+                        <div id="grupoColumnas"
+                             style="min-height:38px; flex:1; min-width:220px;
+                                    border:2px dashed #2378e1; border-radius:6px;
+                                    padding:4px 8px; background:#fff;
+                                    display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <span id="textoAgrupar" style="color:#6c757d;font-size:12px;font-style:italic;">
+                                Arrastra una columna de la tabla aquí…
+                            </span>
+                        </div>
+                        <button type="button" class="btn btn-sm" id="btnAbrirMenuAgrupar"
+                                style="background:#2378e1;color:#fff;border-radius:4px;"
+                                title="Elegir columna para agrupar (alternativa al arrastre)">
+                            <i class="fas fa-list"></i> Elegir columna
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3) FILTROS Y HERRAMIENTAS -->
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
+                    <div></div>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <div>
+                            <input type="date" id="fechaInicio" class="form-control" style="width: 140px;" 
+                                value="{{ $fechaInicioDefault ?? date('Y-m-01') }}" placeholder="Fecha inicio">
+                        </div>
+                        <div>
+                            <input type="date" id="fechaFin" class="form-control" style="width: 140px;" 
+                                value="{{ $fechaFinDefault ?? date('Y-m-t') }}" placeholder="Fecha fin">
+                        </div>
+                        <div><button id="btnAgregar" class="btn" style="background-color: white; border: 1px solid #2378e1; border-radius: 4px; width: 36px; height: 36px;"><i class="fas fa-plus" style="color: #2378e1;"></i></button></div>
+                        <div><button id="btnExcel" class="btn" style="background-color: white; border: 1px solid #2378e1; border-radius: 4px; padding: 8px 12px;"><i class="fas fa-file-excel" style="color: #2378e1;"></i> Excel</button></div>
+                        <div style="position: relative;">
+                            <i class="fas fa-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #2378e1;"></i>
+                            <input type="text" id="buscador" placeholder="Buscar..." class="form-control" style="padding: 8px 8px 8px 35px; border: 1px solid #2378e1; border-radius: 4px; width: 200px;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4) TABLA -->
+                <div class="table-responsive" style="margin-top: 10px; border: 1px solid #dee2e6; border-radius: 8px; overflow-x: auto;" id="tablaContainer">
                     <table class="table table-bordered table-hover" id="tablaTraspasos" style="width: 100%; font-size: 12px;">
                         <thead style="background-color: #2378e1; color: white;">
                             <tr>
@@ -109,7 +129,7 @@
                                 <th draggable="true" data-columna="monto" style="cursor: grab;">Monto</th>
                                 <th draggable="true" data-columna="moneda_origen" style="cursor: grab;">Moneda</th>
                                 <th draggable="true" data-columna="tipo_cambio" style="cursor: grab;">Tipo Cambio</th>
-                                <th draggable="true" data-columna="monto_destino" style="cursor: grab;">Monto Destino</th>
+                            
                                 <th draggable="true" data-columna="estatus" style="cursor: grab;">Estatus</th>
                                 <th style="position: sticky; right: 0; background-color: #2378e1; z-index: 1;">Acciones</th>
                             </tr>
@@ -127,9 +147,8 @@
                     </table>
                 </div>
                 
-                <!-- Paginación -->
-                <div id="paginacionContainer" style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px;">
-                    <button id="btnCrearFiltro" class="btn btn-link" style="background: transparent; border: none; color: #2378e1;"><i class="fas fa-filter"></i> Crear filtro</button>
+                <!-- 5) PAGINACIÓN -->
+                <div id="paginacionContainer" style="display: flex; justify-content: flex-end; align-items: center; margin-top: 15px;">
                     <div style="display: flex; align-items: center; gap: 5px;">
                         <button id="btnPrimera" class="btn btn-sm" style="background: none; border: none; color: #2378e1;"><i class="fas fa-angle-double-left"></i></button>
                         <button id="btnAnterior" class="btn btn-sm" style="background: none; border: none; color: #2378e1;"><i class="fas fa-angle-left"></i></button>
@@ -279,6 +298,21 @@
     </div>
 </div>
 
+<!-- ===================== MODAL ELEGIR COLUMNA PARA AGRUPAR ===================== -->
+<div class="modal fade" id="modalElegirColumna" tabindex="-1" style="z-index: 99999 !important;">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header" style="background-color: #083CAE; color: white;">
+                <h5 class="modal-title"><i class="fas fa-layer-group"></i> Agrupar por columna</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="list-group" id="listaColumnasAgrupar"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <style>
     .table th { 
         background-color: #2378e1 !important; 
@@ -326,7 +360,6 @@
     .btn:active { transform: scale(0.98); }
     #resumenTraspasos .card { border-radius: 8px; transition: transform 0.2s, box-shadow 0.2s; }
     #resumenTraspasos .card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important; }
-    /* Sección de detalle en el modal */
     .detalle-section-title {
         background: #e8f0fe; color: #083CAE; font-weight: bold;
         padding: 6px 10px; margin: 10px 0 8px 0; border-left: 4px solid #083CAE;
@@ -335,6 +368,29 @@
     .detalle-label { color: #6c757d; font-size: 11px; display: block; margin-bottom: 2px; }
     .detalle-value { font-size: 13px; }
     .detalle-value.fw-bold-color { font-weight: bold; color: #083CAE; }
+
+    /* Zona de agrupación */
+    #grupoColumnas.drag-over {
+        border-color: #28a745 !important;
+        background: #e6f7ea !important;
+        box-shadow: 0 0 0 4px rgba(40,167,69,0.15);
+    }
+    #grupoColumnas.agrupado {
+        border-style: solid;
+    }
+    .chip-grupo {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: #2378e1; color: white; padding: 4px 10px;
+        border-radius: 12px; font-size: 12px; font-weight: 600;
+    }
+    .chip-grupo i { cursor: pointer; }
+    .chip-grupo i:hover { color: #ffc107; }
+    .grupo-header-row td {
+        background: #dbe7fb !important;
+        font-weight: bold;
+        color: #083CAE;
+        border-top: 2px solid #2378e1 !important;
+    }
 </style>
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -352,6 +408,20 @@ let datosFiltrados = [];
 let currentPage = 1;
 let rowsPerPage = 8;
 let traspasoActualDetalle = null;
+let columnaAgrupada = null;
+
+// Nombres legibles de columnas (compartido)
+const NOMBRES_COLUMNAS = {
+    folio: 'Folio',
+    fecha: 'Fecha',
+    cuenta_origen: 'Cuenta Origen',
+    cuenta_destino: 'Cuenta Destino',
+    monto: 'Monto',
+    moneda_origen: 'Moneda',
+    tipo_cambio: 'Tipo Cambio',
+    monto_destino: 'Monto Destino',
+    estatus: 'Estatus'
+};
 
 // ===================== UTILIDADES =====================
 function formatCurrency(amount) {
@@ -361,8 +431,6 @@ function formatCurrency(amount) {
 
 function formatDate(dateString) {
     if (!dateString) return '-';
-    const date = new Date(dateString);
-    // Ajustar para evitar desfase de zona horaria
     const fecha = dateString.substring(0, 10).split('-');
     return `${fecha[2]}/${fecha[1]}/${fecha[0]}`;
 }
@@ -509,7 +577,6 @@ function guardarTraspaso() {
     const origenSelect = document.getElementById('cuenta_origen_id');
     const destinoSelect = document.getElementById('cuenta_destino_id');
     
-    // Validaciones previas en cliente
     if (!origenSelect.value || !destinoSelect.value) {
         mostrarNotificacion('Debe seleccionar cuenta origen y destino', 'warning');
         return;
@@ -594,7 +661,6 @@ function editarTraspaso(id) {
         document.getElementById('concepto').value = traspaso.concepto || '';
         document.getElementById('observaciones').value = traspaso.observaciones || '';
         document.getElementById('aplicar_ahora').checked = false;
-        // En modo edición no se permite aplicar directamente
         document.getElementById('wrapperAplicarAhora').style.display = 'none';
         mostrarMonedas();
         mostrarSaldoOrigen();
@@ -753,14 +819,300 @@ function verDetalle(id) {
     });
 }
 
-function imprimirDesdeDetalle() {
-    if (!traspasoActualDetalle) return;
-    window.open(`/admin/traspasos/${traspasoActualDetalle.id}/print`, '_blank');
+// ===================== IMPRESIÓN (cliente) =====================
+function imprimirTraspasoDesdeObjeto(t) {
+    if (!t) {
+        mostrarNotificacion('No hay datos para imprimir', 'warning');
+        return;
+    }
+
+    const badgeClass = getBadgeClass(t.estatus);
+    const estatusTexto = getEstatusTexto(t.estatus);
+
+    const html = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Traspaso ${escapeHtml(t.folio || '')}</title>
+            <style>
+                body { font-family: Arial, sans-serif; font-size: 12px; color: #333; margin: 20px; }
+                .header { text-align: center; border-bottom: 2px solid #083CAE; padding-bottom: 10px; margin-bottom: 15px; }
+                .header h2 { color: #083CAE; margin: 0 0 4px 0; font-size: 18px; }
+                .header p { margin: 0; color: #6c757d; font-size: 12px; }
+                .section-title { background: #e8f0fe; color: #083CAE; font-weight: bold; padding: 6px 10px;
+                                 border-left: 4px solid #083CAE; margin: 12px 0 8px 0; font-size: 13px; }
+                table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+                th, td { border: 1px solid #dee2e6; padding: 6px 8px; text-align: left; font-size: 12px; }
+                th { background: #f4f6f9; color: #083CAE; width: 25%; }
+                .badge { padding: 3px 8px; border-radius: 4px; color: white; font-size: 11px; font-weight: bold; }
+                .badge-pendiente { background-color: #fd7e14; }
+                .badge-procesado { background-color: #2378e1; }
+                .badge-completado { background-color: #28a745; }
+                .badge-cancelado { background-color: #dc3545; }
+                .footer { margin-top: 30px; text-align: center; color: #6c757d; font-size: 10px; border-top: 1px solid #dee2e6; padding-top: 8px; }
+                .monto-grande { font-size: 16px; font-weight: bold; color: #083CAE; }
+            </style>
+        </head>
+        <body>
+            <div class="header">
+                <h2>Traspaso entre Cuentas</h2>
+                <p>Comprobante de traspaso</p>
+            </div>
+
+            <table>
+                <tr><th>Folio</th><td><strong>${escapeHtml(t.folio || '-')}</strong></td>
+                    <th>Fecha</th><td>${formatDate(t.fecha)}</td></tr>
+                <tr><th>Estatus</th><td><span class="badge ${badgeClass}">${estatusTexto}</span></td>
+                    <th>Proyecto</th><td>${escapeHtml(t.proyecto?.nombre || 'N/A')}</td></tr>
+            </table>
+
+            <div class="section-title">Cuenta Origen</div>
+            <table>
+                <tr><th>Banco</th><td>${escapeHtml(t.cuenta_origen?.banco?.nombre || '-')}</td>
+                    <th>Cuenta</th><td>${escapeHtml(t.cuenta_origen?.numero_cuenta || '-')}</td></tr>
+                <tr><th>Moneda</th><td>${escapeHtml(t.cuenta_origen?.moneda?.nombre || t.moneda_origen?.nombre || '-')}</td>
+                    <th>Monto Origen</th><td class="monto-grande">${formatCurrency(t.monto)} ${escapeHtml(t.moneda_origen?.simbolo || '')}</td></tr>
+            </table>
+
+            <div class="section-title">Cuenta Destino</div>
+            <table>
+                <tr><th>Banco</th><td>${escapeHtml(t.cuenta_destino?.banco?.nombre || '-')}</td>
+                    <th>Cuenta</th><td>${escapeHtml(t.cuenta_destino?.numero_cuenta || '-')}</td></tr>
+                <tr><th>Moneda</th><td>${escapeHtml(t.cuenta_destino?.moneda?.nombre || t.moneda_destino?.nombre || '-')}</td>
+                    <th>Monto Destino</th><td class="monto-grande">${formatCurrency(t.monto_destino)} ${escapeHtml(t.moneda_destino?.simbolo || '')}</td></tr>
+            </table>
+
+            <div class="section-title">Detalle</div>
+            <table>
+                <tr><th>Tipo de Cambio</th><td>${parseFloat(t.tipo_cambio || 1).toFixed(4)}</td>
+                    <th>Referencia</th><td>${escapeHtml(t.referencia || 'N/A')}</td></tr>
+                <tr><th>Referencia Bancaria</th><td colspan="3">${escapeHtml(t.referencia_bancaria || 'N/A')}</td></tr>
+                <tr><th>Concepto</th><td colspan="3">${escapeHtml(t.concepto || 'N/A')}</td></tr>
+                <tr><th>Observaciones</th><td colspan="3">${escapeHtml(t.observaciones || 'N/A')}</td></tr>
+            </table>
+
+            <div class="footer">
+                Documento generado el ${new Date().toLocaleString('es-MX')}
+            </div>
+
+            <script>
+                window.onload = function() {
+                    window.print();
+                };
+            <\/script>
+        </body>
+        </html>
+    `;
+
+    const win = window.open('', '_blank');
+    if (!win) {
+        mostrarNotificacion('El navegador bloqueó la ventana emergente. Permite ventanas emergentes para imprimir.', 'warning');
+        return;
+    }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
 }
 
-// ===================== IMPRIMIR =====================
+function imprimirDesdeDetalle() {
+    imprimirTraspasoDesdeObjeto(traspasoActualDetalle);
+}
+
 function imprimirTraspaso(id) {
-    window.open(`/admin/traspasos/${id}/print`, '_blank');
+    fetch(`/admin/api/traspasos/${id}`, {
+        headers: { 'Accept': 'application/json' },
+        credentials: 'same-origin'
+    })
+    .then(response => response.json())
+    .then(t => imprimirTraspasoDesdeObjeto(t))
+    .catch(error => {
+        console.error('Error:', error);
+        mostrarNotificacion('Error al cargar el traspaso para imprimir', 'danger');
+    });
+}
+
+// ===================== AGRUPACIÓN (REFORZADA) =====================
+function initDragAndDrop() {
+    const dropZone = document.getElementById('grupoColumnas');
+    const ths = document.querySelectorAll('#tablaTraspasos thead th[draggable="true"]');
+
+    // 1) Hacer las columnas arrastrables
+    ths.forEach(th => {
+        th.addEventListener('dragstart', function (e) {
+            const col = th.getAttribute('data-columna');
+            try {
+                e.dataTransfer.setData('text/plain', col);
+                e.dataTransfer.setData('application/x-columna', col);
+            } catch (err) { /* algunos navegadores */ }
+            e.dataTransfer.effectAllowed = 'copyMove';
+            th.style.opacity = '0.5';
+            // Guardar en variable global como fallback
+            window.__columnaArrastrada = col;
+            console.log('[drag] inicio columna:', col);
+        });
+        th.addEventListener('dragend', function () {
+            th.style.opacity = '1';
+            console.log('[drag] fin');
+        });
+        // Fallback: si por alguna razón el drag no funciona, doble clic para agrupar
+        th.addEventListener('dblclick', function () {
+            const col = th.getAttribute('data-columna');
+            if (col) {
+                console.log('[dblclick] agrupando por:', col);
+                agruparPorColumna(col);
+            }
+        });
+    });
+
+    if (!dropZone) {
+        console.warn('[drag] No se encontró #grupoColumnas');
+        return;
+    }
+
+    // 2) Eventos del drop zone
+    dropZone.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'copy';
+        dropZone.classList.add('drag-over');
+        return false;
+    }, false);
+
+    dropZone.addEventListener('dragenter', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.add('drag-over');
+        return false;
+    }, false);
+
+    dropZone.addEventListener('dragleave', function (e) {
+        // Solo quitar la clase si realmente salimos de la zona
+        if (!dropZone.contains(e.relatedTarget)) {
+            dropZone.classList.remove('drag-over');
+        }
+    });
+
+    dropZone.addEventListener('drop', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.remove('drag-over');
+
+        let columna = null;
+        try {
+            columna = e.dataTransfer.getData('application/x-columna')
+                   || e.dataTransfer.getData('text/plain');
+        } catch (err) { /* noop */ }
+        if (!columna) columna = window.__columnaArrastrada;
+
+        console.log('[drop] columna:', columna);
+        if (columna) {
+            agruparPorColumna(columna);
+        } else {
+            mostrarNotificacion('No se detectó la columna arrastrada. Intenta de nuevo.', 'warning');
+        }
+        return false;
+    }, false);
+
+    // Fallback adicional: si el usuario suelta fuera de la zona, permitir soltar en el body
+    // (solo si el origen fue un th de la tabla)
+    document.addEventListener('dragover', function (e) {
+        if (window.__columnaArrastrada) {
+            e.preventDefault();
+        }
+    }, false);
+
+    document.addEventListener('drop', function (e) {
+        // Si el drop no fue dentro de la zona y traemos una columna arrastrada desde la tabla,
+        // agrupamos igual (evita la frustración de "no soltó exactamente dentro").
+        if (window.__columnaArrastrada && !dropZone.contains(e.target)) {
+            const col = window.__columnaArrastrada;
+            window.__columnaArrastrada = null;
+            console.log('[drop-body] agrupando por:', col);
+            agruparPorColumna(col);
+        }
+    }, false);
+}
+
+function agruparPorColumna(columna) {
+    if (!NOMBRES_COLUMNAS[columna]) {
+        mostrarNotificacion('Columna no válida: ' + columna, 'warning');
+        return;
+    }
+    columnaAgrupada = columna;
+    window.__columnaArrastrada = null;
+    renderizarChipsGrupo();
+    currentPage = 1;
+    cargarTabla(datosFiltrados);
+    mostrarNotificacion(`Agrupado por: ${NOMBRES_COLUMNAS[columna]}`, 'success');
+}
+
+function quitarAgrupacion() {
+    columnaAgrupada = null;
+    renderizarChipsGrupo();
+    currentPage = 1;
+    cargarTabla(datosFiltrados);
+}
+
+function renderizarChipsGrupo() {
+    const contenedor = document.getElementById('grupoColumnas');
+    const texto = document.getElementById('textoAgrupar');
+    if (!contenedor) return;
+
+    if (!columnaAgrupada) {
+        contenedor.classList.remove('agrupado');
+        contenedor.innerHTML = `
+            <span id="textoAgrupar" style="color:#6c757d;font-size:12px;font-style:italic;">
+                Arrastra una columna de la tabla aquí…
+            </span>
+        `;
+        return;
+    }
+
+    contenedor.classList.add('agrupado');
+    contenedor.innerHTML = `
+        <span class="chip-grupo">
+            <i class="fas fa-layer-group"></i>
+            ${NOMBRES_COLUMNAS[columnaAgrupada] || columnaAgrupada}
+            <i class="fas fa-times" onclick="quitarAgrupacion()" title="Quitar agrupación"></i>
+        </span>
+    `;
+}
+
+// Menú alternativo de columnas (para entornos donde el drag & drop no funcione)
+function abrirMenuAgrupar() {
+    const lista = document.getElementById('listaColumnasAgrupar');
+    lista.innerHTML = Object.keys(NOMBRES_COLUMNAS).map(col => `
+        <button type="button" class="list-group-item list-group-item-action"
+                onclick="seleccionarColumnaMenu('${col}')">
+            <i class="fas fa-grip-vertical" style="color:#adb5bd;margin-right:8px;"></i>
+            ${NOMBRES_COLUMNAS[col]}
+        </button>
+    `).join('');
+
+    if (columnaAgrupada) {
+        lista.innerHTML += `
+            <button type="button" class="list-group-item list-group-item-action text-danger"
+                    onclick="seleccionarColumnaMenu('__quitar__')">
+                <i class="fas fa-times-circle" style="margin-right:8px;"></i>
+                Quitar agrupación
+            </button>
+        `;
+    }
+
+    new bootstrap.Modal(document.getElementById('modalElegirColumna')).show();
+}
+
+function seleccionarColumnaMenu(col) {
+    const modalEl = document.getElementById('modalElegirColumna');
+    const modal = bootstrap.Modal.getInstance(modalEl);
+    if (modal) modal.hide();
+
+    if (col === '__quitar__') {
+        quitarAgrupacion();
+    } else {
+        agruparPorColumna(col);
+    }
 }
 
 // ===================== EXPORTAR =====================
@@ -849,6 +1201,80 @@ function actualizarResumen(datos) {
     document.getElementById('totalCancelados').textContent = cancelados;
 }
 
+function generarFilas(datos) {
+    if (!datos || datos.length === 0) {
+        return '<tr><td colspan="10" class="text-center">No hay registros en el rango seleccionado</td></tr>';
+    }
+
+    if (!columnaAgrupada) {
+        const start = (currentPage - 1) * rowsPerPage;
+        const pageData = datos.slice(start, start + rowsPerPage);
+        return pageData.map(item => generarFila(item)).join('');
+    }
+
+    const start = (currentPage - 1) * rowsPerPage;
+    const pageData = datos.slice(start, start + rowsPerPage);
+
+    const grupos = {};
+    pageData.forEach(item => {
+        const clave = String(item[columnaAgrupada] ?? 'Sin valor');
+        if (!grupos[clave]) grupos[clave] = [];
+        grupos[clave].push(item);
+    });
+
+    let html = '';
+    Object.keys(grupos).sort().forEach(clave => {
+        const filas = grupos[clave];
+        const sumaGrupo = filas.reduce((s, it) => s + (parseFloat(it.monto) || 0), 0);
+        html += `
+            <tr class="grupo-header-row">
+                <td colspan="10">
+                    <i class="fas fa-folder-open"></i>
+                    ${escapeHtml(clave)}
+                    <span style="font-weight:normal;margin-left:10px;color:#555;">
+                        (${filas.length} registro${filas.length !== 1 ? 's' : ''})
+                    </span>
+                    <span style="float:right;color:#083CAE;">
+                        Suma: ${formatCurrency(sumaGrupo)}
+                    </span>
+                </td>
+            </tr>
+        `;
+        html += filas.map(item => generarFila(item)).join('');
+    });
+
+    return html;
+}
+
+function generarFila(item) {
+    const esPendiente = item.estatus === 'pendiente';
+    const acciones = esPendiente
+        ? `<i class="fas fa-edit" onclick="editarTraspaso(${item.id})" title="Editar" style="cursor:pointer;"></i>
+           <i class="fas fa-trash-alt" onclick="eliminarTraspaso(${item.id})" title="Eliminar" style="cursor:pointer;"></i>
+           <i class="fas fa-check-circle" style="color:#28a745;cursor:pointer;" onclick="aplicarTraspaso(${item.id})" title="Aplicar traspaso"></i>`
+        : `<i class="fas fa-lock" style="color:#adb5bd;" title="Registro ${getEstatusTexto(item.estatus)} - no editable"></i>`;
+
+    return `
+        <tr>
+            <td>${escapeHtml(item.folio)}</td>
+            <td>${formatDate(item.fecha)}</td>
+            <td>${escapeHtml(item.banco_origen)} - ${escapeHtml(item.cuenta_origen)}</td>
+            <td>${escapeHtml(item.banco_destino)} - ${escapeHtml(item.cuenta_destino)}</td>
+            <td class="text-end">${formatCurrency(item.monto)} ${escapeHtml(item.moneda_origen)}</td>
+            <td>${item.tipo_cambio.toFixed(4)}</td>
+            <td class="text-end">${formatCurrency(item.monto_destino)}</td>
+            <td><span class="badge ${getBadgeClass(item.estatus)}">${getEstatusTexto(item.estatus)}</span></td>
+            <td style="position: sticky; right: 0; background: white; z-index: 1;">
+                <div class="action-icons text-nowrap">
+                    <i class="fas fa-eye" onclick="verDetalle(${item.id})" title="Ver detalle" style="cursor:pointer;"></i>
+                    ${acciones}
+                    <i class="fas fa-print" onclick="imprimirTraspaso(${item.id})" title="Imprimir" style="cursor:pointer;"></i>
+                </div>
+            </td>
+        </tr>
+    `;
+}
+
 function cargarTabla(datos) {
     const tablaBody = document.getElementById('tablaBody');
     
@@ -862,39 +1288,9 @@ function cargarTabla(datos) {
     const start = (currentPage - 1) * rowsPerPage;
     const pageData = datos.slice(start, start + rowsPerPage);
     let totalMonto = 0;
+    pageData.forEach(item => { totalMonto += item.monto; });
     
-    tablaBody.innerHTML = pageData.map(item => {
-        totalMonto += item.monto;
-        
-        // Solo mostrar acciones de editar/eliminar/aplicar cuando el estatus es EXACTAMENTE 'pendiente'
-        const esPendiente = item.estatus === 'pendiente';
-        
-        const acciones = esPendiente
-            ? `<i class="fas fa-edit" onclick="editarTraspaso(${item.id})" title="Editar" style="cursor:pointer;"></i>
-               <i class="fas fa-trash-alt" onclick="eliminarTraspaso(${item.id})" title="Eliminar" style="cursor:pointer;"></i>
-               <i class="fas fa-check-circle" style="color:#28a745;cursor:pointer;" onclick="aplicarTraspaso(${item.id})" title="Aplicar traspaso"></i>`
-            : `<i class="fas fa-lock" style="color:#adb5bd;" title="Registro ${getEstatusTexto(item.estatus)} - no editable"></i>`;
-        
-        return `
-            <tr>
-                <td>${escapeHtml(item.folio)}</td>
-                <td>${formatDate(item.fecha)}</td>
-                <td>${escapeHtml(item.banco_origen)} - ${escapeHtml(item.cuenta_origen)}</td>
-                <td>${escapeHtml(item.banco_destino)} - ${escapeHtml(item.cuenta_destino)}</td>
-                <td class="text-end">${formatCurrency(item.monto)} ${escapeHtml(item.moneda_origen)}</td>
-                <td>${item.tipo_cambio.toFixed(4)}</td>
-                <td class="text-end">${formatCurrency(item.monto_destino)}</td>
-                <td><span class="badge ${getBadgeClass(item.estatus)}">${getEstatusTexto(item.estatus)}</span></td>
-                <td style="position: sticky; right: 0; background: white; z-index: 1;">
-                    <div class="action-icons text-nowrap">
-                        <i class="fas fa-eye" onclick="verDetalle(${item.id})" title="Ver detalle" style="cursor:pointer;"></i>
-                        ${acciones}
-                        <i class="fas fa-print" onclick="imprimirTraspaso(${item.id})" title="Imprimir" style="cursor:pointer;"></i>
-                    </div>
-                </td>
-            </tr>
-        `;
-    }).join('');
+    tablaBody.innerHTML = generarFilas(datos);
     
     document.getElementById('sumMonto').textContent = formatCurrency(totalMonto);
     actualizarPaginacion(datos.length);
@@ -933,9 +1329,11 @@ function aplicarFiltroBusqueda() {
 // ===================== EVENT LISTENERS =====================
 document.addEventListener('DOMContentLoaded', () => {
     cargarTraspasos();
+    initDragAndDrop();
     
     document.getElementById('btnAgregar')?.addEventListener('click', abrirModalTraspaso);
     document.getElementById('btnExcel')?.addEventListener('click', exportarExcel);
+    document.getElementById('btnAbrirMenuAgrupar')?.addEventListener('click', abrirMenuAgrupar);
     document.getElementById('btnPrimera')?.addEventListener('click', () => { currentPage = 1; cargarTabla(datosFiltrados); });
     document.getElementById('btnAnterior')?.addEventListener('click', () => { if(currentPage > 1) { currentPage--; cargarTabla(datosFiltrados); } });
     document.getElementById('btnSiguiente')?.addEventListener('click', () => { const total = Math.ceil(datosFiltrados.length / rowsPerPage); if(currentPage < total) { currentPage++; cargarTabla(datosFiltrados); } });
@@ -946,7 +1344,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('fechaInicio')?.addEventListener('change', filtrarPorFecha);
     document.getElementById('fechaFin')?.addEventListener('change', filtrarPorFecha);
     
-    // Event listeners del formulario
     document.getElementById('cuenta_origen_id')?.addEventListener('change', () => {
         mostrarMonedas();
         mostrarSaldoOrigen();

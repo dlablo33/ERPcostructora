@@ -890,19 +890,29 @@ public function getArticulos(Request $request)
      * Exportar a Excel
      */
     public function exportar(Request $request)
-    {
-        try {
-            $requisiciones = Requisicion::with(['area', 'proyecto'])->get();
-            
-            return response()->json([
-                'success' => true,
-                'message' => 'Exportación en desarrollo. Se encontraron ' . $requisiciones->count() . ' registros.'
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error en exportación: ' . $e->getMessage()
-            ], 500);
-        }
+{
+    try {
+        $filtros = [
+            'estatus'      => $request->estatus,
+            'area_id'      => $request->area_id,
+            'proyecto_id'  => $request->proyecto_id,
+            'fecha_inicio' => $request->fecha_inicio,
+            'fecha_fin'    => $request->fecha_fin,
+            'buscar'       => $request->buscar,
+        ];
+
+        $nombre = 'requisiciones_' . now()->format('Ymd_His') . '.xlsx';
+
+        return \Maatwebsite\Excel\Facades\Excel::download(
+            new \App\Exports\RequisicionesExport($filtros),
+            $nombre
+        );
+    } catch (\Exception $e) {
+        Log::error('Error exportar: ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => 'Error al exportar: ' . $e->getMessage()
+        ], 500);
     }
+}
 }

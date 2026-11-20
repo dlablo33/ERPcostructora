@@ -42,11 +42,20 @@
 
                 <!-- Barra de herramientas -->
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
+                    <!-- Zona de agrupación activa -->
+                    <div id="grupoActivo" style="display: none; align-items: center; gap: 10px; background: #e3f2fd; border: 1px dashed #083CAE; border-radius: 6px; padding: 6px 12px;">
                         <i class="fas fa-layer-group" style="color: #083CAE; font-size: 14px;"></i>
-                        <span style="color: #6c757d; font-size: 12px;">Arrastra columna para agrupar</span>
+                        <span style="color: #083CAE; font-size: 12px; font-weight: 600;">Agrupado por:</span>
+                        <span id="grupoActivoNombre" style="color: #083CAE; font-size: 12px; font-weight: bold;"></span>
+                        <button id="btnQuitarGrupo" style="background: #dc3545; color: white; border: none; border-radius: 50%; width: 20px; height: 20px; cursor: pointer; font-size: 10px; line-height: 1;">
+                            <i class="fas fa-times"></i>
+                        </button>
                     </div>
-                    
+                    <div id="grupoHint" style="display: flex; align-items: center; gap: 8px;">
+                        <i class="fas fa-layer-group" style="color: #083CAE; font-size: 14px;"></i>
+                        <span style="color: #6c757d; font-size: 12px;">Arrastra un encabezado aquí para agrupar</span>
+                    </div>
+
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <div>
                             <input type="date" id="fechaInicio" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
@@ -87,16 +96,16 @@
                 <div class="table-responsive" style="margin-top: 20px; border: 1px solid #dee2e6; border-radius: 8px; max-height: 500px; overflow-y: auto;" id="tablaContainer">
                     <table class="table table-bordered" id="tablaCFDI" style="width: 100%; font-size: 12px;">
                         <thead style="position: sticky; top: 0; background-color: #083CAE; color: white; z-index: 10;">
-                            <tr>
-                                <th style="padding: 12px 6px; text-align: center;">Serie</th>
-                                <th style="padding: 12px 6px; text-align: center;">Folio</th>
-                                <th style="padding: 12px 6px; text-align: center;">Fecha</th>
-                                <th style="padding: 12px 6px;">Receptor</th>
-                                <th style="padding: 12px 6px;">RFC</th>
-                                <th style="padding: 12px 6px; text-align: center;">Tipo</th>
-                                <th style="padding: 12px 6px; text-align: center;">Estatus</th>
-                                <th style="padding: 12px 6px; text-align: right;">Total</th>
-                                <th style="padding: 12px 6px;">UUID</th>
+                            <tr id="tablaHeadRow">
+                                <th data-col="serie" draggable="true" style="padding: 12px 6px; text-align: center; cursor: move;">Serie</th>
+                                <th data-col="folio" draggable="true" style="padding: 12px 6px; text-align: center; cursor: move;">Folio</th>
+                                <th data-col="fecha" draggable="true" style="padding: 12px 6px; text-align: center; cursor: move;">Fecha</th>
+                                <th data-col="receptor" draggable="true" style="padding: 12px 6px; cursor: move;">Receptor</th>
+                                <th data-col="rfc" draggable="true" style="padding: 12px 6px; cursor: move;">RFC</th>
+                                <th data-col="tipo" draggable="true" style="padding: 12px 6px; text-align: center; cursor: move;">Tipo</th>
+                                <th data-col="estatus" draggable="true" style="padding: 12px 6px; text-align: center; cursor: move;">Estatus</th>
+                                <th data-col="total" draggable="true" style="padding: 12px 6px; text-align: right; cursor: move;">Total</th>
+                                <th data-col="uuid" draggable="true" style="padding: 12px 6px; cursor: move;">UUID</th>
                                 <th style="padding: 12px 6px; text-align: center; position: sticky; right: 0; background-color: #083CAE; z-index: 20;">Acciones</th>
                             </tr>
                         </thead>
@@ -113,9 +122,7 @@
                 
                 <!-- Paginación -->
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px;">
-                    <button id="btnCrearFiltro" style="background: transparent; border: none; color: #083CAE; cursor: pointer;">
-                        <i class="fas fa-filter"></i> Crear filtro
-                    </button>
+                    <div></div>
                     
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <button id="btnPrimeraPagina" style="border: none; background: none; color: #083CAE; cursor: pointer;">
@@ -160,7 +167,14 @@
     .table td { padding: 10px 6px; vertical-align: middle; }
     #tablaBody tr:nth-child(even) { background-color: #f8f9fa; }
     #tablaBody tr:hover { background-color: #e3f2fd; }
+    #tablaBody tr.grupo-header { background-color: #d1e7ff !important; font-weight: bold; }
+    #tablaBody tr.grupo-header:hover { background-color: #b8d8ff !important; }
     
+    /* Estilos para drag de columnas */
+    #tablaHeadRow th[draggable="true"]:active { opacity: 0.5; }
+    #tablaHeadRow th.dragging { background-color: #0a4bd1 !important; }
+    .drop-zone-highlight { border: 2px dashed #083CAE !important; background: #e3f2fd !important; }
+
     @media (max-width: 768px) {
         div[style*="grid-template-columns: repeat(2, 1fr)"] { grid-template-columns: 1fr !important; }
     }
@@ -177,6 +191,21 @@ let datosCFDI = [];
 let datosFiltrados = [];
 let currentPage = 1;
 const rowsPerPage = 10;
+
+// Columnas configurables
+const COLUMNAS = {
+    serie:    { label: 'Serie',    visible: true },
+    folio:    { label: 'Folio',    visible: true },
+    fecha:    { label: 'Fecha',    visible: true },
+    receptor: { label: 'Receptor', visible: true },
+    rfc:      { label: 'RFC',      visible: true },
+    tipo:     { label: 'Tipo',     visible: true },
+    estatus:  { label: 'Estatus',  visible: true },
+    total:    { label: 'Total',    visible: true },
+    uuid:     { label: 'UUID',     visible: true }
+};
+
+let columnaAgrupada = null; // columna actualmente agrupada (o null)
 
 // ============================================
 // UTILIDADES
@@ -213,6 +242,22 @@ function showError(msg) {
 
 function showSuccess(msg) { 
     Swal.fire({ icon: 'success', title: 'Éxito', text: msg, confirmButtonColor: '#083CAE', timer: 3000, showConfirmButton: false }); 
+}
+
+// Devuelve el valor de una columna para un item
+function getValorColumna(item, col) {
+    switch (col) {
+        case 'serie':    return item.comprobanteSerie || '-';
+        case 'folio':    return item.comprobanteFolio || '-';
+        case 'fecha':    return formatDate(item.comprobanteFecha);
+        case 'receptor': return item.receptor_nombre || '-';
+        case 'rfc':      return item.receptor_rfc || '-';
+        case 'tipo':     return item.comprobanteTipoDeComprobante === 'I' ? 'Factura' : 'Nota de Crédito';
+        case 'estatus':  return item.estatus_texto || '-';
+        case 'total':    return formatCurrency(item.comprobanteTotal);
+        case 'uuid':     return item.uuid ? item.uuid.substring(0, 20) + '...' : '-';
+        default:         return '-';
+    }
 }
 
 // ============================================
@@ -271,6 +316,9 @@ function calcularTotales(datos) {
     document.getElementById('sumTotal').textContent = formatCurrency(total);
 }
 
+// ============================================
+// RENDERIZADO DE TABLA
+// ============================================
 function cargarTabla() {
     const tbody = document.getElementById('tablaBody');
     const sinDatos = document.getElementById('sinDatosMensaje');
@@ -295,47 +343,84 @@ function cargarTabla() {
     
     tbody.innerHTML = '';
     
-    pageData.forEach(item => {
-        const row = tbody.insertRow();
-        const tipo = item.comprobanteTipoDeComprobante === 'I' ? 'Factura' : 'Nota de Crédito';
-        const badgeClass = getBadgeClass(tipo, item.estatus_texto);
+    if (columnaAgrupada) {
+        // Agrupación: agrupar pageData por columnaAgrupada
+        const grupos = {};
+        pageData.forEach(item => {
+            const key = getValorColumna(item, columnaAgrupada) || '(Sin valor)';
+            if (!grupos[key]) grupos[key] = [];
+            grupos[key].push(item);
+        });
         
-        row.innerHTML = `
-            <td style="padding: 10px 6px;">${item.comprobanteSerie || '-'}</td>
-            <td style="padding: 10px 6px; text-align: center;"><strong>${item.comprobanteFolio || '-'}</strong></td>
-            <td style="padding: 10px 6px; text-align: center;">${formatDate(item.comprobanteFecha)}</td>
-            <td style="padding: 10px 6px;">${item.receptor_nombre || '-'}</td>
-            <td style="padding: 10px 6px;">${item.receptor_rfc || '-'}</td>
-            <td style="padding: 10px 6px; text-align: center;"><span class="badge ${badgeClass}">${tipo}</span></td>
-            <td style="padding: 10px 6px; text-align: center;"><span class="badge badge-${item.estatus_texto === 'Cancelada' ? 'cancelada' : 'timbrada'}">${item.estatus_texto || '-'}</span></td>
-            <td style="padding: 10px 6px; text-align: right;"><strong>${formatCurrency(item.comprobanteTotal)}</strong></td>
-            <td style="padding: 10px 6px; font-size: 10px;">${item.uuid ? item.uuid.substring(0, 20) + '...' : '-'}</td>
-            <td style="padding: 10px 6px; text-align: center; background: white; position: sticky; right: 0; box-shadow: -2px 0 5px rgba(0,0,0,0.1);">
-                <div style="display: flex; gap: 8px; justify-content: center;">
-                    <i class="fas fa-eye" style="color: #083CAE; cursor: pointer;" title="Ver" data-id="${item.cfdi_id}"></i>
-                    <i class="fas fa-file-pdf" style="color: #dc3545; cursor: pointer;" title="PDF" data-id="${item.cfdi_id}"></i>
-                    <i class="fas fa-file-code" style="color: #17a2b8; cursor: pointer;" title="XML" data-id="${item.cfdi_id}"></i>
-                </div>
-            </td>
-        `;
-    });
+        Object.keys(grupos).sort().forEach(key => {
+            const items = grupos[key];
+            // Fila de encabezado de grupo
+            const headerRow = tbody.insertRow();
+            headerRow.className = 'grupo-header';
+            const totalGrupo = items.reduce((s, i) => s + parseFloat(i.comprobanteTotal || 0), 0);
+            headerRow.innerHTML = `<td colspan="10" style="padding: 8px 12px; color: #083CAE;">
+                <i class="fas fa-folder-open" style="margin-right: 8px;"></i>
+                <strong>${key}</strong>
+                <span style="margin-left: 15px; font-weight: normal; font-size: 11px; color: #555;">
+                    (${items.length} registro${items.length !== 1 ? 's' : ''} — ${formatCurrency(totalGrupo)})
+                </span>
+            </td>`;
+            // Filas de items
+            items.forEach(item => renderFila(tbody, item));
+        });
+    } else {
+        pageData.forEach(item => renderFila(tbody, item));
+    }
     
     calcularTotales(datosFiltrados);
     actualizarPaginacion(datosFiltrados.length);
+}
+
+function renderFila(tbody, item) {
+    const row = tbody.insertRow();
+    const tipo = item.comprobanteTipoDeComprobante === 'I' ? 'Factura' : 'Nota de Crédito';
+    const badgeClass = getBadgeClass(tipo, item.estatus_texto);
+
+    const celdas = [];
+    if (COLUMNAS.serie.visible)    celdas.push(`<td style="padding: 10px 6px;">${item.comprobanteSerie || '-'}</td>`);
+    if (COLUMNAS.folio.visible)    celdas.push(`<td style="padding: 10px 6px; text-align: center;"><strong>${item.comprobanteFolio || '-'}</strong></td>`);
+    if (COLUMNAS.fecha.visible)    celdas.push(`<td style="padding: 10px 6px; text-align: center;">${formatDate(item.comprobanteFecha)}</td>`);
+    if (COLUMNAS.receptor.visible) celdas.push(`<td style="padding: 10px 6px;">${item.receptor_nombre || '-'}</td>`);
+    if (COLUMNAS.rfc.visible)      celdas.push(`<td style="padding: 10px 6px;">${item.receptor_rfc || '-'}</td>`);
+    if (COLUMNAS.tipo.visible)     celdas.push(`<td style="padding: 10px 6px; text-align: center;"><span class="badge ${badgeClass}">${tipo}</span></td>`);
+    if (COLUMNAS.estatus.visible)  celdas.push(`<td style="padding: 10px 6px; text-align: center;"><span class="badge badge-${item.estatus_texto === 'Cancelada' ? 'cancelada' : 'timbrada'}">${item.estatus_texto || '-'}</span></td>`);
+    if (COLUMNAS.total.visible)    celdas.push(`<td style="padding: 10px 6px; text-align: right;"><strong>${formatCurrency(item.comprobanteTotal)}</strong></td>`);
+    if (COLUMNAS.uuid.visible)     celdas.push(`<td style="padding: 10px 6px; font-size: 10px;">${item.uuid ? item.uuid.substring(0, 20) + '...' : '-'}</td>`);
+
+    // Columna de acciones (siempre visible)
+    celdas.push(`
+        <td style="padding: 10px 6px; text-align: center; background: white; position: sticky; right: 0; box-shadow: -2px 0 5px rgba(0,0,0,0.1);">
+            <div style="display: flex; gap: 8px; justify-content: center;">
+                <i class="fas fa-eye" style="color: #083CAE; cursor: pointer;" title="Ver" data-id="${item.cfdi_id}"></i>
+                <i class="fas fa-file-pdf" style="color: #dc3545; cursor: pointer;" title="PDF" data-id="${item.cfdi_id}"></i>
+                <i class="fas fa-file-code" style="color: #17a2b8; cursor: pointer;" title="XML" data-id="${item.cfdi_id}"></i>
+            </div>
+        </td>
+    `);
+
+    row.innerHTML = celdas.join('');
     
-    document.querySelectorAll('.fa-eye').forEach(el => el.addEventListener('click', () => verCFDI(el.dataset.id)));
-    document.querySelectorAll('.fa-file-pdf').forEach(el => el.addEventListener('click', () => window.open(`/cfdi/${el.dataset.id}/pdf`, '_blank')));
-    document.querySelectorAll('.fa-file-code').forEach(el => el.addEventListener('click', () => window.open(`/cfdi/${el.dataset.id}/xml`, '_blank')));
+    row.querySelector('.fa-eye')?.addEventListener('click', () => verCFDI(item.cfdi_id));
+    row.querySelector('.fa-file-pdf')?.addEventListener('click', () => window.open(`/cfdi/${item.cfdi_id}/pdf`, '_blank'));
+    row.querySelector('.fa-file-code')?.addEventListener('click', () => window.open(`/cfdi/${item.cfdi_id}/xml`, '_blank'));
 }
 
 function actualizarPaginacion(total) {
-    const totalPages = Math.ceil(total / rowsPerPage);
+    const totalPages = Math.ceil(total / rowsPerPage) || 1;
     const start = (currentPage - 1) * rowsPerPage + 1;
     const end = Math.min(currentPage * rowsPerPage, total);
     document.getElementById('paginaActual').textContent = currentPage;
     document.getElementById('paginacionInfo').textContent = `Mostrando ${total === 0 ? 0 : start}-${end} de ${total} registros`;
 }
 
+// ============================================
+// VER CFDI
+// ============================================
 function verCFDI(id) {
     fetch(`/cfdi/${id}`)
         .then(response => response.json())
@@ -370,6 +455,9 @@ function verCFDI(id) {
         .catch(error => console.error('Error:', error));
 }
 
+// ============================================
+// EXPORTAR EXCEL
+// ============================================
 function exportToExcel() {
     if (datosFiltrados.length === 0) { 
         showError('No hay datos para exportar'); 
@@ -399,6 +487,9 @@ function exportToExcel() {
     showSuccess('Exportación completada');
 }
 
+// ============================================
+// FILTROS
+// ============================================
 function aplicarFiltros() {
     const fi = document.getElementById('fechaInicio').value;
     const ff = document.getElementById('fechaFin').value;
@@ -413,22 +504,154 @@ function aplicarFiltros() {
 }
 
 // ============================================
+// SELECTOR DE COLUMNAS
+// ============================================
+function abrirSelectorColumnas() {
+    const filas = Object.keys(COLUMNAS).map(col => `
+        <tr>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #eee;">${COLUMNAS[col].label}</td>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #eee; text-align: center;">
+                <input type="checkbox" data-col="${col}" ${COLUMNAS[col].visible ? 'checked' : ''} style="width: 16px; height: 16px; cursor: pointer;">
+            </td>
+        </tr>
+    `).join('');
+
+    Swal.fire({
+        title: 'Seleccionar columnas',
+        html: `<table style="width:100%; font-size: 14px;">
+            <thead>
+                <tr style="background: #f4f6f9;">
+                    <th style="text-align:left; padding: 8px 12px;">Columna</th>
+                    <th style="padding: 8px 12px;">Visible</th>
+                </tr>
+            </thead>
+            <tbody>${filas}</tbody>
+        </table>`,
+        width: '450px',
+        showCancelButton: true,
+        confirmButtonText: 'Aplicar',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#083CAE',
+        preConfirm: () => {
+            const checkboxes = document.querySelectorAll('.swal2-html-container input[type="checkbox"]');
+            const result = {};
+            checkboxes.forEach(cb => {
+                result[cb.dataset.col] = cb.checked;
+            });
+            return result;
+        }
+    }).then((result) => {
+        if (result.isConfirmed && result.value) {
+            Object.keys(result.value).forEach(col => {
+                COLUMNAS[col].visible = result.value[col];
+            });
+            // Refrescar encabezados y filas
+            aplicarVisibilidadColumnas();
+            cargarTabla();
+            showSuccess('Columnas actualizadas');
+        }
+    });
+}
+
+function aplicarVisibilidadColumnas() {
+    // Encabezados
+    document.querySelectorAll('#tablaHeadRow th[data-col]').forEach(th => {
+        th.style.display = COLUMNAS[th.dataset.col].visible ? '' : 'none';
+    });
+}
+
+// ============================================
+// AGRUPACIÓN POR ARRASTRE DE COLUMNAS
+// ============================================
+
+function setupDragAndDropColumnas() {
+    const headers = document.querySelectorAll('#tablaHeadRow th[data-col]');
+    const grupoActivo = document.getElementById('grupoActivo');
+    const grupoHint = document.getElementById('grupoHint');
+    const btnQuitarGrupo = document.getElementById('btnQuitarGrupo');
+
+    // Permitir arrastrar los encabezados
+    headers.forEach(th => {
+        th.setAttribute('draggable', 'true');
+
+        th.addEventListener('dragstart', (e) => {
+            e.dataTransfer.setData('text/plain', th.dataset.col);
+            e.dataTransfer.effectAllowed = 'copy';
+            th.classList.add('dragging');
+        });
+
+        th.addEventListener('dragend', () => {
+            th.classList.remove('dragging');
+        });
+    });
+
+    // Ambas zonas aceptan columnas
+    [grupoActivo, grupoHint].forEach(zona => {
+        zona.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            zona.classList.add('drop-zone-highlight');
+        });
+
+        zona.addEventListener('dragleave', (e) => {
+            if (!zona.contains(e.relatedTarget)) {
+                zona.classList.remove('drop-zone-highlight');
+            }
+        });
+
+        zona.addEventListener('drop', (e) => {
+            e.preventDefault();
+            zona.classList.remove('drop-zone-highlight');
+
+            const col = e.dataTransfer.getData('text/plain');
+
+            if (!col || !COLUMNAS[col]) return;
+
+            columnaAgrupada = col;
+
+            document.getElementById('grupoActivoNombre').textContent =
+                COLUMNAS[col].label;
+
+            grupoActivo.style.display = 'flex';
+            grupoHint.style.display = 'none';
+
+            currentPage = 1;
+            cargarTabla();
+        });
+    });
+
+    // Quitar agrupación
+    btnQuitarGrupo.addEventListener('click', () => {
+        columnaAgrupada = null;
+
+        grupoActivo.style.display = 'none';
+        grupoHint.style.display = 'flex';
+
+        currentPage = 1;
+        cargarTabla();
+    });
+}
+
+
+// ============================================
 // INICIALIZACIÓN
 // ============================================
 document.addEventListener('DOMContentLoaded', function() {
     console.log('Inicializando módulo CFDI');
     
-    cargarDatos();
-    
+    // Fechas por defecto ANTES de cargar datos
     const hoy = new Date();
     const hace30 = new Date(); 
     hace30.setDate(hoy.getDate() - 30);
     document.getElementById('fechaInicio').value = hace30.toISOString().split('T')[0];
     document.getElementById('fechaFin').value = hoy.toISOString().split('T')[0];
     
+    cargarDatos();
+    aplicarVisibilidadColumnas();
+    setupDragAndDropColumnas();
+    
     document.getElementById('btnExcel').addEventListener('click', exportToExcel);
-    document.getElementById('btnCrearFiltro').addEventListener('click', () => showSuccess('Filtros avanzados en desarrollo'));
-    document.getElementById('btnColumnas').addEventListener('click', () => showSuccess('Selector de columnas en desarrollo'));
+    document.getElementById('btnColumnas').addEventListener('click', abrirSelectorColumnas);
     
     document.getElementById('fechaInicio').addEventListener('change', aplicarFiltros);
     document.getElementById('fechaFin').addEventListener('change', aplicarFiltros);

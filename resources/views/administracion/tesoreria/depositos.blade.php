@@ -89,7 +89,10 @@
                 
                 <!-- Paginación -->
                 <div id="paginacionContainer" style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; flex-wrap: wrap; gap: 10px;">
-                    <button id="btnCrearFiltro" style="background: transparent; border: none; color: #2378e1;"><i class="fas fa-filter"></i> Crear filtro</button>
+                    <!-- ✅ FIX: Botón Crear filtro con estilo sólido y visible -->
+                    <button id="btnCrearFiltro" style="background: #ffffff; border: 1px solid #2378e1; color: #2378e1; border-radius: 6px; padding: 6px 14px; font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-filter"></i> Crear filtro
+                    </button>
                     <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
                         <button id="btnPrimera" style="background: none; border: none; color: #2378e1;"><i class="fas fa-angle-double-left"></i></button>
                         <button id="btnAnterior" style="background: none; border: none; color: #2378e1;"><i class="fas fa-angle-left"></i></button>
@@ -114,13 +117,12 @@
 </div>
 
 <!-- ============================================ -->
-<!-- MODAL DE DEPÓSITO - REDISEÑADO -->
+<!-- MODAL DE DEPÓSITO -->
 <!-- ============================================ -->
 <div class="modal fade" id="modalDeposito" tabindex="-1" aria-labelledby="modalDepositoLabel" aria-hidden="true" style="z-index: 99999 !important;">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content payment-modal-content">
             
-            <!-- ========== HEADER ========== -->
             <div class="modal-header payment-modal-header">
                 <div class="payment-header-left">
                     <div class="payment-header-icon">
@@ -134,13 +136,11 @@
                 <button type="button" class="btn-close payment-btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             
-            <!-- ========== BODY ========== -->
             <div class="modal-body payment-modal-body">
                 <form id="formDeposito">
                     <input type="hidden" id="deposito_id">
                     <input type="hidden" id="facturas_aplicadas_json" value="[]">
                     
-                    <!-- SECCIÓN 1: DATOS DEL DEPÓSITO -->
                     <div class="payment-section">
                         <div class="section-header">
                             <i class="fas fa-credit-card section-icon"></i>
@@ -175,7 +175,6 @@
                         </div>
                     </div>
                     
-                    <!-- SECCIÓN 2: ORIGEN DEL INGRESO -->
                     <div class="payment-section">
                         <div class="section-header">
                             <i class="fas fa-building section-icon"></i>
@@ -247,7 +246,6 @@
                         </div>
                     </div>
                     
-                    <!-- SECCIÓN 3: APLICACIÓN DEL DEPÓSITO -->
                     <div class="payment-section">
                         <div class="section-header">
                             <i class="fas fa-receipt section-icon"></i>
@@ -343,7 +341,6 @@
                         </div>
                     </div>
                     
-                    <!-- SECCIÓN 4: DETALLE ADICIONAL -->
                     <div class="payment-section payment-section-last">
                         <div class="section-header">
                             <i class="fas fa-pen section-icon"></i>
@@ -379,7 +376,6 @@
                 </form>
             </div>
             
-            <!-- ========== FOOTER ========== -->
             <div class="modal-footer payment-modal-footer">
                 <button type="button" class="btn btn-secondary btn-payment-cancel" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-primary btn-payment-save" onclick="guardarDeposito()" id="btnGuardarModal">
@@ -515,620 +511,105 @@
 
 <style>
 /* ============================================ */
-/* ESTILOS DEL MODAL - REDISEÑO PROFESIONAL */
+/* ESTILOS DEL MODAL */
 /* ============================================ */
-
-.payment-modal-content {
-    border: none;
-    border-radius: 18px;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.15);
-    background: #F5F7FB;
-    overflow: hidden;
-}
-
-.payment-modal-header {
-    background: #FFFFFF;
-    border-bottom: 1px solid #E9ECF0;
-    padding: 24px 32px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-radius: 18px 18px 0 0;
-}
-
-.payment-header-left {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-}
-
-.payment-header-icon {
-    width: 52px;
-    height: 52px;
-    background: #083CAE;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: white;
-    font-size: 22px;
-    flex-shrink: 0;
-}
-
-.payment-modal-title {
-    font-size: 22px;
-    font-weight: 700;
-    color: #1A2332;
-    margin: 0;
-}
-
-.payment-subtitle {
-    font-size: 14px;
-    color: #6B7A8F;
-    margin: 2px 0 0 0;
-}
-
-.payment-btn-close {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background: #F1F3F5;
-    opacity: 1;
-    transition: all 0.2s;
-}
-.payment-btn-close:hover {
-    background: #E9ECF0;
-    transform: rotate(90deg);
-}
-
-.payment-modal-body {
-    padding: 24px 32px 8px 32px;
-    background: #F5F7FB;
-}
-
-.payment-section {
-    background: #FFFFFF;
-    border-radius: 16px;
-    margin-bottom: 20px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-    border: 1px solid #E9ECF0;
-    overflow: hidden;
-    transition: box-shadow 0.2s;
-}
-.payment-section:hover {
-    box-shadow: 0 4px 16px rgba(0,0,0,0.06);
-}
-.payment-section-last {
-    margin-bottom: 0;
-}
-
-.section-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 16px 24px;
-    background: #F8FAFC;
-    border-bottom: 1px solid #E9ECF0;
-}
-
-.section-icon {
-    color: #083CAE;
-    font-size: 16px;
-    width: 28px;
-    height: 28px;
-    background: #E8F0FE;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.section-title {
-    font-size: 16px;
-    font-weight: 600;
-    color: #1A2332;
-}
-
-.section-body {
-    padding: 20px 24px;
-}
-
-.payment-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 16px 24px;
-    margin-bottom: 12px;
-}
-.payment-row:last-child {
-    margin-bottom: 0;
-}
-
-.payment-field {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-.payment-field-full {
-    grid-column: 1 / -1;
-}
-
-.payment-label {
-    font-size: 13px;
-    font-weight: 500;
-    color: #4A5A6E;
-    letter-spacing: 0.3px;
-}
-
-.payment-input,
-.payment-select {
-    height: 48px;
-    padding: 0 16px;
-    border: 2px solid #E2E6EA;
-    border-radius: 10px;
-    font-size: 14px;
-    color: #1A2332;
-    background: #FFFFFF;
-    transition: all 0.25s ease;
-    width: 100%;
-    font-family: inherit;
-}
-
-.payment-input:focus,
-.payment-select:focus {
-    outline: none;
-    border-color: #083CAE;
-    box-shadow: 0 0 0 4px rgba(8,60,174,0.08);
-}
-
-.payment-input::placeholder {
-    color: #AAB5C5;
-}
-
-.payment-input-readonly {
-    background: #F5F7FB;
-    color: #4A5A6E;
-    cursor: not-allowed;
-}
-
-.payment-select {
-    appearance: auto;
-    -webkit-appearance: auto;
-}
-
-.payment-textarea {
-    padding: 12px 16px;
-    border: 2px solid #E2E6EA;
-    border-radius: 10px;
-    font-size: 14px;
-    color: #1A2332;
-    background: #FFFFFF;
-    transition: all 0.25s ease;
-    width: 100%;
-    font-family: inherit;
-    resize: vertical;
-    min-height: 60px;
-}
-.payment-textarea:focus {
-    outline: none;
-    border-color: #083CAE;
-    box-shadow: 0 0 0 4px rgba(8,60,174,0.08);
-}
-
-.payment-hint {
-    font-size: 12px;
-    color: #8A9AAE;
-    margin-top: 4px;
-}
-.payment-hint i {
-    margin-right: 4px;
-}
-
-.payment-switch-container {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    flex-wrap: wrap;
-    padding: 6px 0;
-}
-
-.payment-switch-label {
-    font-size: 14px;
-    font-weight: 500;
-    color: #1A2332;
-}
-
-.payment-switch {
-    position: relative;
-    width: 48px;
-    height: 26px;
-    flex-shrink: 0;
-}
-
-.payment-switch-input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.payment-switch-slider {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: #D1D8E0;
-    border-radius: 26px;
-    transition: 0.3s;
-}
-
-.payment-switch-slider::before {
-    content: "";
-    position: absolute;
-    height: 20px;
-    width: 20px;
-    left: 3px;
-    bottom: 3px;
-    background: white;
-    border-radius: 50%;
-    transition: 0.3s;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.15);
-}
-
-.payment-switch-input:checked + .payment-switch-slider {
-    background: #083CAE;
-}
-
-.payment-switch-input:checked + .payment-switch-slider::before {
-    transform: translateX(22px);
-}
-
-.payment-switch-hint {
-    font-size: 13px;
-    color: #8A9AAE;
-}
-
-.payment-row-switch {
-    display: block;
-}
-.payment-field-switch {
-    width: 100%;
-}
-
-.summary-cards {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
-    margin-bottom: 20px;
-}
-
-.summary-card {
-    background: #F8FAFC;
-    border-radius: 14px;
-    border: 1px solid #E9ECF0;
-    padding: 18px 22px;
-    transition: all 0.2s;
-}
-
-.summary-card:hover {
-    border-color: #D1D8E0;
-}
-
-.summary-card-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-}
-
-.summary-icon {
-    color: #083CAE;
-    font-size: 16px;
-    width: 28px;
-    height: 28px;
-    background: #E8F0FE;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.summary-card-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: #1A2332;
-}
-
-.summary-card-body {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 8px;
-}
-
-.summary-item {
-    display: flex;
-    flex-direction: column;
-}
-
-.summary-label {
-    font-size: 11px;
-    color: #8A9AAE;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    font-weight: 600;
-}
-
-.summary-value {
-    font-size: 20px;
-    font-weight: 700;
-    color: #1A2332;
-    letter-spacing: -0.3px;
-}
-
+.payment-modal-content { border: none; border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,0.15); background: #F5F7FB; overflow: hidden; }
+.payment-modal-header { background: #FFFFFF; border-bottom: 1px solid #E9ECF0; padding: 24px 32px; display: flex; justify-content: space-between; align-items: center; border-radius: 18px 18px 0 0; }
+.payment-header-left { display: flex; align-items: center; gap: 18px; }
+.payment-header-icon { width: 52px; height: 52px; background: #083CAE; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 22px; flex-shrink: 0; }
+.payment-modal-title { font-size: 22px; font-weight: 700; color: #1A2332; margin: 0; }
+.payment-subtitle { font-size: 14px; color: #6B7A8F; margin: 2px 0 0 0; }
+.payment-btn-close { width: 36px; height: 36px; border-radius: 50%; background: #F1F3F5; opacity: 1; transition: all 0.2s; }
+.payment-btn-close:hover { background: #E9ECF0; transform: rotate(90deg); }
+.payment-modal-body { padding: 24px 32px 8px 32px; background: #F5F7FB; }
+.payment-section { background: #FFFFFF; border-radius: 16px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); border: 1px solid #E9ECF0; overflow: hidden; transition: box-shadow 0.2s; }
+.payment-section:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+.payment-section-last { margin-bottom: 0; }
+.section-header { display: flex; align-items: center; gap: 12px; padding: 16px 24px; background: #F8FAFC; border-bottom: 1px solid #E9ECF0; }
+.section-icon { color: #083CAE; font-size: 16px; width: 28px; height: 28px; background: #E8F0FE; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+.section-title { font-size: 16px; font-weight: 600; color: #1A2332; }
+.section-body { padding: 20px 24px; }
+.payment-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px 24px; margin-bottom: 12px; }
+.payment-row:last-child { margin-bottom: 0; }
+.payment-field { display: flex; flex-direction: column; gap: 4px; }
+.payment-field-full { grid-column: 1 / -1; }
+.payment-label { font-size: 13px; font-weight: 500; color: #4A5A6E; letter-spacing: 0.3px; }
+.payment-input, .payment-select { height: 48px; padding: 0 16px; border: 2px solid #E2E6EA; border-radius: 10px; font-size: 14px; color: #1A2332; background: #FFFFFF; transition: all 0.25s ease; width: 100%; font-family: inherit; }
+.payment-input:focus, .payment-select:focus { outline: none; border-color: #083CAE; box-shadow: 0 0 0 4px rgba(8,60,174,0.08); }
+.payment-input::placeholder { color: #AAB5C5; }
+.payment-input-readonly { background: #F5F7FB; color: #4A5A6E; cursor: not-allowed; }
+.payment-select { appearance: auto; -webkit-appearance: auto; }
+.payment-textarea { padding: 12px 16px; border: 2px solid #E2E6EA; border-radius: 10px; font-size: 14px; color: #1A2332; background: #FFFFFF; transition: all 0.25s ease; width: 100%; font-family: inherit; resize: vertical; min-height: 60px; }
+.payment-textarea:focus { outline: none; border-color: #083CAE; box-shadow: 0 0 0 4px rgba(8,60,174,0.08); }
+.payment-hint { font-size: 12px; color: #8A9AAE; margin-top: 4px; }
+.payment-hint i { margin-right: 4px; }
+.payment-switch-container { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 6px 0; }
+.payment-switch-label { font-size: 14px; font-weight: 500; color: #1A2332; }
+.payment-switch { position: relative; width: 48px; height: 26px; flex-shrink: 0; }
+.payment-switch-input { opacity: 0; width: 0; height: 0; }
+.payment-switch-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background: #D1D8E0; border-radius: 26px; transition: 0.3s; }
+.payment-switch-slider::before { content: ""; position: absolute; height: 20px; width: 20px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.3s; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+.payment-switch-input:checked + .payment-switch-slider { background: #083CAE; }
+.payment-switch-input:checked + .payment-switch-slider::before { transform: translateX(22px); }
+.payment-switch-hint { font-size: 13px; color: #8A9AAE; }
+.payment-row-switch { display: block; }
+.payment-field-switch { width: 100%; }
+.summary-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+.summary-card { background: #F8FAFC; border-radius: 14px; border: 1px solid #E9ECF0; padding: 18px 22px; transition: all 0.2s; }
+.summary-card:hover { border-color: #D1D8E0; }
+.summary-card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.summary-icon { color: #083CAE; font-size: 16px; width: 28px; height: 28px; background: #E8F0FE; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+.summary-card-title { font-size: 14px; font-weight: 600; color: #1A2332; }
+.summary-card-body { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.summary-item { display: flex; flex-direction: column; }
+.summary-label { font-size: 11px; color: #8A9AAE; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+.summary-value { font-size: 20px; font-weight: 700; color: #1A2332; letter-spacing: -0.3px; }
 .summary-value-danger { color: #DC3545; }
 .summary-value-warning { color: #F59E0B; }
 .summary-value-primary { color: #083CAE; }
 .summary-value-success { color: #28A745; }
 .summary-value-info { color: #17A2B8; }
-
-.summary-card-actions .summary-card-body {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-}
-
-.summary-text {
-    font-size: 13px;
-    color: #6B7A8F;
-    margin: 0;
-}
-
-.btn-summary-action {
-    background: #083CAE;
-    color: white;
-    border: none;
-    border-radius: 10px;
-    padding: 10px 24px;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.25s;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-.btn-summary-action:hover {
-    background: #0A4BC9;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(8,60,174,0.25);
-}
-.btn-summary-action:active {
-    transform: translateY(0);
-}
-
-.summary-resumen {
-    margin-top: 8px;
-    width: 100%;
-}
-.summary-resumen-alert {
-    background: #E8F0FE;
-    border-radius: 10px;
-    padding: 12px 16px;
-    font-size: 13px;
-    color: #1A2332;
-    border: 1px solid #D1E0F8;
-}
-.summary-resumen-alert strong {
-    color: #083CAE;
-}
-
-.payment-table-wrapper {
-    margin-top: 4px;
-}
-
-.payment-table-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 4px 12px 0;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-.payment-table-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: #1A2332;
-}
-
-.payment-table-actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.btn-table-action {
-    background: #F1F3F5;
-    color: #4A5A6E;
-    border: 1px solid #E2E6EA;
-    border-radius: 8px;
-    padding: 6px 14px;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-}
-.btn-table-action:hover {
-    background: #E8ECF0;
-    border-color: #D1D8E0;
-}
-.btn-table-action-success {
-    background: #E8F5E9;
-    border-color: #A5D6A7;
-    color: #2E7D32;
-}
-.btn-table-action-success:hover {
-    background: #C8E6C9;
-}
-.btn-table-action-danger {
-    background: #FFEBEE;
-    border-color: #EF9A9A;
-    color: #C62828;
-}
-.btn-table-action-danger:hover {
-    background: #FFCDD2;
-}
-
-.payment-table-container {
-    max-height: 240px;
-    overflow-y: auto;
-    border: 1px solid #E9ECF0;
-    border-radius: 12px;
-    background: white;
-}
-
-.payment-table-container::-webkit-scrollbar {
-    width: 6px;
-}
-.payment-table-container::-webkit-scrollbar-track {
-    background: #F5F7FB;
-    border-radius: 3px;
-}
-.payment-table-container::-webkit-scrollbar-thumb {
-    background: #D1D8E0;
-    border-radius: 3px;
-}
-.payment-table-container::-webkit-scrollbar-thumb:hover {
-    background: #BCC4D0;
-}
-
-.payment-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-}
-
-.payment-table thead th {
-    background: #F8FAFC;
-    color: #4A5A6E;
-    font-weight: 600;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    padding: 10px 14px;
-    border-bottom: 2px solid #E9ECF0;
-    text-align: left;
-    position: sticky;
-    top: 0;
-    z-index: 2;
-}
-
-.payment-table tbody td {
-    padding: 10px 14px;
-    border-bottom: 1px solid #F1F3F5;
-    color: #1A2332;
-    vertical-align: middle;
-}
-
-.payment-table tbody tr:hover td {
-    background: #F8FAFC;
-}
-.payment-table tbody tr:last-child td {
-    border-bottom: none;
-}
-
-.payment-table .table-danger td {
-    background: #FFF5F5;
-}
-.payment-table .table-danger:hover td {
-    background: #FFEBEE;
-}
-
-.application-totals {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 16px;
-    margin-top: 16px;
-    padding: 16px 20px;
-    background: #F8FAFC;
-    border-radius: 12px;
-    border: 1px solid #E9ECF0;
-}
-
-.application-total-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 4px 0;
-}
-
-.application-total-label {
-    font-size: 13px;
-    color: #6B7A8F;
-    font-weight: 500;
-}
-
-.application-total-value {
-    font-size: 18px;
-    font-weight: 700;
-    color: #1A2332;
-}
-
-.payment-modal-footer {
-    background: #FFFFFF;
-    border-top: 1px solid #E9ECF0;
-    padding: 16px 32px;
-    border-radius: 0 0 18px 18px;
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-}
-
-.btn-payment-cancel {
-    background: #F1F3F5 !important;
-    color: #4A5A6E !important;
-    border: none !important;
-    padding: 10px 28px !important;
-    border-radius: 10px !important;
-    font-size: 14px !important;
-    font-weight: 600 !important;
-    transition: all 0.25s !important;
-}
-.btn-payment-cancel:hover {
-    background: #E8ECF0 !important;
-}
-
-.btn-payment-save {
-    background: #083CAE !important;
-    color: white !important;
-    border: none !important;
-    padding: 10px 28px !important;
-    border-radius: 10px !important;
-    font-size: 14px !important;
-    font-weight: 600 !important;
-    transition: all 0.25s !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 8px !important;
-}
-.btn-payment-save:hover {
-    background: #0A4BC9 !important;
-    transform: translateY(-1px) !important;
-    box-shadow: 0 4px 16px rgba(8,60,174,0.25) !important;
-}
-.btn-payment-save:active {
-    transform: translateY(0) !important;
-}
-.btn-payment-save:disabled {
-    opacity: 0.6 !important;
-    cursor: not-allowed !important;
-    transform: none !important;
-}
-
+.summary-card-actions .summary-card-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.summary-text { font-size: 13px; color: #6B7A8F; margin: 0; }
+.btn-summary-action { background: #083CAE; color: white; border: none; border-radius: 10px; padding: 10px 24px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.25s; display: inline-flex; align-items: center; gap: 8px; }
+.btn-summary-action:hover { background: #0A4BC9; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(8,60,174,0.25); }
+.btn-summary-action:active { transform: translateY(0); }
+.summary-resumen { margin-top: 8px; width: 100%; }
+.summary-resumen-alert { background: #E8F0FE; border-radius: 10px; padding: 12px 16px; font-size: 13px; color: #1A2332; border: 1px solid #D1E0F8; }
+.summary-resumen-alert strong { color: #083CAE; }
+.payment-table-wrapper { margin-top: 4px; }
+.payment-table-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 4px 12px 0; flex-wrap: wrap; gap: 10px; }
+.payment-table-title { font-size: 14px; font-weight: 600; color: #1A2332; }
+.payment-table-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-table-action { background: #F1F3F5; color: #4A5A6E; border: 1px solid #E2E6EA; border-radius: 8px; padding: 6px 14px; font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+.btn-table-action:hover { background: #E8ECF0; border-color: #D1D8E0; }
+.btn-table-action-success { background: #E8F5E9; border-color: #A5D6A7; color: #2E7D32; }
+.btn-table-action-success:hover { background: #C8E6C9; }
+.btn-table-action-danger { background: #FFEBEE; border-color: #EF9A9A; color: #C62828; }
+.btn-table-action-danger:hover { background: #FFCDD2; }
+.payment-table-container { max-height: 240px; overflow-y: auto; border: 1px solid #E9ECF0; border-radius: 12px; background: white; }
+.payment-table-container::-webkit-scrollbar { width: 6px; }
+.payment-table-container::-webkit-scrollbar-track { background: #F5F7FB; border-radius: 3px; }
+.payment-table-container::-webkit-scrollbar-thumb { background: #D1D8E0; border-radius: 3px; }
+.payment-table-container::-webkit-scrollbar-thumb:hover { background: #BCC4D0; }
+.payment-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.payment-table thead th { background: #F8FAFC; color: #4A5A6E; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; padding: 10px 14px; border-bottom: 2px solid #E9ECF0; text-align: left; position: sticky; top: 0; z-index: 2; }
+.payment-table tbody td { padding: 10px 14px; border-bottom: 1px solid #F1F3F5; color: #1A2332; vertical-align: middle; }
+.payment-table tbody tr:hover td { background: #F8FAFC; }
+.payment-table tbody tr:last-child td { border-bottom: none; }
+.payment-table .table-danger td { background: #FFF5F5; }
+.payment-table .table-danger:hover td { background: #FFEBEE; }
+.application-totals { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-top: 16px; padding: 16px 20px; background: #F8FAFC; border-radius: 12px; border: 1px solid #E9ECF0; }
+.application-total-item { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
+.application-total-label { font-size: 13px; color: #6B7A8F; font-weight: 500; }
+.application-total-value { font-size: 18px; font-weight: 700; color: #1A2332; }
+.payment-modal-footer { background: #FFFFFF; border-top: 1px solid #E9ECF0; padding: 16px 32px; border-radius: 0 0 18px 18px; display: flex; justify-content: flex-end; gap: 12px; }
+.btn-payment-cancel { background: #F1F3F5 !important; color: #4A5A6E !important; border: none !important; padding: 10px 28px !important; border-radius: 10px !important; font-size: 14px !important; font-weight: 600 !important; transition: all 0.25s !important; }
+.btn-payment-cancel:hover { background: #E8ECF0 !important; }
+.btn-payment-save { background: #083CAE !important; color: white !important; border: none !important; padding: 10px 28px !important; border-radius: 10px !important; font-size: 14px !important; font-weight: 600 !important; transition: all 0.25s !important; display: inline-flex !important; align-items: center !important; gap: 8px !important; }
+.btn-payment-save:hover { background: #0A4BC9 !important; transform: translateY(-1px) !important; box-shadow: 0 4px 16px rgba(8,60,174,0.25) !important; }
+.btn-payment-save:active { transform: translateY(0) !important; }
+.btn-payment-save:disabled { opacity: 0.6 !important; cursor: not-allowed !important; transform: none !important; }
 @media (max-width: 992px) {
     .payment-modal-header { padding: 18px 20px; flex-wrap: wrap; }
     .payment-modal-body { padding: 16px 16px 4px 16px; }
@@ -1139,7 +620,6 @@
     .payment-modal-footer { padding: 12px 20px; flex-wrap: wrap; justify-content: center; }
     .btn-payment-cancel, .btn-payment-save { flex: 1; justify-content: center; min-width: 120px; }
 }
-
 @media (max-width: 768px) {
     .payment-header-left { flex-wrap: wrap; }
     .payment-modal-title { font-size: 18px; }
@@ -1152,7 +632,6 @@
     .payment-table thead th, .payment-table tbody td { padding: 8px 10px; font-size: 12px; }
     .payment-table-container { max-height: 180px; }
 }
-
 @media (max-width: 576px) {
     .payment-header-icon { width: 40px; height: 40px; font-size: 16px; }
     .summary-card-body { grid-template-columns: 1fr; gap: 6px; }
@@ -1162,63 +641,15 @@
     .payment-modal-footer { flex-direction: column-reverse; }
     .btn-payment-cancel, .btn-payment-save { width: 100%; justify-content: center; }
 }
-
-.select2-container--default .select2-selection--single {
-    height: 48px !important;
-    border: 2px solid #E2E6EA !important;
-    border-radius: 10px !important;
-    padding: 0 16px !important;
-    display: flex !important;
-    align-items: center !important;
-}
-.select2-container--default .select2-selection--single .select2-selection__arrow {
-    height: 44px !important;
-}
-.select2-container--default .select2-selection--single .select2-selection__rendered {
-    line-height: 44px !important;
-    color: #1A2332 !important;
-    font-size: 14px !important;
-}
-.select2-container--default.select2-container--focus .select2-selection--single {
-    border-color: #083CAE !important;
-    box-shadow: 0 0 0 4px rgba(8,60,174,0.08) !important;
-}
-.select2-dropdown {
-    border-radius: 10px !important;
-    border-color: #E2E6EA !important;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.08) !important;
-}
-.select2-container--default .select2-results__option--highlighted[aria-selected] {
-    background-color: #E8F0FE !important;
-    color: #083CAE !important;
-}
-
-.monto-aplicar-input {
-    height: 36px !important;
-    padding: 0 10px !important;
-    border: 2px solid #E2E6EA !important;
-    border-radius: 8px !important;
-    font-size: 13px !important;
-    width: 120px !important;
-    text-align: right !important;
-    transition: all 0.2s !important;
-}
-.monto-aplicar-input:focus {
-    outline: none !important;
-    border-color: #083CAE !important;
-    box-shadow: 0 0 0 3px rgba(8,60,174,0.08) !important;
-}
-
-.badge.bg-danger {
-    background: #DC3545 !important;
-    color: white !important;
-    font-size: 10px !important;
-    padding: 3px 8px !important;
-    border-radius: 6px !important;
-    font-weight: 600 !important;
-}
-
-/* Estilos para la tabla principal de depósitos */
+.select2-container--default .select2-selection--single { height: 48px !important; border: 2px solid #E2E6EA !important; border-radius: 10px !important; padding: 0 16px !important; display: flex !important; align-items: center !important; }
+.select2-container--default .select2-selection--single .select2-selection__arrow { height: 44px !important; }
+.select2-container--default .select2-selection--single .select2-selection__rendered { line-height: 44px !important; color: #1A2332 !important; font-size: 14px !important; }
+.select2-container--default.select2-container--focus .select2-selection--single { border-color: #083CAE !important; box-shadow: 0 0 0 4px rgba(8,60,174,0.08) !important; }
+.select2-dropdown { border-radius: 10px !important; border-color: #E2E6EA !important; box-shadow: 0 8px 24px rgba(0,0,0,0.08) !important; }
+.select2-container--default .select2-results__option--highlighted[aria-selected] { background-color: #E8F0FE !important; color: #083CAE !important; }
+.monto-aplicar-input { height: 36px !important; padding: 0 10px !important; border: 2px solid #E2E6EA !important; border-radius: 8px !important; font-size: 13px !important; width: 120px !important; text-align: right !important; transition: all 0.2s !important; }
+.monto-aplicar-input:focus { outline: none !important; border-color: #083CAE !important; box-shadow: 0 0 0 3px rgba(8,60,174,0.08) !important; }
+.badge.bg-danger { background: #DC3545 !important; color: white !important; font-size: 10px !important; padding: 3px 8px !important; border-radius: 6px !important; font-weight: 600 !important; }
 .custom-card { transition: transform 0.2s; }
 .custom-card:hover { transform: translateY(-3px); box-shadow: 0 8px 16px rgba(8,60,174,0.15); }
 .table th { background-color: #2378e1 !important; color: white; font-size: 12px; padding: 10px 4px; white-space: nowrap; }
@@ -1246,6 +677,15 @@
 tfoot td { font-weight: bold; background-color: #e9ecef !important; border-top: 2px solid #083CAE; }
 .modal { z-index: 99999 !important; }
 .modal-backdrop { z-index: 99990 !important; }
+
+/* ✅ FIX: Spinner de carga sobre la tabla */
+#tablaContainer.loading { position: relative; opacity: 0.6; pointer-events: none; }
+#tablaContainer.loading::after {
+    content: ""; position: absolute; inset: 0; background: rgba(255,255,255,0.5);
+    display: flex; align-items: center; justify-content: center;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 24 24'%3E%3Cpath fill='%23083CAE' d='M12 2a10 10 0 0 1 10 10h-3a7 7 0 0 0-7-7V2zm0 20a10 10 0 0 1-10-10h3a7 7 0 0 0 7 7v3z'%3E%3CanimateTransform attributeName='transform' type='rotate' from='0 12 12' to='360 12 12' dur='0.8s' repeatCount='indefinite'/%3E%3C/path%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: center; background-size: 40px;
+}
 </style>
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -1267,7 +707,11 @@ let datosOriginales = [];
 let currentPage = 1;
 let rowsPerPage = 10;
 
-// Columnas disponibles y visibles
+// ✅ FIX: Control de peticiones para evitar respuestas fuera de orden
+let fetchAbortController = null;
+let fetchRequestId = 0;
+let debounceTimer = null;
+
 const todasLasColumnas = [
     { key: 'folio', label: 'Folio' },
     { key: 'fecha', label: 'Fecha' },
@@ -1280,7 +724,6 @@ const todasLasColumnas = [
 ];
 let columnasVisibles = todasLasColumnas.map(c => c.key);
 
-// Variables para aplicación de facturas
 let facturasCliente = [];
 let montoDepositoActual = 0;
 let clienteSeleccionadoId = null;
@@ -1333,6 +776,14 @@ function debugLog(message, data) {
     console.log('🔍 [DEBUG]', message, data || '');
 }
 
+// ✅ FIX: Debounce helper
+function debounce(fn, delay) {
+    return function(...args) {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => fn.apply(this, args), delay);
+    };
+}
+
 // ============================================
 // INICIALIZACIÓN
 // ============================================
@@ -1346,13 +797,11 @@ $(document).ready(function() {
         width: '100%'
     });
     
-    // Aplicar columnas visibles al inicio
     aplicarVisibilidadColumnas();
-    
-    // ✅ Inicializar rango de fechas por defecto (mes actual)
     inicializarRangoFechas();
+    setupDragAndDrop();
     
-    debugLog('Select2 inicializado');
+    // ✅ FIX: Carga inicial única
     cargarDepositos();
 });
 
@@ -1363,7 +812,6 @@ function inicializarRangoFechas() {
     const fechaInicioInput = document.getElementById('fechaInicio');
     const fechaFinInput = document.getElementById('fechaFin');
     
-    // Si ya tienen valor (ej. recarga con parámetros), respetarlos
     if (fechaInicioInput?.value && fechaFinInput?.value) {
         debugLog('Rango de fechas ya definido:', { 
             inicio: fechaInicioInput.value, 
@@ -1373,14 +821,8 @@ function inicializarRangoFechas() {
     }
     
     const hoy = new Date();
-    
-    // Opción A: Mes actual (recomendado para contabilidad)
     const primerDiaMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
     const ultimoDiaMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
-    
-    // Opción B (alternativa): Últimos 30 días
-    // const hace30Dias = new Date(hoy);
-    // hace30Dias.setDate(hoy.getDate() - 30);
     
     const formatYMD = (d) => {
         const yyyy = d.getFullYear();
@@ -1390,7 +832,7 @@ function inicializarRangoFechas() {
     };
     
     if (fechaInicioInput) fechaInicioInput.value = formatYMD(primerDiaMes);
-    if (fechaFinInput)    fechaFinInput.value    = formatYMD(ultimoDiaMes);
+    if (fechaFinInput) fechaFinInput.value = formatYMD(ultimoDiaMes);
     
     debugLog('Rango de fechas inicializado:', {
         inicio: fechaInicioInput?.value,
@@ -1402,7 +844,6 @@ function inicializarRangoFechas() {
 // VISIBILIDAD DE COLUMNAS
 // ============================================
 function aplicarVisibilidadColumnas() {
-    // Crear o actualizar el <style> dinámico
     let styleEl = document.getElementById('columnasVisibilityStyle');
     if (!styleEl) {
         styleEl = document.createElement('style');
@@ -1410,10 +851,8 @@ function aplicarVisibilidadColumnas() {
         document.head.appendChild(styleEl);
     }
     
-    // Todas las columnas disponibles
     const todasKeys = todasLasColumnas.map(c => c.key);
     
-    // Generar reglas CSS para ocultar las columnas NO visibles (th y td)
     let css = '';
     todasKeys.forEach(key => {
         if (!columnasVisibles.includes(key)) {
@@ -1422,7 +861,6 @@ function aplicarVisibilidadColumnas() {
     });
     styleEl.innerHTML = css;
     
-    // Actualizar colspans del footer
     actualizarFooterColspan();
 }
 
@@ -1433,17 +871,15 @@ function actualizarFooterColspan() {
     const tr = tfoot.querySelector('tr');
     if (!tr) return;
     
+    // ✅ FIX: Preservar el valor de sumMonto antes de reescribir
     const montoActual = document.getElementById('sumMonto')?.textContent || '$0.00';
     
-    // Columnas del orden de la tabla
     const ordenColumnas = ['folio', 'fecha', 'banco', 'cuenta', 'monto', 'concepto', 'tipo_ingreso', 'estatus'];
     const indexMonto = ordenColumnas.indexOf('monto');
     
-    // Contar visibles antes y después de monto
     const visiblesAntes = ordenColumnas.slice(0, indexMonto).filter(c => columnasVisibles.includes(c)).length;
     const visiblesDespues = ordenColumnas.slice(indexMonto + 1).filter(c => columnasVisibles.includes(c)).length;
     
-    // Reconstruir footer
     tr.innerHTML = `
         <td colspan="${visiblesAntes}" style="text-align: center;">Totales:</td>
         <td style="text-align: right;" id="sumMonto">${montoActual}</td>
@@ -1516,11 +952,7 @@ function aplicarColumnasSeleccionadas() {
     }
     
     columnasVisibles = seleccionadas;
-    
-    // Aplicar CSS (th y td)
     aplicarVisibilidadColumnas();
-    
-    // Re-renderizar tabla para asegurar que el tbody use las clases correctas
     cargarTabla(datosOriginales);
     
     bootstrap.Modal.getInstance(document.getElementById('modalColumnas'))?.hide();
@@ -1528,19 +960,39 @@ function aplicarColumnasSeleccionadas() {
 }
 
 // ============================================
-// CARGA DE DATOS
+// CARGA DE DATOS — ✅ FIX PRINCIPAL
 // ============================================
 function cargarDepositos() {
-    debugLog('Cargando datos...');
+    const fechaInicio = document.getElementById('fechaInicio')?.value || '';
+    const fechaFin = document.getElementById('fechaFin')?.value || '';
     
-    const fechaInicio = document.getElementById('fechaInicio').value;
-    const fechaFin = document.getElementById('fechaFin').value;
+    // ✅ FIX: Validar coherencia de fechas
+    if (fechaInicio && fechaFin && fechaInicio > fechaFin) {
+        mostrarNotificacion('La fecha inicial no puede ser mayor que la fecha final', 'warning');
+        return;
+    }
+    
+    // ✅ FIX: Cancelar petición anterior
+    if (fetchAbortController) {
+        fetchAbortController.abort();
+    }
+    fetchAbortController = new AbortController();
+    const currentRequestId = ++fetchRequestId;
+    
+    // ✅ FIX: Estado visual de carga
+    const tablaContainer = document.getElementById('tablaContainer');
+    if (tablaContainer) tablaContainer.classList.add('loading');
+    
+    const tablaBody = document.getElementById('tablaBody');
+    if (tablaBody) {
+        tablaBody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 20px; color: #2378e1;"><i class="fas fa-spinner fa-spin"></i> Cargando depósitos...</td></tr>';
+    }
     
     let url = '/admin/api/depositos?';
-    if (fechaInicio) url += 'fecha_inicio=' + fechaInicio + '&';
-    if (fechaFin) url += 'fecha_fin=' + fechaFin + '&';
+    if (fechaInicio) url += 'fecha_inicio=' + encodeURIComponent(fechaInicio) + '&';
+    if (fechaFin) url += 'fecha_fin=' + encodeURIComponent(fechaFin) + '&';
     
-    debugLog('URL: ' + url);
+    debugLog('Cargando URL:', url);
     
     fetch(url, {
         headers: {
@@ -1548,10 +1000,20 @@ function cargarDepositos() {
             'X-Requested-With': 'XMLHttpRequest',
             'X-CSRF-TOKEN': csrfToken
         },
-        credentials: 'same-origin'
+        credentials: 'same-origin',
+        signal: fetchAbortController.signal
     })
-    .then(response => response.json())
+    .then(response => {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+    })
     .then(data => {
+        // ✅ FIX: Ignorar respuestas obsoletas
+        if (currentRequestId !== fetchRequestId) {
+            debugLog('Respuesta obsoleta descartada #' + currentRequestId);
+            return;
+        }
+        
         debugLog('Datos recibidos: ' + data.length + ' registros');
         datosOriginales = data.map(d => ({
             id: d.id,
@@ -1564,12 +1026,26 @@ function cargarDepositos() {
             tipo_ingreso: d.tipo_ingreso?.nombre || '-',
             estatus: d.estatus
         }));
+        
+        // ✅ FIX: Resetear página al aplicar nuevo filtro
+        currentPage = 1;
         cargarTabla(datosOriginales);
+        aplicarFiltroBuscador();
     })
     .catch(error => {
+        if (error.name === 'AbortError') {
+            debugLog('Petición cancelada (esperado)');
+            return;
+        }
         console.error('Error:', error);
-        document.getElementById('tablaBody').innerHTML = '<tr><td colspan="9" style="color:red; text-align:center;">Error al cargar datos: ' + error.message + '</td></tr>';
+        if (tablaBody) {
+            tablaBody.innerHTML = '<tr><td colspan="9" style="color:#dc3545; text-align:center; padding: 20px;"><i class="fas fa-exclamation-triangle"></i> Error al cargar datos: ' + escapeHtml(error.message) + '</td></tr>';
+        }
         mostrarNotificacion('Error al cargar datos: ' + error.message, 'danger');
+    })
+    .finally(() => {
+        // ✅ FIX: Quitar estado de carga
+        if (tablaContainer) tablaContainer.classList.remove('loading');
     });
 }
 
@@ -1614,33 +1090,32 @@ function actualizarPaginacion(total) {
     const totalPages = Math.ceil(total / rowsPerPage) || 1;
     if (currentPage > totalPages) currentPage = totalPages;
     
-    document.getElementById('paginaActual').textContent = currentPage;
+    const paginaActualEl = document.getElementById('paginaActual');
+    if (paginaActualEl) paginaActualEl.textContent = currentPage;
+    
     const inicio = total === 0 ? 0 : Math.min((currentPage - 1) * rowsPerPage + 1, total);
     const fin = Math.min(currentPage * rowsPerPage, total);
-    document.getElementById('paginacionInfo').textContent = `Mostrando ${inicio}-${fin} de ${total} registros`;
+    const infoEl = document.getElementById('paginacionInfo');
+    if (infoEl) infoEl.textContent = `Mostrando ${inicio}-${fin} de ${total} registros`;
 }
 
 function calcularTotales(datos) {
     let totalMonto = 0;
     datos.forEach(item => {
         const monto = parseFloat(item.monto);
-        if (!isNaN(monto)) {
-            totalMonto += monto;
-        }
+        if (!isNaN(monto)) totalMonto += monto;
     });
     const sumMontoEl = document.getElementById('sumMonto');
-    if (sumMontoEl) {
-        sumMontoEl.textContent = formatCurrency(totalMonto);
-    }
+    if (sumMontoEl) sumMontoEl.textContent = formatCurrency(totalMonto);
 }
 
 function cargarTabla(datos) {
     const tablaBody = document.getElementById('tablaBody');
     const textoAgrupar = document.getElementById('textoAgrupar');
     
-    // Aplicar visibilidad de columnas (CSS dinámico)
-    aplicarVisibilidadColumnas();
+    if (!tablaBody) return;
     
+    aplicarVisibilidadColumnas();
     actualizarContadores(datos);
     if (textoAgrupar) textoAgrupar.style.display = columnasAgrupadas.length > 0 ? 'none' : 'inline';
     
@@ -1649,7 +1124,7 @@ function cargarTabla(datos) {
     tablaBody.innerHTML = '';
     
     if (datos.length === 0) {
-        tablaBody.innerHTML = '<tr><td colspan="9" style="text-align: center;">No hay depósitos registrados</td></tr>';
+        tablaBody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 20px;">No hay depósitos registrados para el rango seleccionado</td></tr>';
         calcularTotales(datos);
         actualizarPaginacion(0);
         return;
@@ -1661,7 +1136,7 @@ function cargarTabla(datos) {
             grupoRow.className = 'fila-grupo';
             grupoRow.dataset.grupoId = grupo.id;
             if (expandedGroups.has(grupo.id)) grupoRow.classList.add('expandido');
-            grupoRow.innerHTML = `<td colspan="9"><div style="display: flex; justify-content: space-between;"><div><i class="fas fa-caret-${expandedGroups.has(grupo.id) ? 'down' : 'right'}"></i> <strong>${grupo.valor}</strong> <span style="color:#6c757d;">(${grupo.items.length} registros - Total: ${formatCurrency(grupo.totalMonto)})</span></div></div></td>`;
+            grupoRow.innerHTML = `<td colspan="9"><div style="display: flex; justify-content: space-between;"><div><i class="fas fa-caret-${expandedGroups.has(grupo.id) ? 'down' : 'right'}"></i> <strong>${escapeHtml(grupo.valor)}</strong> <span style="color:#6c757d;">(${grupo.items.length} registros - Total: ${formatCurrency(grupo.totalMonto)})</span></div></div></td>`;
             tablaBody.appendChild(grupoRow);
             
             if (expandedGroups.has(grupo.id)) {
@@ -1669,13 +1144,13 @@ function cargarTabla(datos) {
                     const detalleRow = document.createElement('tr');
                     detalleRow.className = 'fila-detalle';
                     detalleRow.innerHTML = `
-                        <td class="col-folio" style="padding-left:30px;">${item.folio || '-'}</td>
+                        <td class="col-folio" style="padding-left:30px;">${escapeHtml(item.folio) || '-'}</td>
                         <td class="col-fecha">${formatDate(item.fecha)}</td>
-                        <td class="col-banco">${item.banco || '-'}</td>
-                        <td class="col-cuenta">${item.cuenta || '-'}</td>
+                        <td class="col-banco">${escapeHtml(item.banco) || '-'}</td>
+                        <td class="col-cuenta">${escapeHtml(item.cuenta) || '-'}</td>
                         <td class="col-monto" style="text-align:right;">${formatCurrency(item.monto)}</td>
-                        <td class="col-concepto">${item.concepto || '-'}</td>
-                        <td class="col-tipo_ingreso">${item.tipo_ingreso || '-'}</td>
+                        <td class="col-concepto">${escapeHtml(item.concepto) || '-'}</td>
+                        <td class="col-tipo_ingreso">${escapeHtml(item.tipo_ingreso) || '-'}</td>
                         <td class="col-estatus"><span class="badge ${getBadgeClass(item.estatus)}">${getEstatusTexto(item.estatus)}</span></td>
                         <td style="position:sticky;right:0;background:white;">
                             <div class="action-icons">
@@ -1696,13 +1171,13 @@ function cargarTabla(datos) {
         pageData.forEach(item => {
             const row = document.createElement('tr');
             row.innerHTML = `
-                <td class="col-folio">${item.folio || '-'}</td>
+                <td class="col-folio">${escapeHtml(item.folio) || '-'}</td>
                 <td class="col-fecha">${formatDate(item.fecha)}</td>
-                <td class="col-banco">${item.banco || '-'}</td>
-                <td class="col-cuenta">${item.cuenta || '-'}</td>
+                <td class="col-banco">${escapeHtml(item.banco) || '-'}</td>
+                <td class="col-cuenta">${escapeHtml(item.cuenta) || '-'}</td>
                 <td class="col-monto" style="text-align:right;">${formatCurrency(item.monto)}</td>
-                <td class="col-concepto">${item.concepto || '-'}</td>
-                <td class="col-tipo_ingreso">${item.tipo_ingreso || '-'}</td>
+                <td class="col-concepto">${escapeHtml(item.concepto) || '-'}</td>
+                <td class="col-tipo_ingreso">${escapeHtml(item.tipo_ingreso) || '-'}</td>
                 <td class="col-estatus"><span class="badge ${getBadgeClass(item.estatus)}">${getEstatusTexto(item.estatus)}</span></td>
                 <td style="position:sticky;right:0;background:white;">
                     <div class="action-icons">
@@ -1723,11 +1198,13 @@ function cargarTabla(datos) {
 
 function actualizarGrupoColumnas() {
     const container = document.getElementById('grupoColumnas');
+    if (!container) return;
     container.innerHTML = '';
+    const textoAgrupar = document.getElementById('textoAgrupar');
     if (columnasAgrupadas.length === 0) {
-        document.getElementById('textoAgrupar').style.display = 'inline';
+        if (textoAgrupar) textoAgrupar.style.display = 'inline';
     } else {
-        document.getElementById('textoAgrupar').style.display = 'none';
+        if (textoAgrupar) textoAgrupar.style.display = 'none';
         columnasAgrupadas.forEach(col => {
             const chip = document.createElement('span');
             chip.className = 'columna-agrupada';
@@ -1778,11 +1255,8 @@ document.addEventListener('click', e => {
 // FUNCIONES DEL MODAL - DEPÓSITOS
 // ============================================
 function abrirModalDeposito() {
-    debugLog('Abriendo modal de depósito');
-    
     const modal = document.getElementById('modalDeposito');
     if (!modal) {
-        console.error('Modal no encontrado');
         mostrarNotificacion('Error: Modal no encontrado', 'danger');
         return;
     }
@@ -1834,7 +1308,6 @@ function abrirModalDeposito() {
     const resumenDiv = document.getElementById('resumenFacturasAplicadas');
     if (resumenDiv) resumenDiv.style.display = 'none';
     
-    // Reiniciar variables
     facturasCliente = [];
     aplicacionesFacturas = {};
     montoDepositoActual = 0;
@@ -1862,8 +1335,6 @@ function cargarCliente() {
 }
 
 function editarDeposito(id) {
-    debugLog('Editando depósito ID: ' + id);
-    
     fetch(`/admin/api/depositos/${id}`, {
         headers: {
             'Accept': 'application/json',
@@ -1874,8 +1345,6 @@ function editarDeposito(id) {
     })
     .then(response => response.json())
     .then(deposito => {
-        debugLog('Datos del depósito:', deposito);
-        
         document.getElementById('deposito_id').value = deposito.id;
         document.getElementById('fecha').value = deposito.fecha;
         document.getElementById('cuenta_bancaria_id').value = deposito.cuenta_bancaria_id;
@@ -1888,7 +1357,6 @@ function editarDeposito(id) {
         document.getElementById('aplicar_ahora').checked = false;
         document.getElementById('codigo_sat_id').value = deposito.codigo_sat_id || '';
         
-        // Cargar cliente si existe
         if (deposito.contacto_id) {
             const clienteSelect = document.getElementById('cliente_select');
             $(clienteSelect).val(deposito.contacto_id).trigger('change');
@@ -1906,7 +1374,6 @@ function editarDeposito(id) {
             infoSpan.classList.add('text-success');
         }
         
-        // Cargar facturas aplicadas si existen
         if (deposito.facturas_aplicadas && Object.keys(deposito.facturas_aplicadas).length > 0) {
             const resumenDiv = document.getElementById('resumenFacturasAplicadas');
             if (resumenDiv) {
@@ -1924,9 +1391,7 @@ function editarDeposito(id) {
         }
         
         const modal = document.getElementById('modalDeposito');
-        if (modal) {
-            new bootstrap.Modal(modal).show();
-        }
+        if (modal) new bootstrap.Modal(modal).show();
     })
     .catch(error => {
         console.error('Error:', error);
@@ -1946,9 +1411,7 @@ function guardarDeposito() {
     let facturasAplicadas = [];
     try {
         const jsonValue = document.getElementById('facturas_aplicadas_json')?.value;
-        if (jsonValue && jsonValue !== '[]') {
-            facturasAplicadas = JSON.parse(jsonValue);
-        }
+        if (jsonValue && jsonValue !== '[]') facturasAplicadas = JSON.parse(jsonValue);
     } catch (e) {
         facturasAplicadas = [];
     }
@@ -1996,9 +1459,7 @@ function guardarDeposito() {
             if (result.success) {
                 mostrarNotificacion(result.message, 'success');
                 const modal = document.getElementById('modalDeposito');
-                if (modal) {
-                    bootstrap.Modal.getInstance(modal)?.hide();
-                }
+                if (modal) bootstrap.Modal.getInstance(modal)?.hide();
                 cargarDepositos();
             } else {
                 mostrarNotificacion(result.message || 'Error al guardar', 'danger');
@@ -2060,7 +1521,7 @@ function aplicarDeposito(id) {
 }
 
 // ============================================
-// VER DETALLE DEL DEPÓSITO
+// VER DETALLE
 // ============================================
 function verDetalle(id) {
     fetch(`/admin/api/depositos/${id}/detalle`, {
@@ -2122,109 +1583,27 @@ function verDetalle(id) {
                             </div>
                             <div class="modal-body" style="padding: 24px;">
                                 <div class="row g-3">
-                                    <div class="col-md-6">
-                                        <div class="p-3" style="background: #F5F7FB; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Folio</small>
-                                            <strong style="font-size: 16px;">${d.folio}</strong>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="p-3" style="background: #F5F7FB; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Estatus</small>
-                                            <span class="badge ${getBadgeClass(d.estatus)}">${getEstatusTexto(d.estatus)}</span>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="p-3" style="background: #F5F7FB; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Fecha</small>
-                                            <strong>${formatDate(d.fecha)}</strong>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="p-3" style="background: #E8F0FE; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Monto</small>
-                                            <strong style="font-size: 22px; color: #083CAE;">${formatCurrency(d.monto)}</strong>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="p-3" style="background: #F5F7FB; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Monto Aplicado</small>
-                                            <strong style="font-size: 18px; color: #28A745;">${formatCurrency(d.monto_aplicado)}</strong>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="p-3" style="background: #F5F7FB; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Banco / Cuenta</small>
-                                            <strong>${d.cuenta_bancaria?.banco || 'N/A'}</strong>
-                                            <small class="text-muted d-block">${d.cuenta_bancaria?.numero_cuenta || 'N/A'}</small>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="p-3" style="background: #F5F7FB; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Cliente</small>
-                                            <strong>${d.contacto?.razon_social || 'N/A'}</strong>
-                                            <small class="text-muted d-block">RFC: ${d.contacto?.rfc || 'N/A'}</small>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="p-3" style="background: #F5F7FB; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Tipo Ingreso</small>
-                                            <strong>${d.tipo_ingreso?.nombre || 'N/A'}</strong>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="p-3" style="background: #F5F7FB; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Código SAT</small>
-                                            <strong>${d.codigo_sat?.codigo_agrupador || 'N/A'}</strong>
-                                            <small class="text-muted d-block">${d.codigo_sat?.nombre_cuenta || ''}</small>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="p-3" style="background: #F5F7FB; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Proyecto</small>
-                                            <strong>${d.proyecto?.nombre || 'N/A'}</strong>
-                                        </div>
-                                    </div>
-                                    <div class="col-12">
-                                        <div class="p-3" style="background: #F5F7FB; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Concepto</small>
-                                            <strong>${d.concepto}</strong>
-                                        </div>
-                                    </div>
-                                    ${d.observaciones ? `
-                                    <div class="col-12">
-                                        <div class="p-3" style="background: #F5F7FB; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Observaciones</small>
-                                            <span>${d.observaciones}</span>
-                                        </div>
-                                    </div>
-                                    ` : ''}
-                                    <div class="col-md-6">
-                                        <div class="p-3" style="background: #F5F7FB; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Referencia</small>
-                                            <strong>${d.referencia || 'N/A'}</strong>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="p-3" style="background: #F5F7FB; border-radius: 10px;">
-                                            <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Creado por</small>
-                                            <strong>${d.creador?.name || 'Sistema'}</strong>
-                                        </div>
-                                    </div>
+                                    <div class="col-md-6"><div class="p-3" style="background: #F5F7FB; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Folio</small><strong style="font-size: 16px;">${d.folio}</strong></div></div>
+                                    <div class="col-md-6"><div class="p-3" style="background: #F5F7FB; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Estatus</small><span class="badge ${getBadgeClass(d.estatus)}">${getEstatusTexto(d.estatus)}</span></div></div>
+                                    <div class="col-md-6"><div class="p-3" style="background: #F5F7FB; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Fecha</small><strong>${formatDate(d.fecha)}</strong></div></div>
+                                    <div class="col-md-6"><div class="p-3" style="background: #E8F0FE; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Monto</small><strong style="font-size: 22px; color: #083CAE;">${formatCurrency(d.monto)}</strong></div></div>
+                                    <div class="col-md-6"><div class="p-3" style="background: #F5F7FB; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Monto Aplicado</small><strong style="font-size: 18px; color: #28A745;">${formatCurrency(d.monto_aplicado)}</strong></div></div>
+                                    <div class="col-md-6"><div class="p-3" style="background: #F5F7FB; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Banco / Cuenta</small><strong>${d.cuenta_bancaria?.banco || 'N/A'}</strong><small class="text-muted d-block">${d.cuenta_bancaria?.numero_cuenta || 'N/A'}</small></div></div>
+                                    <div class="col-md-6"><div class="p-3" style="background: #F5F7FB; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Cliente</small><strong>${d.contacto?.razon_social || 'N/A'}</strong><small class="text-muted d-block">RFC: ${d.contacto?.rfc || 'N/A'}</small></div></div>
+                                    <div class="col-md-6"><div class="p-3" style="background: #F5F7FB; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Tipo Ingreso</small><strong>${d.tipo_ingreso?.nombre || 'N/A'}</strong></div></div>
+                                    <div class="col-md-6"><div class="p-3" style="background: #F5F7FB; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Código SAT</small><strong>${d.codigo_sat?.codigo_agrupador || 'N/A'}</strong><small class="text-muted d-block">${d.codigo_sat?.nombre_cuenta || ''}</small></div></div>
+                                    <div class="col-md-6"><div class="p-3" style="background: #F5F7FB; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Proyecto</small><strong>${d.proyecto?.nombre || 'N/A'}</strong></div></div>
+                                    <div class="col-12"><div class="p-3" style="background: #F5F7FB; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Concepto</small><strong>${d.concepto}</strong></div></div>
+                                    ${d.observaciones ? `<div class="col-12"><div class="p-3" style="background: #F5F7FB; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Observaciones</small><span>${d.observaciones}</span></div></div>` : ''}
+                                    <div class="col-md-6"><div class="p-3" style="background: #F5F7FB; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Referencia</small><strong>${d.referencia || 'N/A'}</strong></div></div>
+                                    <div class="col-md-6"><div class="p-3" style="background: #F5F7FB; border-radius: 10px;"><small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Creado por</small><strong>${d.creador?.name || 'Sistema'}</strong></div></div>
                                 </div>
                                 ${facturasHtml}
-                                ${mov ? `
-                                    <div class="alert alert-info mt-3" style="font-size: 13px; border-radius: 10px;">
-                                        <i class="fas fa-exchange-alt"></i> <strong>Movimiento Bancario Asociado:</strong> 
-                                        ID #${mov.id} - ${formatCurrency(mov.monto)} - ${formatDate(mov.fecha)}
-                                    </div>
-                                ` : ''}
+                                ${mov ? `<div class="alert alert-info mt-3" style="font-size: 13px; border-radius: 10px;"><i class="fas fa-exchange-alt"></i> <strong>Movimiento Bancario Asociado:</strong> ID #${mov.id} - ${formatCurrency(mov.monto)} - ${formatDate(mov.fecha)}</div>` : ''}
                             </div>
                             <div class="modal-footer" style="border-top: 1px solid #E9ECF0;">
                                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
-                                <button type="button" class="btn btn-primary" onclick="generarPDF(${d.id})">
-                                    <i class="fas fa-file-pdf"></i> Generar PDF
-                                </button>
+                                <button type="button" class="btn btn-primary" onclick="generarPDF(${d.id})"><i class="fas fa-file-pdf"></i> Generar PDF</button>
                             </div>
                         </div>
                     </div>
@@ -2320,10 +1699,7 @@ function generarPDF(id) {
                         .badge { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; }
                         .badge-aplicado { background: #28a745; color: white; }
                         .badge-pendiente { background: #fd7e14; color: white; }
-                        @media print {
-                            body { padding: 20px; }
-                            .no-print { display: none; }
-                        }
+                        @media print { body { padding: 20px; } .no-print { display: none; } }
                     </style>
                 </head>
                 <body>
@@ -2331,86 +1707,34 @@ function generarPDF(id) {
                         <h1>Comprobante de Depósito</h1>
                         <p>Folio: <strong>${d.folio}</strong></p>
                     </div>
-                    
-                    <div class="monto-total">
-                        ${d.moneda || 'MXN'} ${formatCurrency(d.monto)}
-                    </div>
-                    
+                    <div class="monto-total">${d.moneda || 'MXN'} ${formatCurrency(d.monto)}</div>
                     <div class="info-grid">
-                        <div class="info-item">
-                            <div class="info-label">Fecha</div>
-                            <div class="info-value">${formatDate(d.fecha)}</div>
-                        </div>
-                        <div class="info-item">
-                            <div class="info-label">Estatus</div>
-                            <div class="info-value"><span class="badge badge-${d.estatus}">${d.estatus.toUpperCase()}</span></div>
-                        </div>
-                        <div class="info-item">
-                            <div class="info-label">Banco</div>
-                            <div class="info-value">${d.banco}</div>
-                        </div>
-                        <div class="info-item">
-                            <div class="info-label">Cuenta</div>
-                            <div class="info-value">${d.numero_cuenta}</div>
-                        </div>
-                        <div class="info-item">
-                            <div class="info-label">Cliente</div>
-                            <div class="info-value">${d.cliente}</div>
-                        </div>
-                        <div class="info-item">
-                            <div class="info-label">RFC</div>
-                            <div class="info-value">${d.rfc}</div>
-                        </div>
-                        <div class="info-item">
-                            <div class="info-label">Tipo de Ingreso</div>
-                            <div class="info-value">${d.tipo_ingreso}</div>
-                        </div>
-                        <div class="info-item">
-                            <div class="info-label">Código SAT</div>
-                            <div class="info-value">${d.codigo_sat}</div>
-                        </div>
-                        <div class="info-item">
-                            <div class="info-label">Proyecto</div>
-                            <div class="info-value">${d.proyecto}</div>
-                        </div>
-                        <div class="info-item">
-                            <div class="info-label">Referencia</div>
-                            <div class="info-value">${d.referencia || 'N/A'}</div>
-                        </div>
+                        <div class="info-item"><div class="info-label">Fecha</div><div class="info-value">${formatDate(d.fecha)}</div></div>
+                        <div class="info-item"><div class="info-label">Estatus</div><div class="info-value"><span class="badge badge-${d.estatus}">${d.estatus.toUpperCase()}</span></div></div>
+                        <div class="info-item"><div class="info-label">Banco</div><div class="info-value">${d.banco}</div></div>
+                        <div class="info-item"><div class="info-label">Cuenta</div><div class="info-value">${d.numero_cuenta}</div></div>
+                        <div class="info-item"><div class="info-label">Cliente</div><div class="info-value">${d.cliente}</div></div>
+                        <div class="info-item"><div class="info-label">RFC</div><div class="info-value">${d.rfc}</div></div>
+                        <div class="info-item"><div class="info-label">Tipo de Ingreso</div><div class="info-value">${d.tipo_ingreso}</div></div>
+                        <div class="info-item"><div class="info-label">Código SAT</div><div class="info-value">${d.codigo_sat}</div></div>
+                        <div class="info-item"><div class="info-label">Proyecto</div><div class="info-value">${d.proyecto}</div></div>
+                        <div class="info-item"><div class="info-label">Referencia</div><div class="info-value">${d.referencia || 'N/A'}</div></div>
                     </div>
-                    
                     <div style="margin-bottom: 20px;">
                         <div class="info-label">Concepto</div>
                         <div style="padding: 12px; background: #F5F7FB; border-radius: 8px; margin-top: 6px; border-left: 3px solid #083CAE;">${d.concepto}</div>
                     </div>
-                    
-                    ${d.observaciones ? `
-                    <div style="margin-bottom: 20px;">
-                        <div class="info-label">Observaciones</div>
-                        <div style="padding: 12px; background: #F5F7FB; border-radius: 8px; margin-top: 6px;">${d.observaciones}</div>
-                    </div>
-                    ` : ''}
-                    
+                    ${d.observaciones ? `<div style="margin-bottom: 20px;"><div class="info-label">Observaciones</div><div style="padding: 12px; background: #F5F7FB; border-radius: 8px; margin-top: 6px;">${d.observaciones}</div></div>` : ''}
                     ${facturasHtml}
-                    
-                    <div class="footer">
-                        Generado por <strong>${d.creado_por}</strong> el ${formatDate(d.fecha_creacion)}<br>
-                        Este documento es un comprobante interno de depósito.
-                    </div>
-                    
+                    <div class="footer">Generado por <strong>${d.creado_por}</strong> el ${formatDate(d.fecha_creacion)}<br>Este documento es un comprobante interno de depósito.</div>
                     <div class="no-print" style="text-align: center; margin-top: 30px;">
-                        <button onclick="window.print()" style="background: #083CAE; color: white; border: none; padding: 12px 30px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;">
-                            🖨️ Imprimir / Guardar PDF
-                        </button>
+                        <button onclick="window.print()" style="background: #083CAE; color: white; border: none; padding: 12px 30px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;">🖨️ Imprimir / Guardar PDF</button>
                     </div>
                 </body>
                 </html>
             `);
             ventana.document.close();
-            
-            setTimeout(() => {
-                ventana.focus();
-            }, 500);
+            setTimeout(() => ventana.focus(), 500);
         } else {
             mostrarNotificacion(result.message || 'Error al generar PDF', 'danger');
         }
@@ -2443,7 +1767,7 @@ function exportarExcel() {
 }
 
 // ============================================
-// APLICACIÓN A FACTURAS DE CLIENTE
+// APLICACIÓN A FACTURAS
 // ============================================
 function abrirAplicacionFacturas() {
     const clienteSelect = document.getElementById('cliente_select');
@@ -2452,7 +1776,6 @@ function abrirAplicacionFacturas() {
         return;
     }
     
-    const selectedOption = clienteSelect.options[clienteSelect.selectedIndex];
     const clienteId = clienteSelect.value;
     const monto = parseFloat(document.getElementById('monto')?.value) || 0;
     
@@ -2482,9 +1805,7 @@ function abrirAplicacionFacturas() {
     }
     
     const modal = document.getElementById('modalAplicarFacturas');
-    if (modal) {
-        new bootstrap.Modal(modal).show();
-    }
+    if (modal) new bootstrap.Modal(modal).show();
     
     cargarFacturasCliente(clienteId);
 }
@@ -2492,9 +1813,7 @@ function abrirAplicacionFacturas() {
 function cargarFacturasCliente(clienteId) {
     if (!clienteId) {
         const tablaBody = document.getElementById('tablaFacturasBody');
-        if (tablaBody) {
-            tablaBody.innerHTML = '<tr><td colspan="8" style="text-align: center;">Seleccione un cliente para ver sus facturas</td></tr>';
-        }
+        if (tablaBody) tablaBody.innerHTML = '<tr><td colspan="8" style="text-align: center;">Seleccione un cliente para ver sus facturas</td></tr>';
         return;
     }
     
@@ -2532,9 +1851,7 @@ function cargarFacturasCliente(clienteId) {
     .catch(error => {
         console.error('Error cargando facturas:', error);
         const tablaBody = document.getElementById('tablaFacturasBody');
-        if (tablaBody) {
-            tablaBody.innerHTML = '<tr><td colspan="8" style="color:red; text-align:center;">Error al cargar facturas</td></tr>';
-        }
+        if (tablaBody) tablaBody.innerHTML = '<tr><td colspan="8" style="color:red; text-align:center;">Error al cargar facturas</td></tr>';
         mostrarNotificacion('Error al cargar facturas: ' + error.message, 'danger');
     });
 }
@@ -2590,7 +1907,10 @@ function renderizarTablaFacturas() {
     let html = '';
     let totalSaldo = 0;
     let totalAplicado = 0;
-    
+    // 
+    let 
+
+    // 
     facturasCliente.forEach((factura, index) => {
         const saldo = parseFloat(factura.saldo_disponible) || 0;
         const montoAplicado = aplicacionesFacturas[factura.id] || 0;
@@ -2608,20 +1928,10 @@ function renderizarTablaFacturas() {
                 <td style="text-align: right;">${formatCurrency(factura.total)}</td>
                 <td style="text-align: right;">${formatCurrency(saldo)}</td>
                 <td style="text-align: right;">
-                    <input type="number" 
-                           class="monto-aplicar-input" 
-                           data-factura-id="${factura.id}"
-                           value="${montoAplicado > 0 ? montoAplicado.toFixed(2) : ''}"
-                           min="0" 
-                           max="${saldo}"
-                           step="0.01"
-                           onchange="actualizarMontoAplicar(${factura.id}, this.value)"
-                           onfocus="this.select()">
+                    <input type="number" class="monto-aplicar-input" data-factura-id="${factura.id}" value="${montoAplicado > 0 ? montoAplicado.toFixed(2) : ''}" min="0" max="${saldo}" step="0.01" onchange="actualizarMontoAplicar(${factura.id}, this.value)" onfocus="this.select()">
                 </td>
                 <td style="text-align: center;">
-                    <button class="btn btn-sm btn-outline-success" onclick="aplicarTotalFactura(${factura.id})" title="Aplicar todo el saldo">
-                        <i class="fas fa-check-double"></i>
-                    </button>
+                    <button class="btn btn-sm btn-outline-success" onclick="aplicarTotalFactura(${factura.id})" title="Aplicar todo el saldo"><i class="fas fa-check-double"></i></button>
                 </td>
             </tr>
         `;
@@ -2642,13 +1952,9 @@ function renderizarTablaFacturas() {
     const diffFinal = montoDepositoActual - totalAplicado;
     if (diferenciaFacturas) {
         diferenciaFacturas.textContent = formatCurrency(diffFinal);
-        if (Math.abs(diffFinal) < 0.01) {
-            diferenciaFacturas.className = 'summary-value summary-value-success';
-        } else if (diffFinal > 0) {
-            diferenciaFacturas.className = 'summary-value summary-value-warning';
-        } else {
-            diferenciaFacturas.className = 'summary-value summary-value-danger';
-        }
+        if (Math.abs(diffFinal) < 0.01) diferenciaFacturas.className = 'summary-value summary-value-success';
+        else if (diffFinal > 0) diferenciaFacturas.className = 'summary-value summary-value-warning';
+        else diferenciaFacturas.className = 'summary-value summary-value-danger';
     }
     
     if (totalAplicadoFacturas) totalAplicadoFacturas.textContent = formatCurrency(totalAplicado);
@@ -2661,7 +1967,6 @@ function renderizarTablaFacturas() {
 function actualizarMontoAplicar(facturaId, valor) {
     const monto = parseFloat(valor) || 0;
     const factura = facturasCliente.find(f => f.id === facturaId);
-    
     if (!factura) return;
     
     const saldoMaximo = parseFloat(factura.saldo_disponible) || 0;
@@ -2685,10 +1990,8 @@ function actualizarMontoAplicar(facturaId, valor) {
 function aplicarTotalFactura(facturaId) {
     const factura = facturasCliente.find(f => f.id === facturaId);
     if (!factura) return;
-    
     const saldo = parseFloat(factura.saldo_disponible) || 0;
     const input = document.querySelector(`.monto-aplicar-input[data-factura-id="${facturaId}"]`);
-    
     if (input) {
         input.value = saldo.toFixed(2);
         aplicacionesFacturas[facturaId] = saldo;
@@ -2701,29 +2004,22 @@ function aplicarAutomatico() {
         mostrarNotificacion('No hay facturas para aplicar', 'warning');
         return;
     }
-    
     aplicacionesFacturas = {};
-    
     const facturasOrdenadas = [...facturasCliente].sort((a, b) => {
         if (!a.fecha_vencimiento) return 1;
         if (!b.fecha_vencimiento) return -1;
         return new Date(a.fecha_vencimiento) - new Date(b.fecha_vencimiento);
     });
-    
     let montoRestante = montoDepositoActual;
-    
     for (const factura of facturasOrdenadas) {
         if (montoRestante <= 0.01) break;
-        
         const saldo = parseFloat(factura.saldo_disponible) || 0;
         const aplicar = Math.min(saldo, montoRestante);
-        
         if (aplicar > 0.01) {
             aplicacionesFacturas[factura.id] = aplicar;
             montoRestante -= aplicar;
         }
     }
-    
     renderizarTablaFacturas();
     mostrarNotificacion('Aplicación automática completada', 'success');
 }
@@ -2733,28 +2029,22 @@ function aplicarTodo() {
         mostrarNotificacion('No hay facturas para aplicar', 'warning');
         return;
     }
-    
     aplicacionesFacturas = {};
-    
     let montoRestante = montoDepositoActual;
     const facturasOrdenadas = [...facturasCliente].sort((a, b) => {
         if (!a.fecha_vencimiento) return 1;
         if (!b.fecha_vencimiento) return -1;
         return new Date(a.fecha_vencimiento) - new Date(b.fecha_vencimiento);
     });
-    
     for (const factura of facturasOrdenadas) {
         if (montoRestante <= 0.01) break;
-        
         const saldo = parseFloat(factura.saldo_disponible) || 0;
         const aplicar = Math.min(saldo, montoRestante);
-        
         if (aplicar > 0.01) {
             aplicacionesFacturas[factura.id] = aplicar;
             montoRestante -= aplicar;
         }
     }
-    
     renderizarTablaFacturas();
 }
 
@@ -2765,35 +2055,25 @@ function limpiarAplicaciones() {
 
 function confirmarAplicacionFacturas() {
     const totalAplicado = Object.values(aplicacionesFacturas).reduce((a, b) => a + b, 0);
-    
     if (totalAplicado < 0.01) {
         mostrarNotificacion('No se ha aplicado ningún monto a las facturas', 'warning');
         return;
     }
-    
     const facturasAplicadas = Object.entries(aplicacionesFacturas)
         .filter(([id, monto]) => monto > 0.01)
-        .map(([id, monto]) => ({
-            factura_id: parseInt(id),
-            monto: parseFloat(monto.toFixed(2))
-        }));
+        .map(([id, monto]) => ({ factura_id: parseInt(id), monto: parseFloat(monto.toFixed(2)) }));
     
     const facturasJsonInput = document.getElementById('facturas_aplicadas_json');
-    if (facturasJsonInput) {
-        facturasJsonInput.value = JSON.stringify(facturasAplicadas);
-    }
+    if (facturasJsonInput) facturasJsonInput.value = JSON.stringify(facturasAplicadas);
     
     const resumenDiv = document.getElementById('resumenFacturasAplicadas');
     if (resumenDiv) {
         resumenDiv.style.display = 'block';
-        
         const resumenTexto = facturasAplicadas.map(f => {
             const factura = facturasCliente.find(fc => fc.id === f.factura_id);
             return `${factura?.folio || 'F-' + f.factura_id}: ${formatCurrency(f.monto)}`;
         }).join('<br>');
-        
-        document.getElementById('resumenFacturasTexto').innerHTML = resumenTexto + 
-            `<br><strong>Total aplicado: ${formatCurrency(totalAplicado)}</strong>`;
+        document.getElementById('resumenFacturasTexto').innerHTML = resumenTexto + `<br><strong>Total aplicado: ${formatCurrency(totalAplicado)}</strong>`;
     }
     
     const appTotalAplicado = document.getElementById('appTotalAplicado');
@@ -2802,15 +2082,13 @@ function confirmarAplicacionFacturas() {
     if (appDiferencia) appDiferencia.textContent = formatCurrency(montoDepositoActual - totalAplicado);
     
     const modal = document.getElementById('modalAplicarFacturas');
-    if (modal) {
-        bootstrap.Modal.getInstance(modal)?.hide();
-    }
+    if (modal) bootstrap.Modal.getInstance(modal)?.hide();
     
     mostrarNotificacion(`Se aplicarán ${formatCurrency(totalAplicado)} a ${facturasAplicadas.length} factura(s)`, 'success');
 }
 
 // ============================================
-// CAMBIO DE FILAS POR PÁGINA
+// PAGINACIÓN
 // ============================================
 function cambiarFilasPorPagina(cantidad) {
     rowsPerPage = parseInt(cantidad);
@@ -2819,7 +2097,7 @@ function cambiarFilasPorPagina(cantidad) {
 }
 
 // ============================================
-// EVENT LISTENERS
+// EVENT LISTENERS — ✅ FIX
 // ============================================
 document.getElementById('btnPrimera')?.addEventListener('click', () => { currentPage = 1; cargarTabla(datosOriginales); });
 document.getElementById('btnAnterior')?.addEventListener('click', () => { if(currentPage > 1) { currentPage--; cargarTabla(datosOriginales); } });
@@ -2832,21 +2110,46 @@ document.getElementById('btnUltima')?.addEventListener('click', () => {
     cargarTabla(datosOriginales); 
 });
 
-document.getElementById('buscador')?.addEventListener('input', e => {
-    const busqueda = e.target.value.toLowerCase();
+// ✅ FIX: Buscador con debounce y reutilizable
+function aplicarFiltroBuscador() {
+    const input = document.getElementById('buscador');
+    const busqueda = (input?.value || '').toLowerCase().trim();
+    
+    if (!busqueda) {
+        cargarTabla(datosOriginales);
+        return;
+    }
+    
     const filtrados = datosOriginales.filter(item => 
-        item.folio?.toLowerCase().includes(busqueda) ||
-        item.banco?.toLowerCase().includes(busqueda) ||
-        item.concepto?.toLowerCase().includes(busqueda) ||
-        item.estatus?.toLowerCase().includes(busqueda)
+        (item.folio && item.folio.toLowerCase().includes(busqueda)) ||
+        (item.banco && item.banco.toLowerCase().includes(busqueda)) ||
+        (item.concepto && item.concepto.toLowerCase().includes(busqueda)) ||
+        (item.estatus && item.estatus.toLowerCase().includes(busqueda))
     );
     currentPage = 1;
     cargarTabla(filtrados);
+}
+
+const buscarConDebounce = debounce(() => {
+    aplicarFiltroBuscador();
+}, 300);
+
+document.getElementById('buscador')?.addEventListener('input', buscarConDebounce);
+
+// ✅ FIX: Debounce en fechas para evitar disparos múltiples
+const recargarConDebounce = debounce(() => {
+    currentPage = 1;
+    cargarDepositos();
+}, 400);
+
+document.getElementById('fechaInicio')?.addEventListener('change', recargarConDebounce);
+document.getElementById('fechaFin')?.addEventListener('change', recargarConDebounce);
+
+// ✅ FIX: Botón Crear filtro ahora con feedback visible
+document.getElementById('btnCrearFiltro')?.addEventListener('click', () => {
+    mostrarNotificacion('Funcionalidad de filtros avanzados en desarrollo. Por ahora puede usar las fechas y el buscador.', 'info');
 });
 
-document.getElementById('fechaInicio')?.addEventListener('change', () => cargarDepositos());
-document.getElementById('fechaFin')?.addEventListener('change', () => cargarDepositos());
-document.getElementById('btnCrearFiltro')?.addEventListener('click', () => alert('Filtro - En desarrollo'));
 document.getElementById('btnColumnas')?.addEventListener('click', abrirModalColumnas);
 
 document.getElementById('monto')?.addEventListener('input', function() {
@@ -2856,11 +2159,6 @@ document.getElementById('monto')?.addEventListener('input', function() {
     if (appTotalPago) appTotalPago.textContent = formatCurrency(monto);
     if (montoDepositoFacturas) montoDepositoFacturas.textContent = formatCurrency(monto);
     montoDepositoActual = monto;
-});
-
-document.addEventListener('DOMContentLoaded', () => {
-    setupDragAndDrop();
-    cargarDepositos();
 });
 
 document.getElementById('cliente_select')?.addEventListener('change', cargarCliente);

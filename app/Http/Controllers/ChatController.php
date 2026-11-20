@@ -8,6 +8,7 @@ use App\Models\Message;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Http;
 use App\Events\MessageSent;
 use App\Services\MistralAIService;
 
@@ -47,7 +48,6 @@ class ChatController extends Controller
                 }
             }
             
-
             $users = $users->sortByDesc(function($user) {
                 return $user->unread_count;
             })->values();
@@ -64,42 +64,63 @@ class ChatController extends Controller
      * Obtener mensajes de una conversación específica
      */
     public function getMessages($userId)
-    {
-        try {
-            $currentUserId = Auth::id();
+{
+    try {
+        $currentUserId = Auth::id();
+        
+        // 1. Intentar encontrar la conversación
+        $conversation = Conversation::where(function($q) use ($currentUserId, $userId) {
+            $q->where('user_one_id', $currentUserId)->where('user_two_id', $userId);
+        })->orWhere(function($q) use ($currentUserId, $userId) {
+            $q->where('user_one_id', $userId)->where('user_two_id', $currentUserId);
+        })->first();
+        
+        // 2. Si no se encuentra la conversación, buscar mensajes directamente
+        if (!$conversation) {
+            Log::warning('getMessages: Conversación no encontrada entre ' . $currentUserId . ' y ' . $userId . '. Buscando mensajes directamente.');
             
-            $conversation = Conversation::where(function($q) use ($currentUserId, $userId) {
-                $q->where('user_one_id', $currentUserId)->where('user_two_id', $userId);
+            $messages = Message::where(function($q) use ($currentUserId, $userId) {
+                $q->where('user_id', $currentUserId)->where('recipient_id', $userId);
             })->orWhere(function($q) use ($currentUserId, $userId) {
-                $q->where('user_one_id', $userId)->where('user_two_id', $currentUserId);
-            })->first();
+                $q->where('user_id', $userId)->where('recipient_id', $currentUserId);
+            })->orderBy('created_at', 'asc')->get();
             
-            if (!$conversation) {
-                return response()->json([]);
-            }
-            
-            $messages = Message::where('conversation_id', $conversation->id)
-                ->orderBy('created_at', 'asc')
-                ->get()
-                ->map(function($msg) use ($currentUserId) {
-                    return [
-                        'id' => $msg->id,
-                        'message' => $msg->message,
-                        'user_id' => $msg->user_id,
-                        'recipient_id' => $msg->recipient_id,
-                        'is_read' => $msg->is_read,
-                        'read_at' => $msg->read_at,
-                        'created_at' => $msg->created_at,
-                    ];
-                });
-            
-            return response()->json($messages);
-            
-        } catch (\Exception $e) {
-            Log::error('getMessages error: ' . $e->getMessage());
-            return response()->json(['error' => $e->getMessage()], 500);
+            return response()->json($messages->map(function($msg) use ($currentUserId) {
+                return [
+                    'id' => $msg->id,
+                    'message' => $msg->message,
+                    'user_id' => $msg->user_id,
+                    'recipient_id' => $msg->recipient_id,
+                    'is_read' => $msg->is_read,
+                    'read_at' => $msg->read_at,
+                    'created_at' => $msg->created_at,
+                ];
+            }));
         }
+        
+        // 3. Si se encuentra la conversación, traer sus mensajes
+        $messages = Message::where('conversation_id', $conversation->id)
+            ->orderBy('created_at', 'asc')
+            ->get()
+            ->map(function($msg) use ($currentUserId) {
+                return [
+                    'id' => $msg->id,
+                    'message' => $msg->message,
+                    'user_id' => $msg->user_id,
+                    'recipient_id' => $msg->recipient_id,
+                    'is_read' => $msg->is_read,
+                    'read_at' => $msg->read_at,
+                    'created_at' => $msg->created_at,
+                ];
+            });
+        
+        return response()->json($messages);
+        
+    } catch (\Exception $e) {
+        Log::error('getMessages error: ' . $e->getMessage());
+        return response()->json(['error' => $e->getMessage()], 500);
     }
+}
 
     /**
      * Enviar mensaje y actualizar contadores
@@ -168,13 +189,11 @@ class ChatController extends Controller
                 Log::info('=== GENERANDO RESPUESTA IA ===');
                 
                 try {
-                    // Instanciar Mistral manualmente
                     $mistral = new MistralAIService();
                     $aiResponseText = $mistral->ask($request->message);
                     
                     Log::info('Respuesta IA generada: ' . substr($aiResponseText, 0, 100));
                     
-                    // Guardar respuesta de la IA
                     $aiMessage = Message::create([
                         'conversation_id' => $conversation->id,
                         'user_id' => $recipientId,
@@ -214,7 +233,6 @@ class ChatController extends Controller
                     Log::error('ERROR al generar respuesta IA: ' . $e->getMessage());
                     Log::error($e->getTraceAsString());
                     
-                    // Devolver éxito del mensaje del usuario aunque falle la IA
                     return response()->json([
                         'success' => true,
                         'is_ai_response' => false,
@@ -280,7 +298,6 @@ class ChatController extends Controller
                         'read_at' => now()
                     ]);
                 
-                // Usar el método del modelo
                 $conversation->updateLastReadAt($currentUserId);
                 
                 $totalUnread = $this->getTotalUnreadCount($currentUserId);
@@ -380,6 +397,75 @@ class ChatController extends Controller
         } catch (\Exception $e) {
             Log::error('getConversations error: ' . $e->getMessage());
             return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Transcribe un audio enviado desde el chat de voz usando la API de Mistral.
+     * Envía el archivo de audio a Mistral con contexto de vocabulario del ERP.
+     */
+    public function transcribir(Request $request)
+    {
+        $request->validate([
+            'audio' => 'required|file|max:10240', // 10MB max
+        ]);
+
+        $fullPath = null;
+
+        try {
+            // 1. Guardar el archivo de audio temporalmente
+            $path = $request->file('audio')->store('temp-audios');
+            $fullPath = storage_path('app/' . $path);
+
+            if (!file_exists($fullPath)) {
+                throw new \Exception('No se pudo guardar el archivo de audio');
+            }
+
+            // 2. Enviar el audio a la API de Mistral
+            $apiKey = env('MISTRAL_API_KEY');
+            if (!$apiKey) {
+                throw new \Exception('MISTRAL_API_KEY no está configurada en .env');
+            }
+
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer ' . $apiKey,
+                'Accept' => 'application/json',
+            ])->timeout(120)->attach(
+                'file', file_get_contents($fullPath), basename($fullPath)
+            )->post('https://api.mistral.ai/v1/audio/transcriptions', [
+                'model' => 'voxtral-mini-latest',
+                'language' => 'es',
+                'prompt' => 'Conversación en español sobre un sistema ERP de construcción. Términos: presupuesto, cotización, estimación, proyecto, cliente, factura, micrófono, funcionamiento.',
+            ]);
+
+            if (!$response->successful()) {
+                throw new \Exception('Error API Mistral: ' . $response->body());
+            }
+
+            $data = $response->json();
+            $texto = trim($data['text'] ?? '');
+
+            if (empty($texto)) {
+                throw new \Exception('Mistral no devolvió texto transcrito');
+            }
+
+            return response()->json([
+                'success' => true,
+                'texto' => $texto
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Error en transcripción con Mistral: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'error' => $e->getMessage()
+            ], 500);
+
+        } finally {
+            if ($fullPath && file_exists($fullPath)) {
+                @unlink($fullPath);
+            }
         }
     }
 }

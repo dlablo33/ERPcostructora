@@ -48,9 +48,12 @@
 
                 <!-- Barra de herramientas -->
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 300px;">
                         <i class="fas fa-layer-group" style="color: #083CAE; font-size: 14px;"></i>
-                        <span style="color: #6c757d; font-size: 12px;">Arrastra columna para agrupar</span>
+                        <span style="color: #6c757d; font-size: 12px; white-space: nowrap;">Arrastra columna para agrupar:</span>
+                        <div id="zonaAgrupacion" style="flex: 1; min-height: 32px; border: 2px dashed #ccc; border-radius: 6px; padding: 4px 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: #fafafa; transition: all 0.2s;">
+                            <span id="agrupacionPlaceholder" style="color: #999; font-size: 12px;">Suelta aquí una columna…</span>
+                        </div>
                     </div>
 
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -70,10 +73,20 @@
                                 <i class="fas fa-file-excel"></i> Excel
                             </button>
                         </div>
-                        <div>
+                        <div style="position: relative;">
                             <button id="btnColumnas" style="background-color: #6c757d; color: white; border: none; border-radius: 4px; padding: 8px 12px; cursor: pointer;">
                                 <i class="fas fa-columns"></i> Columnas
                             </button>
+                            <!-- Dropdown de columnas -->
+                            <div id="dropdownColumnas" style="display: none; position: absolute; top: 100%; right: 0; margin-top: 5px; background: white; border: 1px solid #ddd; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 100; min-width: 220px; max-height: 350px; overflow-y: auto; padding: 8px;">
+                                <div style="padding: 6px 10px; font-size: 11px; color: #999; text-transform: uppercase; font-weight: 600;">Mostrar columnas</div>
+                                <div id="listaColumnas"></div>
+                                <div style="border-top: 1px solid #eee; margin-top: 6px; padding-top: 6px;">
+                                    <button id="btnResetColumnas" style="width: 100%; background: none; border: none; color: #083CAE; cursor: pointer; padding: 6px; font-size: 12px; text-align: left;">
+                                        <i class="fas fa-undo"></i> Restablecer
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                         <div style="position: relative;">
                             <i class="fas fa-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #999;"></i>
@@ -98,17 +111,17 @@
                 <div class="table-responsive" style="margin-top: 20px; border: 1px solid #dee2e6; border-radius: 8px; max-height: 500px; overflow-y: auto;" id="tablaContainer">
                     <table class="table table-bordered" id="tablaContrarecibos" style="width: 100%; font-size: 12px;">
                         <thead style="position: sticky; top: 0; background-color: #083CAE; color: white; z-index: 10;">
-                            <tr>
-                                <th style="padding: 12px 6px; text-align: center;">Estatus</th>
-                                <th style="padding: 12px 6px; text-align: center;">Fecha</th>
-                                <th style="padding: 12px 6px; text-align: center;">Folio</th>
-                                <th style="padding: 12px 6px;">Cliente</th>
-                                <th style="padding: 12px 6px;">RFC</th>
-                                <th style="padding: 12px 6px;">Forma de Pago</th>
-                                <th style="padding: 12px 6px;">Referencia</th>
-                                <th style="padding: 12px 6px;">Código SAT</th>
-                                <th style="padding: 12px 6px; text-align: right;">Monto</th>
-                                <th style="padding: 12px 6px; text-align: center; position: sticky; right: 0; background-color: #083CAE; z-index: 20;">Acciones</th>
+                            <tr id="theadRow">
+                                <th data-col="estatus" draggable="true" style="padding: 12px 6px; text-align: center; cursor: grab;">Estatus</th>
+                                <th data-col="fecha" draggable="true" style="padding: 12px 6px; text-align: center; cursor: grab;">Fecha</th>
+                                <th data-col="folio" draggable="true" style="padding: 12px 6px; text-align: center; cursor: grab;">Folio</th>
+                                <th data-col="cliente" draggable="true" style="padding: 12px 6px; cursor: grab;">Cliente</th>
+                                <th data-col="rfc" draggable="true" style="padding: 12px 6px; cursor: grab;">RFC</th>
+                                <th data-col="forma_pago" draggable="true" style="padding: 12px 6px; cursor: grab;">Forma de Pago</th>
+                                <th data-col="referencia_bancaria" draggable="true" style="padding: 12px 6px; cursor: grab;">Referencia</th>
+                                <th data-col="codigo_sat" draggable="true" style="padding: 12px 6px; cursor: grab;">Código SAT</th>
+                                <th data-col="monto" draggable="true" style="padding: 12px 6px; text-align: right; cursor: grab;">Monto</th>
+                                <th data-col="acciones" style="padding: 12px 6px; text-align: center; position: sticky; right: 0; background-color: #083CAE; z-index: 20;">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tablaBody"></tbody>
@@ -123,11 +136,7 @@
                 </div>
 
                 <!-- Paginación -->
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px;">
-                    <button id="btnCrearFiltro" style="background: transparent; border: none; color: #083CAE; cursor: pointer;">
-                        <i class="fas fa-filter"></i> Crear filtro
-                    </button>
-
+                <div style="display: flex; justify-content: flex-end; align-items: center; margin-top: 15px;">
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <button id="btnPrimeraPagina" style="border: none; background: none; color: #083CAE; cursor: pointer;">
                             <i class="fas fa-angle-double-left"></i>
@@ -195,7 +204,6 @@
                         <input type="text" id="referencia_bancaria" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px;" placeholder="Folio de transferencia o número de cheque">
                     </div>
 
-                    <!-- Código SAT - AHORA SE CARGA POR JS DESDE EL ENDPOINT -->
                     <div style="grid-column: span 2;">
                         <label style="display: block; margin-bottom: 5px; font-weight: 600;">Código SAT *</label>
                         <select id="codigo_sat_id" required style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px;">
@@ -324,6 +332,78 @@
     #tablaBody tr:hover { background-color: #e3f2fd; }
     .factura-row { background: white; padding: 10px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #e0e0e0; }
 
+    /* ===== Agrupación ===== */
+    #zonaAgrupacion.drag-over {
+        border-color: #083CAE !important;
+        background-color: #e3f2fd !important;
+        border-style: solid !important;
+    }
+    .grupo-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #083CAE;
+        color: white;
+        padding: 3px 10px;
+        border-radius: 14px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .grupo-chip .remove-grupo {
+        cursor: pointer;
+        opacity: 0.8;
+        font-size: 14px;
+        line-height: 1;
+    }
+    .grupo-chip .remove-grupo:hover { opacity: 1; }
+
+    /* Fila de cabecera de grupo */
+    .grupo-header td {
+        background-color: #e3f2fd !important;
+        font-weight: 700;
+        color: #083CAE;
+        padding: 10px !important;
+        cursor: pointer;
+        border-top: 2px solid #083CAE;
+    }
+    .grupo-header:hover td { background-color: #d0e3fa !important; }
+    .grupo-header .grupo-toggle {
+        display: inline-block;
+        width: 18px;
+        text-align: center;
+        margin-right: 6px;
+        transition: transform 0.2s;
+    }
+    .grupo-header .grupo-toggle.collapsed { transform: rotate(-90deg); }
+    .grupo-count {
+        background: #083CAE;
+        color: white;
+        padding: 1px 8px;
+        border-radius: 10px;
+        font-size: 11px;
+        margin-left: 8px;
+    }
+    .grupo-subtotal {
+        color: #28a745;
+        margin-left: 8px;
+        font-weight: 700;
+    }
+
+    /* Dropdown columnas */
+    .col-check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        cursor: pointer;
+        border-radius: 4px;
+        font-size: 13px;
+        user-select: none;
+    }
+    .col-check:hover { background: #f0f4fa; }
+    .col-check input { cursor: pointer; }
+    .col-check input:disabled + span { color: #aaa; }
+
     @media (max-width: 768px) {
         div[style*="grid-template-columns: repeat(2, 1fr)"] { grid-template-columns: 1fr !important; }
     }
@@ -343,6 +423,23 @@ const ENDPOINTS = {
     contactos:         '/api/contactos-para-contrarecibo',
 };
 
+// Definición central de columnas (clave => {label, getValue, align})
+const COLUMNAS_DEF = {
+    estatus:             { label: 'Estatus',       align: 'center' },
+    fecha:               { label: 'Fecha',         align: 'center' },
+    folio:               { label: 'Folio',         align: 'center' },
+    cliente:             { label: 'Cliente',       align: 'left'   },
+    rfc:                 { label: 'RFC',           align: 'left'   },
+    forma_pago:          { label: 'Forma de Pago', align: 'left'   },
+    referencia_bancaria: { label: 'Referencia',    align: 'left'   },
+    codigo_sat:          { label: 'Código SAT',    align: 'left'   },
+    monto:               { label: 'Monto',         align: 'right'  },
+    acciones:            { label: 'Acciones',      align: 'center' },
+};
+
+// Columnas que NO se pueden ocultar ni agrupar
+const COLUMNAS_FIJAS = ['acciones'];
+
 // ============================================
 // VARIABLES GLOBALES
 // ============================================
@@ -354,9 +451,16 @@ let facturasSeleccionadas = [];
 let facturasDisponiblesCliente = [];
 let cargandoFacturas = false;
 
-// Cache de códigos SAT (se cargan una vez)
 let codigosSatCache = null;
 let codigosSatCargando = false;
+
+// Estado de columnas visibles (persistido)
+let columnasVisibles = {};
+
+// Estado de agrupación (una sola columna por simplicidad, como en el ticket original)
+let columnaAgrupada = null;
+// Grupos colapsados (por valor)
+let gruposColapsados = new Set();
 
 // ============================================
 // UTILIDADES
@@ -428,12 +532,186 @@ async function fetchJSON(url, options = {}) {
 }
 
 // ============================================
+// COLUMNAS: visibilidad + persistencia
+// ============================================
+const STORAGE_COLS_KEY = 'contrarecibos_columnas_visibles';
+const STORAGE_GRUPO_KEY = 'contrarecibos_columna_agrupada';
+
+function inicializarColumnas() {
+    const saved = localStorage.getItem(STORAGE_COLS_KEY);
+    if (saved) {
+        try {
+            const parsed = JSON.parse(saved);
+            Object.keys(COLUMNAS_DEF).forEach(k => {
+                columnasVisibles[k] = COLUMNAS_FIJAS.includes(k) ? true : (parsed[k] !== false);
+            });
+            return;
+        } catch (e) { /* ignore */ }
+    }
+    Object.keys(COLUMNAS_DEF).forEach(k => { columnasVisibles[k] = true; });
+}
+
+function guardarColumnas() {
+    localStorage.setItem(STORAGE_COLS_KEY, JSON.stringify(columnasVisibles));
+}
+
+function renderListaColumnas() {
+    const cont = document.getElementById('listaColumnas');
+    if (!cont) return;
+    let html = '';
+    Object.entries(COLUMNAS_DEF).forEach(([key, def]) => {
+        const checked = columnasVisibles[key] ? 'checked' : '';
+        const disabled = COLUMNAS_FIJAS.includes(key) ? 'disabled' : '';
+        const title = COLUMNAS_FIJAS.includes(key) ? 'title="Columna fija"' : '';
+        html += `
+            <label class="col-check" ${title}>
+                <input type="checkbox" data-col="${key}" ${checked} ${disabled}>
+                <span>${def.label}</span>
+            </label>
+        `;
+    });
+    cont.innerHTML = html;
+
+    cont.querySelectorAll('input[type="checkbox"]').forEach(chk => {
+        chk.addEventListener('change', (e) => {
+            const col = e.target.dataset.col;
+            columnasVisibles[col] = e.target.checked;
+            guardarColumnas();
+            aplicarVisibilidadColumnas();
+        });
+    });
+}
+
+function aplicarVisibilidadColumnas() {
+    // Aplica a <th> y a cada <td> (por data-col en th, index en td)
+    const ths = document.querySelectorAll('#theadRow th');
+    ths.forEach(th => {
+        const col = th.dataset.col;
+        if (!col) return;
+        th.style.display = columnasVisibles[col] ? '' : 'none';
+    });
+
+    // Los <td> se regeneran en cargarTabla, pero los actuales deben ajustarse también
+    document.querySelectorAll('#tablaBody tr').forEach(tr => {
+        if (tr.classList.contains('grupo-header')) return;
+        const tds = tr.querySelectorAll('td');
+        Object.keys(COLUMNAS_DEF).forEach((col, idx) => {
+            if (tds[idx]) tds[idx].style.display = columnasVisibles[col] ? '' : 'none';
+        });
+    });
+
+    // tfoot: total ocupa columnas visibles
+    const tfoot = document.querySelector('#tablaContrarecibos tfoot tr');
+    if (tfoot) {
+        const tds = tfoot.querySelectorAll('td');
+        const visibles = Object.keys(COLUMNAS_DEF).filter(k => columnasVisibles[k]);
+        // tfoot tiene: [colspan label][monto][acciones vacío]
+        // Recalcular colspan para que el total quede alineado con la columna monto
+        const visiblesAntesDeMonto = visibles.slice(0, visibles.indexOf('monto')).length;
+        tds[0].setAttribute('colspan', visiblesAntesDeMonto);
+        tds[0].style.display = visibles.includes('monto') ? '' : 'none';
+        tds[1].style.display = visibles.includes('monto') ? '' : 'none';
+        tds[2].style.display = visibles.includes('acciones') ? '' : 'none';
+    }
+}
+
+// ============================================
+// AGRUPACIÓN: drag & drop
+// ============================================
+function inicializarAgrupacion() {
+    const saved = localStorage.getItem(STORAGE_GRUPO_KEY);
+    if (saved && COLUMNAS_DEF[saved]) columnaAgrupada = saved;
+
+    const ths = document.querySelectorAll('#theadRow th[draggable="true"]');
+    ths.forEach(th => {
+        th.addEventListener('dragstart', (e) => {
+            const col = th.dataset.col;
+            if (!col || COLUMNAS_FIJAS.includes(col)) { e.preventDefault(); return; }
+            e.dataTransfer.setData('text/plain', col);
+            e.dataTransfer.effectAllowed = 'move';
+        });
+    });
+
+    const zona = document.getElementById('zonaAgrupacion');
+    if (!zona) return;
+
+    zona.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        zona.classList.add('drag-over');
+    });
+    zona.addEventListener('dragleave', () => {
+        zona.classList.remove('drag-over');
+    });
+    zona.addEventListener('drop', (e) => {
+        e.preventDefault();
+        zona.classList.remove('drag-over');
+        const col = e.dataTransfer.getData('text/plain');
+        if (!col || !COLUMNAS_DEF[col] || COLUMNAS_FIJAS.includes(col)) return;
+        columnaAgrupada = col;
+        gruposColapsados.clear();
+        localStorage.setItem(STORAGE_GRUPO_KEY, col);
+        renderZonaAgrupacion();
+        currentPage = 1;
+        cargarTabla();
+    });
+
+    renderZonaAgrupacion();
+}
+
+function renderZonaAgrupacion() {
+    const zona = document.getElementById('zonaAgrupacion');
+    const placeholder = document.getElementById('agrupacionPlaceholder');
+    if (!zona) return;
+
+    if (!columnaAgrupada) {
+        zona.innerHTML = '<span id="agrupacionPlaceholder" style="color: #999; font-size: 12px;">Suelta aquí una columna…</span>';
+        return;
+    }
+
+    const label = COLUMNAS_DEF[columnaAgrupada].label;
+    zona.innerHTML = `
+        <span class="grupo-chip">
+            <i class="fas fa-layer-group"></i>
+            ${label}
+            <span class="remove-grupo" data-col="${columnaAgrupada}">&times;</span>
+        </span>
+    `;
+    const btnRemove = zona.querySelector('.remove-grupo');
+    btnRemove.addEventListener('click', () => {
+        columnaAgrupada = null;
+        gruposColapsados.clear();
+        localStorage.removeItem(STORAGE_GRUPO_KEY);
+        renderZonaAgrupacion();
+        currentPage = 1;
+        cargarTabla();
+    });
+}
+
+// Obtiene el valor "de agrupación" de un item para una columna dada
+function valorParaAgrupar(item, col) {
+    switch (col) {
+        case 'estatus':             return getEstatusDisplay(item.estatus);
+        case 'fecha':               return formatDate(item.fecha);
+        case 'folio':               return item.folio || '(sin folio)';
+        case 'cliente':             return item.cliente || '(sin cliente)';
+        case 'rfc':                 return item.rfc || '(sin RFC)';
+        case 'forma_pago':          return item.forma_pago || '(sin forma de pago)';
+        case 'referencia_bancaria': return item.referencia_bancaria || '(sin referencia)';
+        case 'codigo_sat':          return item.codigo_sat_codigo
+                                        ? `${item.codigo_sat_codigo} - ${item.codigo_sat_nombre || ''}`
+                                        : '(sin código SAT)';
+        case 'monto':               return formatCurrency(item.monto);
+        default:                    return '-';
+    }
+}
+
+// ============================================
 // CARGA DE CÓDIGOS SAT (desde endpoint)
 // ============================================
 async function cargarCodigosSat() {
     if (codigosSatCache) return codigosSatCache;
     if (codigosSatCargando) {
-        // Esperar a que termine la carga en curso
         while (codigosSatCargando) {
             await new Promise(r => setTimeout(r, 100));
         }
@@ -444,11 +722,8 @@ async function cargarCodigosSat() {
 
     try {
         const resp = await fetchJSON(ENDPOINTS.codigosSat);
-        console.log('[cargarCodigosSat] Respuesta:', resp);
-
         if (resp.success && Array.isArray(resp.data)) {
             codigosSatCache = resp.data;
-            console.log(`✅ ${codigosSatCache.length} códigos SAT cargados desde el endpoint`);
             return codigosSatCache;
         } else {
             throw new Error(resp.message || 'Respuesta inválida del endpoint');
@@ -499,11 +774,9 @@ async function cargarDatos() {
     const params = new URLSearchParams();
     const fi = document.getElementById('fechaInicio').value;
     const ff = document.getElementById('fechaFin').value;
-    const busqueda = document.getElementById('buscador').value;
 
     if (fi) params.append('fecha_inicio', fi);
     if (ff) params.append('fecha_fin', ff);
-    if (busqueda) params.append('search', busqueda);
 
     try {
         const response = await fetchJSON(ENDPOINTS.contrarecibos + '?' + params.toString());
@@ -533,6 +806,8 @@ async function cargarDatos() {
             confirmButtonColor: '#083CAE'
         });
     } finally {
+        // Aplicar filtro de texto si hay búsqueda activa
+        aplicarFiltros(false);
         cargarTabla();
         showLoading(false);
     }
@@ -551,6 +826,74 @@ function calcularTotales(datos) {
     let total = 0;
     datos.forEach(item => { total += parseFloat(item.monto || 0); });
     document.getElementById('sumTotal').textContent = formatCurrency(total);
+}
+
+// ============================================
+// RENDER TABLA (con agrupación + columnas)
+// ============================================
+function crearCelda(item, col) {
+    const def = COLUMNAS_DEF[col];
+    let contenido = '';
+    let extra = '';
+    switch (col) {
+        case 'estatus':
+            contenido = `<span class="badge ${getBadgeClass(item.estatus)}">${getEstatusDisplay(item.estatus)}</span>`;
+            break;
+        case 'fecha':
+            contenido = formatDate(item.fecha);
+            break;
+        case 'folio':
+            contenido = `<strong>${item.folio || '-'}</strong>`;
+            break;
+        case 'cliente':
+            contenido = item.cliente || '-';
+            break;
+        case 'rfc':
+            contenido = item.rfc || '-';
+            break;
+        case 'forma_pago':
+            contenido = item.forma_pago || '-';
+            break;
+        case 'referencia_bancaria':
+            contenido = item.referencia_bancaria || '-';
+            break;
+        case 'codigo_sat':
+            contenido = item.codigo_sat_codigo
+                ? `<small>${item.codigo_sat_codigo} - ${item.codigo_sat_nombre || ''}</small>`
+                : '-';
+            break;
+        case 'monto':
+            contenido = `<strong>${formatCurrency(item.monto)}</strong>`;
+            break;
+        case 'acciones':
+            contenido = `
+                <div style="display: flex; gap: 8px; justify-content: center;">
+                    <i class="fas fa-edit" style="color: #ffc107; cursor: pointer;" title="Editar" data-id="${item.contrarecibo_id}"></i>
+                    <i class="fas fa-eye" style="color: #083CAE; cursor: pointer;" title="Ver" data-id="${item.contrarecibo_id}"></i>
+                    <i class="fas fa-trash-alt" style="color: #dc3545; cursor: pointer;" title="Eliminar" data-id="${item.contrarecibo_id}"></i>
+                    <i class="fas fa-file-pdf" style="color: #dc3545; cursor: pointer;" title="PDF" data-id="${item.contrarecibo_id}"></i>
+                    <i class="fas fa-print" style="color: #17a2b8; cursor: pointer;" title="Imprimir" data-id="${item.contrarecibo_id}"></i>
+                </div>
+            `;
+            break;
+        default:
+            contenido = '-';
+    }
+    const align = def.align || 'left';
+    const sticky = col === 'acciones'
+        ? 'position: sticky; right: 0; background: white; box-shadow: -2px 0 5px rgba(0,0,0,0.1);'
+        : '';
+    return `<td style="padding: 10px 6px; text-align: ${align}; ${sticky}">${contenido}</td>`;
+}
+
+function renderFilaDatos(item) {
+    let html = '<tr>';
+    Object.keys(COLUMNAS_DEF).forEach(col => {
+        if (!columnasVisibles[col]) return;
+        html += crearCelda(item, col);
+    });
+    html += '</tr>';
+    return html;
 }
 
 function cargarTabla() {
@@ -573,44 +916,75 @@ function cargarTabla() {
     const start = (currentPage - 1) * rowsPerPage;
     const end = start + rowsPerPage;
     const pageData = datosFiltrados.slice(start, end);
-    tbody.innerHTML = '';
+    let html = '';
 
-    pageData.forEach(item => {
-        const row = tbody.insertRow();
-        const badgeClass = getBadgeClass(item.estatus);
-        const estatusDisplay = getEstatusDisplay(item.estatus);
-        const codigoSatDisplay = item.codigo_sat_codigo ? `${item.codigo_sat_codigo} - ${item.codigo_sat_nombre || ''}` : '-';
+    if (!columnaAgrupada) {
+        // ---- Sin agrupación ----
+        pageData.forEach(item => {
+            html += renderFilaDatos(item);
+        });
+    } else {
+        // ---- Con agrupación ----
+        // Agrupar los datos DE LA PÁGINA por el valor de la columna
+        const grupos = new Map();
+        pageData.forEach(item => {
+            const v = valorParaAgrupar(item, columnaAgrupada);
+            if (!grupos.has(v)) grupos.set(v, []);
+            grupos.get(v).push(item);
+        });
 
-        row.innerHTML = `
-            <td style="padding: 10px 6px; text-align: center;"><span class="badge ${badgeClass}">${estatusDisplay}</span></td>
-            <td style="padding: 10px 6px; text-align: center;">${formatDate(item.fecha)}</td>
-            <td style="padding: 10px 6px; text-align: center;"><strong>${item.folio || '-'}</strong></td>
-            <td style="padding: 10px 6px;">${item.cliente || '-'}</td>
-            <td style="padding: 10px 6px;">${item.rfc || '-'}</td>
-            <td style="padding: 10px 6px;">${item.forma_pago || '-'}</td>
-            <td style="padding: 10px 6px;">${item.referencia_bancaria || '-'}</td>
-            <td style="padding: 10px 6px;"><small>${codigoSatDisplay}</small></td>
-            <td style="padding: 10px 6px; text-align: right;"><strong>${formatCurrency(item.monto)}</strong></td>
-            <td style="padding: 10px 6px; text-align: center; background: white; position: sticky; right: 0; box-shadow: -2px 0 5px rgba(0,0,0,0.1);">
-                <div style="display: flex; gap: 8px; justify-content: center;">
-                    <i class="fas fa-edit" style="color: #ffc107; cursor: pointer;" title="Editar" data-id="${item.contrarecibo_id}"></i>
-                    <i class="fas fa-eye" style="color: #083CAE; cursor: pointer;" title="Ver" data-id="${item.contrarecibo_id}"></i>
-                    <i class="fas fa-trash-alt" style="color: #dc3545; cursor: pointer;" title="Eliminar" data-id="${item.contrarecibo_id}"></i>
-                    <i class="fas fa-file-pdf" style="color: #dc3545; cursor: pointer;" title="PDF" data-id="${item.contrarecibo_id}"></i>
-                    <i class="fas fa-print" style="color: #17a2b8; cursor: pointer;" title="Imprimir" data-id="${item.contrarecibo_id}"></i>
-                </div>
-            </td>
-        `;
+        const visiblesCols = Object.keys(COLUMNAS_DEF).filter(k => columnasVisibles[k]);
+        const colspan = visiblesCols.length;
+
+        grupos.forEach((items, valor) => {
+            const colapsado = gruposColapsados.has(valor);
+            const subtotal = items.reduce((s, i) => s + parseFloat(i.monto || 0), 0);
+            const labelCol = COLUMNAS_DEF[columnaAgrupada].label;
+
+            // Fila cabecera de grupo
+            html += `
+                <tr class="grupo-header" data-grupo="${encodeURIComponent(valor)}">
+                    <td colspan="${colspan}" style="background-color: #e3f2fd; font-weight: 700; color: #083CAE; padding: 10px; cursor: pointer; border-top: 2px solid #083CAE;">
+                        <span class="grupo-toggle ${colapsado ? 'collapsed' : ''}">
+                            <i class="fas fa-chevron-down"></i>
+                        </span>
+                        <span>${labelCol}: <strong>${valor}</strong></span>
+                        <span class="grupo-count">${items.length} registro${items.length !== 1 ? 's' : ''}</span>
+                        <span class="grupo-subtotal">Subtotal: ${formatCurrency(subtotal)}</span>
+                    </td>
+                </tr>
+            `;
+
+            if (!colapsado) {
+                items.forEach(item => {
+                    html += renderFilaDatos(item);
+                });
+            }
+        });
+    }
+
+    tbody.innerHTML = html;
+
+    // Listeners: acciones
+    tbody.querySelectorAll('.fa-edit').forEach(el => el.addEventListener('click', () => editarContrarecibo(el.dataset.id)));
+    tbody.querySelectorAll('.fa-eye').forEach(el => el.addEventListener('click', () => verContrarecibo(el.dataset.id)));
+    tbody.querySelectorAll('.fa-trash-alt').forEach(el => el.addEventListener('click', () => eliminarContrarecibo(el.dataset.id)));
+    tbody.querySelectorAll('.fa-file-pdf').forEach(el => el.addEventListener('click', () => showSuccess('Generación de PDF en desarrollo')));
+    tbody.querySelectorAll('.fa-print').forEach(el => el.addEventListener('click', () => window.print()));
+
+    // Listeners: colapsar/expandir grupos
+    tbody.querySelectorAll('.grupo-header').forEach(tr => {
+        tr.addEventListener('click', () => {
+            const valor = decodeURIComponent(tr.dataset.grupo);
+            if (gruposColapsados.has(valor)) gruposColapsados.delete(valor);
+            else gruposColapsados.add(valor);
+            cargarTabla();
+        });
     });
 
     calcularTotales(datosFiltrados);
     actualizarPaginacion(datosFiltrados.length);
-
-    document.querySelectorAll('.fa-edit').forEach(el => el.addEventListener('click', () => editarContrarecibo(el.dataset.id)));
-    document.querySelectorAll('.fa-eye').forEach(el => el.addEventListener('click', () => verContrarecibo(el.dataset.id)));
-    document.querySelectorAll('.fa-trash-alt').forEach(el => el.addEventListener('click', () => eliminarContrarecibo(el.dataset.id)));
-    document.querySelectorAll('.fa-file-pdf').forEach(el => el.addEventListener('click', () => showSuccess('Generación de PDF en desarrollo')));
-    document.querySelectorAll('.fa-print').forEach(el => el.addEventListener('click', () => window.print()));
+    aplicarVisibilidadColumnas();
 }
 
 function actualizarPaginacion(total) {
@@ -672,7 +1046,6 @@ async function editarContrarecibo(id) {
             document.getElementById('edit_referencia_bancaria').value = data.data.referencia_bancaria || '';
             document.getElementById('edit_observaciones').value = data.data.observaciones || '';
 
-            // Asegurar que los códigos SAT estén cargados
             await cargarCodigosSat();
             llenarSelectCodigosSat(document.getElementById('edit_codigo_sat_id'), data.data.codigo_sat_id);
 
@@ -768,13 +1141,11 @@ async function abrirModalNuevoContrarecibo() {
     modal.style.display = 'block';
     document.body.style.overflow = 'hidden';
 
-    // Cargar en paralelo: clientes y códigos SAT
     await Promise.all([
         cargarCombos(),
         cargarCodigosSat()
     ]);
 
-    // Llenar el select de códigos SAT
     llenarSelectCodigosSat(document.getElementById('codigo_sat_id'));
 }
 
@@ -1038,10 +1409,25 @@ async function guardarContrarecibo() {
 // ============================================
 function exportToExcel() {
     if (datosFiltrados.length === 0) { showError('No hay datos'); return; }
-    let csv = 'Estatus,Fecha,Folio,Cliente,RFC,Forma de Pago,Referencia,Código SAT,Monto\n';
+    const cols = Object.keys(COLUMNAS_DEF).filter(k => columnasVisibles[k] && k !== 'acciones');
+    const headers = cols.map(c => COLUMNAS_DEF[c].label).join(',');
+    let csv = headers + '\n';
     datosFiltrados.forEach(i => {
-        const codigoSat = i.codigo_sat_codigo ? `${i.codigo_sat_codigo} ${i.codigo_sat_nombre || ''}` : '-';
-        csv += `${getEstatusDisplay(i.estatus)},${formatDate(i.fecha)},${i.folio || '-'},"${i.cliente || '-'}",${i.rfc || '-'},${i.forma_pago || '-'},${i.referencia_bancaria || '-'},"${codigoSat}",${i.monto || 0}\n`;
+        const row = cols.map(c => {
+            switch (c) {
+                case 'estatus': return getEstatusDisplay(i.estatus);
+                case 'fecha': return formatDate(i.fecha);
+                case 'folio': return i.folio || '-';
+                case 'cliente': return `"${i.cliente || '-'}"`;
+                case 'rfc': return i.rfc || '-';
+                case 'forma_pago': return i.forma_pago || '-';
+                case 'referencia_bancaria': return i.referencia_bancaria || '-';
+                case 'codigo_sat': return i.codigo_sat_codigo ? `"${i.codigo_sat_codigo} ${i.codigo_sat_nombre || ''}"` : '-';
+                case 'monto': return i.monto || 0;
+                default: return '-';
+            }
+        });
+        csv += row.join(',') + '\n';
     });
     const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
@@ -1052,10 +1438,12 @@ function exportToExcel() {
     showSuccess('Exportación completada');
 }
 
-function aplicarFiltros() {
+// Filtro local de búsqueda. Si `recargarTabla`=true, re-renderiza.
+function aplicarFiltros(recargarTabla = true) {
     const fi = document.getElementById('fechaInicio').value;
     const ff = document.getElementById('fechaFin').value;
-    const busq = document.getElementById('buscador').value.toLowerCase();
+    const busq = (document.getElementById('buscador').value || '').toLowerCase().trim();
+
     let filtrados = [...datosContrarecibos];
     if (fi) filtrados = filtrados.filter(f => f.fecha >= fi);
     if (ff) filtrados = filtrados.filter(f => f.fecha <= ff);
@@ -1068,28 +1456,50 @@ function aplicarFiltros() {
     }
     datosFiltrados = filtrados;
     currentPage = 1;
-    cargarTabla();
+    if (recargarTabla) cargarTabla();
 }
 
 // ============================================
 // INICIALIZACIÓN
 // ============================================
 document.addEventListener('DOMContentLoaded', function () {
-    cargarDatos();
+    inicializarColumnas();
+    renderListaColumnas();
 
+    // Fechas por defecto ANTES de cargar
     const hoy = new Date();
     const hace30 = new Date(); hace30.setDate(hoy.getDate() - 30);
     document.getElementById('fechaInicio').value = hace30.toISOString().split('T')[0];
     document.getElementById('fechaFin').value = hoy.toISOString().split('T')[0];
 
+    cargarDatos();
+    inicializarAgrupacion();
+
     document.getElementById('btnAgregar').addEventListener('click', abrirModalNuevoContrarecibo);
     document.getElementById('btnExcel').addEventListener('click', exportToExcel);
-    document.getElementById('btnCrearFiltro').addEventListener('click', () => showSuccess('Filtros avanzados en desarrollo'));
-    document.getElementById('btnColumnas').addEventListener('click', () => showSuccess('Selector de columnas en desarrollo'));
 
-    document.getElementById('fechaInicio').addEventListener('change', aplicarFiltros);
-    document.getElementById('fechaFin').addEventListener('change', aplicarFiltros);
-    document.getElementById('buscador').addEventListener('input', aplicarFiltros);
+    document.getElementById('fechaInicio').addEventListener('change', () => cargarDatos());
+    document.getElementById('fechaFin').addEventListener('change', () => cargarDatos());
+    document.getElementById('buscador').addEventListener('input', () => aplicarFiltros(true));
+
+    // Toggle dropdown de columnas
+    const btnColumnas = document.getElementById('btnColumnas');
+    const dropdown = document.getElementById('dropdownColumnas');
+    btnColumnas.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+    });
+    document.addEventListener('click', (e) => {
+        if (!dropdown.contains(e.target) && e.target !== btnColumnas && !btnColumnas.contains(e.target)) {
+            dropdown.style.display = 'none';
+        }
+    });
+    document.getElementById('btnResetColumnas').addEventListener('click', () => {
+        Object.keys(COLUMNAS_DEF).forEach(k => { columnasVisibles[k] = true; });
+        guardarColumnas();
+        renderListaColumnas();
+        aplicarVisibilidadColumnas();
+    });
 
     document.getElementById('btnPrimeraPagina').addEventListener('click', () => { currentPage = 1; cargarTabla(); });
     document.getElementById('btnAnteriorPagina').addEventListener('click', () => { if (currentPage > 1) { currentPage--; cargarTabla(); } });

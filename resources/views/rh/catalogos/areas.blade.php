@@ -119,13 +119,6 @@
                 <div style="margin-top: 15px; display: flex; justify-content: flex-start; padding: 10px; background-color: #e9ecef; border-radius: 4px; font-size: 13px; font-weight: bold;">
                     <span>Total Áreas: <span id="totalAreas" style="color: var(--color-primary);">0</span></span>
                 </div>
-                
-                <!-- Crear filtro -->
-                <div style="margin-top: 15px; display: flex; justify-content: flex-start;">
-                    <button id="btnCrearFiltro" style="background: transparent; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 25px; cursor: pointer; color: var(--color-primary); font-size: 13px; display: flex; align-items: center; gap: 8px;">
-                        <i class="fas fa-filter" style="font-size: 12px;"></i> Crear filtro
-                    </button>
-                </div>
             </div>
         </div>
     </section>
@@ -184,6 +177,44 @@
                     <button type="submit" style="padding: 8px 20px; border: none; border-radius: 4px; background: var(--color-primary); color: white; cursor: pointer;">Guardar</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL PARA VER DETALLE DEL ÁREA -->
+<div id="modalVerArea" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 100000; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 500px; max-height: 90vh; overflow-y: auto; position: relative; animation: slideIn 0.3s ease;">
+        
+        <!-- Header -->
+        <div style="background: var(--color-primary); padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="color: white; margin: 0; font-size: 18px;">Detalle del Área</h3>
+            <button onclick="cerrarModalVerArea()" style="background: none; border: none; color: white; font-size: 20px; cursor: pointer;">✕</button>
+        </div>
+        
+        <!-- Contenido -->
+        <div style="padding: 20px;">
+            <div style="display: grid; grid-template-columns: 1fr; gap: 15px;">
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #6c757d; margin-bottom: 3px;">Folio</label>
+                    <div id="verFolioArea" style="padding: 8px; border: 1px solid #dee2e6; border-radius: 4px; background-color: #f8f9fa; font-size: 13px;"></div>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #6c757d; margin-bottom: 3px;">Área</label>
+                    <div id="verNombreArea" style="padding: 8px; border: 1px solid #dee2e6; border-radius: 4px; background-color: #f8f9fa; font-size: 13px;"></div>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #6c757d; margin-bottom: 3px;">Descripción</label>
+                    <div id="verDescripcionArea" style="padding: 8px; border: 1px solid #dee2e6; border-radius: 4px; background-color: #f8f9fa; font-size: 13px; min-height: 40px; white-space: pre-wrap;"></div>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 600; color: #6c757d; margin-bottom: 3px;">Cuenta Contable</label>
+                    <div id="verCuentaArea" style="padding: 8px; border: 1px solid #dee2e6; border-radius: 4px; background-color: #f8f9fa; font-size: 13px;"></div>
+                </div>
+            </div>
+            
+            <div style="display: flex; justify-content: flex-end; margin-top: 20px;">
+                <button type="button" onclick="cerrarModalVerArea()" style="padding: 8px 20px; border: none; border-radius: 4px; background: var(--color-primary); color: white; cursor: pointer;">Cerrar</button>
+            </div>
         </div>
     </div>
 </div>
@@ -327,7 +358,8 @@
     }
     
     /* Modal */
-    #modalArea {
+    #modalArea,
+    #modalVerArea {
         display: none;
         align-items: center;
         justify-content: center;
@@ -398,7 +430,8 @@
             font-size: 12px;
         }
         
-        #modalArea > div {
+        #modalArea > div,
+        #modalVerArea > div {
             width: 100%;
             height: 100%;
             max-height: 100vh;
@@ -877,6 +910,7 @@ document.addEventListener('DOMContentLoaded', function() {
         abrirModalArea(id);
     };
     
+    // === Ver detalle del área (modal centrado) ===
     window.verArea = function(id) {
         fetch(`/api/areas/${id}`, {
             headers: {
@@ -887,7 +921,13 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                alert(`Área: ${data.data.nombre}\nFolio: ${data.data.folio}\nDescripción: ${data.data.descripcion || ''}\nCuenta Contable: ${data.data.cuenta_contable || 'N/A'}`);
+                document.getElementById('verFolioArea').textContent = data.data.folio || '—';
+                document.getElementById('verNombreArea').textContent = data.data.nombre || '—';
+                document.getElementById('verDescripcionArea').textContent = data.data.descripcion || 'Sin descripción';
+                document.getElementById('verCuentaArea').textContent = data.data.cuenta_contable || 'Sin cuenta contable';
+                
+                document.getElementById('modalVerArea').style.display = 'flex';
+                document.body.style.overflow = 'hidden';
             }
         })
         .catch(error => {
@@ -898,6 +938,11 @@ document.addEventListener('DOMContentLoaded', function() {
     
     window.cerrarModalArea = function() {
         document.getElementById('modalArea').style.display = 'none';
+        document.body.style.overflow = 'auto';
+    };
+    
+    window.cerrarModalVerArea = function() {
+        document.getElementById('modalVerArea').style.display = 'none';
         document.body.style.overflow = 'auto';
     };
     
@@ -1032,14 +1077,21 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     };
     
-    // Cerrar modal con Escape
+    // Cerrar modales con Escape
     document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') cerrarModalArea();
+        if (e.key === 'Escape') {
+            cerrarModalArea();
+            cerrarModalVerArea();
+        }
     });
     
     // Cerrar modal al hacer clic fuera
     document.getElementById('modalArea').addEventListener('click', function(e) {
         if (e.target === this) cerrarModalArea();
+    });
+    
+    document.getElementById('modalVerArea').addEventListener('click', function(e) {
+        if (e.target === this) cerrarModalVerArea();
     });
     
     // Funciones de agrupación
@@ -1143,11 +1195,6 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector')) {
             document.getElementById('columnSelector').style.display = 'none';
         }
-    });
-
-    // Botón Crear filtro
-    document.getElementById('btnCrearFiltro').addEventListener('click', () => {
-        mostrarNotificacion('info', 'Funcionalidad de filtro en desarrollo');
     });
 
     // Buscador

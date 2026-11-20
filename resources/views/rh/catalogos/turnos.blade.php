@@ -123,13 +123,6 @@
                     <span style="color: #28a745;">Activos: <span id="usuariosActivos">0</span></span>
                     <span style="color: #ffc107;">Inactivos: <span id="usuariosInactivos">0</span></span>
                 </div>
-                
-                <!-- Crear filtro -->
-                <div style="margin-top: 15px; display: flex; justify-content: flex-start;">
-                    <button id="btnCrearFiltro" style="background: transparent; border: 1px solid var(--color-primary); border-radius: 4px; padding: 8px 25px; cursor: pointer; color: var(--color-primary); font-size: 13px; display: flex; align-items: center; gap: 8px;">
-                        <i class="fas fa-filter" style="font-size: 12px;"></i> Crear filtro
-                    </button>
-                </div>
             </div>
         </div>
     </section>
@@ -225,6 +218,111 @@
             <div style="display: flex; justify-content: center; gap: 10px; margin-top: 20px;">
                 <button onclick="cerrarModalReset()" style="padding: 8px 20px; border: 1px solid #ced4da; border-radius: 4px; background: white; cursor: pointer;">Cancelar</button>
                 <button onclick="confirmarResetPassword()" style="padding: 8px 20px; border: none; border-radius: 4px; background: var(--color-primary); color: white; cursor: pointer;">Restablecer</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL PARA MOSTRAR LA NUEVA CONTRASEÑA -->
+<div id="modalNuevaPassword" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 1000001; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 420px; max-height: 90vh; overflow-y: auto; position: relative; animation: slideIn 0.3s ease;">
+        
+        <!-- Header -->
+        <div style="background: #28a745; padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="color: white; margin: 0; font-size: 18px;">
+                <i class="fas fa-check-circle"></i> Contraseña Restablecida
+            </h3>
+            <button onclick="cerrarModalNuevaPassword()" style="background: none; border: none; color: white; font-size: 20px; cursor: pointer;">✕</button>
+        </div>
+        
+        <div style="padding: 25px 20px; text-align: center;">
+            <p style="font-size: 14px; color: #6c757d; margin-bottom: 15px;">
+                La nueva contraseña para <strong id="modalNuevaPassUsuario"></strong> es:
+            </p>
+            
+            <input type="text" id="modalNuevaPasswordValor" readonly
+                   style="width: 100%; padding: 12px; border: 1px solid var(--color-primary); border-radius: 4px; font-size: 18px; text-align: center; font-family: monospace; font-weight: bold; color: var(--color-primary); background-color: #f8f9fa; margin-bottom: 15px; cursor: text;"
+                   onclick="this.select()">
+            
+            <div style="display: flex; justify-content: center; gap: 10px;">
+                <button onclick="copiarNuevaPassword()" style="padding: 8px 20px; border: none; border-radius: 4px; background: var(--color-primary); color: white; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                    <i class="fas fa-copy"></i> Copiar
+                </button>
+                <button onclick="cerrarModalNuevaPassword()" style="padding: 8px 20px; border: 1px solid #ced4da; border-radius: 4px; background: white; cursor: pointer;">
+                    Cerrar
+                </button>
+            </div>
+            
+            <p style="font-size: 11px; color: #6c757d; margin-top: 15px;">
+                <i class="fas fa-info-circle"></i> Esta ventana permanecerá abierta hasta que la cierres.
+            </p>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL PARA VER DETALLE DEL USUARIO -->
+<div id="modalVerUsuario" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 100000; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 500px; max-height: 90vh; overflow-y: auto; position: relative; animation: slideIn 0.3s ease;">
+        
+        <!-- Header -->
+        <div style="background: var(--color-primary); padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="color: white; margin: 0; font-size: 18px;">
+                <i class="fas fa-user-circle" style="margin-right: 8px;"></i> Detalle del Usuario
+            </h3>
+            <button onclick="cerrarModalVerUsuario()" style="background: none; border: none; color: white; font-size: 20px; cursor: pointer;">✕</button>
+        </div>
+        
+        <!-- Contenido -->
+        <div style="padding: 20px;">
+            <!-- Avatar / Folio -->
+            <div style="text-align: center; margin-bottom: 20px;">
+                <div style="width: 70px; height: 70px; border-radius: 50%; background-color: #e8f0fe; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px;">
+                    <i class="fas fa-user" style="font-size: 32px; color: var(--color-primary);"></i>
+                </div>
+                <h4 id="verUsuarioNombre" style="margin: 0; color: var(--color-primary); font-size: 16px; font-weight: bold;"></h4>
+                <p id="verUsuarioFolio" style="margin: 4px 0 0; font-size: 12px; color: #6c757d;"></p>
+            </div>
+            
+            <!-- Datos -->
+            <div style="display: grid; grid-template-columns: 1fr; gap: 12px;">
+                <div style="display: flex; align-items: center; padding: 10px; background-color: #f8f9fa; border-radius: 4px; border-left: 3px solid var(--color-primary);">
+                    <i class="fas fa-hashtag" style="color: var(--color-primary); width: 20px; font-size: 13px;"></i>
+                    <div style="margin-left: 10px;">
+                        <div style="font-size: 11px; color: #6c757d; text-transform: uppercase; font-weight: 600;">ID</div>
+                        <div id="verUsuarioId" style="font-size: 13px; font-weight: 600;"></div>
+                    </div>
+                </div>
+                
+                <div style="display: flex; align-items: center; padding: 10px; background-color: #f8f9fa; border-radius: 4px; border-left: 3px solid var(--color-primary);">
+                    <i class="fas fa-envelope" style="color: var(--color-primary); width: 20px; font-size: 13px;"></i>
+                    <div style="margin-left: 10px;">
+                        <div style="font-size: 11px; color: #6c757d; text-transform: uppercase; font-weight: 600;">Correo</div>
+                        <div id="verUsuarioCorreo" style="font-size: 13px; font-weight: 600;"></div>
+                    </div>
+                </div>
+                
+                <div style="display: flex; align-items: center; padding: 10px; background-color: #f8f9fa; border-radius: 4px; border-left: 3px solid var(--color-primary);">
+                    <i class="fas fa-user-tag" style="color: var(--color-primary); width: 20px; font-size: 13px;"></i>
+                    <div style="margin-left: 10px;">
+                        <div style="font-size: 11px; color: #6c757d; text-transform: uppercase; font-weight: 600;">Rol</div>
+                        <div id="verUsuarioRol" style="font-size: 13px; font-weight: 600;"></div>
+                    </div>
+                </div>
+                
+                <div style="display: flex; align-items: center; padding: 10px; background-color: #f8f9fa; border-radius: 4px; border-left: 3px solid var(--color-primary);">
+                    <i class="fas fa-circle" style="color: var(--color-primary); width: 20px; font-size: 13px;"></i>
+                    <div style="margin-left: 10px;">
+                        <div style="font-size: 11px; color: #6c757d; text-transform: uppercase; font-weight: 600;">Estatus</div>
+                        <div id="verUsuarioEstatus" style="font-size: 13px; font-weight: 600;"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                <button onclick="cerrarModalVerUsuario()" style="padding: 8px 20px; border: 1px solid #ced4da; border-radius: 4px; background: white; cursor: pointer;">Cerrar</button>
+                <button id="verUsuarioBtnEditar" style="padding: 8px 20px; border: none; border-radius: 4px; background: var(--color-primary); color: white; cursor: pointer;">
+                    <i class="fas fa-edit"></i> Editar
+                </button>
             </div>
         </div>
     </div>
@@ -396,7 +494,7 @@
     }
     
     /* Modal */
-    #modalUsuario, #modalResetPassword {
+    #modalUsuario, #modalResetPassword, #modalNuevaPassword, #modalVerUsuario {
         display: none;
         align-items: center;
         justify-content: center;
@@ -444,7 +542,7 @@
             font-size: 12px;
         }
         
-        #modalUsuario > div, #modalResetPassword > div {
+        #modalUsuario > div, #modalResetPassword > div, #modalNuevaPassword > div, #modalVerUsuario > div {
             width: 100%;
             height: 100%;
             max-height: 100vh;
@@ -632,8 +730,8 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('nextPage').disabled = paginaActual === totalPaginas || totalPaginas === 0;
     }
     
-    // Función para mostrar notificaciones
-    function mostrarNotificacion(tipo, mensaje) {
+    // Función para mostrar notificaciones (con duración personalizable)
+    function mostrarNotificacion(tipo, mensaje, duracion = 3000) {
         const notification = document.getElementById('notification');
         const header = document.getElementById('notificationHeader');
         const icon = document.getElementById('notificationIcon');
@@ -665,9 +763,15 @@ document.addEventListener('DOMContentLoaded', function() {
         body.textContent = mensaje;
         notification.style.display = 'block';
         
-        setTimeout(() => {
+        // Limpiar timeout previo para evitar que una notificación anterior cierre la nueva
+        if (window.__notificationTimeout) {
+            clearTimeout(window.__notificationTimeout);
+        }
+        
+        window.__notificationTimeout = setTimeout(() => {
             notification.style.display = 'none';
-        }, 3000);
+            window.__notificationTimeout = null;
+        }, duracion);
     }
     
     // Función para agrupar datos
@@ -923,13 +1027,40 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                alert(`ID: ${data.data.id}\nUsuario: ${data.data.empleado || data.data.name}\nFolio: ${data.data.folio}\nCorreo: ${data.data.email}\nRol: ${data.data.rol}\nEstatus: ${data.data.estatus}`);
+                const u = data.data;
+                
+                document.getElementById('verUsuarioId').textContent = u.id || '—';
+                document.getElementById('verUsuarioFolio').textContent = u.folio || '—';
+                document.getElementById('verUsuarioNombre').textContent = u.empleado || u.name || '—';
+                document.getElementById('verUsuarioCorreo').textContent = u.email || '—';
+                document.getElementById('verUsuarioRol').textContent = u.rol || '—';
+                
+                const estatus = u.estatus || '—';
+                const estatusEl = document.getElementById('verUsuarioEstatus');
+                estatusEl.textContent = estatus;
+                estatusEl.style.color = estatus === 'Activo' ? '#28a745' : '#ffc107';
+                
+                // Botón editar
+                document.getElementById('verUsuarioBtnEditar').onclick = function() {
+                    cerrarModalVerUsuario();
+                    editarUsuario(u.id);
+                };
+                
+                document.getElementById('modalVerUsuario').style.display = 'flex';
+                document.body.style.overflow = 'hidden';
+            } else {
+                mostrarNotificacion('error', data.message || 'No se pudo cargar el usuario');
             }
         })
         .catch(error => {
             console.error('Error:', error);
             mostrarNotificacion('error', 'Error al cargar los datos del usuario');
         });
+    };
+    
+    window.cerrarModalVerUsuario = function() {
+        document.getElementById('modalVerUsuario').style.display = 'none';
+        document.body.style.overflow = 'auto';
     };
     
     window.cerrarModalUsuario = function() {
@@ -1098,12 +1229,16 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                if (data.new_password) {
-                    mostrarNotificacion('success', `Contraseña restablecida: ${data.new_password}`);
-                } else {
-                    mostrarNotificacion('success', data.message || 'Contraseña restablecida exitosamente');
-                }
+                const nombreUsuario = document.getElementById('modalResetUsuario').textContent;
                 cerrarModalReset();
+                
+                if (data.new_password) {
+                    // Mostrar modal persistente con la nueva contraseña para que el usuario pueda copiarla
+                    abrirModalNuevaPassword(nombreUsuario, data.new_password);
+                    mostrarNotificacion('success', 'Contraseña restablecida correctamente', 20000);
+                } else {
+                    mostrarNotificacion('success', data.message || 'Contraseña restablecida exitosamente', 20000);
+                }
             } else {
                 mostrarNotificacion('error', data.message || 'Error al restablecer la contraseña');
             }
@@ -1113,6 +1248,42 @@ document.addEventListener('DOMContentLoaded', function() {
             mostrarNotificacion('error', 'Error de conexión al servidor');
             cerrarModalReset();
         });
+    };
+    
+    // Funciones para el modal de nueva contraseña
+    window.abrirModalNuevaPassword = function(nombre, password) {
+        document.getElementById('modalNuevaPassUsuario').textContent = nombre;
+        document.getElementById('modalNuevaPasswordValor').value = password;
+        document.getElementById('modalNuevaPassword').style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    };
+    
+    window.cerrarModalNuevaPassword = function() {
+        document.getElementById('modalNuevaPassword').style.display = 'none';
+        document.body.style.overflow = 'auto';
+    };
+    
+    window.copiarNuevaPassword = function() {
+        const input = document.getElementById('modalNuevaPasswordValor');
+        const password = input.value;
+        
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(password)
+                .then(() => {
+                    mostrarNotificacion('success', 'Contraseña copiada al portapapeles');
+                })
+                .catch(() => {
+                    // Fallback: seleccionar el texto
+                    input.select();
+                    document.execCommand('copy');
+                    mostrarNotificacion('success', 'Contraseña copiada al portapapeles');
+                });
+        } else {
+            // Fallback para navegadores antiguos
+            input.select();
+            document.execCommand('copy');
+            mostrarNotificacion('success', 'Contraseña copiada al portapapeles');
+        }
     };
     
     // Función de exportación
@@ -1152,6 +1323,8 @@ document.addEventListener('DOMContentLoaded', function() {
         if (e.key === 'Escape') {
             cerrarModalUsuario();
             cerrarModalReset();
+            cerrarModalNuevaPassword();
+            cerrarModalVerUsuario();
         }
     });
     
@@ -1162,6 +1335,14 @@ document.addEventListener('DOMContentLoaded', function() {
     
     document.getElementById('modalResetPassword').addEventListener('click', function(e) {
         if (e.target === this) cerrarModalReset();
+    });
+    
+    document.getElementById('modalNuevaPassword').addEventListener('click', function(e) {
+        if (e.target === this) cerrarModalNuevaPassword();
+    });
+    
+    document.getElementById('modalVerUsuario').addEventListener('click', function(e) {
+        if (e.target === this) cerrarModalVerUsuario();
     });
     
     // Funciones de agrupación
@@ -1272,11 +1453,6 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!e.target.closest('#btnColumnas') && !e.target.closest('#columnSelector')) {
             document.getElementById('columnSelector').style.display = 'none';
         }
-    });
-
-    // Botón Crear filtro
-    document.getElementById('btnCrearFiltro').addEventListener('click', () => {
-        mostrarNotificacion('info', 'Funcionalidad de filtro en desarrollo');
     });
 
     // Buscador

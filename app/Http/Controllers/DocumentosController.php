@@ -565,7 +565,7 @@ class DocumentosController extends Controller
     }
 
     /**
-     * Crear o actualizar un plano (CORREGIDO - Maneja duplicados)
+     * Crear o actualizar un plano (Maneja duplicados)
      */
     public function storePlano(Request $request)
     {
@@ -582,13 +582,13 @@ class DocumentosController extends Controller
                 'descripcion' => 'nullable|string'
             ]);
             
-            // ✅ VERIFICAR SI EL PLANO YA EXISTE
+            // VERIFICAR SI EL PLANO YA EXISTE
             $plano = Plano::where('proyecto_id', $validated['proyecto_id'])
                 ->where('no_plano', $validated['no_plano'])
                 ->first();
             
             if ($plano) {
-                // ✅ ACTUALIZAR PLANO EXISTENTE
+                // ACTUALIZAR PLANO EXISTENTE
                 $plano->update([
                     'nombre' => $validated['nombre'],
                     'disciplina' => $validated['disciplina'],
@@ -607,7 +607,7 @@ class DocumentosController extends Controller
                     'tipo_accion' => 'actualizado'
                 ]);
             } else {
-                // ✅ CREAR NUEVO PLANO
+                // CREAR NUEVO PLANO
                 $validated['estado'] = 'Pendiente';
                 $validated['revision'] = 'Rev.0';
                 $validated['created_by'] = auth()->id();
@@ -682,7 +682,7 @@ class DocumentosController extends Controller
     }
 
     /**
-     * Subir un archivo (documento) para un contrato o plano - CORREGIDO
+     * Subir un archivo (documento) para un contrato o plano
      * Maneja creación de nuevos documentos o actualización de existentes
      */
     public function subirDocumento(Request $request)
@@ -972,25 +972,168 @@ class DocumentosController extends Controller
     }
 
     /**
-     * Exportar a Excel
+     * Exportar a Excel (CSV compatible con Excel)
+     * 
+     * Genera un archivo CSV con BOM UTF-8 para que Excel respete
+     * los acentos y caracteres especiales. Respeta los filtros
+     * activos de proyecto y estado.
      */
     public function exportarExcel(Request $request)
     {
         try {
             $tipo = $request->tipo ?? 'contratos';
-            
-            // Aquí implementar exportación con Laravel Excel
-            return response()->json([
-                'success' => true,
-                'message' => 'Exportación en proceso',
-                'tipo' => $tipo
+            $proyectoId = $request->proyecto_id;
+            $estado = $request->estado;
+
+            if ($tipo === 'contratos') {
+                // ─────────────────────────────────────────────
+                // EXPORTAR CONTRATOS
+                // ─────────────────────────────────────────────
+                $query = Contrato::with(['proyecto']);
+
+                if ($proyectoId) {
+                    $query->where('proyecto_id', $proyectoId);
+                }
+                if ($estado) {
+                    $query->where('estado', $estado);
+                }
+
+                $registros = $query->orderBy('fecha_firma', 'desc')->get();
+
+                $encabezados = [
+                    'No. Contrato',
+                    'Proyecto',
+                    'Cliente',
+                    'RFC Cliente',
+                    'Fecha Firma',
+                    'Fecha Inicio',
+                    'Fecha Fin',
+                    'Monto Total',
+                    'Anticipo %',
+                    'Anticipo Monto',
+                    'Saldo Restante',
+                    'Estado',
+                    'Versión',
+                    'Responsable Contratante',
+                    'Responsable Contratista',
+                    'Días Restantes',
+                ];
+
+                $filas = $registros->map(function ($c) {
+                    // Obtener cliente desde la tabla contactos
+                    $cliente = null;
+                    if ($c->cliente_id) {
+                        $cliente = DB::table('contactos')
+                            ->where('contacto_id', $c->cliente_id)
+                            ->first();
+                    }
+
+                    return [
+                        $c->no_contrato,
+                        $c->proyecto->nombre ?? 'Sin proyecto',
+                        $cliente->razon_social ?? 'N/A',
+                        $cliente->rfc ?? ($c->rfc_cliente ?? ''),
+                        $c->fecha_firma ? $c->fecha_firma->format('d/m/Y') : 'N/A',
+                        $c->fecha_inicio ? $c->fecha_inicio->format('d/m/Y') : 'N/A',
+                        $c->fecha_fin ? $c->fecha_fin->format('d/m/Y') : 'N/A',
+                        number_format($c->monto_total ?? 0, 2),
+                        number_format($c->anticipo_porcentaje ?? 0, 2),
+                        number_format($c->anticipo_monto ?? 0, 2),
+                        number_format($c->saldo_restante ?? 0, 2),
+                        $c->estado ?? 'N/A',
+                        $c->version ?? 'v1.0',
+                        $c->responsable_contratante ?? '',
+                        $c->responsable_contratista ?? '',
+                        $c->dias_restantes ?? 0,
+                    ];
+                })->toArray();
+
+                $nombreArchivo = 'contratos_' . date('Ymd_His') . '.csv';
+
+            } else {
+                // ─────────────────────────────────────────────
+                // EXPORTAR PLANOS
+                // ─────────────────────────────────────────────
+                $query = Plano::with(['proyecto']);
+
+                if ($proyectoId) {
+                    $query->where('proyecto_id', $proyectoId);
+                }
+                if ($estado) {
+                    $query->where('estado', $estado);
+                }
+
+                $registros = $query->orderBy('fecha', 'desc')->get();
+
+                $encabezados = [
+                    'No. Plano',
+                    'Nombre',
+                    'Proyecto',
+                    'Disciplina',
+                    'Subdisciplina',
+                    'Revisión',
+                    'Fecha',
+                    'Fecha Aprobación',
+                    'Estado',
+                    'Formato',
+                    'Escala',
+                    'Tamaño',
+                ];
+
+                $filas = $registros->map(function ($p) {
+                    return [
+                        $p->no_plano,
+                        $p->nombre,
+                        $p->proyecto->nombre ?? 'Sin proyecto',
+                        $p->disciplina ?? '',
+                        $p->subdisciplina ?? '',
+                        $p->revision ?? '',
+                        $p->fecha ? $p->fecha->format('d/m/Y') : 'N/A',
+                        $p->fecha_aprobacion ? $p->fecha_aprobacion->format('d/m/Y') : 'N/A',
+                        $p->estado ?? 'N/A',
+                        $p->formato ?? '',
+                        $p->escala ?? '',
+                        $p->tamanio_formateado ?? '0 B',
+                    ];
+                })->toArray();
+
+                $nombreArchivo = 'planos_' . date('Ymd_His') . '.csv';
+            }
+
+            // ─────────────────────────────────────────────
+            // GENERAR CSV EN MEMORIA
+            // ─────────────────────────────────────────────
+            $handle = fopen('php://temp', 'r+');
+
+            // BOM UTF-8 para que Excel respete acentos y ñ
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            // Encabezados
+            fputcsv($handle, $encabezados);
+
+            // Filas
+            foreach ($filas as $fila) {
+                fputcsv($handle, $fila);
+            }
+
+            rewind($handle);
+            $contenido = stream_get_contents($handle);
+            fclose($handle);
+
+            // Respuesta como descarga
+            return response($contenido, 200, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="' . $nombreArchivo . '"',
+                'Cache-Control' => 'no-cache, no-store, must-revalidate',
+                'Pragma' => 'no-cache',
+                'Expires' => '0',
             ]);
-            
+
         } catch (\Exception $e) {
             Log::error('Error en exportarExcel: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Error al exportar a Excel'
+                'message' => 'Error al exportar: ' . $e->getMessage()
             ], 500);
         }
     }

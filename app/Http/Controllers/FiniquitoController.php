@@ -236,4 +236,15 @@ class FiniquitoController extends Controller
             ], 500);
         }
     }
+
+    public function generarPDF($id)
+{
+    $finiquito = Finiquito::with('empleado')->findOrFail($id);
+
+    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('rh.finiquito-pdf', compact('finiquito'))
+        ->setPaper('letter', 'portrait');
+
+    return $pdf->download("finiquito_{$finiquito->folio}.pdf");
+}
+
 }

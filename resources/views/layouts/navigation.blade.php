@@ -1483,15 +1483,27 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                     </div>
 
                                     <div class="chat-input-area">
-                                        <input type="text" 
-                                               x-model="newMessage" 
-                                               @keyup.enter="sendMessage" 
-                                               placeholder="Escribe un mensaje..." 
-                                               class="chat-input">
-                                        <button @click="sendMessage" class="chat-send-btn">
-                                            <i class="fas fa-paper-plane"></i>
-                                        </button>
-                                    </div>
+    <input type="text" 
+           x-model="newMessage" 
+           @keyup.enter="sendMessage" 
+           placeholder="Escribe un mensaje..." 
+           class="chat-input"
+           id="chat-input-message">
+    
+    <!-- 🎤 BOTÓN DE MICRÓFONO -->
+    <button type="button" 
+            id="btn-grabar-voz" 
+            class="chat-send-btn" 
+            style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);"
+            title="Grabar nota de voz">
+        <i class="fas fa-microphone"></i>
+    </button>
+    
+    <!-- Botón de enviar (el que ya tenías) -->
+    <button @click="sendMessage" class="chat-send-btn">
+        <i class="fas fa-paper-plane"></i>
+    </button>
+</div>
                                 </div>
                             </div>
                         </div>
@@ -3473,36 +3485,37 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                 pollingInterval: null,
                 
                 initChat() { 
-                    this.fetchUsers(); 
-                    
-                    // Configurar WebSocket para mensajes y notificaciones
-                    if (window.Echo) {
-                        // Listener para mensajes
-                        window.Echo.private(`user.${window.userId}`)
-                            .listen('MessageSent', (e) => {
-                                console.log('📩 Nuevo mensaje recibido:', e);
-                                this.handleIncomingMessage(e.message, e);
-                                
-                                // 🔔 NOTIFICACIÓN PUSH CUANDO LLEGA UN MENSAJE
-                                this.sendPushNotification(
-                                    '💬 Nuevo mensaje de ' + (e.fromUser?.name || 'Usuario'),
-                                    e.message || 'Tienes un nuevo mensaje'
-                                );
-                            })
-                            .listen('PushNotificationEvent', (e) => {
-                                console.log('🔔 Notificación push recibida:', e);
-                                this.handlePushNotification(e);
-                            });
-                    }
-                    
-                    this.pollingInterval = setInterval(() => { 
-                        if(this.selectedUser && this.isOpen) {
-                            this.loadConversation(this.selectedUser.id); 
-                        }
-                        this.fetchUsers(); 
-                        this.updateGlobalUnreadCount();
-                    }, 5000);
-                },
+    this.fetchUsers(); 
+    
+    // Intentar suscribirse a Echo cuando esté disponible
+    let intentosEcho = 0;
+    const esperarEcho = setInterval(() => {
+        intentosEcho++;
+        if (window.Echo) {
+            clearInterval(esperarEcho);
+            console.log('✅ Echo disponible, suscribiendo chat');
+            window.Echo.private(`user.${window.userId}`)
+                .listen('MessageSent', (e) => {
+                    console.log('📩 Mensaje recibido por Echo:', e);
+                    this.handleIncomingMessage(e.message, e);
+                });
+        } else if (intentosEcho >= 20) {
+            clearInterval(esperarEcho);
+            console.warn('⚠️ Echo no disponible en 10s, usando solo polling');
+        }
+    }, 500);
+    
+    // Polling cada 3 segundos para refrescar mensajes
+    this.pollingInterval = setInterval(() => { 
+        if (this.isSending) return;
+        
+        if (this.selectedUser && this.isOpen) {
+            this.loadConversation(this.selectedUser.id); 
+        }
+        this.fetchUsers(); 
+        this.updateGlobalUnreadCount();
+    }, 3000);
+},
                 
                 /**
                  * Enviar notificación push nativa
@@ -3711,10 +3724,12 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                 },
                 
                 selectUser(user) { 
-                    this.selectedUser = user; 
-                    this.loadConversation(user.id); 
-                    this.markMessagesAsRead(user.id); 
-                },
+    console.log('👤 Usuario seleccionado:', user);
+    this.selectedUser = user; 
+    this.messages = [];  // Limpiar mensajes previos
+    this.loadConversation(user.id); 
+    this.markMessagesAsRead(user.id); 
+},
                 
                 backToList() { 
                     this.selectedUser = null; 
@@ -3727,99 +3742,149 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                     this.newMessage = ''; 
                 },
                 
-                loadConversation(userId) { 
-                    fetch(`/chat/messages/${userId}`, {
-                        headers: {
-                            'Accept': 'application/json',
-                            'X-Requested-With': 'XMLHttpRequest'
-                        }
-                    })
-                    .then(response => {
-                        if(!response.ok) throw new Error(`HTTP error! status: ${response.status}`); 
-                        return response.json();
-                    })
-                    .then(data => { 
-                        let messagesArray = Array.isArray(data) ? data : (data.messages || data.data || []); 
-                        this.messages = messagesArray.map(msg => ({
-                            id: msg.id,
-                            text: msg.message || msg.text,
-                            user_id: msg.user_id,
-                            recipient_id: msg.recipient_id,
-                            isOwn: msg.user_id === window.userId,
-                            created_at: msg.created_at
-                        })); 
-                        this.$nextTick(() => {
-                            const container = this.$refs.messagesContainer; 
-                            if(container) container.scrollTop = container.scrollHeight;
-                        });
-                    })
-                    .catch(error => { 
-                        console.error('Error loading conversation:', error); 
-                        this.messages = [];
-                    }); 
-                },
+               loadConversation(userId) { 
+    fetch(`/chat/messages/${userId}`, {
+        headers: {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => {
+        console.log('📡 Respuesta HTTP de /chat/messages/' + userId + ':', response.status);
+        if(!response.ok) throw new Error(`HTTP error! status: ${response.status}`); 
+        return response.json();
+    })
+    .then(data => { 
+        console.log('📩 Datos RAW del servidor:', data);
+        
+        let messagesArray = Array.isArray(data) ? data : (data.messages || data.data || []); 
+        console.log('📩 Cantidad de mensajes:', messagesArray.length);
+        
+        const mappedMessages = messagesArray.map(msg => ({
+            id: msg.id,
+            text: msg.message || msg.text,
+            user_id: msg.user_id,
+            recipient_id: msg.recipient_id,
+            isOwn: msg.user_id === window.userId,
+            created_at: msg.created_at
+        })); 
+        
+        this.messages = [...mappedMessages];
+        console.log('📩 Mensajes mapeados:', this.messages);
+        
+        this.$nextTick(() => {
+            const container = this.$refs.messagesContainer; 
+            if(container) container.scrollTop = container.scrollHeight;
+        });
+    })
+    .catch(error => { 
+        console.error('❌ Error loading conversation:', error); 
+        this.messages = [];
+    }); 
+},
                 
                 sendMessage() { 
-                    if (!this.newMessage || !this.newMessage.trim() || !this.selectedUser) return;
-                    
-                    const messageText = this.newMessage.trim();
-                    const messageData = {
-                        recipient_id: this.selectedUser.id,
-                        message: messageText
-                    };
-                    
-                    const sentMessage = messageText;
-                    const recipientId = this.selectedUser.id;
-                    
-                    this.newMessage = '';
-                    
-                    const tempMsg = {
-                        id: Date.now(),
-                        text: sentMessage,
-                        user_id: window.userId,
-                        recipient_id: recipientId,
-                        isOwn: true,
-                        created_at: new Date().toISOString()
-                    };
-                    this.messages.push(tempMsg);
-                    
-                    this.$nextTick(() => {
-                        const container = this.$refs.messagesContainer;
-                        if (container) container.scrollTop = container.scrollHeight;
-                    });
-                    
-                    fetch('/chat/send', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-                        },
-                        body: JSON.stringify(messageData)
-                    })
-                    .then(response => {
-                        if (!response.ok) {
-                            throw new Error(`HTTP error! status: ${response.status}`);
-                        }
-                        return response.json();
-                    })
-                    .then(data => {
-                        if (data.success) {
-                            if (data.user_message && data.user_message.id) {
-                                tempMsg.id = data.user_message.id;
-                            } else if (data.id) {
-                                tempMsg.id = data.id;
-                            }
-                            
-                            this.fetchUsers();
-                            this.updateGlobalUnreadCount();
-                        }
-                    })
-                    .catch(error => {
-                        console.error('Error al enviar mensaje:', error);
-                        this.showTemporaryError('Error al enviar mensaje: ' + error.message);
-                    });
-                },
+    if (!this.newMessage || !this.newMessage.trim() || !this.selectedUser) return;
+    
+    const messageText = this.newMessage.trim();
+    const messageData = {
+        recipient_id: this.selectedUser.id,
+        message: messageText
+    };
+    
+    const recipientId = this.selectedUser.id;
+    this.newMessage = '';
+    
+    // Pausar polling mientras se envía
+    this.isSending = true;
+    
+    // Agregar mensaje temporal (se verá inmediatamente)
+    const tempMsg = {
+        id: 'temp_' + Date.now(),
+        text: messageText,
+        user_id: window.userId,
+        recipient_id: recipientId,
+        isOwn: true,
+        created_at: new Date().toISOString()
+    };
+    this.messages.push(tempMsg);
+    
+    this.$nextTick(() => {
+        const container = this.$refs.messagesContainer;
+        if (container) container.scrollTop = container.scrollHeight;
+    });
+    
+    fetch('/chat/send', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        },
+        body: JSON.stringify(messageData)
+    })
+    .then(response => {
+        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            // Reemplazar el tempMsg con el mensaje real del servidor
+            const realMsg = data.user_message || {
+                id: data.id,
+                text: data.message,
+                user_id: data.user_id,
+                recipient_id: data.recipient_id,
+                created_at: data.created_at
+            };
+            
+            // Buscar el tempMsg y reemplazarlo
+            const index = this.messages.findIndex(m => m.id === tempMsg.id);
+            if (index !== -1) {
+                this.messages[index] = {
+                    id: realMsg.id,
+                    text: realMsg.message || realMsg.text,
+                    user_id: realMsg.user_id,
+                    recipient_id: realMsg.recipient_id,
+                    isOwn: true,
+                    created_at: realMsg.created_at
+                };
+            }
+            
+            // Si es respuesta de IA, agregar el mensaje de la IA
+            if (data.is_ai_response && data.ai_response) {
+                this.messages.push({
+                    id: data.ai_response.id,
+                    text: data.ai_response.message,
+                    user_id: data.ai_response.user_id,
+                    recipient_id: data.ai_response.recipient_id,
+                    isOwn: false,
+                    created_at: data.ai_response.created_at
+                });
+            }
+            
+            this.$nextTick(() => {
+                const container = this.$refs.messagesContainer;
+                if (container) container.scrollTop = container.scrollHeight;
+            });
+            
+            this.fetchUsers();
+            this.updateGlobalUnreadCount();
+        } else {
+            // Si falló, quitar el mensaje temporal
+            this.messages = this.messages.filter(m => m.id !== tempMsg.id);
+            this.showTemporaryError('Error al enviar: ' + (data.error || 'Desconocido'));
+        }
+    })
+    .catch(error => {
+        console.error('Error al enviar mensaje:', error);
+        this.messages = this.messages.filter(m => m.id !== tempMsg.id);
+        this.showTemporaryError('Error al enviar mensaje: ' + error.message);
+    })
+    .finally(() => {
+        this.isSending = false;
+    });
+},
                 
                 showTemporaryError(message) {
                     const errorDiv = document.createElement('div');
@@ -3852,21 +3917,35 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                 },
                 
                 markMessagesAsRead(userId) { 
-                    fetch(`/chat/mark-read/${userId}`, {
-                        method: 'POST',
-                        headers: {
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-                        }
-                    })
-                    .then(response => response.json())
-                    .then(data => {
-                        const userInList = this.users.find(u => u.id === userId);
-                        if (userInList) userInList.unread = 0;
-                        this.updateGlobalUnreadCount();
-                        this.fetchUsers();
-                    })
-                    .catch(error => console.error('Error marking messages as read:', error)); 
-                },
+    fetch(`/chat/mark-read/${userId}`, {
+        method: 'POST',
+        headers: {
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+            'Accept': 'application/json'
+        }
+    })
+    .then(response => {
+        if (!response.ok) {
+            // Si el servidor responde con error, lanzamos excepción para el catch
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        const userInList = this.users.find(u => u.id === userId);
+        if (userInList) userInList.unread = 0;
+        this.updateGlobalUnreadCount();
+        this.fetchUsers();
+    })
+    .catch(error => {
+        console.error('Error marking messages as read:', error);
+        // Opcional: si es 419, recargar la página para renovar el token
+        if (error.message.includes('419')) {
+            console.warn('Token CSRF expirado. Recargando página...');
+            // window.location.reload(); // Descomenta si quieres forzar recarga
+        }
+    }); 
+},
                 
                 formatTime(timestamp) { 
                     if(!timestamp) return ''; 
@@ -4687,7 +4766,161 @@ document.addEventListener('DOMContentLoaded', function() {
 // (Mantén aquí todas tus funciones existentes)
 // toggleSectionSidebar, closeSectionSidebar, toggleMobileMenu, etc.
 // ============================================
+    document.addEventListener('DOMContentLoaded', function() {
+        const btnGrabar = document.getElementById('btn-grabar-voz');
+        const inputChat = document.getElementById('chat-input-message');
+        
+        if (!btnGrabar || !inputChat) {
+            console.warn('⚠️ No se encontró el botón de voz o el input del chat');
+            return;
+        }
+
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecording = false;
+
+        btnGrabar.addEventListener('click', async () => {
+            // Si ya está grabando, detener
+            if (isRecording && mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                return;
+            }
+
+            // Iniciar grabación
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                
+                // Detectar el mejor formato soportado
+                let mimeType = 'audio/webm';
+                if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+                    mimeType = 'audio/webm;codecs=opus';
+                } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+                    mimeType = 'audio/mp4';
+                }
+                
+                mediaRecorder = new MediaRecorder(stream, { mimeType: mimeType });
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = event => {
+                    if (event.data.size > 0) {
+                        audioChunks.push(event.data);
+                    }
+                };
+
+                mediaRecorder.onstop = async () => {
+                    // Detener todas las pistas del micrófono
+                    stream.getTracks().forEach(track => track.stop());
+                    
+                    // Cambiar UI: dejar de grabar
+                    isRecording = false;
+                    btnGrabar.classList.remove('bg-red-500');
+                    btnGrabar.innerHTML = '<i class="fas fa-microphone"></i>';
+                    btnGrabar.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+
+                    // Crear el archivo de audio
+                    const extension = mimeType.includes('mp4') ? 'mp4' : 'webm';
+                    const audioBlob = new Blob(audioChunks, { type: mimeType });
+                    
+                    // Si el audio es muy pequeño (menos de 1KB), probablemente no grabó nada
+                    if (audioBlob.size < 1000) {
+                        alert('La grabación fue demasiado corta. Intenta de nuevo.');
+                        return;
+                    }
+
+                    // Enviar al servidor para transcribir
+                    const formData = new FormData();
+                    formData.append('audio', audioBlob, `grabacion.${extension}`);
+                    formData.append('_token', document.querySelector('meta[name="csrf-token"]').content);
+
+                    // Mostrar estado "Transcribiendo..."
+                    const textoOriginal = inputChat.value;
+                    inputChat.value = 'Transcribiendo...';
+                    inputChat.disabled = true;
+                    btnGrabar.disabled = true;
+
+                    try {
+                        const response = await fetch('/chat/transcribir', {
+                            method: 'POST',
+                            body: formData,
+                            headers: { 
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest'
+                            }
+                        });
+                        
+                        const data = await response.json();
+                        
+                        if (data.success && data.texto) {
+                            // Insertar el texto transcrito en el input
+                            const textoFinal = textoOriginal ? textoOriginal + ' ' + data.texto : data.texto;
+                            inputChat.value = textoFinal;
+                            
+                            // Disparar evento para que Alpine.js actualice x-model
+                            inputChat.dispatchEvent(new Event('input', { bubbles: true }));
+                            
+                            // Enfocar el input para que el usuario pueda enviar
+                            inputChat.focus();
+                            
+                            // Mostrar notificación de éxito
+                            if (window.tabManager) {
+                                window.tabManager.showNotification('✅ Audio transcrito correctamente', 'success');
+                            }
+                        } else {
+                            alert('Error al transcribir: ' + (data.error || 'Desconocido'));
+                            inputChat.value = textoOriginal;
+                        }
+                    } catch (err) {
+    console.error('Error al acceder al micrófono:', err);
+    
+    // Diferenciar si el usuario denegó el permiso
+    if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        alert('Has bloqueado el acceso al micrófono. Haz clic en el candado de la barra de direcciones, cambia "Micrófono" a "Permitir" y recarga la página.');
+    } else if (err.name === 'NotFoundError') {
+        alert('No se encontró ningún micrófono conectado a tu equipo.');
+    } else {
+        alert('No se pudo acceder al micrófono: ' + err.message);
+    }
+    
+    isRecording = false;
+    btnGrabar.classList.remove('bg-red-500');
+    btnGrabar.innerHTML = '<i class="fas fa-microphone"></i>';
+}finally {
+                        inputChat.disabled = false;
+                        btnGrabar.disabled = false;
+                        inputChat.focus();
+                    }
+                };
+
+                // Iniciar la grabación
+                mediaRecorder.start();
+                isRecording = true;
+                
+                // Cambiar UI: mostrar grabando
+                btnGrabar.classList.add('bg-red-500');
+                btnGrabar.innerHTML = '<i class="fas fa-stop"></i>';
+                btnGrabar.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+                btnGrabar.title = 'Detener grabación';
+                
+                // Auto-detener después de 60 segundos (límite)
+                setTimeout(() => {
+                    if (isRecording && mediaRecorder && mediaRecorder.state === 'recording') {
+                        mediaRecorder.stop();
+                    }
+                }, 60000);
+
+            } catch (err) {
+                console.error('Error al acceder al micrófono:', err);
+                alert('No se pudo acceder al micrófono. Verifica los permisos del navegador.');
+                isRecording = false;
+                btnGrabar.classList.remove('bg-red-500');
+                btnGrabar.innerHTML = '<i class="fas fa-microphone"></i>';
+            }
+        });
+    });
     </script>
+
     <!-- ===== FIN SERVICE WORKER ===== -->
+
+
 </body>
 </html>

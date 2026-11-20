@@ -296,12 +296,24 @@
     </section>
 </div>
 
+<!-- ══════════════════════════════════════════════════════════════════
+     MODALES
+     Nota: se usa z-index: 99999 + inset: 0 + reparent al body con JS
+     para que queden POR ENCIMA del navbar (que puede crear contexto
+     de apilamiento por transform/filter/etc.)
+     ══════════════════════════════════════════════════════════════════ -->
+
 <!-- Modal para Subir Documento -->
-<div id="modalSubirDocumento" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
-    <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 600px; max-height: 90vh; overflow-y: auto;">
-        <div style="padding: 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center;">
-            <h3 style="margin: 0; color: #083CAE;"><i class="fas fa-cloud-upload-alt"></i> Subir Nuevo Documento</h3>
-            <button id="btnCerrarModalSubir" style="background: none; border: none; font-size: 20px; cursor: pointer; color: #6c757d;">&times;</button>
+<div id="modalSubirDocumento" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; background-color: rgba(0,0,0,0.5); z-index: 99999; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;">
+    <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 600px; max-height: calc(100vh - 40px); overflow-y: auto;">
+        <!-- TÍTULO VISIBLE CON HEADER DEGRADADO -->
+        <div style="padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #083CAE 0%, #052a6b 100%); border-radius: 8px 8px 0 0;">
+            <h3 style="margin: 0; color: white; display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600;">
+                <i class="fas fa-cloud-upload-alt"></i> Subir Nuevo Documento
+            </h3>
+            <button id="btnCerrarModalSubir" style="background: rgba(255,255,255,0.2); border: none; font-size: 20px; cursor: pointer; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                <i class="fas fa-times"></i>
+            </button>
         </div>
         
         <div style="padding: 20px;">
@@ -382,8 +394,8 @@
 </div>
 
 <!-- Modal para Ver Contrato -->
-<div id="modalVerContrato" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center;">
-    <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 900px; max-height: 90vh; overflow-y: auto;">
+<div id="modalVerContrato" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; background-color: rgba(0,0,0,0.8); z-index: 99999; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;">
+    <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 900px; max-height: calc(100vh - 40px); overflow-y: auto;">
         <div style="padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #083CAE 0%, #052a6b 100%); border-radius: 8px 8px 0 0;">
             <h3 style="margin: 0; color: white; display: flex; align-items: center; gap: 10px;" id="modalContratoTitulo">
                 <i class="fas fa-file-contract"></i> Detalle de Contrato
@@ -402,8 +414,8 @@
 </div>
 
 <!-- Modal para Ver Plano Ampliado -->
-<div id="modalVerPlano" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center;">
-    <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 1000px; max-height: 90vh; overflow-y: auto;">
+<div id="modalVerPlano" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; background-color: rgba(0,0,0,0.8); z-index: 99999; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;">
+    <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 1000px; max-height: calc(100vh - 40px); overflow-y: auto;">
         <div style="padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #083CAE 0%, #052a6b 100%); border-radius: 8px 8px 0 0;">
             <h3 style="margin: 0; color: white; display: flex; align-items: center; gap: 10px;" id="modalPlanoTitulo">
                 <i class="fas fa-draw-polygon"></i> Detalle de Plano
@@ -565,6 +577,13 @@
         border-color: #083CAE !important;
         background-color: #f0f4ff !important;
     }
+
+    /* Fix: asegurar que los modales estén por encima del navbar */
+    #modalSubirDocumento,
+    #modalVerContrato,
+    #modalVerPlano {
+        z-index: 99999 !important;
+    }
     
     @media (max-width: 768px) {
         div[style*="justify-content: flex-end"] {
@@ -610,12 +629,63 @@
         let totalPlanos = 0;
 
         // ════════════════════════════════════════════════════════════════
-        // ✅ FIX: FUNCIÓN PARA RESETEAR EL FORMULARIO DE SUBIDA
-        // Limpia todos los campos del modal para evitar que se queden
-        // los datos del registro anterior al volver a abrirlo.
+        // FIX: Mover modal al body para evitar que el navbar lo tape
+        // (el navbar puede crear contexto de apilamiento por transform,
+        //  filter, perspective, will-change, etc.)
+        // ════════════════════════════════════════════════════════════════
+        function asegurarModalEnBody(idModal) {
+            const modal = document.getElementById(idModal);
+            if (modal && modal.parentElement !== document.body) {
+                document.body.appendChild(modal);
+            }
+        }
+
+        // ════════════════════════════════════════════════════════════════
+        // TOASTS DE NOTIFICACIÓN (verde éxito / rojo error)
+        // ════════════════════════════════════════════════════════════════
+        function mostrarToastExito(mensaje) {
+            mostrarToast(mensaje, '#28a745', 'fa-check-circle');
+        }
+
+        function mostrarToastError(mensaje) {
+            mostrarToast(mensaje, '#dc3545', 'fa-exclamation-circle');
+        }
+
+        function mostrarToast(mensaje, color, icono) {
+            let container = document.getElementById('toastContainer');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'toastContainer';
+                container.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px;';
+                document.body.appendChild(container);
+            }
+
+            const toast = document.createElement('div');
+            toast.style.cssText = `background-color: ${color}; color: white; padding: 14px 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; min-width: 280px; max-width: 420px; animation: slideInRight 0.3s ease;`;
+            toast.innerHTML = `<i class="fas ${icono}" style="font-size: 18px;"></i><span>${mensaje}</span>`;
+
+            if (!document.getElementById('toastStyles')) {
+                const style = document.createElement('style');
+                style.id = 'toastStyles';
+                style.textContent = `
+                    @keyframes slideInRight { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+                    @keyframes slideOutRight { from { transform: translateX(0); opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
+                `;
+                document.head.appendChild(style);
+            }
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'slideOutRight 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // ════════════════════════════════════════════════════════════════
+        // FIX: FUNCIÓN PARA RESETEAR EL FORMULARIO DE SUBIDA
         // ════════════════════════════════════════════════════════════════
         function resetearFormularioSubida() {
-            // Selects y campos de texto
             const modalTipoDoc = document.getElementById('modalTipoDoc');
             const modalProyectoDoc = document.getElementById('modalProyectoDoc');
             const modalNumeroDoc = document.getElementById('modalNumeroDoc');
@@ -637,16 +707,13 @@
             if (modalFechaDoc) modalFechaDoc.value = new Date().toISOString().split('T')[0];
             if (modalVersionDoc) modalVersionDoc.value = 'v1.0';
 
-            // Resetear archivo
             if (fileInput) fileInput.value = '';
             if (fileInfo) fileInfo.style.display = 'none';
             if (fileName) fileName.textContent = '';
             if (fileSize) fileSize.textContent = '';
 
-            // Quitar clase drag-over si quedó activa
             if (dropZone) dropZone.classList.remove('drag-over');
         }
-        // ✅ FIN FIX
 
         // ════════════════════════════════════════════════════════════════
         // FUNCIONES DE CARGA DE DATOS
@@ -1103,12 +1170,14 @@
                     </div>
                 `;
                 
+                // FIX: mover al body antes de mostrar
+                asegurarModalEnBody('modalVerContrato');
                 document.getElementById('modalVerContrato').style.display = 'flex';
                 document.body.style.overflow = 'hidden';
                 
             } catch (error) {
                 console.error('Error al cargar detalle:', error);
-                alert('Error al cargar el detalle del contrato');
+                mostrarToastError('Error al cargar el detalle del contrato');
             }
         };
 
@@ -1203,12 +1272,14 @@
                     </div>
                 `;
                 
+                // FIX: mover al body antes de mostrar
+                asegurarModalEnBody('modalVerPlano');
                 document.getElementById('modalVerPlano').style.display = 'flex';
                 document.body.style.overflow = 'hidden';
                 
             } catch (error) {
                 console.error('Error al cargar detalle:', error);
-                alert('Error al cargar el detalle del plano');
+                mostrarToastError('Error al cargar el detalle del plano');
             }
         };
 
@@ -1230,6 +1301,7 @@
                 
                 document.querySelectorAll('.documentos-content').forEach(content => content.style.display = 'none');
                 document.getElementById('tab-historial').style.display = 'block';
+                document.getElementById('vistaPlanosControls').style.display = 'none';
                 
                 const response = await fetch(`/proyectos/documentos-api/versiones?tipo=${tipo}&id=${id}`);
                 if (!response.ok) throw new Error('Error al cargar historial');
@@ -1373,16 +1445,81 @@
             }, 500);
         });
 
-        // ✅ FIX: Botón subir - limpiar formulario ANTES de abrir
+        // Botón subir - limpiar formulario ANTES de abrir
         document.getElementById('btnSubirDocumento')?.addEventListener('click', function() {
             resetearFormularioSubida();
+            // FIX: mover al body antes de mostrar (evita que navbar lo tape)
+            asegurarModalEnBody('modalSubirDocumento');
             document.getElementById('modalSubirDocumento').style.display = 'flex';
             document.body.style.overflow = 'hidden';
         });
 
-        document.getElementById('btnExcel')?.addEventListener('click', function() {
+        // ════════════════════════════════════════════════════════════════
+        // Botón Exportar Excel con descarga real + feedback verde
+        // ════════════════════════════════════════════════════════════════
+        document.getElementById('btnExcel')?.addEventListener('click', async function() {
+            const btn = this;
             const tipo = document.getElementById('selectorTipo').value || 'contratos';
-            window.open(`/proyectos/documentos-api/exportar/excel?tipo=${tipo}`, '_blank');
+            const proyectoId = document.getElementById('selectorProyecto').value || '';
+            const estado = document.getElementById('selectorEstado').value || '';
+
+            const originalHTML = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin" style="color: #083CAE;"></i>';
+
+            try {
+                let url = `/proyectos/documentos-api/exportar/excel?tipo=${tipo}`;
+                if (proyectoId) url += `&proyecto_id=${proyectoId}`;
+                if (estado) url += `&estado=${estado}`;
+
+                const response = await fetch(url, {
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error('Error al generar la exportación');
+                }
+
+                const contentType = response.headers.get('content-type') || '';
+                if (contentType.includes('application/json')) {
+                    const err = await response.json();
+                    throw new Error(err.message || 'Error al exportar');
+                }
+
+                const blob = await response.blob();
+                const disposition = response.headers.get('content-disposition') || '';
+                const match = disposition.match(/filename="?([^"]+)"?/);
+                const filename = match ? match[1] : `exportacion_${tipo}_${Date.now()}.csv`;
+
+                const link = document.createElement('a');
+                link.href = window.URL.createObjectURL(blob);
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                window.URL.revokeObjectURL(link.href);
+
+                mostrarToastExito(`Exportación de ${tipo} generada correctamente`);
+                btn.style.backgroundColor = '#28a745';
+                btn.style.borderColor = '#28a745';
+                btn.style.color = 'white';
+                btn.innerHTML = '<i class="fas fa-check"></i>';
+                setTimeout(() => {
+                    btn.style.backgroundColor = '';
+                    btn.style.borderColor = '#083CAE';
+                    btn.style.color = '#083CAE';
+                    btn.innerHTML = originalHTML;
+                }, 2500);
+
+            } catch (error) {
+                console.error('Error al exportar:', error);
+                mostrarToastError('No se pudo generar la exportación: ' + error.message);
+                btn.innerHTML = originalHTML;
+            } finally {
+                btn.disabled = false;
+            }
         });
 
         // Vista de planos
@@ -1442,21 +1579,19 @@
                 const [tipo, id] = value.split('_');
                 verHistorial(tipo, id);
             } else {
-                alert('Por favor seleccione un documento');
+                mostrarToastError('Por favor seleccione un documento');
             }
         });
 
         // Modal Subir Documento
         const modalSubir = document.getElementById('modalSubirDocumento');
 
-        // ✅ FIX: Cerrar modal - limpiar formulario
         document.getElementById('btnCerrarModalSubir')?.addEventListener('click', function() {
             resetearFormularioSubida();
             modalSubir.style.display = 'none';
             document.body.style.overflow = 'auto';
         });
 
-        // ✅ FIX: Cancelar - limpiar formulario
         document.getElementById('btnCancelarSubir')?.addEventListener('click', function() {
             resetearFormularioSubida();
             modalSubir.style.display = 'none';
@@ -1513,7 +1648,7 @@
             fileInfo.style.display = 'block';
         }
 
-        // ✅ FIX: Subir archivo - limpiar formulario tras éxito
+        // Subir archivo - limpiar formulario tras éxito
         document.getElementById('btnSubirArchivo')?.addEventListener('click', async function() {
             const tipo = document.getElementById('modalTipoDoc').value;
             const proyectoId = document.getElementById('modalProyectoDoc').value;
@@ -1525,7 +1660,7 @@
             const file = fileInput.files[0];
 
             if (!tipo || !proyectoId || !numero || !nombre || !file) {
-                alert('Por favor complete todos los campos requeridos');
+                mostrarToastError('Por favor complete todos los campos requeridos');
                 return;
             }
 
@@ -1551,22 +1686,21 @@
                 const result = await response.json();
 
                 if (result.success) {
-                    alert('Documento subido correctamente');
-                    // ✅ FIX: Limpiar formulario tras subida exitosa
+                    mostrarToastExito('Documento subido correctamente');
                     resetearFormularioSubida();
                     modalSubir.style.display = 'none';
                     document.body.style.overflow = 'auto';
                     cargarTodosLosDatos();
                 } else {
-                    alert('Error: ' + (result.message || 'Error al subir el documento'));
+                    mostrarToastError('Error: ' + (result.message || 'Error al subir el documento'));
                 }
             } catch (error) {
                 console.error('Error al subir documento:', error);
-                alert('Error al subir el documento');
+                mostrarToastError('Error al subir el documento');
             }
         });
 
-        // ✅ FIX: Cerrar modal con click fuera - limpiar formulario
+        // Cerrar modal con click fuera - limpiar formulario
         window.addEventListener('click', function(event) {
             if (event.target === document.getElementById('modalSubirDocumento')) {
                 resetearFormularioSubida();

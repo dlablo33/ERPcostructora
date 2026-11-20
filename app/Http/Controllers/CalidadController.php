@@ -521,19 +521,77 @@ class CalidadController extends Controller
     /**
      * Exportar a Excel
      */
-    public function exportarExcel(Request $request)
+        public function exportarExcel(Request $request)
     {
         try {
-            return response()->json([
-                'success' => true,
-                'message' => 'Exportación en proceso'
-            ]);
-            
+            $query = PruebaCalidad::with(['proyecto', 'responsable']);
+
+            if ($request->filled('proyecto_id')) {
+                $query->where('proyecto_id', $request->proyecto_id);
+            }
+            if ($request->filled('fecha_inicio')) {
+                $query->where('fecha', '>=', $request->fecha_inicio);
+            }
+            if ($request->filled('fecha_fin')) {
+                $query->where('fecha', '<=', $request->fecha_fin);
+            }
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $query->where(function($q) use ($search) {
+                    $q->where('no_prueba', 'LIKE', "%{$search}%")
+                      ->orWhere('tipo_prueba', 'LIKE', "%{$search}%")
+                      ->orWhere('elemento', 'LIKE', "%{$search}%");
+                });
+            }
+
+            $pruebas = $query->orderBy('fecha', 'desc')->get();
+
+            $nombreArchivo = 'control_calidad_' . date('Y-m-d_His') . '.csv';
+
+            $headers = [
+                'Content-Type'        => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => "attachment; filename=\"{$nombreArchivo}\"",
+                'Pragma'              => 'no-cache',
+                'Cache-Control'       => 'must-revalidate, post-check=0, pre-check=0',
+                'Expires'             => '0',
+            ];
+
+            $callback = function() use ($pruebas) {
+                $file = fopen('php://output', 'w');
+                fwrite($file, "\xEF\xBB\xBF");
+                fputcsv($file, [
+                    'No. Prueba','Proyecto','Tipo de Prueba','Elemento','Fecha',
+                    'Resultado','Responsable','Laboratorio','Valor','Especificación',
+                    'Norma','Observaciones'
+                ]);
+                foreach ($pruebas as $p) {
+                    fputcsv($file, [
+                        $p->no_prueba,
+                        $p->proyecto->nombre ?? 'Sin proyecto',
+                        $p->tipo_prueba,
+                        $p->elemento,
+                        $p->fecha ? $p->fecha->format('Y-m-d') : '',
+                        $p->resultado,
+                        $p->responsable
+                            ? trim($p->responsable->nombre . ' ' . ($p->responsable->apellido_paterno ?? ''))
+                            : 'Sin responsable',
+                        $p->laboratorio ?? '',
+                        $p->valor ?? '',
+                        $p->especificacion ?? '',
+                        $p->norma ?? '',
+                        $p->observaciones ?? '',
+                    ]);
+                }
+                fclose($file);
+            };
+
+            return response()->stream($callback, 200, $headers);
+
         } catch (\Exception $e) {
             Log::error('Error en exportarExcel: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Error al exportar a Excel'
+                'message' => 'Error al exportar a Excel: ' . $e->getMessage()
             ], 500);
         }
     }
@@ -541,19 +599,139 @@ class CalidadController extends Controller
     /**
      * Generar reporte PDF
      */
-    public function reportePdf(Request $request)
+        public function reportePdf(Request $request)
     {
         try {
-            return response()->json([
-                'success' => true,
-                'message' => 'Reporte en proceso'
-            ]);
-            
+            $query = PruebaCalidad::with(['proyecto', 'responsable']);
+
+            if ($request->filled('proyecto_id')) {
+                $query->where('proyecto_id', $request->proyecto_id);
+            }
+            if ($request->filled('fecha_inicio')) {
+                $query->where('fecha', '>=', $request->fecha_inicio);
+            }
+            if ($request->filled('fecha_fin')) {
+                $query->where('fecha', '<=', $request->fecha_fin);
+            }
+
+            $pruebas = $query->orderBy('fecha', 'desc')->get();
+
+            $proyectoNombre = 'Todos los proyectos';
+            if ($request->filled('proyecto_id')) {
+                $proy = Proyecto::find($request->proyecto_id);
+                $proyectoNombre = $proy->nombre ?? 'Todos los proyectos';
+            }
+
+            $total = $pruebas->count();
+            $aprobadas = $pruebas->where('resultado', 'Aprobada')->count();
+            $rechazadas = $pruebas->where('resultado', 'Rechazada')->count();
+            $cumplimiento = $total > 0 ? round(($aprobadas / $total) * 100, 1) : 0;
+
+            $fechaInicio = $request->fecha_inicio ?? 'N/A';
+            $fechaFin = $request->fecha_fin ?? 'N/A';
+
+            $html = '<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Reporte de Control de Calidad</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, Helvetica, sans-serif; margin: 20px; color: #333; }
+        h1 { color: #083CAE; border-bottom: 3px solid #083CAE; padding-bottom: 10px; }
+        .meta { margin: 15px 0; padding: 12px; background: #f4f6f9; border-left: 4px solid #083CAE; }
+        .meta p { margin: 4px 0; font-size: 13px; }
+        .kpis { display: flex; gap: 12px; margin: 20px 0; }
+        .kpi { flex: 1; border: 2px solid #083CAE; border-radius: 8px; padding: 12px; text-align: center; }
+        .kpi .label { font-size: 11px; color: #6c757d; text-transform: uppercase; font-weight: 600; }
+        .kpi .value { font-size: 28px; font-weight: bold; color: #083CAE; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 11px; }
+        th { background: #2378e1; color: white; padding: 8px 4px; text-align: left; }
+        td { padding: 6px 4px; border-bottom: 1px solid #dee2e6; }
+        tr:nth-child(even) { background: #f8f9fa; }
+        .badge { padding: 2px 8px; border-radius: 4px; font-weight: 600; font-size: 10px; }
+        .aprobada { background: #28a745; color: white; }
+        .rechazada { background: #dc3545; color: white; }
+        .pendiente { background: #ffc107; color: #856404; }
+        .footer { margin-top: 30px; text-align: center; font-size: 11px; color: #6c757d; border-top: 1px solid #dee2e6; padding-top: 10px; }
+        @media print { body { margin: 10px; } .no-print { display: none; } }
+    </style>
+</head>
+<body>
+    <div class="no-print" style="text-align:right; margin-bottom:15px;">
+        <button onclick="window.print()" style="background:#083CAE;color:white;border:none;padding:10px 20px;border-radius:4px;cursor:pointer;font-size:14px;">
+            Imprimir / Guardar como PDF
+        </button>
+    </div>
+
+    <h1>Reporte de Control de Calidad</h1>
+
+    <div class="meta">
+        <p><strong>Proyecto:</strong> ' . htmlspecialchars($proyectoNombre) . '</p>
+        <p><strong>Período:</strong> ' . htmlspecialchars($fechaInicio) . ' al ' . htmlspecialchars($fechaFin) . '</p>
+        <p><strong>Generado:</strong> ' . date('d/m/Y H:i') . '</p>
+    </div>
+
+    <div class="kpis">
+        <div class="kpi"><div class="label">Total Pruebas</div><div class="value">' . $total . '</div></div>
+        <div class="kpi"><div class="label">Aprobadas</div><div class="value" style="color:#28a745;">' . $aprobadas . '</div></div>
+        <div class="kpi"><div class="label">Rechazadas</div><div class="value" style="color:#dc3545;">' . $rechazadas . '</div></div>
+        <div class="kpi"><div class="label">% Cumplimiento</div><div class="value">' . $cumplimiento . '%</div></div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>No. Prueba</th>
+                <th>Proyecto</th>
+                <th>Tipo</th>
+                <th>Elemento</th>
+                <th>Fecha</th>
+                <th>Resultado</th>
+                <th>Responsable</th>
+            </tr>
+        </thead>
+        <tbody>';
+
+            if ($pruebas->isEmpty()) {
+                $html .= '<tr><td colspan="7" style="text-align:center;padding:20px;color:#6c757d;">Sin registros en el período</td></tr>';
+            } else {
+                foreach ($pruebas as $p) {
+                    $resultado = $p->resultado ?? 'Pendiente';
+                    $clase = strtolower($resultado);
+                    $html .= '<tr>
+                        <td>' . htmlspecialchars($p->no_prueba ?? '-') . '</td>
+                        <td>' . htmlspecialchars($p->proyecto->nombre ?? 'Sin proyecto') . '</td>
+                        <td>' . htmlspecialchars($p->tipo_prueba ?? '-') . '</td>
+                        <td>' . htmlspecialchars($p->elemento ?? '-') . '</td>
+                        <td>' . ($p->fecha ? $p->fecha->format('d/m/Y') : '-') . '</td>
+                        <td><span class="badge ' . $clase . '">' . htmlspecialchars($resultado) . '</span></td>
+                        <td>' . htmlspecialchars(
+                            $p->responsable
+                                ? trim($p->responsable->nombre . ' ' . ($p->responsable->apellido_paterno ?? ''))
+                                : 'Sin responsable'
+                        ) . '</td>
+                    </tr>';
+                }
+            }
+
+            $html .= '</tbody>
+    </table>
+
+    <div class="footer">
+        Reporte generado automáticamente por el Sistema de Control de Calidad
+    </div>
+</body>
+</html>';
+
+            return response($html, 200)
+                ->header('Content-Type', 'text/html; charset=UTF-8');
+
         } catch (\Exception $e) {
             Log::error('Error en reportePdf: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Error al generar el reporte PDF'
+                'message' => 'Error al generar el reporte PDF: ' . $e->getMessage()
             ], 500);
         }
     }

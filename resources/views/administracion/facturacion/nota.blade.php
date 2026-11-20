@@ -59,16 +59,74 @@
                                 <i class="fas fa-file-excel"></i> Excel
                             </button>
                         </div>
-                        <div>
+                        <div style="position: relative;">
                             <button id="btnColumnas" style="background-color: #6c757d; color: white; border: none; border-radius: 4px; padding: 8px 12px; cursor: pointer;">
                                 <i class="fas fa-columns"></i> Columnas
                             </button>
+                            <!-- Menú de columnas -->
+                            <div id="menuColumnas" style="display: none; position: absolute; top: 100%; right: 0; margin-top: 6px; background: white; border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); min-width: 220px; z-index: 1000; padding: 8px 0;">
+                                <div style="padding: 8px 14px; font-size: 12px; font-weight: 700; color: #6c757d; text-transform: uppercase; border-bottom: 1px solid #eee;">Mostrar columnas</div>
+                                <label style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox" class="col-toggle" data-col="0" checked> Estatus
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox" class="col-toggle" data-col="1" checked> Fecha
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox" class="col-toggle" data-col="2" checked> Serie
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox" class="col-toggle" data-col="3" checked> Folio
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox" class="col-toggle" data-col="4" checked> Cliente
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox" class="col-toggle" data-col="5" checked> RFC
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox" class="col-toggle" data-col="6" checked> Moneda
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox" class="col-toggle" data-col="7" checked> Subtotal
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox" class="col-toggle" data-col="8" checked> IVA
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox" class="col-toggle" data-col="9" checked> Total
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox" class="col-toggle" data-col="10" checked> Factura Relacionada
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox" class="col-toggle" data-col="11" checked> Motivo
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox" class="col-toggle" data-col="12" checked> UUID
+                                </label>
+                                <div style="border-top: 1px solid #eee; padding: 8px 14px; display: flex; gap: 8px;">
+                                    <button type="button" id="btnMostrarTodasColumnas" style="flex: 1; background: #083CAE; color: white; border: none; border-radius: 4px; padding: 6px; cursor: pointer; font-size: 12px;">Mostrar todas</button>
+                                </div>
+                            </div>
                         </div>
                         <div style="position: relative;">
                             <i class="fas fa-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #999;"></i>
                             <input type="text" id="buscador" placeholder="Buscar..." style="padding: 8px 8px 8px 35px; border: 1px solid #ddd; border-radius: 4px; width: 250px;">
                         </div>
                     </div>
+                </div>
+
+                <!-- Zona de agrupación (siempre visible: es el destino del arrastre) -->
+                <div id="zonaAgrupacion" style="display: flex; align-items: center; gap: 10px; background: #f0f7ff; border: 2px dashed #083CAE; border-radius: 8px; padding: 10px 14px; margin-bottom: 15px; flex-wrap: wrap; min-height: 48px;">
+                    <span style="color: #083CAE; font-size: 12px; font-weight: 700; text-transform: uppercase;">
+                        <i class="fas fa-layer-group"></i> Agrupado por:
+                    </span>
+                    <span id="zonaVacia" style="color: #6c757d; font-size: 12px; font-style: italic;">Suelta aquí el encabezado de una columna para agrupar</span>
+                    <div id="chipsAgrupacion" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
+                    <button type="button" id="btnLimpiarAgrupacion" style="display: none; margin-left: auto; background: #dc3545; color: white; border: none; border-radius: 4px; padding: 5px 10px; cursor: pointer; font-size: 12px;">
+                        <i class="fas fa-times"></i> Quitar agrupación
+                    </button>
                 </div>
 
                 <!-- Loading -->
@@ -88,40 +146,31 @@
                     <table class="table table-bordered" id="tablaNotasCredito" style="width: 100%; font-size: 12px;">
                         <thead style="position: sticky; top: 0; background-color: #083CAE; color: white; z-index: 10;">
                             <tr>
-                                <th style="padding: 12px 6px; text-align: center;">Estatus</th>
-                                <th style="padding: 12px 6px; text-align: center;">Fecha</th>
-                                <th style="padding: 12px 6px; text-align: center;">Serie</th>
-                                <th style="padding: 12px 6px; text-align: center;">Folio</th>
-                                <th style="padding: 12px 6px;">Cliente</th>
-                                <th style="padding: 12px 6px;">RFC</th>
-                                <th style="padding: 12px 6px; text-align: center;">Moneda</th>
-                                <th style="padding: 12px 6px; text-align: right;">Subtotal</th>
-                                <th style="padding: 12px 6px; text-align: right;">IVA</th>
-                                <th style="padding: 12px 6px; text-align: right;">Total</th>
-                                <th style="padding: 12px 6px;">Factura Relacionada</th>
-                                <th style="padding: 12px 6px;">Motivo</th>
-                                <th style="padding: 12px 6px;">UUID</th>
+                                <th draggable="true" data-col="0" data-label="Estatus" style="padding: 12px 6px; text-align: center; cursor: move;">Estatus</th>
+                                <th draggable="true" data-col="1" data-label="Fecha" style="padding: 12px 6px; text-align: center; cursor: move;">Fecha</th>
+                                <th draggable="true" data-col="2" data-label="Serie" style="padding: 12px 6px; text-align: center; cursor: move;">Serie</th>
+                                <th draggable="true" data-col="3" data-label="Folio" style="padding: 12px 6px; text-align: center; cursor: move;">Folio</th>
+                                <th draggable="true" data-col="4" data-label="Cliente" style="padding: 12px 6px; cursor: move;">Cliente</th>
+                                <th draggable="true" data-col="5" data-label="RFC" style="padding: 12px 6px; cursor: move;">RFC</th>
+                                <th draggable="true" data-col="6" data-label="Moneda" style="padding: 12px 6px; text-align: center; cursor: move;">Moneda</th>
+                                <th draggable="true" data-col="7" data-label="Subtotal" style="padding: 12px 6px; text-align: right; cursor: move;">Subtotal</th>
+                                <th draggable="true" data-col="8" data-label="IVA" style="padding: 12px 6px; text-align: right; cursor: move;">IVA</th>
+                                <th draggable="true" data-col="9" data-label="Total" style="padding: 12px 6px; text-align: right; cursor: move;">Total</th>
+                                <th draggable="true" data-col="10" data-label="Factura Relacionada" style="padding: 12px 6px; cursor: move;">Factura Relacionada</th>
+                                <th draggable="true" data-col="11" data-label="Motivo" style="padding: 12px 6px; cursor: move;">Motivo</th>
+                                <th draggable="true" data-col="12" data-label="UUID" style="padding: 12px 6px; cursor: move;">UUID</th>
                                 <th style="padding: 12px 6px; text-align: center; position: sticky; right: 0; background-color: #083CAE; z-index: 20;">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tablaBody"></tbody>
                         <tfoot style="position: sticky; bottom: 0; background-color: #e9ecef; font-weight: bold;">
-                            <tr>
-                                <td colspan="7" style="padding: 10px; text-align: right;"><strong>TOTALES:</strong></td>
-                                <td style="padding: 10px; text-align: right;" id="sumSubtotal">$0.00</td>
-                                <td style="padding: 10px; text-align: right;" id="sumIva">$0.00</td>
-                                <td style="padding: 10px; text-align: right;" id="sumTotal">$0.00</td>
-                                <td colspan="4"></td>
-                            </tr>
+                            <tr id="tablaFootRow"></tr>
                         </tfoot>
                     </table>
                 </div>
 
                 <!-- Paginación -->
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px;">
-                    <button id="btnCrearFiltro" style="background: transparent; border: none; color: #083CAE; cursor: pointer;">
-                        <i class="fas fa-filter"></i> Crear filtro
-                    </button>
+                <div style="display: flex; justify-content: flex-end; align-items: center; margin-top: 15px;">
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <button id="btnPrimeraPagina" style="border: none; background: none; color: #083CAE; cursor: pointer;"><i class="fas fa-angle-double-left"></i></button>
                         <button id="btnAnteriorPagina" style="border: none; background: none; color: #083CAE; cursor: pointer;"><i class="fas fa-angle-left"></i></button>
@@ -364,6 +413,49 @@
         background-color: #fff5f5 !important;
     }
 
+    /* Chip de agrupación */
+    .chip-agrupacion {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #083CAE;
+        color: white;
+        padding: 5px 10px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .chip-agrupacion button {
+        background: none;
+        border: none;
+        color: white;
+        cursor: pointer;
+        font-size: 14px;
+        line-height: 1;
+    }
+
+    /* Fila de grupo */
+    #tablaBody tr.fila-grupo,
+    #tablaBody tr.fila-grupo:hover,
+    #tablaBody tr.fila-grupo:nth-child(even) {
+        background: #d1ecf1 !important;
+        font-weight: 700;
+        color: #0c5460;
+    }
+    .fila-grupo .grupo-resumen { font-weight: 400; font-size: 11px; opacity: 0.85; margin-left: 8px; }
+    .fila-grupo .grupo-etiqueta { color: #083CAE; font-weight: 600; }
+
+    /* Th arrastrable */
+    th[draggable="true"] { user-select: none; }
+    th[draggable="true"].arrastrando { opacity: 0.5; }
+
+    /* Zona de drop activa */
+    #zonaAgrupacion.drop-activo {
+        background: #b3e5fc;
+        border-color: #0a4bc9;
+        border-style: solid;
+    }
+
     @media (max-width: 768px) {
         div[style*="grid-template-columns: repeat(2, 1fr)"] { grid-template-columns: 1fr !important; }
     }
@@ -462,6 +554,20 @@ let totalNotasAplicadas = 0;
 let timeoutBusqueda = null;
 
 // ============================================================
+// COLUMNAS VISIBLES Y AGRUPACIÓN
+// ============================================================
+const columnasVisibles = {
+    0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true,
+    7: true, 8: true, 9: true, 10: true, 11: true, 12: true
+};
+const columnasLabels = {
+    0: 'Estatus', 1: 'Fecha', 2: 'Serie', 3: 'Folio', 4: 'Cliente',
+    5: 'RFC', 6: 'Moneda', 7: 'Subtotal', 8: 'IVA', 9: 'Total',
+    10: 'Factura Relacionada', 11: 'Motivo', 12: 'UUID'
+};
+let agrupacionActual = []; // Array de índices de columnas agrupadas
+
+// ============================================================
 // UTILIDADES
 // ============================================================
 function formatCurrency(amount) {
@@ -516,6 +622,151 @@ function marcarCamposConError(errors) {
 }
 
 // ============================================================
+// VALORES DE COLUMNA (para agrupar y ordenar)
+// ============================================================
+// Valor "crudo": sirve para comparar y ordenar correctamente (fechas ISO, importes numéricos)
+function valorRawColumna(item, col) {
+    switch (col) {
+        case 0:  return getEstatusDisplay(item.estatus);
+        case 1:  return String(item.fecha || '').substring(0, 10);
+        case 2:  return String(item.serie || '');
+        case 3:  return String(item.folio || '');
+        case 4:  return String(item.cliente_nombre || '');
+        case 5:  return String(item.cliente_rfc || '');
+        case 6:  return String(item.moneda || 'MXN');
+        case 7:  return String(Math.abs(parseFloat(item.subtotal) || 0).toFixed(2));
+        case 8:  return String(Math.abs(parseFloat(item.iva) || 0).toFixed(2));
+        case 9:  return String(Math.abs(parseFloat(item.total) || 0).toFixed(2));
+        case 10: return item.factura_relacionada_serie ? `${item.factura_relacionada_serie}-${item.factura_relacionada_folio}` : '';
+        case 11: return String(item.motivo_nota_credito || '');
+        case 12: return String(item.uuid || '');
+        default: return '';
+    }
+}
+
+// Valor legible para mostrar en la cabecera de grupo
+function valorEtiquetaColumna(item, col) {
+    const raw = valorRawColumna(item, col);
+    switch (col) {
+        case 1:  return formatDate(raw);
+        case 7:
+        case 8:
+        case 9:  return formatCurrency(raw);
+        default: return raw === '' ? '-' : raw;
+    }
+}
+
+function claveGrupo(item) {
+    return agrupacionActual.map(col => valorRawColumna(item, col)).join('\u0001');
+}
+
+function compararPorAgrupacion(a, b) {
+    for (const col of agrupacionActual) {
+        const cmp = valorRawColumna(a, col).localeCompare(valorRawColumna(b, col), 'es', { numeric: true, sensitivity: 'base' });
+        if (cmp !== 0) return cmp;
+    }
+    return 0;
+}
+
+// ============================================================
+// FUNCIONES DE COLUMNAS
+// ============================================================
+function aplicarColumnasVisibles() {
+    const ths = document.querySelectorAll('#tablaNotasCredito thead tr th');
+    ths.forEach(th => {
+        if (th.dataset.col !== undefined) {
+            th.style.display = columnasVisibles[th.dataset.col] ? '' : 'none';
+        }
+    });
+    // Re-renderizar filas, grupos y pie
+    cargarTabla();
+}
+
+// ============================================================
+// AGRUPACIÓN: DRAG & DROP
+// ============================================================
+function agregarColumnaAgrupacion(colIndex) {
+    if (isNaN(colIndex) || !(colIndex in columnasLabels)) return;
+    if (agrupacionActual.includes(colIndex)) return;
+    agrupacionActual.push(colIndex);
+    currentPage = 1;
+    renderizarChipsAgrupacion();
+    cargarTabla();
+}
+
+function quitarColumnaAgrupacion(colIndex) {
+    agrupacionActual = agrupacionActual.filter(c => c !== colIndex);
+    currentPage = 1;
+    renderizarChipsAgrupacion();
+    cargarTabla();
+}
+
+function inicializarDragDropColumnas() {
+    const ths = document.querySelectorAll('#tablaNotasCredito thead th[draggable="true"]');
+    const zona = document.getElementById('zonaAgrupacion');
+
+    ths.forEach(th => {
+        th.addEventListener('dragstart', (e) => {
+            e.dataTransfer.setData('text/plain', th.dataset.col);
+            e.dataTransfer.effectAllowed = 'move';
+            th.classList.add('arrastrando');
+        });
+        th.addEventListener('dragend', () => {
+            th.classList.remove('arrastrando');
+            zona.classList.remove('drop-activo');
+        });
+    });
+
+    // La zona está siempre visible, así puede recibir el drop
+    zona.addEventListener('dragover', (e) => {
+        e.preventDefault(); // obligatorio para permitir el drop
+        e.dataTransfer.dropEffect = 'move';
+        zona.classList.add('drop-activo');
+    });
+    zona.addEventListener('dragleave', (e) => {
+        // Evita parpadeo al pasar sobre los hijos de la zona
+        if (!zona.contains(e.relatedTarget)) zona.classList.remove('drop-activo');
+    });
+    zona.addEventListener('drop', (e) => {
+        e.preventDefault();
+        zona.classList.remove('drop-activo');
+        const colIndex = parseInt(e.dataTransfer.getData('text/plain'), 10);
+        agregarColumnaAgrupacion(colIndex);
+    });
+
+    document.getElementById('btnLimpiarAgrupacion').addEventListener('click', () => {
+        agrupacionActual = [];
+        currentPage = 1;
+        renderizarChipsAgrupacion();
+        cargarTabla();
+    });
+
+    renderizarChipsAgrupacion();
+}
+
+function renderizarChipsAgrupacion() {
+    const chips = document.getElementById('chipsAgrupacion');
+    const vacia = document.getElementById('zonaVacia');
+    const btnLimpiar = document.getElementById('btnLimpiarAgrupacion');
+    const hayAgrupacion = agrupacionActual.length > 0;
+
+    vacia.style.display = hayAgrupacion ? 'none' : 'inline';
+    btnLimpiar.style.display = hayAgrupacion ? 'inline-block' : 'none';
+    chips.innerHTML = '';
+
+    agrupacionActual.forEach(colIdx => {
+        const chip = document.createElement('span');
+        chip.className = 'chip-agrupacion';
+        chip.innerHTML = `${columnasLabels[colIdx]} <button type="button" title="Quitar">&times;</button>`;
+        chip.querySelector('button').addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            quitarColumnaAgrupacion(colIdx);
+        });
+        chips.appendChild(chip);
+    });
+}
+
+// ============================================================
 // CARGA DE DATOS (desde servidor, con filtros de fecha y búsqueda)
 // ============================================================
 function cargarDatos() {
@@ -565,16 +816,117 @@ function actualizarContadores(stats) {
     document.getElementById('totalCanceladas').textContent = stats.canceladas || 0;
 }
 
-function calcularTotales(datos) {
+// Pie de tabla dinámico: respeta las columnas visibles
+function renderFooter(datos) {
+    const fila = document.getElementById('tablaFootRow');
+    if (!fila) return;
+
     let subtotal = 0, iva = 0, total = 0;
     datos.forEach(item => {
         subtotal += parseFloat(item.subtotal || 0);
         iva += parseFloat(item.iva || 0);
         total += parseFloat(item.total || 0);
     });
-    document.getElementById('sumSubtotal').textContent = formatCurrency(Math.abs(subtotal));
-    document.getElementById('sumIva').textContent = formatCurrency(Math.abs(iva));
-    document.getElementById('sumTotal').textContent = formatCurrency(Math.abs(total));
+
+    const estilo = 'padding: 10px;';
+    let html = '';
+    let span = 0;
+    let etiquetaColocada = false;
+
+    const vaciarSpan = () => {
+        if (span > 0) {
+            html += `<td colspan="${span}" style="${estilo} text-align: right;">${etiquetaColocada ? '' : '<strong>TOTALES:</strong>'}</td>`;
+            etiquetaColocada = true;
+            span = 0;
+        }
+    };
+
+    for (let i = 0; i <= 12; i++) {
+        if (!columnasVisibles[i]) continue;
+        if (i === 7) { vaciarSpan(); html += `<td style="${estilo} text-align: right;">${formatCurrency(Math.abs(subtotal))}</td>`; }
+        else if (i === 8) { vaciarSpan(); html += `<td style="${estilo} text-align: right;">${formatCurrency(Math.abs(iva))}</td>`; }
+        else if (i === 9) { vaciarSpan(); html += `<td style="${estilo} text-align: right;">${formatCurrency(Math.abs(total))}</td>`; }
+        else span++;
+    }
+    span++; // columna Acciones
+    vaciarSpan();
+
+    fila.innerHTML = html;
+}
+
+// Renderiza las celdas de una fila según columnas visibles
+function buildRowCells(item, notaId) {
+    const celdas = [];
+    celdas[0] = `<span class="badge ${getBadgeClass(item.estatus)}">${getEstatusDisplay(item.estatus)}</span>`;
+    celdas[1] = formatDate(item.fecha);
+    celdas[2] = item.serie || '-';
+    celdas[3] = `<strong>${item.folio || '-'}</strong>`;
+    celdas[4] = item.cliente_nombre || '-';
+    celdas[5] = item.cliente_rfc || '-';
+    celdas[6] = item.moneda || 'MXN';
+    celdas[7] = formatCurrency(Math.abs(item.subtotal || 0));
+    celdas[8] = formatCurrency(Math.abs(item.iva || 0));
+    celdas[9] = `<strong>${formatCurrency(Math.abs(item.total || 0))}</strong>`;
+    celdas[10] = item.factura_relacionada_serie ? item.factura_relacionada_serie + '-' + item.factura_relacionada_folio : '-';
+    celdas[11] = item.motivo_nota_credito || '-';
+    celdas[12] = item.uuid ? item.uuid.substring(0, 16) + '...' : '-';
+
+    const alineaciones = { 0: 'center', 1: 'center', 2: 'left', 3: 'center', 4: 'left', 5: 'left', 6: 'center', 7: 'right', 8: 'right', 9: 'right', 10: 'left', 11: 'left', 12: 'left' };
+    const maxWidths = { 11: 'max-width: 200px; white-space: normal;', 12: 'max-width: 10px;' };
+
+    let html = '';
+    for (let i = 0; i <= 12; i++) {
+        if (!columnasVisibles[i]) continue;
+        const align = alineaciones[i] || 'left';
+        const extraStyle = maxWidths[i] || '';
+        html += `<td style="padding: 10px 6px; text-align: ${align}; ${extraStyle}">${celdas[i]}</td>`;
+    }
+    html += `<td style="padding: 10px 6px; text-align: center; background: white; position: sticky; right: 0; box-shadow: -2px 0 5px rgba(0,0,0,0.1);">
+        <div style="display: flex; gap: 8px; justify-content: center;">
+            <i class="fas fa-eye" style="color: #083CAE; cursor: pointer;" title="Ver" data-id="${notaId}"></i>
+            <i class="fas fa-file-pdf" style="color: #dc3545; cursor: pointer;" title="PDF" data-id="${notaId}"></i>
+            <i class="fas fa-file-code" style="color: #17a2b8; cursor: pointer;" title="XML" data-id="${notaId}"></i>
+            <i class="fas fa-trash-alt" style="color: #dc3545; cursor: pointer;" title="Eliminar" data-id="${notaId}"></i>
+        </div>
+    </td>`;
+    return html;
+}
+
+// Construye las filas de la página. Si hay agrupación, inserta cabeceras de grupo.
+// Los totales de cada grupo se calculan sobre TODOS los datos filtrados, no solo la página.
+function construirFilasAgrupadas(datosPagina, resumenGrupos) {
+    if (agrupacionActual.length === 0) {
+        return datosPagina.map(item => {
+            const notaId = item.nota_credito_id ?? item.id ?? item.factura_id;
+            return `<tr>${buildRowCells(item, notaId)}</tr>`;
+        }).join('');
+    }
+
+    const totalColumnasVisibles = Object.values(columnasVisibles).filter(Boolean).length + 1; // +1 por Acciones
+    let html = '';
+    let claveAnterior = null;
+
+    datosPagina.forEach(item => {
+        const clave = claveGrupo(item);
+
+        if (clave !== claveAnterior) {
+            const resumen = resumenGrupos.get(clave) || { count: 0, total: 0 };
+            const etiqueta = agrupacionActual
+                .map(col => `<span class="grupo-etiqueta">${columnasLabels[col]}:</span> ${valorEtiquetaColumna(item, col)}`)
+                .join(' &nbsp;|&nbsp; ');
+
+            html += `<tr class="fila-grupo"><td colspan="${totalColumnasVisibles}" style="padding: 10px 12px;">
+                <i class="fas fa-folder-open" style="margin-right: 8px;"></i>${etiqueta}
+                <span class="grupo-resumen">(${resumen.count} registro${resumen.count !== 1 ? 's' : ''} · Total: ${formatCurrency(resumen.total)})</span>
+            </td></tr>`;
+            claveAnterior = clave;
+        }
+
+        const notaId = item.nota_credito_id ?? item.id ?? item.factura_id;
+        html += `<tr>${buildRowCells(item, notaId)}</tr>`;
+    });
+
+    return html;
 }
 
 function cargarTabla() {
@@ -584,9 +936,10 @@ function cargarTabla() {
     if (!tbody) return;
 
     if (datosFiltrados.length === 0) {
+        tbody.innerHTML = '';
         sinDatos.style.display = 'block';
         tablaContainer.style.display = 'none';
-        calcularTotales([]);
+        renderFooter([]);
         actualizarPaginacion(0);
         return;
     }
@@ -594,51 +947,40 @@ function cargarTabla() {
     sinDatos.style.display = 'none';
     tablaContainer.style.display = 'block';
 
+    // Con agrupación: se ordenan TODOS los datos filtrados por las columnas agrupadas
+    // y luego se pagina, para que los grupos queden contiguos entre páginas.
+    let datosParaMostrar = datosFiltrados;
+    let resumenGrupos = new Map();
+
+    if (agrupacionActual.length > 0) {
+        datosParaMostrar = [...datosFiltrados].sort(compararPorAgrupacion);
+        datosParaMostrar.forEach(item => {
+            const clave = claveGrupo(item);
+            const r = resumenGrupos.get(clave) || { count: 0, total: 0 };
+            r.count++;
+            r.total += Math.abs(parseFloat(item.total) || 0);
+            resumenGrupos.set(clave, r);
+        });
+    }
+
+    const maxPage = Math.max(1, Math.ceil(datosParaMostrar.length / rowsPerPage));
+    if (currentPage > maxPage) currentPage = maxPage;
+
     const start = (currentPage - 1) * rowsPerPage;
-    const end = start + rowsPerPage;
-    const pageData = datosFiltrados.slice(start, end);
-    tbody.innerHTML = '';
+    const pageData = datosParaMostrar.slice(start, start + rowsPerPage);
 
-    pageData.forEach(item => {
-        const row = tbody.insertRow();
-        const badgeClass = getBadgeClass(item.estatus);
-        const estatusDisplay = getEstatusDisplay(item.estatus);
-        const notaId = item.nota_credito_id ?? item.id ?? item.factura_id;
+    tbody.innerHTML = construirFilasAgrupadas(pageData, resumenGrupos);
 
-        row.innerHTML = `
-            <td style="padding: 10px 6px; text-align: center;"><span class="badge ${badgeClass}">${estatusDisplay}</span></td>
-            <td style="padding: 10px 6px; text-align: center;">${formatDate(item.fecha)}</td>
-            <td style="padding: 10px 6px;">${item.serie || '-'}</td>
-            <td style="padding: 10px 6px; text-align: center;"><strong>${item.folio || '-'}</strong></td>
-            <td style="padding: 10px 6px;">${item.cliente_nombre || '-'}</td>
-            <td style="padding: 10px 6px;">${item.cliente_rfc || '-'}</td>
-            <td style="padding: 10px 6px; text-align: center;">${item.moneda || 'MXN'}</td>
-            <td style="padding: 10px 6px; text-align: right;">${formatCurrency(Math.abs(item.subtotal || 0))}</td>
-            <td style="padding: 10px 6px; text-align: right;">${formatCurrency(Math.abs(item.iva || 0))}</td>
-            <td style="padding: 10px 6px; text-align: right;"><strong>${formatCurrency(Math.abs(item.total || 0))}</strong></td>
-            <td style="padding: 10px 6px;">${item.factura_relacionada_serie ? item.factura_relacionada_serie + '-' + item.factura_relacionada_folio : '-'}</td>
-            <td style="padding: 10px 6px; max-width: 200px; white-space: normal;">${item.motivo_nota_credito || '-'}</td>
-            <td style="padding: 10px 6px; font-size: 10px;">${item.uuid ? item.uuid.substring(0, 16) + '...' : '-'}</td>
-            <td style="padding: 10px 6px; text-align: center; background: white; position: sticky; right: 0; box-shadow: -2px 0 5px rgba(0,0,0,0.1);">
-                <div style="display: flex; gap: 8px; justify-content: center;">
-                    <i class="fas fa-eye" style="color: #083CAE; cursor: pointer;" title="Ver" data-id="${notaId}"></i>
-                    <i class="fas fa-file-pdf" style="color: #dc3545; cursor: pointer;" title="PDF" data-id="${notaId}"></i>
-                    <i class="fas fa-file-code" style="color: #17a2b8; cursor: pointer;" title="XML" data-id="${notaId}"></i>
-                    <i class="fas fa-trash-alt" style="color: #dc3545; cursor: pointer;" title="Eliminar" data-id="${notaId}"></i>
-                </div>
-            </td>
-        `;
-    });
-
-    calcularTotales(datosFiltrados);
-    actualizarPaginacion(datosFiltrados.length);
-
-    document.querySelectorAll('.fa-eye').forEach(el => el.addEventListener('click', () => verNota(el.dataset.id)));
-    document.querySelectorAll('.fa-file-pdf').forEach(el => el.addEventListener('click', () => window.open(`/notas-credito/${el.dataset.id}/pdf`, '_blank')));
-    document.querySelectorAll('.fa-file-code').forEach(el => el.addEventListener('click', () => {
+    // Eventos de acciones
+    tbody.querySelectorAll('.fa-eye').forEach(el => el.addEventListener('click', () => verNota(el.dataset.id)));
+    tbody.querySelectorAll('.fa-file-pdf').forEach(el => el.addEventListener('click', () => window.open(`/notas-credito/${el.dataset.id}/pdf`, '_blank')));
+    tbody.querySelectorAll('.fa-file-code').forEach(el => el.addEventListener('click', () => {
         showError('Módulo de XML en desarrollo');
     }));
-    document.querySelectorAll('.fa-trash-alt').forEach(el => el.addEventListener('click', () => eliminarNota(el.dataset.id)));
+    tbody.querySelectorAll('.fa-trash-alt').forEach(el => el.addEventListener('click', () => eliminarNota(el.dataset.id)));
+
+    renderFooter(datosFiltrados);
+    actualizarPaginacion(datosFiltrados.length);
 }
 
 function actualizarPaginacion(total) {
@@ -1180,11 +1522,38 @@ document.addEventListener('DOMContentLoaded', function () {
     // Carga inicial desde el servidor (respeta rango de fechas)
     cargarDatos();
 
+    // Inicializar drag & drop de columnas para agrupar
+    inicializarDragDropColumnas();
+
     // Botones principales
     document.getElementById('btnAgregar').addEventListener('click', abrirModalNuevaNota);
     document.getElementById('btnExcel').addEventListener('click', exportToExcel);
-    document.getElementById('btnCrearFiltro').addEventListener('click', () => alert('Filtros avanzados en desarrollo'));
-    document.getElementById('btnColumnas').addEventListener('click', () => alert('Selector de columnas en desarrollo'));
+
+    // Menú de columnas
+    const btnColumnas = document.getElementById('btnColumnas');
+    const menuColumnas = document.getElementById('menuColumnas');
+    btnColumnas.addEventListener('click', (e) => {
+        e.stopPropagation();
+        menuColumnas.style.display = menuColumnas.style.display === 'block' ? 'none' : 'block';
+    });
+    // Cerrar menú al hacer clic fuera
+    document.addEventListener('click', (e) => {
+        if (!menuColumnas.contains(e.target) && e.target !== btnColumnas) {
+            menuColumnas.style.display = 'none';
+        }
+    });
+    // Toggles de columnas
+    document.querySelectorAll('.col-toggle').forEach(chk => {
+        chk.addEventListener('change', function () {
+            columnasVisibles[this.dataset.col] = this.checked;
+            aplicarColumnasVisibles();
+        });
+    });
+    document.getElementById('btnMostrarTodasColumnas').addEventListener('click', () => {
+        Object.keys(columnasVisibles).forEach(k => columnasVisibles[k] = true);
+        document.querySelectorAll('.col-toggle').forEach(chk => chk.checked = true);
+        aplicarColumnasVisibles();
+    });
 
     // Filtros de fecha: recargan desde servidor
     document.getElementById('fechaInicio').addEventListener('change', () => {

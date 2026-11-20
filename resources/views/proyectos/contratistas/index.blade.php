@@ -839,6 +839,7 @@
 let currentPageContratistas = 1;
 const rowsPerPageContratistas = 10;
 let datosContratistas = [];
+let contratistasFiltrados = []; // 👈 NUEVA: subconjunto filtrado
 
 // ⚠️ CRÍTICO: Variable global para guardar la asignación actual del modal de gastos
 window.currentAsignacionGasto = null;
@@ -887,6 +888,12 @@ function showValidationErrors(errors) {
 function clearValidationErrors() {
     const container = document.getElementById('erroresValidacion');
     if (container) container.style.display = 'none';
+}
+
+// Normaliza texto para comparaciones (sin acentos, minúsculas)
+function normText(s) {
+    return (s || '').toString().toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
 // ============================================
@@ -977,7 +984,7 @@ function cargarContratistas() {
         })
         .then(data => {
             datosContratistas = data.data || [];
-            renderizarTablaContratistas();
+            aplicarFiltrosContratistas(); // 👈 aplica filtros sobre los datos recién cargados
             showLoading(false);
         })
         .catch(error => {
@@ -988,19 +995,45 @@ function cargarContratistas() {
         });
 }
 
+// 👇 NUEVA: aplica todos los filtros al array datosContratistas
+function aplicarFiltrosContratistas() {
+    const search = (document.getElementById('searchContratista')?.value || '').toLowerCase().trim();
+    const especialidad = document.getElementById('filtroEspecialidad')?.value || '';
+    const riesgo = document.getElementById('filtroRiesgo')?.value || '';
+    const status = document.getElementById('filtroStatus')?.value || '';
+
+    contratistasFiltrados = datosContratistas.filter(c => {
+        const nombre = normText(c.codigo + ' ' + c.nombre_comercial + ' ' + c.especialidad);
+        const coincideTexto = !search || nombre.includes(normText(search));
+
+        const coincideEspecialidad = !especialidad || normText(c.especialidad) === normText(especialidad);
+        const coincideRiesgo = !riesgo || normText(c.nivel_riesgo) === normText(riesgo);
+        const coincideStatus = status === '' ||
+            (status === '1' && c.activo) ||
+            (status === '0' && !c.activo);
+
+        return coincideTexto && coincideEspecialidad && coincideRiesgo && coincideStatus;
+    });
+
+    currentPageContratistas = 1; // ⚠️ resetear paginación al filtrar
+    renderizarTablaContratistas();
+}
+
 function renderizarTablaContratistas() {
     const tbody = document.getElementById('tablaContratistasBody');
     if (!tbody) return;
     
-    if (datosContratistas.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:40px; color:#6c757d;"><i class="fas fa-info-circle"></i> No hay contratistas registrados</td></tr>';
+    const fuente = contratistasFiltrados; // 👈 usa el subconjunto filtrado
+
+    if (fuente.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:40px; color:#6c757d;"><i class="fas fa-info-circle"></i> No hay contratistas que coincidan con los filtros</td></tr>';
         actualizarPaginacionContratistas(0);
         return;
     }
     
     const start = (currentPageContratistas - 1) * rowsPerPageContratistas;
     const end = start + rowsPerPageContratistas;
-    const pageData = datosContratistas.slice(start, end);
+    const pageData = fuente.slice(start, end);
     
     let html = '';
     pageData.forEach((c) => {
@@ -1042,7 +1075,7 @@ function renderizarTablaContratistas() {
     });
     
     tbody.innerHTML = html;
-    actualizarPaginacionContratistas(datosContratistas.length);
+    actualizarPaginacionContratistas(contratistasFiltrados.length); // 👈 total filtrado
 }
 
 function actualizarPaginacionContratistas(total) {
@@ -1058,7 +1091,7 @@ function actualizarPaginacionContratistas(total) {
     if (paginaActual) paginaActual.textContent = currentPageContratistas;
     if (paginacionInfo) paginacionInfo.textContent = `Mostrando ${start}-${end} de ${total} registros`;
     if (btnPrev) btnPrev.disabled = currentPageContratistas <= 1;
-    if (btnNext) btnNext.disabled = currentPageContratistas >= totalPages;
+    if (btnNext) btnNext.disabled = currentPageContratistas >= totalPages || totalPages === 0;
 }
 
 document.getElementById('btnPrevContratistas')?.addEventListener('click', function() {
@@ -1069,7 +1102,7 @@ document.getElementById('btnPrevContratistas')?.addEventListener('click', functi
 });
 
 document.getElementById('btnNextContratistas')?.addEventListener('click', function() {
-    const totalPages = Math.ceil(datosContratistas.length / rowsPerPageContratistas);
+    const totalPages = Math.ceil(contratistasFiltrados.length / rowsPerPageContratistas);
     if (currentPageContratistas < totalPages) {
         currentPageContratistas++;
         renderizarTablaContratistas();
@@ -1239,7 +1272,7 @@ function limpiarFiltros() {
     document.getElementById('filtroEspecialidad').value = '';
     document.getElementById('filtroRiesgo').value = '';
     document.getElementById('filtroStatus').value = '';
-    cargarContratistas();
+    aplicarFiltrosContratistas(); // 👈 no recarga del servidor, solo re-filtra
 }
 
 // ============================================
@@ -2307,13 +2340,18 @@ document.addEventListener('DOMContentLoaded', function() {
     console.log('🚀 [DOMContentLoaded] Módulo Contratistas iniciado');
     console.log('🔧 currentAsignacionGasto inicializado:', window.currentAsignacionGasto);
     
+    // Diagnóstico de elementos (por si cambian los IDs)
+    ['searchContratista','filtroEspecialidad','filtroRiesgo','filtroStatus'].forEach(id => {
+        if (!document.getElementById(id)) console.warn('⚠️ Falta el elemento de filtro:', id);
+    });
+    
     cambiarSeccion('listado');
     
-    // Filtros de contratistas
-    document.getElementById('searchContratista')?.addEventListener('input', cargarContratistas);
-    document.getElementById('filtroEspecialidad')?.addEventListener('change', cargarContratistas);
-    document.getElementById('filtroRiesgo')?.addEventListener('change', cargarContratistas);
-    document.getElementById('filtroStatus')?.addEventListener('change', cargarContratistas);
+    // ✅ Filtros de contratistas -> aplican sobre datos cargados en memoria
+    document.getElementById('searchContratista')?.addEventListener('input', aplicarFiltrosContratistas);
+    document.getElementById('filtroEspecialidad')?.addEventListener('change', aplicarFiltrosContratistas);
+    document.getElementById('filtroRiesgo')?.addEventListener('change', aplicarFiltrosContratistas);
+    document.getElementById('filtroStatus')?.addEventListener('change', aplicarFiltrosContratistas);
     
     // Filtros de asignaciones
     document.getElementById('filtroStatusAsignacion')?.addEventListener('change', cargarAsignaciones);

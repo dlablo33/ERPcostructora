@@ -509,32 +509,93 @@ class RequisicionMaterialController extends Controller
     /**
      * Export requisitions to Excel.
      */
-    public function exportar(Request $request)
-    {
-        try {
-            $query = RequisicionMaterial::with(['proyecto']);
-            
-            if ($request->filled('proyecto_id')) {
-                $query->where('proyecto_id', $request->proyecto_id);
-            }
-            
-            if ($request->filled('estatus')) {
-                $query->where('estatus', $request->estatus);
-            }
-            
-            $requisiciones = $query->orderBy('id', 'desc')->get();
-            
-            return response()->json([
-                'success' => true,
-                'message' => 'Exportación en desarrollo',
-                'total' => $requisiciones->count()
-            ]);
-            
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al exportar: ' . $e->getMessage()
-            ], 500);
+    /**
+ * Export requisitions to Excel (CSV compatible con Excel).
+ */
+public function exportar(Request $request)
+{
+    try {
+        $query = RequisicionMaterial::with(['proyecto', 'autorizador']);
+
+        if ($request->filled('proyecto_id')) {
+            $query->where('proyecto_id', $request->proyecto_id);
         }
+
+        if ($request->filled('estatus')) {
+            $query->where('estatus', $request->estatus);
+        }
+
+        if ($request->filled('fecha_inicio')) {
+            $query->whereDate('fecha_requisicion', '>=', $request->fecha_inicio);
+        }
+
+        if ($request->filled('fecha_fin')) {
+            $query->whereDate('fecha_requisicion', '<=', $request->fecha_fin);
+        }
+
+        $requisiciones = $query->orderBy('id', 'desc')->get();
+
+        $filename = 'requisiciones_' . date('Y-m-d_His') . '.csv';
+
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+            'Pragma' => 'no-cache',
+            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
+            'Expires' => '0',
+        ];
+
+        $callback = function () use ($requisiciones) {
+            $file = fopen('php://output', 'w');
+
+            // BOM para que Excel respete los acentos (UTF-8)
+            fprintf($file, chr(0xEF) . chr(0xBB) . chr(0xBF));
+
+            // Encabezados
+            fputcsv($file, [
+                'Folio',
+                'Fecha',
+                'Proyecto',
+                'Solicitante',
+                'Área',
+                'Prioridad',
+                'Estatus',
+                '% Surtido',
+                'Autorizado por',
+                'Fecha Autorización',
+                'Observaciones',
+                'Motivo Rechazo',
+            ]);
+
+            foreach ($requisiciones as $req) {
+                fputcsv($file, [
+                    $req->folio,
+                    $req->fecha_requisicion ? $req->fecha_requisicion->format('d/m/Y') : '',
+                    $req->proyecto ? $req->proyecto->nombre : '',
+                    $req->solicitante,
+                    $req->area,
+                    $req->prioridad,
+                    $req->estatus,
+                    $req->porcentajeSurtido . '%',
+                    $req->autorizador ? $req->autorizador->name : '',
+                    $req->fecha_autorizacion ? $req->fecha_autorizacion->format('d/m/Y H:i') : '',
+                    $req->observaciones,
+                    $req->motivo_rechazo,
+                ]);
+            }
+
+            fclose($file);
+        };
+
+        return response()->stream($callback, 200, $headers);
+
+    } catch (\Exception $e) {
+        Log::error('Error al exportar requisiciones: ' . $e->getMessage());
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Error al exportar: ' . $e->getMessage()
+        ], 500);
     }
+}
 }

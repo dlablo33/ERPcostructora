@@ -181,9 +181,7 @@
                 </div>
 
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px;">
-                    <button id="btnCrearFiltro" style="background: transparent; border: none; color: #083CAE; cursor: pointer;">
-                        <i class="fas fa-filter"></i> Crear filtro
-                    </button>
+                    <div></div>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <button id="btnPrimeraPagina" style="border: none; background: none; color: #083CAE; cursor: pointer;"><i class="fas fa-angle-double-left"></i></button>
                         <button id="btnAnteriorPagina" style="border: none; background: none; color: #083CAE; cursor: pointer;"><i class="fas fa-angle-left"></i></button>
@@ -2012,30 +2010,37 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('btnExcel').addEventListener('click', exportToExcel);
     document.getElementById('btnCatalogoSeries').addEventListener('click', abrirModalSeries);
     document.getElementById('btnLimpiarFiltros').addEventListener('click', limpiarFiltros);
-    document.getElementById('btnCrearFiltro').addEventListener('click', () => showSuccess('Filtros avanzados en desarrollo'));
+    // Botón "Crear filtro" eliminado
 
     document.getElementById('fechaInicio').addEventListener('change', () => { currentPage = 1; cargarDatos(getFiltrosActuales()); });
     document.getElementById('fechaFin').addEventListener('change', () => { currentPage = 1; cargarDatos(getFiltrosActuales()); });
-    document.getElementById('buscador').addEventListener('input', aplicarFiltros);
 
-    document.getElementById('btnPrimeraPagina').addEventListener('click', () => { currentPage = 1; cargarTabla(); });
-    document.getElementById('btnAnteriorPagina').addEventListener('click', () => { if (currentPage > 1) { currentPage--; cargarTabla(); } });
-    document.getElementById('btnSiguientePagina').addEventListener('click', () => { const max = Math.ceil(datosFiltrados.length / rowsPerPage); if (currentPage < max) { currentPage++; cargarTabla(); } });
-    document.getElementById('btnUltimaPagina').addEventListener('click', () => { currentPage = Math.ceil(datosFiltrados.length / rowsPerPage); cargarTabla(); });
+    document.getElementById('buscador').addEventListener('input', () => { currentPage = 1; aplicarFiltros(); });
+
+    document.getElementById('btnPrimeraPagina').addEventListener('click', () => {
+        currentPage = 1; cargarTabla();
+    });
+    document.getElementById('btnAnteriorPagina').addEventListener('click', () => {
+        if (currentPage > 1) { currentPage--; cargarTabla(); }
+    });
+    document.getElementById('btnSiguientePagina').addEventListener('click', () => {
+        const totalPages = Math.ceil(datosFiltrados.length / rowsPerPage);
+        if (currentPage < totalPages) { currentPage++; cargarTabla(); }
+    });
+    document.getElementById('btnUltimaPagina').addEventListener('click', () => {
+        const totalPages = Math.ceil(datosFiltrados.length / rowsPerPage) || 1;
+        currentPage = totalPages; cargarTabla();
+    });
 
     document.getElementById('cerrarModal').addEventListener('click', cerrarModalFactura);
     document.getElementById('btnCancelar').addEventListener('click', cerrarModalFactura);
-    document.getElementById('btnGuardarFactura').addEventListener('click', () => guardarFactura(false));
-    document.getElementById('btnTimbrar').addEventListener('click', () => guardarFactura(true));
+    document.getElementById('btnGuardarFactura').addEventListener('click', (e) => { e.preventDefault(); guardarFactura(false); });
+    document.getElementById('btnTimbrar').addEventListener('click', (e) => { e.preventDefault(); guardarFactura(true); });
     document.getElementById('btnAgregarConcepto').addEventListener('click', () => abrirModalConcepto());
     document.getElementById('btnCargarEstimaciones').addEventListener('click', abrirModalEstimaciones);
 
-    document.getElementById('retencion_iva').addEventListener('input', actualizarResumen);
-    document.getElementById('retencion_isr').addEventListener('input', actualizarResumen);
-    document.getElementById('retencion_garantia').addEventListener('input', actualizarResumen);
-
-    document.getElementById('btnGuardarConcepto').addEventListener('click', guardarConcepto);
     document.getElementById('btnCancelarConcepto').addEventListener('click', cerrarModalConcepto);
+    document.getElementById('btnGuardarConcepto').addEventListener('click', guardarConcepto);
 
     document.getElementById('cerrarModalEstimaciones').addEventListener('click', cerrarModalEstimaciones);
     document.getElementById('btnCancelarEstimaciones').addEventListener('click', cerrarModalEstimaciones);
@@ -2046,14 +2051,21 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('btnCancelarFormSerie').addEventListener('click', cerrarFormSerie);
     document.getElementById('btnGuardarSerie').addEventListener('click', guardarSerie);
 
-    window.addEventListener('click', (e) => {
-        if (e.target === document.getElementById('modalNuevaFactura')) cerrarModalFactura();
-        if (e.target === document.getElementById('modalConcepto')) cerrarModalConcepto();
-        if (e.target === document.getElementById('modalEstimacionesPendientes')) cerrarModalEstimaciones();
-        if (e.target === document.getElementById('modalSeries')) cerrarModalSeries();
-        if (e.target === document.getElementById('modalFormSerie')) cerrarFormSerie();
+    document.getElementById('retencion_iva').addEventListener('input', actualizarResumen);
+    document.getElementById('retencion_isr').addEventListener('input', actualizarResumen);
+    document.getElementById('retencion_garantia').addEventListener('input', actualizarResumen);
+
+    document.querySelectorAll('#modalNuevaFactura, #modalConcepto, #modalEstimacionesPendientes, #modalSeries, #modalFormSerie').forEach(modal => {
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                if (modal.id === 'modalNuevaFactura') cerrarModalFactura();
+                else if (modal.id === 'modalConcepto') cerrarModalConcepto();
+                else if (modal.id === 'modalEstimacionesPendientes') cerrarModalEstimaciones();
+                else if (modal.id === 'modalSeries') cerrarModalSeries();
+                else if (modal.id === 'modalFormSerie') cerrarFormSerie();
+            }
+        });
     });
 });
 </script>
-
 @endsection

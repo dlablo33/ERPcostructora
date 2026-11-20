@@ -84,7 +84,7 @@
                         </tbody>
                     </table>
                 </div>
-                
+
                 <!-- Paginación -->
                 <div class="pagination-container" style="margin-top: 15px; display: flex; justify-content: flex-end; align-items: center; gap: 10px;">
                     <button class="page-btn" id="btnPrimera" disabled><i class="fas fa-angle-double-left"></i></button>
@@ -178,8 +178,38 @@
     </div>
 </div>
 
+<!-- MODAL DETALLE TRASPASO -->
+<div id="modalDetalleTraspaso" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 100001; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 8px; width: 95%; max-width: 620px; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
+        <!-- Header -->
+        <div style="background: var(--color-primary); padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="color: white; margin: 0; display: flex; align-items: center; gap: 10px;">
+                <i class="fas fa-exchange-alt"></i>
+                Detalle del Traspaso <span id="detalleId" style="background: rgba(255,255,255,0.2); padding: 2px 10px; border-radius: 12px; font-size: 14px;"></span>
+            </h3>
+            <button onclick="cerrarModalDetalle()" style="background: none; border: none; color: white; font-size: 20px; cursor: pointer;">✕</button>
+        </div>
+
+        <!-- Body -->
+        <div id="detalleContenido" style="padding: 20px;">
+            <div style="text-align: center; padding: 30px;">
+                <i class="fas fa-spinner fa-spin" style="font-size: 30px; color: var(--color-primary);"></i>
+                <p style="margin-top: 10px; color: #6c757d;">Cargando detalle...</p>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div style="padding: 15px 20px; border-top: 1px solid #e9ecef; display: flex; justify-content: flex-end; gap: 10px; background: #f8f9fa; border-radius: 0 0 8px 8px;">
+            <button onclick="cerrarModalDetalle()" style="padding: 8px 20px; border: 1px solid #ced4da; border-radius: 4px; background: white; cursor: pointer; color: #495057;">
+                Cerrar
+            </button>
+        </div>
+    </div>
+</div>
+
 <style>
     :root { --color-primary: #083CAE; }
+
     .table-container { border: 1px solid #dee2e6; border-radius: 4px; overflow-x: auto; max-height: 500px; overflow-y: auto; }
     .table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .table th { background-color: var(--color-primary) !important; color: white; padding: 12px 8px; border: 1px solid #dee2e6; position: sticky; top: 0; }
@@ -191,7 +221,68 @@
     .badge-transferencia { background-color: #17a2b8; color: white; padding: 4px 8px; border-radius: 12px; font-size: 10px; display: inline-block; }
     .stock-suficiente { color: #28a745; }
     .stock-insuficiente { color: #dc3545; }
-    @media (max-width: 768px) { div[style*="grid-template-columns: repeat(4, 1fr)"] { grid-template-columns: repeat(2, 1fr) !important; } }
+
+    /* Estilos del modal de detalle */
+    .detalle-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .detalle-item {
+        background: #f8f9fa;
+        border-left: 4px solid var(--color-primary);
+        border-radius: 6px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .detalle-item .detalle-label {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #6c757d;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .detalle-item .detalle-label i { color: var(--color-primary); }
+    .detalle-item .detalle-valor {
+        font-size: 14px;
+        font-weight: 600;
+        color: #212529;
+        word-break: break-word;
+    }
+    .detalle-item.full { grid-column: span 2; }
+    .detalle-item.full .detalle-valor { font-weight: 400; color: #495057; }
+    .detalle-movimiento-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #e7f1ff;
+        color: var(--color-primary);
+        padding: 6px 14px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 16px;
+    }
+    .detalle-fecha-destacada {
+        background: linear-gradient(135deg, var(--color-primary), #1a5fd6);
+        color: white;
+        border-radius: 8px;
+        padding: 14px 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+    .detalle-fecha-destacada i { font-size: 26px; opacity: 0.9; }
+    .detalle-fecha-destacada .fecha-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.85; }
+    .detalle-fecha-destacada .fecha-valor { font-size: 20px; font-weight: 700; }
+
+    @media (max-width: 768px) {
+        div[style*="grid-template-columns: repeat(4, 1fr)"] { grid-template-columns: repeat(2, 1fr) !important; }
+        .detalle-grid { grid-template-columns: 1fr; }
+        .detalle-item.full { grid-column: span 1; }
+    }
 </style>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
@@ -214,13 +305,13 @@ function cargarTraspasos() {
     const fechaFin = document.getElementById('fechaFin')?.value || '';
     const proyectoId = document.getElementById('filtroProyecto')?.value || '';
     const articuloId = document.getElementById('filtroArticulo')?.value || '';
-    
+
     let url = `/inventario/api/movimientos?tipo=Transferencia&page=${currentPage}&per_page=${perPage}`;
     if (fechaInicio) url += `&fecha_inicio=${fechaInicio}`;
     if (fechaFin) url += `&fecha_fin=${fechaFin}`;
     if (proyectoId) url += `&proyecto_id=${proyectoId}`;
     if (articuloId) url += `&articulo_id=${articuloId}`;
-    
+
     fetch(url)
         .then(response => response.json())
         .then(response => {
@@ -239,14 +330,14 @@ function renderizarTabla(data) {
         tbody.innerHTML = '<tr><td colspan="11" style="text-align: center;">No hay traspasos registrados</td></tr>';
         return;
     }
-    
+
     tbody.innerHTML = '';
     data.forEach((item, index) => {
         const row = tbody.insertRow();
         row.style.backgroundColor = index % 2 === 1 ? '#f8f9fa' : 'white';
-        
+
         row.insertCell(0).innerHTML = item.id;
-        row.insertCell(1).innerHTML = item.fecha_movimiento;
+        row.insertCell(1).innerHTML = item.fecha_movimiento || '';
         row.insertCell(2).innerHTML = item.proyecto_nombre || '---';
         row.insertCell(3).innerHTML = `${item.articulo_codigo}<br><small>${item.articulo_descripcion || ''}</small>`;
         row.insertCell(4).innerHTML = `${item.cantidad} ${item.unidad_medida || ''}`;
@@ -255,7 +346,12 @@ function renderizarTabla(data) {
         row.insertCell(7).innerHTML = '<span class="badge-transferencia">Transferencia</span>';
         row.insertCell(8).innerHTML = item.observaciones || '---';
         row.insertCell(9).innerHTML = item.creado_por || '---';
-        row.insertCell(10).innerHTML = `<i class="fas fa-eye" onclick="verDetalle(${item.id})" style="color: var(--color-primary); cursor: pointer;" title="Ver detalle"></i>`;
+        row.insertCell(10).innerHTML = `
+            <button onclick="verDetalle(${item.id})" title="Ver detalle"
+                style="background: var(--color-primary); color: white; border: none; border-radius: 4px; padding: 6px 10px; cursor: pointer;">
+                <i class="fas fa-eye"></i>
+            </button>
+        `;
     });
 }
 
@@ -273,19 +369,25 @@ function configurarEventos() {
         currentPage = 1;
         cargarTraspasos();
     });
-    
+
     document.getElementById('btnPrimera')?.addEventListener('click', () => { currentPage = 1; cargarTraspasos(); });
     document.getElementById('btnAnterior')?.addEventListener('click', () => { if (currentPage > 1) { currentPage--; cargarTraspasos(); } });
     document.getElementById('btnSiguiente')?.addEventListener('click', () => { currentPage++; cargarTraspasos(); });
     document.getElementById('btnUltima')?.addEventListener('click', () => { currentPage = totalPages; cargarTraspasos(); });
     document.getElementById('porPagina')?.addEventListener('change', (e) => { perPage = parseInt(e.target.value); currentPage = 1; cargarTraspasos(); });
-    
+
     document.getElementById('btnExportar')?.addEventListener('click', () => {
         const fechaInicio = document.getElementById('fechaInicio').value;
         const fechaFin = document.getElementById('fechaFin').value;
+        const proyectoId = document.getElementById('filtroProyecto').value;
+        const articuloId = document.getElementById('filtroArticulo').value;
+
         let url = '/inventario/api/movimientos/exportar?tipo=Transferencia';
         if (fechaInicio) url += `&fecha_inicio=${fechaInicio}`;
         if (fechaFin) url += `&fecha_fin=${fechaFin}`;
+        if (proyectoId) url += `&proyecto_id=${proyectoId}`;
+        if (articuloId) url += `&articulo_id=${articuloId}`;
+
         window.location.href = url;
     });
 }
@@ -294,41 +396,36 @@ async function consultarStockDisponible() {
     const proyectoId = document.getElementById('modalProyecto').value;
     const articuloId = document.getElementById('modalArticulo').value;
     const almacenOrigenId = document.getElementById('modalOrigen').value;
-    
+
     const stockInfoDiv = document.getElementById('stockInfo');
     const cantidadInput = document.getElementById('modalCantidad');
-    
+
     if (!proyectoId || !articuloId || !almacenOrigenId) {
         stockInfoDiv.innerHTML = '';
         stockInfoDiv.className = '';
         stockDisponibleActual = 0;
         return;
     }
-    
+
     stockInfoDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Consultando stock...';
-    
+
     try {
-        // Usar la ruta que SÍ existe: /inventario/api/movimientos/saldo
         const url = `/inventario/api/movimientos/saldo?proyecto_id=${proyectoId}&articulo_id=${articuloId}`;
-        console.log('Consultando URL:', url);
-        
         const response = await fetch(url);
-        
+
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
         }
-        
+
         const data = await response.json();
-        console.log('Respuesta:', data);
-        
+
         if (data.success && data.data) {
-            // Buscar la cantidad en el almacén específico
             const ubicacion = data.data.ubicaciones ? data.data.ubicaciones.find(u => u.almacen_id == almacenOrigenId) : null;
             stockDisponibleActual = ubicacion ? parseFloat(ubicacion.cantidad) : 0;
             unidadMedidaActual = data.data.unidad_medida || 'Pieza';
-            
+
             const cantidad = parseFloat(cantidadInput.value) || 0;
-            
+
             if (stockDisponibleActual > 0) {
                 stockInfoDiv.innerHTML = `
                     <i class="fas fa-boxes"></i> Stock disponible: <strong>${stockDisponibleActual.toFixed(3)} ${unidadMedidaActual}</strong>
@@ -341,7 +438,7 @@ async function consultarStockDisponible() {
                 cantidadInput.max = '';
                 cantidadInput.title = 'No hay stock disponible';
             }
-            
+
             if (cantidad > 0 && cantidad > stockDisponibleActual && stockDisponibleActual > 0) {
                 stockInfoDiv.classList.add('stock-insuficiente');
                 stockInfoDiv.classList.remove('stock-suficiente');
@@ -366,20 +463,20 @@ function validarCantidad() {
     const cantidadInput = document.getElementById('modalCantidad');
     const cantidad = parseFloat(cantidadInput.value) || 0;
     const btnGuardar = document.getElementById('btnGuardarTraspaso');
-    
+
     if (cantidad <= 0) {
         btnGuardar.disabled = false;
         btnGuardar.style.opacity = '1';
         return;
     }
-    
+
     if (stockDisponibleActual === 0) {
         btnGuardar.disabled = true;
         btnGuardar.style.opacity = '0.5';
         btnGuardar.title = 'No hay stock disponible';
         return;
     }
-    
+
     if (cantidad > stockDisponibleActual) {
         btnGuardar.disabled = true;
         btnGuardar.style.opacity = '0.5';
@@ -403,11 +500,11 @@ function abrirModalTraspaso() {
     document.getElementById('stockInfo').className = '';
     stockDisponibleActual = 0;
     unidadMedidaActual = '';
-    
+
     const btnGuardar = document.getElementById('btnGuardarTraspaso');
     btnGuardar.disabled = false;
     btnGuardar.style.opacity = '1';
-    
+
     document.getElementById('modalTraspaso').style.display = 'flex';
     document.body.style.overflow = 'hidden';
 }
@@ -425,36 +522,18 @@ async function guardarTraspaso() {
     const cantidad = parseFloat(document.getElementById('modalCantidad').value);
     const fecha = document.getElementById('modalFecha').value;
     const observaciones = document.getElementById('modalObservaciones').value;
-    
-    if (!proyectoId) {
-        alert('❌ Seleccione un proyecto');
-        return;
-    }
-    if (!articuloId) {
-        alert('❌ Seleccione un artículo');
-        return;
-    }
-    if (!origenId) {
-        alert('❌ Seleccione el almacén de origen');
-        return;
-    }
-    if (!destinoId) {
-        alert('❌ Seleccione el almacén de destino');
-        return;
-    }
-    if (origenId === destinoId) {
-        alert('❌ Los almacenes deben ser diferentes');
-        return;
-    }
-    if (!cantidad || cantidad <= 0) {
-        alert('❌ Ingrese una cantidad válida');
-        return;
-    }
+
+    if (!proyectoId) { alert('❌ Seleccione un proyecto'); return; }
+    if (!articuloId) { alert('❌ Seleccione un artículo'); return; }
+    if (!origenId) { alert('❌ Seleccione el almacén de origen'); return; }
+    if (!destinoId) { alert('❌ Seleccione el almacén de destino'); return; }
+    if (origenId === destinoId) { alert('❌ Los almacenes deben ser diferentes'); return; }
+    if (!cantidad || cantidad <= 0) { alert('❌ Ingrese una cantidad válida'); return; }
     if (stockDisponibleActual > 0 && cantidad > stockDisponibleActual) {
         alert(`❌ Stock insuficiente.\n\nDisponible: ${stockDisponibleActual.toFixed(3)} ${unidadMedidaActual}\nSolicitado: ${cantidad}`);
         return;
     }
-    
+
     const data = {
         proyecto_id: parseInt(proyectoId),
         articulo_id: parseInt(articuloId),
@@ -464,12 +543,12 @@ async function guardarTraspaso() {
         fecha_movimiento: fecha,
         observaciones: observaciones
     };
-    
+
     const btnGuardar = document.getElementById('btnGuardarTraspaso');
     const textoOriginal = btnGuardar.innerHTML;
     btnGuardar.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Procesando...';
     btnGuardar.disabled = true;
-    
+
     try {
         const response = await fetch('/inventario/api/movimientos/transferencia', {
             method: 'POST',
@@ -480,9 +559,9 @@ async function guardarTraspaso() {
             },
             body: JSON.stringify(data)
         });
-        
+
         const result = await response.json();
-        
+
         if (result.success) {
             alert('✅ ' + result.message);
             cerrarModalTraspaso();
@@ -499,36 +578,121 @@ async function guardarTraspaso() {
     }
 }
 
+/* ============================================================
+   MODAL DETALLE
+   ============================================================ */
 function verDetalle(id) {
+    const modal = document.getElementById('modalDetalleTraspaso');
+    const contenido = document.getElementById('detalleContenido');
+
+    document.getElementById('detalleId').textContent = '#' + id;
+    contenido.innerHTML = `
+        <div style="text-align: center; padding: 30px;">
+            <i class="fas fa-spinner fa-spin" style="font-size: 30px; color: var(--color-primary);"></i>
+            <p style="margin-top: 10px; color: #6c757d;">Cargando detalle...</p>
+        </div>
+    `;
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+
     fetch(`/inventario/api/movimientos/${id}`)
         .then(response => response.json())
         .then(response => {
             if (response.success) {
-                const m = response.data;
-                let detalles = `╔════════════════════════════════════════════════════════════╗\n`;
-                detalles += `║                   TRASPASO #${m.id}                         ║\n`;
-                detalles += `╠════════════════════════════════════════════════════════════╣\n`;
-                detalles += `║ 📅 Fecha:        ${m.fecha_movimiento}\n`;
-                detalles += `║ 🏗️ Proyecto:     ${m.proyecto_nombre || 'N/A'}\n`;
-                detalles += `║ 📦 Artículo:     ${m.articulo_codigo} - ${m.articulo_descripcion}\n`;
-                detalles += `║ 🔢 Cantidad:     ${m.cantidad} ${m.unidad_medida || ''}\n`;
-                detalles += `║ 📍 Origen:       ${m.almacen_origen_nombre || 'N/A'}\n`;
-                detalles += `║ 📍 Destino:      ${m.almacen_destino_nombre || 'N/A'}\n`;
-                detalles += `║ 💬 Observaciones: ${m.observaciones || 'N/A'}\n`;
-                detalles += `║ 👨‍💼 Registrado:   ${m.creado_por || 'N/A'}\n`;
-                detalles += `╚════════════════════════════════════════════════════════════╝`;
-                alert(detalles);
+                renderDetalle(response.data);
             } else {
-                alert('❌ No se encontró el traspaso');
+                contenido.innerHTML = `
+                    <div style="text-align: center; padding: 30px; color: #dc3545;">
+                        <i class="fas fa-exclamation-circle" style="font-size: 40px;"></i>
+                        <p style="margin-top: 10px;">No se encontró el traspaso.</p>
+                    </div>
+                `;
             }
         })
         .catch(error => {
             console.error('Error:', error);
-            alert('❌ Error al cargar los detalles');
+            contenido.innerHTML = `
+                <div style="text-align: center; padding: 30px; color: #dc3545;">
+                    <i class="fas fa-times-circle" style="font-size: 40px;"></i>
+                    <p style="margin-top: 10px;">Error al cargar los detalles.</p>
+                </div>
+            `;
         });
 }
 
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarModalTraspaso(); });
-document.getElementById('modalTraspaso')?.addEventListener('click', (e) => { if (e.target === document.getElementById('modalTraspaso')) cerrarModalTraspaso(); });
+function renderDetalle(m) {
+    const contenido = document.getElementById('detalleContenido');
+    const fecha = m.fecha_movimiento || 'N/A';
+
+    contenido.innerHTML = `
+        <!-- Badge de tipo -->
+        <div class="detalle-movimiento-badge">
+            <i class="fas fa-exchange-alt"></i> Transferencia entre almacenes
+        </div>
+
+        <!-- Fecha destacada -->
+        <div class="detalle-fecha-destacada">
+            <i class="far fa-calendar-alt"></i>
+            <div>
+                <div class="fecha-label">Fecha del traspaso</div>
+                <div class="fecha-valor">${fecha}</div>
+            </div>
+        </div>
+
+        <!-- Grid de datos -->
+        <div class="detalle-grid">
+            <div class="detalle-item">
+                <span class="detalle-label"><i class="fas fa-project-diagram"></i> Proyecto</span>
+                <span class="detalle-valor">${m.proyecto_nombre || 'N/A'}</span>
+            </div>
+            <div class="detalle-item">
+                <span class="detalle-label"><i class="fas fa-user-tie"></i> Registrado por</span>
+                <span class="detalle-valor">${m.creado_por || 'N/A'}</span>
+            </div>
+            <div class="detalle-item full">
+                <span class="detalle-label"><i class="fas fa-box"></i> Artículo</span>
+                <span class="detalle-valor">${m.articulo_codigo || 'N/A'} — ${m.articulo_descripcion || ''}</span>
+            </div>
+            <div class="detalle-item">
+                <span class="detalle-label"><i class="fas fa-sort-amount-up"></i> Cantidad</span>
+                <span class="detalle-valor">${m.cantidad} ${m.unidad_medida || ''}</span>
+            </div>
+            <div class="detalle-item">
+                <span class="detalle-label"><i class="fas fa-tag"></i> Tipo de movimiento</span>
+                <span class="detalle-valor">Transferencia</span>
+            </div>
+            <div class="detalle-item">
+                <span class="detalle-label"><i class="fas fa-warehouse"></i> Almacén Origen</span>
+                <span class="detalle-valor">${m.almacen_origen_nombre || 'N/A'}</span>
+            </div>
+            <div class="detalle-item">
+                <span class="detalle-label"><i class="fas fa-warehouse"></i> Almacén Destino</span>
+                <span class="detalle-valor">${m.almacen_destino_nombre || 'N/A'}</span>
+            </div>
+            <div class="detalle-item full">
+                <span class="detalle-label"><i class="fas fa-comment-dots"></i> Observaciones</span>
+                <span class="detalle-valor">${m.observaciones || 'Sin observaciones'}</span>
+            </div>
+        </div>
+    `;
+}
+
+function cerrarModalDetalle() {
+    document.getElementById('modalDetalleTraspaso').style.display = 'none';
+    document.body.style.overflow = 'auto';
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        cerrarModalTraspaso();
+        cerrarModalDetalle();
+    }
+});
+document.getElementById('modalTraspaso')?.addEventListener('click', (e) => {
+    if (e.target === document.getElementById('modalTraspaso')) cerrarModalTraspaso();
+});
+document.getElementById('modalDetalleTraspaso')?.addEventListener('click', (e) => {
+    if (e.target === document.getElementById('modalDetalleTraspaso')) cerrarModalDetalle();
+});
 </script>
 @endsection

@@ -79,10 +79,10 @@ use App\Http\Controllers\ReporteFotograficoController;
 use App\Http\Controllers\AsignacionPersonalController;
 use App\Http\Controllers\AsistenciaCuadrillaController;
 use App\Http\Controllers\MaquinariaController;
-use App\Http\Controllers\DesviacionController;
+use App\Http\Controllers\DesviacionesController;   
 use App\Http\Controllers\EvidenciaController;
 use App\Http\Controllers\WorkflowController;
-use App\Http\Controllers\ReciboNominaController;
+use App\Http\Controllers\RH\ReciboNominaController;
 use App\Http\Controllers\ContratistaController;
 use App\Http\Controllers\ConfigController;
 use App\Http\Controllers\ModuleController;
@@ -95,6 +95,8 @@ use App\Http\Controllers\AnticipoController;
 use App\Http\Controllers\PresupuestoMensualController;
 use App\Http\Controllers\Facturacion\PendienteFacturacionController;
 use App\Http\Controllers\AlmacenController;   
+use App\Http\Controllers\CalidadController;
+use App\Http\Controllers\ReasignacionGastosController;
 
 // ============================================
 // RUTAS PÚBLICAS
@@ -322,7 +324,14 @@ Route::prefix('admin')->middleware('auth')->group(function () {
     Route::get('/pagos', function () { return view('administracion.tesoreria.pagos'); })->name('tesoreria.pagos');
     Route::get('/gastosfijos', [GastoFijoController::class, 'index'])->name('presupuestos.gastos');
     Route::get('/presupuestomensual', function () { return view('administracion.presupuestos.mensual'); })->name('presupuestos.mensual');
-    Route::get('/reasignacion', function () { return view('administracion.presupuestos.reasignacion'); })->name('presupuestos.reasignacion');
+
+    Route::get('/reasignacion',         [ReasignacionGastosController::class, 'index'])->name('presupuestos.reasignacion');
+    Route::post('/reasignacion',        [ReasignacionGastosController::class, 'store'])->name('presupuestos.reasignacion.store');
+    Route::put('/reasignacion/{id}',    [ReasignacionGastosController::class, 'update'])->name('presupuestos.reasignacion.update');
+    Route::delete('/reasignacion/{id}', [ReasignacionGastosController::class, 'destroy'])->name('presupuestos.reasignacion.destroy');
+
+
+
     Route::get('/anticipo', function () { return view('administracion.operaciones.anticipo'); })->name('operaciones.anticipo');
     Route::get('/credito', function () { return view('administracion.operaciones.credito'); })->name('operaciones.credito');
     Route::get('/prepago', function () { return view('administracion.operaciones.prepago'); })->name('operaciones.prepago');
@@ -549,23 +558,23 @@ Route::prefix('rh')->name('rh.')->group(function () {
     Route::put('/control/{id}', [ControlHorariosController::class, 'update'])->where('id', '[0-9]+');
     Route::delete('/control/{id}', [ControlHorariosController::class, 'destroy'])->where('id', '[0-9]+');
 
-    // ---------- RECIBOS DE NÓMINA ----------
-    Route::get('/recibos', [ReciboNominaController::class, 'index'])->name('recibos');
-    Route::get('/recibos/estadisticas', [ReciboNominaController::class, 'getEstadisticas'])->name('recibos.estadisticas');
-    Route::get('/recibos/exportar', [ReciboNominaController::class, 'exportarExcel'])->name('recibos.exportar');
-    Route::get('/recibos/nominas-disponibles', [ReciboNominaController::class, 'getNominasDisponibles'])->name('recibos.nominas');
-    Route::get('/recibos/resumen-estatus', [ReciboNominaController::class, 'getResumenEstatus'])->name('recibos.resumen');
-    Route::get('/recibos/empleado/{empleadoId}', [ReciboNominaController::class, 'getRecibosEmpleado'])->name('recibos.empleado');
-    Route::post('/recibos/generar', [ReciboNominaController::class, 'generarDesdeNomina'])->name('recibos.generar');
-    Route::post('/recibos/timbrar', [ReciboNominaController::class, 'timbrar'])->name('recibos.timbrar');
-    Route::get('/recibos/{id}', [ReciboNominaController::class, 'show'])->where('id', '[0-9]+')->name('recibos.show');
-    Route::get('/recibos/{id}/pdf', [ReciboNominaController::class, 'descargarPdf'])->where('id', '[0-9]+')->name('recibos.pdf');
-    Route::post('/recibos/{id}/retimbrar', [ReciboNominaController::class, 'retimbrar'])->where('id', '[0-9]+')->name('recibos.retimbrar');
-    Route::post('/recibos/{id}/cancelar', [ReciboNominaController::class, 'cancelarTimbrado'])->where('id', '[0-9]+')->name('recibos.cancelar');
-    Route::post('/recibos/{id}/enviar', [ReciboNominaController::class, 'enviarCorreo'])->where('id', '[0-9]+')->name('recibos.enviar');
-    Route::put('/recibos/{id}', [ReciboNominaController::class, 'update'])->where('id', '[0-9]+')->name('recibos.update');
-    Route::patch('/recibos/{id}', [ReciboNominaController::class, 'update'])->where('id', '[0-9]+')->name('recibos.update.patch');
-    Route::delete('/recibos/{id}', [ReciboNominaController::class, 'destroy'])->where('id', '[0-9]+')->name('recibos.destroy');
+// ---------- RECIBOS DE NÓMINA ----------
+// ✅ Rutas ESTÁTICAS primero (sin {id}) — todas apuntan a métodos que SÍ existen
+Route::get('/recibos',                  [ReciboNominaController::class, 'index'])              ->name('recibos');
+Route::get('/recibos/exportar',         [ReciboNominaController::class, 'exportar'])           ->name('recibos.exportar');
+Route::get('/recibos/nominas',          [ReciboNominaController::class, 'nominasDisponibles']) ->name('recibos.nominas');
+Route::post('/recibos/generar',         [ReciboNominaController::class, 'generar'])            ->name('recibos.generar');
+Route::post('/recibos/timbrar',         [ReciboNominaController::class, 'timbrar'])            ->name('recibos.timbrar');
+
+// ✅ Rutas DINÁMICAS con {id} al final y restringidas a numéricos
+Route::get('/recibos/{id}',             [ReciboNominaController::class, 'show'])       ->where('id', '[0-9]+')->name('recibos.show');
+Route::put('/recibos/{id}',             [ReciboNominaController::class, 'update'])     ->where('id', '[0-9]+')->name('recibos.update');
+Route::patch('/recibos/{id}',           [ReciboNominaController::class, 'update'])     ->where('id', '[0-9]+')->name('recibos.update.patch');
+Route::delete('/recibos/{id}',          [ReciboNominaController::class, 'destroy'])    ->where('id', '[0-9]+')->name('recibos.destroy');
+Route::get('/recibos/{id}/pdf',         [ReciboNominaController::class, 'pdf'])        ->where('id', '[0-9]+')->name('recibos.pdf');
+Route::post('/recibos/{id}/cancelar',   [ReciboNominaController::class, 'cancelar'])   ->where('id', '[0-9]+')->name('recibos.cancelar');
+Route::post('/recibos/{id}/retimbrar',  [ReciboNominaController::class, 'retimbrar'])  ->where('id', '[0-9]+')->name('recibos.retimbrar');
+Route::post('/recibos/{id}/enviar',     [ReciboNominaController::class, 'enviarCorreo'])->where('id', '[0-9]+')->name('recibos.enviar');
 
     // ---------- NÓMINA (VISTAS Y ACCIONES) ----------
     Route::get('/nomina', [NominaController::class, 'indexView'])->name('nomina');
@@ -715,10 +724,20 @@ Route::prefix('almacen')->name('almacen.')->middleware('auth')->group(function (
     Route::get('/vales', [App\Http\Controllers\MovimientoInventarioController::class, 'index'])->name('vales');
     Route::get('/requisicion', [App\Http\Controllers\RequisicionMaterialController::class, 'index'])->name('requisicion');
     Route::get('/requisiciones-devoluciones-equipo', [App\Http\Controllers\EquipoRequisicionController::class, 'index'])->name('requisiciones_devoluciones_equipo');
+    
     Route::get('/inventariofisico', [App\Http\Controllers\InventarioFisicoController::class, 'index'])->name('inventario');
+   
+
     Route::get('/api/inventario-fisico', [App\Http\Controllers\InventarioFisicoController::class, 'getInventario'])->name('api.inventario-fisico');
-    Route::get('/api/inventario-fisico/{id}', [App\Http\Controllers\InventarioFisicoController::class, 'show'])->name('api.inventario-fisico.show');
-    Route::get('/api/inventario-fisico/exportar', [App\Http\Controllers\InventarioFisicoController::class, 'exportar'])->name('api.inventario-fisico.exportar');
+
+// ⚠️ Ruta estática PRIMERO (antes que {id})
+Route::get('/api/inventario-fisico/exportar', [App\Http\Controllers\InventarioFisicoController::class, 'exportar'])->name('api.inventario-fisico.exportar');
+
+// ⚠️ Ruta dinámica AL FINAL y restringida a numéricos
+Route::get('/api/inventario-fisico/{id}', [App\Http\Controllers\InventarioFisicoController::class, 'show'])
+    ->where('id', '[0-9]+')
+    ->name('api.inventario-fisico.show');
+
     Route::get('/almacenes', [App\Http\Controllers\AlmacenController::class, 'index'])->name('almacen');
     Route::get('/articulos', [App\Http\Controllers\ArticuloController::class, 'index'])->name('articulo');
     Route::get('/familias', [FamiliaController::class, 'index'])->name('familias');
@@ -915,6 +934,7 @@ Route::prefix('compras')->name('compras.')->middleware('auth')->group(function (
 // PROYECTOS
 // ============================================
 Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(function () {
+
 
     // API Contratistas
     Route::prefix('api')->group(function () {
@@ -1229,7 +1249,7 @@ Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(func
         });
     });
 
-    Route::get('/desviaciones', [DesviacionController::class, 'index'])->name('desviaciones');
+   Route::get('/desviaciones', [DesviacionesController::class, 'index'])->name('desviaciones');
 
     Route::get('/{id}/edit-data', [ProyectoController::class, 'editData'])->name('edit-data');
     Route::get('/{id}/detalle', [ProyectoController::class, 'getDetalle'])->name('detalle');
@@ -1755,8 +1775,9 @@ Route::middleware('auth')->group(function () {
     });
 });
 
+/* 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/desviaciones', [App\Http\Controllers\DesviacionController::class, 'index'])->name('desviaciones');
+    // Route::get('/desviaciones', [App\Http\Controllers\DesviacionController::class, 'index'])->name('desviaciones');
 
     Route::prefix('desviaciones-api')->group(function () {
         Route::get('/resumen', [App\Http\Controllers\DesviacionController::class, 'resumen']);
@@ -1768,7 +1789,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/exportar/excel', [App\Http\Controllers\DesviacionController::class, 'exportarExcel']);
         Route::get('/reporte/pdf', [App\Http\Controllers\DesviacionController::class, 'reportePdf']);
     });
-});
+}); */
 
 Route::prefix('dev')->name('dev.')->group(function () {
     Route::get('/login', [App\Http\Controllers\Dev\DevAuthController::class, 'showLoginForm'])->name('login');
@@ -2098,6 +2119,28 @@ Route::get('/rh/control/export-excel', [ControlHorariosController::class, 'expor
 
 Route::get('/api/inventario-por-obra/exportar', [InventarioProyectoController::class, 'exportarInventarioPorObra'])
     ->name('inventario.exportar');
+
+Route::get('/compras/requisiciones/exportar', [RequisicionController::class, 'exportar'])
+    ->name('requisiciones.exportar');
+
+Route::get('/inventario/api/requisiciones/exportar', [RequisicionMaterialController::class, 'exportar'])
+    ->name('requisiciones.exportar');
+
+Route::post('/chat/transcribir', [ChatController::class, 'transcribir'])->name('chat.transcribir');
+
+Route::middleware(['auth'])->prefix('desviaciones-api')->name('desviaciones.api.')->group(function () {
+    Route::get('/resumen',           [DesviacionesController::class, 'resumen'])->name('resumen');
+    Route::get('/proyectos',         [DesviacionesController::class, 'proyectos'])->name('proyectos');
+    Route::get('/costos',            [DesviacionesController::class, 'costos'])->name('costos');
+    Route::get('/tiempos',           [DesviacionesController::class, 'tiempos'])->name('tiempos');
+    Route::get('/graficos',          [DesviacionesController::class, 'graficos'])->name('graficos');
+    Route::post('/actualizar-causa', [DesviacionesController::class, 'actualizarCausa'])->name('actualizar-causa');
+    Route::get('/exportar/excel',    [DesviacionesController::class, 'exportarExcel'])->name('exportar.excel');
+    Route::get('/reporte/pdf',       [DesviacionesController::class, 'reportePdf'])->name('reporte.pdf');
+});
+
+Route::get('/rh/finiquito/{id}/pdf', [FiniquitoController::class, 'generarPDF'])
+    ->name('rh.finiquito.pdf');
 
 
 require __DIR__.'/auth.php';

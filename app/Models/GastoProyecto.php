@@ -272,4 +272,10 @@ class GastoProyecto extends Model
     {
         return $this->estatus === 'Rechazado';
     }
+
+
+public function reasignaciones()
+{
+    return $this->hasMany(GastoReasignacion::class, 'gasto_proyecto_id');
+}
 }

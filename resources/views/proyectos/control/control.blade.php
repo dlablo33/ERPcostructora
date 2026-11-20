@@ -74,15 +74,17 @@
                             </button>
                         </div>
 
+                        <!-- ✅ Botón Excel (Izquierda) - Verde -->
                         <div>
-                            <button id="btnExcel" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #083CAE;" title="Exportar a Excel">
-                                <i class="fas fa-file-excel" style="color: #083CAE;"></i>
+                            <button id="btnExcel" style="background-color: #28a745; border: 1px solid #28a745; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: white;" title="Exportar a Excel">
+                                <i class="fas fa-file-excel" style="color: white;"></i>
                             </button>
                         </div>
 
+                        <!-- ✅ Botón PDF (Derecha) - Rojo -->
                         <div>
-                            <button id="btnReporte" style="background-color: white; border: 1px solid #28a745; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #28a745;" title="Generar Reporte">
-                                <i class="fas fa-file-pdf"></i>
+                            <button id="btnReporte" style="background-color: #dc3545; border: 1px solid #dc3545; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: white;" title="Generar Reporte">
+                                <i class="fas fa-file-pdf" style="color: white;"></i>
                             </button>
                         </div>
 
@@ -180,11 +182,9 @@
                                             <i class="fas fa-filter" style="font-size: 10px; cursor: pointer; opacity: 0.8; color: white;" title="Filtrar"></i>
                                         </div>
                                     </th>
-                                    <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; right: 0; z-index: 30; box-shadow: -2px 0 5px rgba(0,0,0,0.1);">
-                                        <div style="display: flex; align-items: center; justify-content: space-between;">
-                                            <span>Acciones</span>
-                                            <i class="fas fa-filter" style="font-size: 10px; cursor: pointer; opacity: 0.8; color: white;" title="Filtrar"></i>
-                                        </div>
+                                    <!-- ✅ Columna Acciones acortada (sin icono de filtro) -->
+                                    <th style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #2378e1; color: white; position: sticky; right: 0; z-index: 30; box-shadow: -2px 0 5px rgba(0,0,0,0.1); width: 90px; min-width: 90px; max-width: 90px;">
+                                        <span>Acciones</span>
                                     </th>
                                 </tr>
                             </thead>
@@ -198,7 +198,7 @@
                             <tfoot id="tablaFoot" style="position: sticky; bottom: 0; z-index: 20; background-color: #e9ecef; font-weight: bold; display: table-footer-group;">
                                 <tr>
                                     <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #e9ecef; color: #000000;" colspan="7">Totales:</td>
-                                    <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #e9ecef; color: #000000;" id="totalResultados">0 Aprobadas · 0 Rechazadas</td>
+                                    <td style="border: 1px solid #dee2e6; padding: 10px 4px; text-align: center; background-color: #e9ecef; color: #000000; width: 90px; min-width: 90px; max-width: 90px;" id="totalResultados">0 Aprobadas · 0 Rechazadas</td>
                                 </tr>
                             </tfoot>
                         </table>
@@ -329,10 +329,17 @@
                 
                 <!-- Paginación -->
                 <div id="paginacionContainer" style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; gap: 5px; background: transparent !important; background-color: transparent !important; border: none !important; box-shadow: none !important;">
-                    <button id="btnCrearFiltro" style="background: transparent !important; background-color: transparent !important; border: none !important; padding: 8px 15px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 8px; color: #2378e1; box-shadow: none !important; outline: none !important; margin: 0;">
-                        <i class="fas fa-filter" style="font-size: 16px; color: #2378e1;"></i>
-                        <span style="color: #2378e1;">Crear filtro</span>
-                    </button>
+                    <div style="display: flex; align-items: center; gap: 5px;">
+                        <button id="btnCrearFiltro" style="background: transparent !important; background-color: transparent !important; border: none !important; padding: 8px 15px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 8px; color: #2378e1; box-shadow: none !important; outline: none !important; margin: 0;">
+                            <i class="fas fa-filter" style="font-size: 16px; color: #2378e1;"></i>
+                            <span style="color: #2378e1;">Crear filtro</span>
+                        </button>
+                        <!-- ✅ Botón opcional para limpiar todos los filtros de columna -->
+                        <button id="btnLimpiarFiltros" style="background: transparent !important; background-color: transparent !important; border: none !important; padding: 8px 15px; cursor: pointer; font-size: 14px; display: none; align-items: center; gap: 8px; color: #dc3545; box-shadow: none !important; outline: none !important; margin: 0;">
+                            <i class="fas fa-times-circle" style="font-size: 16px; color: #dc3545;"></i>
+                            <span style="color: #dc3545;">Limpiar filtros</span>
+                        </button>
+                    </div>
                     
                     <div style="display: flex; align-items: center; gap: 5px; background: transparent; background-color: transparent;">
                         <button style="padding: 5px 10px; border: none; background: none; border-radius: 4px; cursor: pointer; color: #2378e1; font-size: 14px;" title="Primera página" id="btnPrimera">
@@ -358,12 +365,15 @@
     </section>
 </div>
 
-<!-- Modal para Nueva Prueba -->
-<div id="modalNuevaPrueba" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
-    <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 700px; max-height: 90vh; overflow-y: auto;">
+<!-- ✅ Modal Nueva Prueba - z-index alto para estar por encima del layout -->
+<div id="modalNuevaPrueba" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 99999; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 700px; max-height: 90vh; overflow-y: auto; position: relative; z-index: 100000; box-shadow: 0 20px 60px rgba(0,0,0,0.5);">
         <div style="padding: 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center;">
             <h3 style="margin: 0; color: #083CAE;"><i class="fas fa-flask"></i> Nueva Prueba de Calidad</h3>
-            <button id="btnCerrarModal" style="background: none; border: none; font-size: 20px; cursor: pointer; color: #6c757d;">&times;</button>
+            <!-- ✅ X con onclick inline a prueba de fallos -->
+            <button type="button" id="btnCerrarModal" onclick="event.preventDefault(); event.stopPropagation(); document.getElementById('modalNuevaPrueba').style.display='none'; document.body.style.overflow='auto';" style="background: rgba(0,0,0,0.05); border: 1px solid #ced4da; font-size: 20px; cursor: pointer; color: #6c757d; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: relative; z-index: 100001; pointer-events: auto;" title="Cerrar">
+                <span style="font-size: 22px; line-height: 1; pointer-events: none;">&times;</span>
+            </button>
         </div>
         
         <div style="padding: 20px;">
@@ -451,21 +461,22 @@
         </div>
 
         <div style="padding: 20px; border-top: 1px solid #dee2e6; display: flex; justify-content: flex-end; gap: 10px;">
-            <button id="btnCancelar" style="padding: 10px 20px; background-color: white; border: 1px solid #6c757d; color: #6c757d; border-radius: 4px; cursor: pointer;">Cancelar</button>
-            <button id="btnGuardar" style="padding: 10px 20px; background-color: #083CAE; color: white; border: none; border-radius: 4px; cursor: pointer;">Guardar Prueba</button>
+            <button type="button" id="btnCancelar" style="padding: 10px 20px; background-color: white; border: 1px solid #6c757d; color: #6c757d; border-radius: 4px; cursor: pointer;">Cancelar</button>
+            <button type="button" id="btnGuardar" style="padding: 10px 20px; background-color: #083CAE; color: white; border: none; border-radius: 4px; cursor: pointer;">Guardar Prueba</button>
         </div>
     </div>
 </div>
 
-<!-- Modal para Ver Detalle de Prueba -->
-<div id="modalVerDetalle" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center;">
-    <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 700px; max-height: 90vh; overflow-y: auto;">
+<!-- ✅ Modal Ver Detalle de Prueba - z-index alto -->
+<div id="modalVerDetalle" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8); z-index: 99999; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 700px; max-height: 90vh; overflow-y: auto; position: relative; z-index: 100000; box-shadow: 0 20px 60px rgba(0,0,0,0.5);">
         <div style="padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #083CAE 0%, #052a6b 100%); border-radius: 8px 8px 0 0;">
             <h3 style="margin: 0; color: white; display: flex; align-items: center; gap: 10px;">
                 <i class="fas fa-clipboard-check"></i> Detalle de Prueba
             </h3>
-            <button id="btnCerrarDetalle" style="background: rgba(255,255,255,0.2); border: none; font-size: 20px; cursor: pointer; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-                <i class="fas fa-times"></i>
+            <!-- ✅ X con onclick inline a prueba de fallos -->
+            <button type="button" id="btnCerrarDetalle" onclick="event.preventDefault(); event.stopPropagation(); document.getElementById('modalVerDetalle').style.display='none'; document.body.style.overflow='auto';" style="background: rgba(255,255,255,0.3); border: 2px solid white; font-size: 20px; cursor: pointer; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: relative; z-index: 100001; pointer-events: auto;" title="Cerrar">
+                <span style="font-size: 22px; line-height: 1; pointer-events: none;">&times;</span>
             </button>
         </div>
         
@@ -534,21 +545,22 @@
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                <button style="padding: 8px 15px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;" onclick="cerrarModalDetalle()">Cerrar</button>
+                <button type="button" style="padding: 8px 15px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;" onclick="document.getElementById('modalVerDetalle').style.display='none'; document.body.style.overflow='auto';">Cerrar</button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Modal para Ver Detalle de No Conformidad -->
-<div id="modalVerNC" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center;">
-    <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 700px; max-height: 90vh; overflow-y: auto;">
+<!-- ✅ Modal Ver Detalle de No Conformidad - z-index alto -->
+<div id="modalVerNC" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8); z-index: 99999; align-items: center; justify-content: center;">
+    <div style="background-color: white; border-radius: 8px; width: 90%; max-width: 700px; max-height: 90vh; overflow-y: auto; position: relative; z-index: 100000; box-shadow: 0 20px 60px rgba(0,0,0,0.5);">
         <div style="padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #dc3545 0%, #a71d2a 100%); border-radius: 8px 8px 0 0;">
             <h3 style="margin: 0; color: white; display: flex; align-items: center; gap: 10px;">
                 <i class="fas fa-exclamation-triangle"></i> Detalle de No Conformidad
             </h3>
-            <button id="btnCerrarNC" style="background: rgba(255,255,255,0.2); border: none; font-size: 20px; cursor: pointer; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-                <i class="fas fa-times"></i>
+            <!-- ✅ X con onclick inline a prueba de fallos -->
+            <button type="button" id="btnCerrarNC" onclick="event.preventDefault(); event.stopPropagation(); document.getElementById('modalVerNC').style.display='none'; document.body.style.overflow='auto';" style="background: rgba(255,255,255,0.3); border: 2px solid white; font-size: 20px; cursor: pointer; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: relative; z-index: 100001; pointer-events: auto;" title="Cerrar">
+                <span style="font-size: 22px; line-height: 1; pointer-events: none;">&times;</span>
             </button>
         </div>
         
@@ -604,7 +616,7 @@
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                <button style="padding: 8px 15px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;" onclick="cerrarModalNC()">Cerrar</button>
+                <button type="button" style="padding: 8px 15px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;" onclick="document.getElementById('modalVerNC').style.display='none'; document.body.style.overflow='auto';">Cerrar</button>
             </div>
         </div>
     </div>
@@ -810,6 +822,22 @@
         color: #2378e1 !important;
     }
     
+    #btnLimpiarFiltros,
+    #btnLimpiarFiltros:hover,
+    #btnLimpiarFiltros:focus,
+    #btnLimpiarFiltros:active {
+        background: transparent !important;
+        background-color: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        outline: none !important;
+    }
+    
+    #btnLimpiarFiltros i,
+    #btnLimpiarFiltros span {
+        color: #dc3545 !important;
+    }
+    
     #paginacionInfo {
         color: #2378e1 !important;
     }
@@ -885,6 +913,100 @@
         color: white;
     }
     
+    /* ══════════════════════════════════════════════════════════════
+       FILTRO DESPLEGABLE POR COLUMNA
+       ══════════════════════════════════════════════════════════════ */
+    .filtro-dropdown {
+        position: absolute;
+        background: white;
+        border: 1px solid #ced4da;
+        border-radius: 6px;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+        padding: 10px;
+        min-width: 200px;
+        max-width: 280px;
+        z-index: 9999;
+        display: none;
+        font-size: 13px;
+        color: #333;
+    }
+    .filtro-dropdown.active { display: block; }
+    .filtro-dropdown input[type="text"] {
+        width: 100%;
+        padding: 6px 8px;
+        border: 1px solid #ced4da;
+        border-radius: 4px;
+        margin-bottom: 8px;
+        font-size: 13px;
+        color: #333;
+    }
+    .filtro-dropdown .filtro-valores {
+        max-height: 200px;
+        overflow-y: auto;
+        margin-bottom: 8px;
+    }
+    .filtro-dropdown label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 6px;
+        cursor: pointer;
+        border-radius: 4px;
+        color: #333;
+        white-space: normal;
+    }
+    .filtro-dropdown label:hover { background-color: #f1f3f5; }
+    .filtro-dropdown label span {
+        white-space: normal;
+        word-break: break-word;
+    }
+    .filtro-dropdown .filtro-acciones {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+        border-top: 1px solid #e9ecef;
+        padding-top: 8px;
+    }
+    .filtro-dropdown .filtro-acciones button {
+        padding: 5px 10px;
+        border-radius: 4px;
+        border: 1px solid #ced4da;
+        background: white;
+        cursor: pointer;
+        font-size: 12px;
+    }
+    .filtro-dropdown .filtro-acciones button.aplicar {
+        background: #2378e1;
+        color: white;
+        border-color: #2378e1;
+    }
+    .filtro-dropdown .filtro-acciones button.limpiar {
+        color: #dc3545;
+        border-color: #dc3545;
+    }
+    .filter-activo {
+        color: #ffc107 !important;
+        opacity: 1 !important;
+        text-shadow: 0 0 4px rgba(255,193,7,0.8);
+    }
+    
+    /* ══════════════════════════════════════════════════════════════
+       FORZAR MODALES POR ENCIMA DEL LAYOUT (navbar, sidebar, etc.)
+       ══════════════════════════════════════════════════════════════ */
+    #modalNuevaPrueba,
+    #modalVerDetalle,
+    #modalVerNC {
+        z-index: 99999 !important;
+    }
+    
+    #modalNuevaPrueba > div,
+    #modalVerDetalle > div,
+    #modalVerNC > div {
+        position: relative;
+        z-index: 100000;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    
     @media (max-width: 768px) {
         div[style*="justify-content: flex-end"] {
             justify-content: center !important;
@@ -925,13 +1047,147 @@
     document.addEventListener('DOMContentLoaded', function() {
         console.log('DOM cargado - Control de Calidad');
         
-        // Variables globales
+        // ════════════════════════════════════════════════════════════════
+        // VARIABLES GLOBALES
+        // ════════════════════════════════════════════════════════════════
         let currentPage = 1;
         let rowsPerPage = 10;
         let totalRegistros = 0;
         let datosPruebas = [];
         let datosIndicadores = [];
         let datosNC = [];
+        let filtrosActivos = {}; // { columna: Set(valores) }
+
+        // ════════════════════════════════════════════════════════════════
+        // FILTROS POR COLUMNA (FRONTEND)
+        // ════════════════════════════════════════════════════════════════
+
+        function getValorColumna(item, columna) {
+            switch(columna) {
+                case 'no_prueba':   return item.no_prueba || '';
+                case 'proyecto':    return item.proyecto || '';
+                case 'tipo_prueba': return item.tipo_prueba || '';
+                case 'elemento':    return item.elemento || '';
+                case 'fecha':       return item.fecha || '';
+                case 'resultado':   return item.resultado || '';
+                case 'responsable': return item.responsable || '';
+                default: return '';
+            }
+        }
+
+        function aplicarFiltrosLocales() {
+            let filtrados = [...datosPruebas];
+            Object.keys(filtrosActivos).forEach(col => {
+                const set = filtrosActivos[col];
+                if (set && set.size > 0) {
+                    filtrados = filtrados.filter(item => set.has(getValorColumna(item, col)));
+                }
+            });
+            renderizarTablaPruebas(filtrados);
+            actualizarIndicadorFiltros();
+        }
+
+        function actualizarIndicadorFiltros() {
+            document.querySelectorAll('#tablaCalidad thead th[data-columna]').forEach(th => {
+                const col = th.dataset.columna;
+                const icono = th.querySelector('.fa-filter');
+                if (!icono) return;
+                if (filtrosActivos[col] && filtrosActivos[col].size > 0) {
+                    icono.classList.add('filter-activo');
+                    icono.style.color = '#ffc107';
+                    icono.style.opacity = '1';
+                } else {
+                    icono.classList.remove('filter-activo');
+                    icono.style.color = 'white';
+                    icono.style.opacity = '0.8';
+                }
+            });
+            
+            const btnLimpiar = document.getElementById('btnLimpiarFiltros');
+            if (btnLimpiar) {
+                btnLimpiar.style.display = Object.keys(filtrosActivos).length > 0 ? 'flex' : 'none';
+            }
+        }
+
+        function abrirFiltroColumna(th) {
+            document.querySelectorAll('.filtro-dropdown').forEach(d => d.remove());
+
+            const col = th.dataset.columna;
+            const valoresUnicos = [...new Set(datosPruebas.map(i => getValorColumna(i, col)))].filter(v => v !== '').sort();
+            const seleccionados = filtrosActivos[col] || new Set();
+
+            const dropdown = document.createElement('div');
+            dropdown.className = 'filtro-dropdown active';
+
+            const valoresHTML = valoresUnicos.length > 0
+                ? valoresUnicos.map(v => `
+                    <label>
+                        <input type="checkbox" value="${String(v).replace(/"/g,'&quot;')}" ${seleccionados.has(v) ? 'checked' : ''}>
+                        <span>${v}</span>
+                    </label>
+                `).join('')
+                : '<div style="padding:6px;color:#6c757d;font-size:12px;">Sin valores disponibles</div>';
+
+            dropdown.innerHTML = `
+                <input type="text" placeholder="Buscar..." class="filtro-buscar">
+                <div class="filtro-valores">
+                    ${valoresHTML}
+                </div>
+                <div class="filtro-acciones">
+                    <button type="button" class="limpiar">Limpiar</button>
+                    <button type="button" class="aplicar">Aplicar</button>
+                </div>
+            `;
+
+            document.body.appendChild(dropdown);
+
+            const rect = th.getBoundingClientRect();
+            dropdown.style.position = 'fixed';
+            dropdown.style.top = (rect.bottom + 4) + 'px';
+            dropdown.style.left = rect.left + 'px';
+
+            dropdown.querySelector('.filtro-buscar').addEventListener('input', function() {
+                const q = this.value.toLowerCase();
+                dropdown.querySelectorAll('.filtro-valores label').forEach(lbl => {
+                    lbl.style.display = lbl.textContent.toLowerCase().includes(q) ? 'flex' : 'none';
+                });
+            });
+
+            dropdown.querySelector('.aplicar').addEventListener('click', function() {
+                const checks = dropdown.querySelectorAll('.filtro-valores input:checked');
+                if (checks.length === 0) {
+                    delete filtrosActivos[col];
+                } else {
+                    filtrosActivos[col] = new Set([...checks].map(c => c.value));
+                }
+                dropdown.remove();
+                aplicarFiltrosLocales();
+            });
+
+            dropdown.querySelector('.limpiar').addEventListener('click', function() {
+                delete filtrosActivos[col];
+                dropdown.remove();
+                aplicarFiltrosLocales();
+            });
+
+            setTimeout(() => {
+                document.addEventListener('click', function cerrar(e) {
+                    if (!dropdown.contains(e.target) && e.target !== th && !th.contains(e.target)) {
+                        dropdown.remove();
+                        document.removeEventListener('click', cerrar);
+                    }
+                });
+            }, 0);
+        }
+
+        // Asignar evento a los iconos de filtro del thead
+        document.querySelectorAll('#tablaCalidad thead th[data-columna] .fa-filter').forEach(icono => {
+            icono.addEventListener('click', function(e) {
+                e.stopPropagation();
+                abrirFiltroColumna(this.closest('th'));
+            });
+            icono.style.cursor = 'pointer';
+        });
 
         // ════════════════════════════════════════════════════════════════
         // FUNCIONES DE CARGA DE DATOS
@@ -1009,6 +1265,12 @@
                 totalRegistros = data.pagination?.total || 0;
                 
                 renderizarTablaPruebas(datosPruebas);
+                
+                // Reaplicar filtros locales si hay alguno activo
+                if (Object.keys(filtrosActivos).length > 0) {
+                    aplicarFiltrosLocales();
+                }
+                
                 actualizarPaginacion(data.pagination);
                 
             } catch (error) {
@@ -1115,10 +1377,9 @@
                             <span class="badge-resultado ${badgeClass}">${item.resultado || 'Pendiente'}</span>
                         </td>
                         <td style="border: 1px solid #dee2e6; padding: 10px 4px; color: #000000;">${item.responsable || '-'}</td>
-                        <td style="border: 1px solid #dee2e6; padding: 10px 4px; background-color: white; position: sticky; right: 0; box-shadow: -2px 0 5px rgba(0,0,0,0.1);">
-                            <div style="display: flex; gap: 8px; justify-content: center;">
+                        <td style="border: 1px solid #dee2e6; padding: 10px 4px; background-color: white; position: sticky; right: 0; box-shadow: -2px 0 5px rgba(0,0,0,0.1); width: 90px; min-width: 90px; max-width: 90px; text-align: center;">
+                            <div style="display: flex; gap: 10px; justify-content: center; align-items: center;">
                                 <i class="fas fa-eye" style="color: #083CAE; cursor: pointer; font-size: 14px;" title="Ver detalle" onclick="verDetallePrueba('${item.no_prueba}')"></i>
-                                <i class="fas fa-edit" style="color: #083CAE; cursor: pointer; font-size: 14px;" title="Editar"></i>
                                 ${item.certificado ? `<i class="fas fa-file-pdf" style="color: #dc3545; cursor: pointer; font-size: 14px;" title="Certificado"></i>` : ''}
                             </div>
                         </td>
@@ -1338,31 +1599,19 @@
         // FUNCIONES DE MODALES
         // ════════════════════════════════════════════════════════════════
 
-        /**
-         * Limpia todos los campos del modal "Nueva Prueba" para evitar
-         * que se pre-cargue información del último registro guardado.
-         */
         function limpiarModalNuevaPrueba() {
-            // Campos select → volver a la primera opción (placeholder)
             document.getElementById('modalProyecto').value = '';
             document.getElementById('modalTipoPrueba').value = '';
             document.getElementById('modalResponsable').value = '';
-            
-            // Resultado → valor por defecto
             document.getElementById('modalResultado').value = 'Aprobada';
-            
-            // Campos de texto → vacíos
             document.getElementById('modalElemento').value = '';
             document.getElementById('modalLaboratorio').value = '';
             document.getElementById('modalValor').value = '';
             document.getElementById('modalEspecificacion').value = '';
             document.getElementById('modalNorma').value = '';
             document.getElementById('modalObservaciones').value = '';
-            
-            // Fecha → hoy
             document.getElementById('modalFecha').value = new Date().toISOString().split('T')[0];
             
-            // Quitar cualquier resaltado de error previo (si lo hubiera)
             document.querySelectorAll('#modalNuevaPrueba input, #modalNuevaPrueba select, #modalNuevaPrueba textarea')
                 .forEach(el => el.style.borderColor = '#ced4da');
         }
@@ -1564,7 +1813,7 @@
 
         // Botones
         document.getElementById('btnNuevaPrueba')?.addEventListener('click', function() {
-            limpiarModalNuevaPrueba();  // ← Limpia el formulario antes de mostrar
+            limpiarModalNuevaPrueba();
             document.getElementById('modalNuevaPrueba').style.display = 'flex';
             document.body.style.overflow = 'hidden';
         });
@@ -1591,15 +1840,22 @@
             alert('Crear filtro - Funcionalidad en desarrollo');
         });
 
-        // Modal Nueva Prueba
-        const modalNuevaPrueba = document.getElementById('modalNuevaPrueba');
-        document.getElementById('btnCerrarModal')?.addEventListener('click', function() {
-            limpiarModalNuevaPrueba();
-            modalNuevaPrueba.style.display = 'none';
-            document.body.style.overflow = 'auto';
+        // Botón limpiar todos los filtros de columna
+        document.getElementById('btnLimpiarFiltros')?.addEventListener('click', function() {
+            filtrosActivos = {};
+            aplicarFiltrosLocales();
         });
+
+        // ════════════════════════════════════════════════════════════════
+        // LISTENERS DE CIERRE DE MODALES
+        // (Los botones X ya tienen onclick inline, estos son refuerzo)
+        // ════════════════════════════════════════════════════════════════
+        const modalNuevaPrueba = document.getElementById('modalNuevaPrueba');
         
-        document.getElementById('btnCancelar')?.addEventListener('click', function() {
+        // Botón "Cancelar" del modal Nueva Prueba
+        document.getElementById('btnCancelar')?.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
             limpiarModalNuevaPrueba();
             modalNuevaPrueba.style.display = 'none';
             document.body.style.overflow = 'auto';
@@ -1639,7 +1895,7 @@
                 
                 if (result.success) {
                     alert('Prueba guardada correctamente');
-                    limpiarModalNuevaPrueba();  // ← Limpia después de guardar
+                    limpiarModalNuevaPrueba();
                     modalNuevaPrueba.style.display = 'none';
                     document.body.style.overflow = 'auto';
                     cargarTodosLosDatos();
@@ -1652,7 +1908,7 @@
             }
         });
 
-        // Cerrar modales con click fuera
+        // Cerrar modales con click fuera (backdrop)
         window.addEventListener('click', function(event) {
             if (event.target === document.getElementById('modalNuevaPrueba')) {
                 limpiarModalNuevaPrueba();
