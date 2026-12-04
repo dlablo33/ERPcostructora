@@ -55,7 +55,7 @@ class ProfileController extends Controller
         ->count();
 
     $projectsCount = \DB::table('asignaciones_personal')
-        ->where('empleado_id', $userId)
+        ->whereIn('empleado_id', $user->plantilla()->select('plantilla_id'))
         ->where('status', 'activo')
         ->count();
 
@@ -91,41 +91,7 @@ class ProfileController extends Controller
      */
     public function update(Request $request)
     {
-        $user = Auth::user();
-
-        // Si la request viene con validación de ProfileUpdateRequest (Breeze)
-        if ($request->has('name') && $request->has('email') && !$request->hasFile('avatar')) {
-            return $this->updateProfileBreeze($request);
-        }
-
-        // Si la request viene con datos extendidos (nueva funcionalidad)
         return $this->updateProfileFull($request);
-    }
-
-    /**
-     * Update profile using Breeze-style validation.
-     */
-    protected function updateProfileBreeze($request)
-    {
-        $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email,' . Auth::id(),
-        ]);
-
-        if ($validator->fails()) {
-            return back()->withErrors($validator)->withInput();
-        }
-
-        $user = Auth::user();
-        $user->fill($request->only('name', 'email'));
-
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
-
-        return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
 
     /**
@@ -138,13 +104,19 @@ class ProfileController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email,' . $user->id,
+            'current_password' => $request->email !== $user->email
+                ? ['required', 'current_password:web'] : ['nullable'],
             'phone' => 'nullable|string|max:20',
             'position' => 'nullable|string|max:100',
             'department' => 'nullable|string|max:100',
-            'avatar' => 'nullable|image|max:2048',
+            'avatar' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         if ($validator->fails()) {
+            if (!$request->expectsJson() && !$request->ajax()) {
+                return back()->withErrors($validator)->withInput($request->except('current_password'));
+            }
+
             return response()->json([
                 'success' => false,
                 'errors' => $validator->errors()
@@ -208,20 +180,7 @@ class ProfileController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        $request->validateWithBag('userDeletion', [
-            'password' => ['required', 'current_password'],
-        ]);
-
-        $user = $request->user();
-
-        Auth::logout();
-
-        $user->delete();
-
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return Redirect::to('/');
+        abort(403, 'La baja de cuentas se gestiona desde Administración.');
     }
 
     /**
@@ -262,7 +221,15 @@ class ProfileController extends Controller
         try {
             $user->password = Hash::make($request->new_password);
             $user->password_changed_at = now();
-            $user->save();
+            \DB::transaction(function () use ($user) {
+                $user->setRememberToken(\Illuminate\Support\Str::random(60));
+                $user->save();
+                $this->revokeOtherSessions();
+                UserActivityLog::log($user->id, 'password_changed', [
+                    'module' => 'profile', 'description' => 'Contraseña actualizada',
+                ]);
+            });
+            $request->session()->regenerate();
 
             if ($request->expectsJson()) {
                 return response()->json([
@@ -323,9 +290,9 @@ class ProfileController extends Controller
                     'date_format' => $request->date_format,
                     'time_format' => $request->time_format,
                     'currency' => $request->currency,
-                    'notifications_email' => $request->notifications_email ?? true,
-                    'notifications_system' => $request->notifications_system ?? true,
-                    'notifications_whatsapp' => $request->notifications_whatsapp ?? false,
+                    'notifications_email' => $request->boolean('notifications_email'),
+                    'notifications_system' => $request->boolean('notifications_system'),
+                    'notifications_whatsapp' => $request->boolean('notifications_whatsapp'),
                 ]
             );
 
@@ -472,17 +439,12 @@ class ProfileController extends Controller
     public function getSessions()
     {
         try {
-            $currentSessionId = session()->getId();
-            
-            $sessions = UserSession::where('user_id', Auth::id())
-                ->orderBy('last_activity', 'desc')
-                ->get();
+            $sessions = $this->getUserSessions(Auth::id())->map(function (UserSession $session) {
+                $session->is_current = $session->session_id === session()->getId();
+                return $session;
+            });
 
-            return response()->json([
-                'success' => true,
-                'data' => $sessions,
-                'current_session_id' => $currentSessionId
-            ]);
+            return response()->json(['success' => true, 'data' => $sessions]);
 
         } catch (\Exception $e) {
             return response()->json([
@@ -504,7 +466,7 @@ class ProfileController extends Controller
             $session = UserSession::where('user_id', Auth::id())
                 ->findOrFail($id);
 
-            if ($session->is_current) {
+            if ($session->session_id === session()->getId()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'No puedes cerrar tu sesión actual desde aquí'
@@ -534,11 +496,7 @@ class ProfileController extends Controller
     public function terminateAllSessions()
     {
         try {
-            $currentSessionId = session()->getId();
-
-            UserSession::where('user_id', Auth::id())
-                ->where('session_id', '!=', $currentSessionId)
-                ->update(['is_active' => false]);
+            $this->revokeOtherSessions();
 
             return response()->json([
                 'success' => true,
@@ -551,6 +509,14 @@ class ProfileController extends Controller
                 'message' => 'Error al terminar las sesiones: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    private function revokeOtherSessions(): void
+    {
+        UserSession::where('user_id', Auth::id())
+            ->where('session_id', '!=', session()->getId())
+            ->where('is_active', true)
+            ->update(['is_active' => false]);
     }
 
     /**
@@ -586,38 +552,9 @@ class ProfileController extends Controller
      */
     public function createApiToken(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:100',
-            'expires_in_days' => 'nullable|integer|min:1|max:365',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'errors' => $validator->errors()
-            ], 422);
-        }
-
-        try {
-            $token = UserApiToken::createToken(
-                Auth::id(),
-                $request->name,
-                null,
-                $request->expires_in_days ?? 30
-            );
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Token creado correctamente',
-                'data' => $token
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al crear el token: ' . $e->getMessage()
-            ], 500);
-        }
+        return response()->json([
+            'success' => false, 'message' => 'La emisión de tokens desde Perfil no está disponible.',
+        ], 403);
     }
 
     /**
@@ -681,11 +618,10 @@ class ProfileController extends Controller
     public function getProjects()
     {
         try {
-            $userId = Auth::id();
-            
             $projects = \DB::table('asignaciones_personal as ap')
                 ->join('proyectos as p', 'ap.proyecto_id', '=', 'p.id')
-                ->where('ap.empleado_id', $userId)
+                ->whereIn('ap.empleado_id', Auth::user()->plantilla()->select('plantilla_id'))
+                ->whereNull('p.deleted_at')
                 ->where('ap.status', 'activo')
                 ->select(
                     'p.id',
@@ -773,7 +709,7 @@ class ProfileController extends Controller
                 throw new \Exception('El archivo no es válido');
             }
 
-            $extension = $file->getClientOriginalExtension();
+            $extension = $file->extension();
             $filename = 'avatar_' . $userId . '_' . time() . '.' . $extension;
             $path = $file->storeAs('avatars', $filename, 'public');
             
@@ -804,7 +740,9 @@ class ProfileController extends Controller
     protected function getUserSessions($userId)
     {
         return UserSession::where('user_id', $userId)
-            ->orderBy('last_activity', 'desc')
+            ->where('last_activity', '>=', now()->subMinutes(config('session.lifetime')))
+            ->orderByDesc('last_activity')
+            ->limit(50)
             ->get();
     }
 

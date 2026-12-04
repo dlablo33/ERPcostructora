@@ -1036,6 +1036,10 @@
                             <label>Correo Electrónico</label>
                             <input type="email" name="email" class="form-control" value="{{ old('email', auth()->user()->email) }}" required>
                         </div>
+                        <div class="form-group">
+                            <label for="profile_email_password">Contraseña actual para cambiar el correo</label>
+                            <input type="password" name="current_password" id="profile_email_password" class="form-control" autocomplete="current-password">
+                        </div>
                     </div>
 
                     <div class="form-row">
@@ -1114,9 +1118,10 @@
                             <p style="color:#6c757d;font-size:13px;margin:4px 0 0 0;">Añade una capa extra de seguridad a tu cuenta</p>
                         </div> -->
                         <!-- <label class="toggle-switch">
-                            <input type="checkbox" id="twoFactorToggle" {{ auth()->user()->two_factor_enabled ?? false ? 'checked' : '' }}>
+                            <input type="checkbox" id="twoFactorToggle" disabled aria-label="2FA aún no disponible" {{ auth()->user()->two_factor_enabled ?? false ? 'checked' : '' }}>
                             <span class="slider"></span>
-                        </label> 
+                        </label>
+                            <small class="text-muted">No disponible en esta versión.</small>
                     </div>
                 </div> -->
 
@@ -1509,33 +1514,6 @@ $(document).ready(function() {
     // ==========================================
     // 2FA TOGGLE
     // ==========================================
-    $('#twoFactorToggle').on('change', function() {
-        const enabled = $(this).is(':checked');
-        Swal.fire({
-            title: enabled ? 'Activar 2FA' : 'Desactivar 2FA',
-            text: enabled ? '¿Deseas activar la autenticación de dos factores?' : '¿Deseas desactivar la autenticación de dos factores?',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: '#083CAE',
-            cancelButtonColor: '#dc3545',
-            confirmButtonText: 'Sí, confirmar',
-            cancelButtonText: 'Cancelar'
-        }).then((result) => {
-            if (!result.isConfirmed) {
-                $(this).prop('checked', !enabled);
-            } else {
-                // Aquí iría la llamada AJAX para guardar el estado de 2FA
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Configuración guardada',
-                    text: 'La configuración de 2FA ha sido actualizada',
-                    timer: 2000,
-                    showConfirmButton: false
-                });
-            }
-        });
-    });
-
     // ==========================================
     // CREAR TOKEN API
     // ==========================================
@@ -1579,6 +1557,12 @@ $(document).ready(function() {
     // FUNCIONES DE CARGA DE DATOS
     // ==========================================
 
+    function escapeProfileHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, character => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[character]);
+    }
+
     function loadNotifications(type) {
         $('#notificationsList').html('<p style="color:#adb5bd;text-align:center;padding:40px;"><i class="fas fa-spinner fa-spin"></i> Cargando...</p>');
 
@@ -1594,17 +1578,17 @@ $(document).ready(function() {
                         const category = n.category || 'info';
                         html += `
                             <div class="notification-item ${isUnread}">
-                                <div class="notif-icon ${category}">
-                                    <i class="fas ${icon}"></i>
+                                <div class="notif-icon ${escapeProfileHtml(category)}">
+                                    <i class="fas ${escapeProfileHtml(icon)}"></i>
                                 </div>
                                 <div class="notif-content">
-                                    <div class="title">${n.title}</div>
-                                    <div class="message">${n.message || ''}</div>
-                                    <div class="time">${n.time_ago || 'Hace un momento'}</div>
+                                    <div class="title">${escapeProfileHtml(n.title)}</div>
+                                    <div class="message">${escapeProfileHtml(n.message || '')}</div>
+                                    <div class="time">${escapeProfileHtml(n.time_ago || 'Hace un momento')}</div>
                                 </div>
                                 <div class="notif-actions">
-                                    ${!n.is_read ? `<button onclick="markNotificationRead(${n.id})"><i class="fas fa-check"></i></button>` : ''}
-                                    <button onclick="dismissNotification(${n.id})"><i class="fas fa-times"></i></button>
+                                    ${!n.is_read ? `<button onclick="markNotificationRead(${Number(n.id)})"><i class="fas fa-check"></i></button>` : ''}
+                                    <button onclick="dismissNotification(${Number(n.id)})"><i class="fas fa-times"></i></button>
                                 </div>
                             </div>
                         `;
@@ -1652,10 +1636,10 @@ $(document).ready(function() {
                         const statusClass = p.estado === 'activo' ? 'active' : (p.estado === 'finalizado' ? 'info' : 'pending');
                         html += `
                             <tr>
-                                <td><strong>${p.codigo || '-'}</strong></td>
-                                <td>${p.nombre || '-'}</td>
-                                <td>${p.rol || '-'}</td>
-                                <td><span class="badge-status ${statusClass}">${p.estado || 'N/A'}</span></td>
+                                <td><strong>${escapeProfileHtml(p.codigo || '-')}</strong></td>
+                                <td>${escapeProfileHtml(p.nombre || '-')}</td>
+                                <td>${escapeProfileHtml(p.rol || '-')}</td>
+                                <td><span class="badge-status ${statusClass}">${escapeProfileHtml(p.estado || 'N/A')}</span></td>
                                 <td>$${(p.presupuesto_total || 0).toLocaleString()}</td>
                             </tr>
                         `;
@@ -1702,9 +1686,9 @@ $(document).ready(function() {
                         const statusClass = t.estado === 'completada' ? 'active' : (t.estado === 'pendiente' ? 'pending' : 'inactive');
                         html += `
                             <tr>
-                                <td><strong>${t.titulo || '-'}</strong></td>
-                                <td>${t.tipo || '-'}</td>
-                                <td><span class="badge-status ${statusClass}">${t.estado || 'N/A'}</span></td>
+                                <td><strong>${escapeProfileHtml(t.titulo || '-')}</strong></td>
+                                <td>${escapeProfileHtml(t.tipo || '-')}</td>
+                                <td><span class="badge-status ${statusClass}">${escapeProfileHtml(t.estado || 'N/A')}</span></td>
                                 <td>${t.fecha_limite ? new Date(t.fecha_limite).toLocaleDateString() : '-'}</td>
                             </tr>
                         `;
@@ -1733,24 +1717,23 @@ $(document).ready(function() {
         $.ajax({
             url: '{{ route("profile.sessions") }}',
             success: function(response) {
-                const currentId = response.current_session_id;
                 if (response.data && response.data.length > 0) {
                     let html = '';
                     response.data.forEach(s => {
-                        const isCurrent = s.session_id === currentId;
+                        const isCurrent = s.is_current;
                         const statusClass = isCurrent ? 'current' : (s.is_active ? 'active' : 'inactive');
                         const statusLabel = isCurrent ? 'Sesión actual' : (s.is_active ? 'Activa' : 'Inactiva');
                         const icon = s.device_icon || 'fa-laptop';
                         html += `
                             <div class="session-item">
-                                <div class="session-icon"><i class="fas ${icon}"></i></div>
+                                <div class="session-icon"><i class="fas ${escapeProfileHtml(icon)}"></i></div>
                                 <div class="session-info">
-                                    <div class="device">${s.device_label || 'Dispositivo'} ${isCurrent ? '⭐' : ''}</div>
-                                    <div class="details">${s.browser || ''} ${s.platform ? 'en ' + s.platform : ''}</div>
-                                    <div class="last-active">${s.last_activity_human || 'Nunca'}</div>
+                                    <div class="device">${escapeProfileHtml(s.device_label || 'Dispositivo')} ${isCurrent ? '⭐' : ''}</div>
+                                    <div class="details">${escapeProfileHtml(s.browser || '')} ${escapeProfileHtml(s.platform ? 'en ' + s.platform : '')}</div>
+                                    <div class="last-active">${escapeProfileHtml(s.last_activity_human || 'Nunca')}</div>
                                 </div>
                                 <span class="session-status ${statusClass}">${statusLabel}</span>
-                                ${!isCurrent ? `<button class="btn btn-danger-custom" style="padding:4px 12px;font-size:11px;" onclick="terminateSession(${s.id})"><i class="fas fa-times"></i> Cerrar</button>` : ''}
+                                ${!isCurrent && s.is_active ? `<button class="btn btn-danger-custom" style="padding:4px 12px;font-size:11px;" onclick="terminateSession(${Number(s.id)})"><i class="fas fa-times"></i> Cerrar</button>` : ''}
                             </div>
                         `;
                     });
@@ -1784,15 +1767,15 @@ $(document).ready(function() {
                         html += `
                             <div class="token-item">
                                 <div class="token-info">
-                                    <div class="name">${t.name}</div>
+                                    <div class="name">${escapeProfileHtml(t.name)}</div>
                                     <div>
-                                        <span class="token-key">${t.token_mask || t.token_short}</span>
+                                        <span class="token-key">${escapeProfileHtml(t.token_mask || t.token_short)}</span>
                                         <span style="margin-left:8px;font-size:12px;color:${isActive ? '#28a745' : '#dc3545'};">${isActive ? '● Activo' : '● Inactivo'}</span>
                                     </div>
                                     <div class="meta">Creado: ${new Date(t.created_at).toLocaleDateString()} ${t.expires_at ? '· Expira: ' + new Date(t.expires_at).toLocaleDateString() : '· Sin expiración'}</div>
                                 </div>
                                 <div class="token-actions">
-                                    <button class="btn btn-danger-custom" style="padding:4px 14px;font-size:11px;" onclick="revokeToken(${t.id})">
+                                    <button class="btn btn-danger-custom" style="padding:4px 14px;font-size:11px;" onclick="revokeToken(${Number(t.id)})">
                                         <i class="fas fa-trash"></i> Revocar
                                     </button>
                                 </div>
@@ -1830,12 +1813,12 @@ $(document).ready(function() {
                         html += `
                             <div class="activity-item">
                                 <div class="activity-icon" style="background:${color};">
-                                    <i class="fas ${a.action_icon || 'fa-clock'}"></i>
+                                    <i class="fas ${escapeProfileHtml(a.action_icon || 'fa-clock')}"></i>
                                 </div>
                                 <div class="activity-content">
-                                    <div class="action">${a.action_label || a.action}</div>
-                                    <div class="description">${a.description || ''}</div>
-                                    <div class="time">${a.time_ago || 'Hace un momento'}</div>
+                                    <div class="action">${escapeProfileHtml(a.action_label || a.action)}</div>
+                                    <div class="description">${escapeProfileHtml(a.description || '')}</div>
+                                    <div class="time">${escapeProfileHtml(a.time_ago || 'Hace un momento')}</div>
                                 </div>
                             </div>
                         `;
@@ -1870,9 +1853,9 @@ $(document).ready(function() {
                         const color = a.action === 'login' ? '#28a745' : (a.action === 'logout' ? '#dc3545' : '#6c757d');
                         html += `
                             <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #f1f3f5;">
-                                <span style="color:${color};width:24px;text-align:center;"><i class="fas ${icon}"></i></span>
-                                <span style="flex:1;font-size:13px;">${a.description || a.action_label || a.action}</span>
-                                <span style="font-size:11px;color:#adb5bd;">${a.time_ago || ''}</span>
+                                <span style="color:${color};width:24px;text-align:center;"><i class="fas ${escapeProfileHtml(icon)}"></i></span>
+                                <span style="flex:1;font-size:13px;">${escapeProfileHtml(a.description || a.action_label || a.action)}</span>
+                                <span style="font-size:11px;color:#adb5bd;">${escapeProfileHtml(a.time_ago || '')}</span>
                             </div>
                         `;
                     });
@@ -2040,7 +2023,7 @@ $(document).ready(function() {
 
         container.style.display = 'block';
         container.className = 'alert-custom ' + type;
-        container.innerHTML = `<i class="fas ${t.icon}"></i> ${message}`;
+        container.textContent = message;
         container.style.color = t.color;
         container.style.background = t.bg;
         container.style.borderColor = t.border;
