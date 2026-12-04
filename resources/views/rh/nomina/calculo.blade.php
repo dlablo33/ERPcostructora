@@ -12,7 +12,6 @@
                 </h2>
             </div>
 
-            @include('rh.nomina.tabs', ['showingCosts' => false])
             <div class="card-body p-4">
                
                 <!-- KPIs - Indicadores de nómina -->
