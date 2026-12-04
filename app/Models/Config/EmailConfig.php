@@ -155,16 +155,26 @@ class EmailConfig extends Model
         $to = $to ?? $this->from_address;
         
         try {
-            \Illuminate\Support\Facades\Mail::raw('Test email from ERP', function ($message) use ($to) {
-                $message->to($to)
+            $mailer = \Illuminate\Support\Facades\Mail::build([
+                'transport' => 'smtp',
+                'scheme' => $this->encryption === 'ssl' ? 'smtps' : 'smtp',
+                'host' => $this->host,
+                'port' => $this->port,
+                'username' => $this->username,
+                'password' => $this->password,
+                'timeout' => 10,
+            ]);
+            $mailer->raw('Test email from ERP', function ($message) use ($to) {
+                $message->from($this->from_address, $this->from_name)->to($to)
                     ->subject('Test de Configuración de Correo');
             });
             
             $this->markAsVerified();
             return ['success' => true, 'message' => 'Correo enviado correctamente'];
         } catch (\Exception $e) {
-            $this->markAsUnverified($e->getMessage());
-            return ['success' => false, 'message' => $e->getMessage()];
+            $message = 'No se pudo enviar el correo con la configuración SMTP guardada.';
+            $this->markAsUnverified($message);
+            return ['success' => false, 'message' => $message];
         }
     }
 }

@@ -37,7 +37,7 @@ class ConfigController extends Controller
      *
      * @return \Illuminate\View\View
      */
-    public function index()
+    public function index(Request $request)
     {
 
 ;
@@ -63,9 +63,24 @@ class ConfigController extends Controller
         $backups = SystemBackup::orderBy('created_at', 'desc')->get();
         
         // Obtener logs de auditoría
-        $logs = AuditLog::with('user')
-            ->orderBy('created_at', 'desc')
-            ->paginate(50);
+        $filters = $request->validate([
+            'module' => 'nullable|string|max:100',
+            'action' => 'nullable|string|max:100',
+            'date_from' => 'nullable|date_format:Y-m-d',
+            'date_to' => 'nullable|date_format:Y-m-d',
+        ]);
+        $query = AuditLog::with('user');
+        foreach (['module', 'action'] as $field) {
+            if (!empty($filters[$field])) {
+                $query->where($field, $filters[$field]);
+            }
+        }
+        foreach (['date_from' => '>=', 'date_to' => '<='] as $field => $operator) {
+            if (!empty($filters[$field])) {
+                $query->whereDate('created_at', $operator, $filters[$field]);
+            }
+        }
+        $logs = $query->orderByDesc('created_at')->paginate(50)->withQueryString();
 
         // Obtener opciones de filtro
         $auditModules = AuditLog::distinct()->pluck('module')->filter()->values();
@@ -100,9 +115,11 @@ class ConfigController extends Controller
     public function updateGeneral(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'configs' => 'required|array',
-            'configs.*.key' => 'required|string',
-            'configs.*.value' => 'nullable',
+            'configs' => 'required|array:app_name,app_timezone,app_locale,app_currency',
+            'configs.app_name.value' => 'required|string|max:120',
+            'configs.app_timezone.value' => 'required|timezone',
+            'configs.app_locale.value' => 'required|in:es,en',
+            'configs.app_currency.value' => 'required|in:MXN,USD,EUR',
         ]);
 
         if ($validator->fails()) {
@@ -115,7 +132,7 @@ class ConfigController extends Controller
         try {
             DB::beginTransaction();
 
-            foreach ($request->configs as $key => $value) {
+            foreach ($validator->validated()['configs'] as $key => ['value' => $value]) {
                 $config = SystemConfig::where('key', $key)->first();
                 if ($config && $config->is_editable) {
                     $oldValue = $config->value;
@@ -792,82 +809,12 @@ class ConfigController extends Controller
      */
     public function createBackup(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'type' => 'required|in:database,files,full',
-            'name' => 'nullable|string|max:100',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'errors' => $validator->errors()
-            ], 422);
-        }
-
-        try {
-            $type = $request->type;
-            $name = $request->name ?? 'Backup_' . date('Y-m-d_H-i-s');
-
-            // Crear registro del backup
-            $backup = SystemBackup::create([
-                'name' => $name,
-                'type' => $type,
-                'status' => 'pending',
-                'created_by' => auth()->id(),
-            ]);
-
-            $backup->markAsInProgress();
-
-            // Aquí iría la lógica real de backup
-            // Por ahora simulamos el proceso
-            sleep(2);
-
-            $fileName = "backup_{$type}_" . date('Ymd_His') . '.sql';
-            $filePath = "backups/{$fileName}";
-
-            // Simular guardado del archivo
-            Storage::disk('public')->put($filePath, 'Contenido del backup simulado');
-
-            $backup->update([
-                'file_path' => $filePath,
-                'file_name' => $fileName,
-                'file_size' => rand(100000, 5000000),
-                'status' => 'completed',
-                'completed_at' => now(),
-            ]);
-
-            // Log the action
-            $this->logAudit('backup_create', 'system_backups', [
-                'section' => 'backups',
-                'new_values' => $backup->toArray(),
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Backup creado correctamente',
-                'data' => $backup
-            ]);
-
-        } catch (\Exception $e) {
-            Log::error('Error al crear backup: ' . $e->getMessage());
-            
-            if (isset($backup)) {
-                $backup->markAsFailed($e->getMessage());
-            }
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al crear el backup: ' . $e->getMessage()
-            ], 500);
-        }
+        return response()->json([
+            'success' => false,
+            'message' => 'La generación de respaldos desde esta pantalla todavía no está disponible.',
+        ], 503);
     }
 
-    /**
-     * Download a backup.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\JsonResponse|\Symfony\Component\HttpFoundation\BinaryFileResponse
-     */
     public function downloadBackup($id)
     {
         try {
@@ -1033,44 +980,9 @@ class ConfigController extends Controller
             return $this->getAuditLogs($request);
         }
 
-        // Vista normal
-        $query = AuditLog::with('user');
-
-        if ($request->has('module') && $request->module) {
-            $query->where('module', $request->module);
-        }
-
-        if ($request->has('action') && $request->action) {
-            $query->where('action', $request->action);
-        }
-
-        if ($request->has('user_id') && $request->user_id) {
-            $query->where('user_id', $request->user_id);
-        }
-
-        if ($request->has('date_from') && $request->date_from) {
-            $query->whereDate('created_at', '>=', $request->date_from);
-        }
-
-        if ($request->has('date_to') && $request->date_to) {
-            $query->whereDate('created_at', '<=', $request->date_to);
-        }
-
-        $logs = $query->orderBy('created_at', 'desc')
-            ->paginate(50)
-            ->appends($request->query());
-
-        $modules = AuditLog::distinct()->pluck('module')->filter()->values();
-        $actions = AuditLog::distinct()->pluck('action')->filter()->values();
-
-        if ($request->ajax()) {
-            return response()->json([
-                'success' => true,
-                'data' => $logs
-            ]);
-        }
-
-        return view('config.audit', compact('logs', 'modules', 'actions'));
+        return redirect()->route('config.index', array_merge($request->only([
+            'module', 'action', 'date_from', 'date_to', 'page',
+        ]), ['tab' => 'audit']));
     }
 
     /**
@@ -1080,8 +992,7 @@ class ConfigController extends Controller
      */
     public function backups()
     {
-        $backups = SystemBackup::orderBy('created_at', 'desc')->get();
-        return view('config.backups', compact('backups'));
+        return redirect()->route('config.index', ['tab' => 'backups']);
     }
 
     /**
@@ -1091,8 +1002,7 @@ class ConfigController extends Controller
      */
     public function modules()
     {
-        $modules = ModuleConfig::ordered()->get();
-        return view('config.modules', compact('modules'));
+        return redirect()->route('config.index', ['tab' => 'modules']);
     }
 
     /**
@@ -1102,8 +1012,7 @@ class ConfigController extends Controller
      */
     public function templates()
     {
-        $templates = NotificationTemplate::active()->get();
-        return view('config.templates', compact('templates'));
+        return redirect()->route('config.index', ['tab' => 'templates']);
     }
 
     /**
@@ -1113,8 +1022,7 @@ class ConfigController extends Controller
      */
     public function company()
     {
-        $company = CompanyInfo::first();
-        return view('config.company', compact('company'));
+        return redirect()->route('config.index', ['tab' => 'company']);
     }
 
     /**
@@ -1124,8 +1032,7 @@ class ConfigController extends Controller
      */
     public function email()
     {
-        $config = EmailConfig::first();
-        return view('config.email', compact('config'));
+        return redirect()->route('config.index', ['tab' => 'email']);
     }
 
     /**
@@ -1135,8 +1042,7 @@ class ConfigController extends Controller
      */
     public function security()
     {
-        $config = SecurityConfig::first();
-        return view('config.security', compact('config'));
+        return redirect()->route('config.index', ['tab' => 'security']);
     }
 
     /**
@@ -1146,7 +1052,6 @@ class ConfigController extends Controller
      */
     public function general()
     {
-        $configs = SystemConfig::getGrouped();
-        return view('config.general', compact('configs'));
+        return redirect()->route('config.index', ['tab' => 'general']);
     }
 }

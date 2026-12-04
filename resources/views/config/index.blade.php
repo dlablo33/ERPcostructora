@@ -841,9 +841,7 @@
                     <i class="fas fa-shield-alt"></i> Super Admin
                 </span>
             @endif
-            <button class="btn-config btn-config-primary" onclick="saveAllConfigs()">
-                <i class="fas fa-save"></i> Guardar Todo
-            </button>
+
         </div>
     </div>
 
@@ -901,7 +899,7 @@
 
                 <div id="generalAlert" style="display:none;"></div>
 
-                <form id="generalForm">
+                <form id="generalForm" method="post" action="{{ route('config.general.update') }}">
                     @csrf
                     @method('PUT')
 
@@ -959,7 +957,7 @@
 
                 <div id="companyAlert" style="display:none;"></div>
 
-                <form id="companyForm" enctype="multipart/form-data">
+                <form id="companyForm" method="post" action="{{ route('config.company.update') }}" enctype="multipart/form-data">
                     @csrf
                     @method('PUT')
 
@@ -1112,7 +1110,7 @@
 
                 <div id="emailAlert" style="display:none;"></div>
 
-                <form id="emailForm">
+                <form id="emailForm" method="post" action="{{ route('config.email.update') }}">
                     @csrf
                     @method('PUT')
 
@@ -1151,7 +1149,7 @@
                         <div class="form-group">
                             <label>Contraseña</label>
                             <input type="password" name="password" class="form-control" 
-                                   value="{{ $emailConfig->password ?? '' }}">
+                                   autocomplete="new-password" placeholder="Dejar vacío para conservar la contraseña">
                             <div class="help-text">Dejar en blanco para mantener la actual</div>
                         </div>
                         <div class="form-group">
@@ -1206,7 +1204,7 @@
 
                 <div id="securityAlert" style="display:none;"></div>
 
-                <form id="securityForm">
+                <form id="securityForm" method="post" action="{{ route('config.security.update') }}">
                     @csrf
                     @method('PUT')
 
@@ -1551,10 +1549,10 @@
                         </select>
                     </div>
                     <div style="flex:1;min-width:150px;">
-                        <input type="date" id="auditDateFrom" class="form-control" onchange="filterAudit()">
+                        <input type="date" id="auditDateFrom" value="{{ request('date_from') }}" class="form-control" onchange="filterAudit()">
                     </div>
                     <div style="flex:1;min-width:150px;">
-                        <input type="date" id="auditDateTo" class="form-control" onchange="filterAudit()">
+                        <input type="date" id="auditDateTo" value="{{ request('date_to') }}" class="form-control" onchange="filterAudit()">
                     </div>
                     <div>
                         <button class="btn-config btn-config-danger btn-config-sm" onclick="clearAudit()">
@@ -1617,10 +1615,10 @@
                 </div>
 
                 <div style="margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;">
-                    <button class="btn-config btn-config-success" onclick="createBackup('database')">
+                    <button disabled title="Generación de respaldos no disponible" class="btn-config btn-config-success" onclick="createBackup('database')">
                         <i class="fas fa-database"></i> Backup Base de Datos
                     </button>
-                    <button class="btn-config btn-config-primary" onclick="createBackup('full')">
+                    <button disabled title="Generación de respaldos no disponible" class="btn-config btn-config-primary" onclick="createBackup('full')">
                         <i class="fas fa-archive"></i> Backup Completo
                     </button>
                 </div>
@@ -1652,7 +1650,7 @@
                                             <td>{{ $backup->formatted_size }}</td>
                                             <td>
                                                 <span class="badge-status {{ $backup->status === 'completed' ? 'active' : ($backup->status === 'failed' ? 'inactive' : 'pending') }}">
-                                                    {{ $backup->status === 'completed' ? 'Completado' : ($backup->status === 'failed' ? 'Fallido' : 'Pendiente') }}
+                                                    {{ $backup->status === 'completed' ? 'Sin verificar' : ($backup->status === 'failed' ? 'Fallido' : 'Pendiente') }}
                                                 </span>
                                             </td>
                                             <td>{{ $backup->created_at->format('d/m/Y H:i:s') }}</td>
@@ -1692,7 +1690,24 @@ SCRIPTS
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 $(document).ready(function() {
-    showTab('general');
+    const requested = @json(request('tab'));
+    showTab(['general', 'company', 'email', 'security', 'modules', 'templates', 'audit', 'backups'].includes(requested) ? requested : 'general');
+    document.querySelectorAll('#generalForm, #companyForm, #emailForm, #securityForm').forEach(form => {
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = form.querySelector('[type=submit]');
+            const data = new FormData(form);
+            for (const checkbox of form.querySelectorAll('input[type=checkbox]:checked')) {
+                data.set(checkbox.name, '1');
+            }
+            button.disabled = true;
+            try {
+                await submitConfiguration(form.action, data, form.id.replace('Form', 'Alert'));
+            } finally {
+                button.disabled = false;
+            }
+        });
+    });
 });
 
 // ============================================
@@ -1963,7 +1978,7 @@ function showAlert(containerId, type, message) {
 
     container.style.display = 'block';
     container.className = 'alert-custom ' + type;
-    container.innerHTML = `<i class="fas ${t.icon}"></i> ${message}`;
+    container.textContent = message;
     container.style.color = t.color;
     container.style.background = t.bg;
     container.style.borderColor = t.border;
@@ -2010,18 +2025,14 @@ function updateTemplate(event, id) {
 }
 
 function filterAudit() {
-    const module = document.getElementById('auditModule').value;
-    const action = document.getElementById('auditAction').value;
-    const dateFrom = document.getElementById('auditDateFrom').value;
-    const dateTo = document.getElementById('auditDateTo').value;
-    
-    let url = '{{ route("config.audit") }}?';
-    if (module) url += 'module=' + module + '&';
-    if (action) url += 'action=' + action + '&';
-    if (dateFrom) url += 'date_from=' + dateFrom + '&';
-    if (dateTo) url += 'date_to=' + dateTo + '&';
-    
-    window.location.href = url;
+    const filters = new URLSearchParams({ tab: 'audit' });
+    for (const [key, id] of Object.entries({
+        module: 'auditModule', action: 'auditAction', date_from: 'auditDateFrom', date_to: 'auditDateTo',
+    })) {
+        const value = document.getElementById(id).value;
+        if (value) filters.set(key, value);
+    }
+    window.location.href = @json(route('config.index')) + '?' + filters;
 }
 
 function clearAudit() {
@@ -2125,32 +2136,25 @@ function deleteBackup(id) {
     });
 }
 
-function saveAllConfigs() {
-    Swal.fire({
-        title: 'Guardar todas las configuraciones',
-        text: '¿Deseas guardar todos los cambios realizados?',
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonColor: '#083CAE',
-        cancelButtonColor: '#6c757d',
-        confirmButtonText: 'Sí, guardar todo',
-        cancelButtonText: 'Cancelar'
-    }).then((result) => {
-        if (result.isConfirmed) {
-            document.getElementById('generalForm').dispatchEvent(new Event('submit'));
-            document.getElementById('companyForm').dispatchEvent(new Event('submit'));
-            document.getElementById('emailForm').dispatchEvent(new Event('submit'));
-            document.getElementById('securityForm').dispatchEvent(new Event('submit'));
-            
-            Swal.fire({
-                icon: 'success',
-                title: 'Guardando...',
-                text: 'Todas las configuraciones están siendo guardadas',
-                timer: 2000,
-                showConfirmButton: false
-            });
-        }
-    });
+async function submitConfiguration(url, data, alertId) {
+    try {
+        const response = await fetch(url, { method: 'POST', body: data, headers: { Accept: 'application/json' } });
+        const result = await response.json();
+        const success = response.ok && result.success;
+        const errors = Object.values(result.errors || {}).flat().join(' ');
+        showAlert(alertId, success ? 'success' : 'error', errors || (success ? result.message : 'No se pudo guardar o verificar la configuración.'));
+    } catch {
+        showAlert(alertId, 'error', 'No se pudo comunicar con el servidor.');
+    }
+}
+
+function testEmail() {
+    const input = document.getElementById('testEmailInput');
+    if (!input.value || !input.reportValidity()) return;
+    const data = new FormData();
+    data.set('to', input.value);
+    data.set('_token', document.querySelector('#emailForm [name="_token"]').value);
+    return submitConfiguration(@json(route('config.email.test')), data, 'emailAlert');
 }
 
 function showAlert(containerId, type, message) {
@@ -2168,7 +2172,7 @@ function showAlert(containerId, type, message) {
 
     container.style.display = 'block';
     container.className = 'alert-custom ' + type;
-    container.innerHTML = `<i class="fas ${t.icon}"></i> ${message}`;
+    container.textContent = message;
     container.style.color = t.color;
     container.style.background = t.bg;
     container.style.borderColor = t.border;

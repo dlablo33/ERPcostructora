@@ -11,6 +11,13 @@ class ModuleController extends Controller
     /**
      * Mostrar la lista de módulos
      */
+    public function __construct()
+    {
+        $this->middleware('admin')->only([
+            'index', 'toggle', 'updateOrder', 'move', 'store', 'update', 'destroy', 'updateAllOrders',
+        ]);
+    }
+
     public function index()
     {
         $modules = ModuleConfig::ordered()->get();
