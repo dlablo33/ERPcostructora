@@ -30,10 +30,17 @@ final class EmployeePayrollCostController extends Controller
             'desde' => 'required_with:hasta|nullable|date_format:Y-m-d',
             'hasta' => 'required_with:desde|nullable|date_format:Y-m-d|after_or_equal:desde',
         ]);
-        $from = $dates['desde'] ?? today()->startOfMonth()->toDateString();
-        $through = $dates['hasta'] ?? today()->toDateString();
+        $paidPayroll = Nomina::query()->where('estatus', Nomina::ESTATUS_PAGADA)->whereNotNull('fecha_pago');
+        if (isset($dates['desde'], $dates['hasta'])) {
+            $from = $dates['desde'];
+            $through = $dates['hasta'];
+        } else {
+            $range = (clone $paidPayroll)->selectRaw('min(fecha_pago) as first_payment, max(fecha_pago) as last_payment')->first();
+            $from = $range->first_payment ?? today()->startOfMonth()->toDateString();
+            $through = $range->last_payment ?? today()->toDateString();
+        }
 
-        $payroll = Nomina::query()->where('estatus', Nomina::ESTATUS_PAGADA)
+        $payroll = $paidPayroll
             ->whereBetween('fecha_pago', [$from, $through])
             ->selectRaw('empleado_id, count(*) as payroll_count')->groupBy('empleado_id');
         foreach (self::AMOUNTS as $alias => $column) {

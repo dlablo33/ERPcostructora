@@ -1,12 +1,14 @@
 @extends('layouts.navigation')
 
 @section('content')
-<nav class="nav nav-tabs mb-3" aria-label="Nómina">
-    <a class="nav-link" href="{{ route('rh.calculo') }}">Cálculo de nómina</a>
-    <span class="nav-link active" aria-current="page">Costo de personal</span>
-</nav>
-<section class="container-fluid py-3">
-    <h1 class="h4" style="color: #083CAE">Costo de personal</h1>
+<div class="min-h-screen bg-gray-50 text-gray-800">
+<section class="content container-fluid py-3">
+    <div class="semaforo card mt-2">
+        <div class="semaforo card-header" style="background-color: #f4f6f9; border-bottom: 2px solid #083CAE; padding: 15px 20px;">
+            <h1 class="h4 text-center mb-0" style="color: #083CAE">Nómina</h1>
+        </div>
+        @include('rh.nomina.tabs', ['showingCosts' => true])
+        <div class="card-body p-4">
     <form method="get" class="form-inline mb-3">
         <label for="desde" class="mr-2">Pagado desde</label>
         <input class="form-control mr-3" id="desde" type="date" name="desde" value="{{ $from }}" required>
@@ -17,6 +19,10 @@
     @foreach($errors->all() as $error)<p role="alert">{{ $error }}</p>@endforeach
     <p>El total corresponde al bruto de nómina pagada. El IMSS mostrado es la retención del empleado y ya está incluido en el bruto.
         Las cuotas patronales y seguros pagados por la empresa no están identificados en estos registros.</p>
+
+    @if(!$rows->contains(fn ($row) => $row->payroll_count > 0))
+        <p class="alert alert-info" role="status">No hay nóminas pagadas en las fechas seleccionadas. Cambia el periodo para consultar otros pagos.</p>
+    @endif
 
     @php
         $columns = ['salary'=>'Sueldo base','attendance_bonus'=>'Bono de asistencia','productivity_bonus'=>'Bono de productividad',
@@ -49,5 +55,8 @@
             </tr></tfoot>
         </table>
     </div>
+        </div>
+    </div>
 </section>
+</div>
 @endsection

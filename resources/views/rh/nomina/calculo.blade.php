@@ -1,13 +1,6 @@
 @extends('layouts.navigation')
 
 @section('content')
-@if(in_array(auth()->user()?->rol, \App\Http\Controllers\EmployeePayrollCostController::ROLES, true))
-    <nav class="nav nav-tabs mb-3" aria-label="Nómina">
-        <span class="nav-link active" aria-current="page">Cálculo de nómina</span>
-        <a class="nav-link" href="{{ route('rh.nomina.costo-personal') }}">Costo de personal</a>
-    </nav>
-@endif
-
 <div class="min-h-screen bg-gray-50 text-gray-800">
     <section class="content container-fluid py-3">
         <!-- Cálculo de Nómina -->
@@ -19,6 +12,7 @@
                 </h2>
             </div>
 
+            @include('rh.nomina.tabs', ['showingCosts' => false])
             <div class="card-body p-4">
                
                 <!-- KPIs - Indicadores de nómina -->
