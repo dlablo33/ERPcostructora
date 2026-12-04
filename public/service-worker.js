@@ -1,9 +1,9 @@
 // service-worker.js - Versión optimizada para iOS
-const CACHE_NAME = 'erp-dashboard-v3';
+// Las páginas (HTML) nunca se guardan en caché: siempre se piden al servidor,
+// así los cambios desplegados se ven sin borrar caché y no quedan datos de usuarios guardados.
+// Solo se guardan los iconos y el manifest.
+const CACHE_NAME = 'erp-dashboard-v4';
 const urlsToCache = [
-    '/',
-    '/home',
-    '/dashboard',
     '/manifest.json',
     '/images/icons/icon-192x192.png',
     '/images/icons/icon-512x512.png'
@@ -37,25 +37,23 @@ self.addEventListener('activate', event => {
     );
 });
 
-// Interceptar peticiones
+// Interceptar peticiones: solo iconos y manifest salen de caché; todo lo demás va directo a la red
 self.addEventListener('fetch', event => {
+    const request = event.request;
+    if (request.method !== 'GET') return;
+    const url = new URL(request.url);
+    const isStaticAsset = url.origin === self.location.origin
+        && (url.pathname === '/manifest.json' || url.pathname.startsWith('/images/icons/'));
+    if (!isStaticAsset) return;
+
     event.respondWith(
-        caches.match(event.request)
-            .then(response => {
-                if (response) {
-                    return response;
-                }
-                return fetch(event.request).then(response => {
-                    if (!response || response.status !== 200 || response.type !== 'basic') {
-                        return response;
-                    }
-                    const responseToCache = response.clone();
-                    caches.open(CACHE_NAME).then(cache => {
-                        cache.put(event.request, responseToCache);
-                    });
-                    return response;
-                });
-            })
+        caches.match(request).then(cached => cached || fetch(request).then(response => {
+            if (response && response.status === 200 && response.type === 'basic') {
+                const copy = response.clone();
+                caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+            }
+            return response;
+        }))
     );
 });
 
