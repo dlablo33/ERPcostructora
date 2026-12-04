@@ -1614,26 +1614,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                             </div>
                         </div>
 
-                        <!-- TAREAS PENDIENTES -->
                         @php $tareasPendientes = \App\Services\Tareas\Tareas::pendientesDe(Auth::user()); @endphp
-                        <button onclick="navigateTo('Tareas', 'tareas', '{{ route('tareas.index') }}', 'fa-tasks')"
-                                class="px-3 py-2 rounded-lg hover:bg-blue-800 transition relative" title="Mis tareas pendientes">
-                            <i class="fas fa-tasks text-xl text-white"></i>
-                            <span id="tareasBadge" class="absolute -top-2 -right-2 min-w-[20px] h-5 bg-amber-500 text-white text-xs rounded-full flex items-center justify-center px-1 font-bold"
-                                  style="{{ $tareasPendientes ? '' : 'display:none' }}">{{ $tareasPendientes }}</span>
-                        </button>
-                        <script>
-                            (function () {
-                                const refrescar = () => fetch('/workflow/api/pending-count', { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
-                                    .then(r => r.json()).then(d => {
-                                        const b = document.getElementById('tareasBadge');
-                                        if (!b) return;
-                                        b.textContent = d.count; b.style.display = d.count ? '' : 'none';
-                                    }).catch(() => {});
-                                window.addEventListener('tareas-cambiaron', refrescar);
-                                setInterval(refrescar, 120000);
-                            })();
-                        </script>
 
                         <!-- NOTIFICACIONES -->
                         <!-- ============================================= -->
