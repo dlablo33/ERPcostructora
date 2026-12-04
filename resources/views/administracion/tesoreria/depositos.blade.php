@@ -1925,10 +1925,7 @@ function renderizarTablaFacturas() {
     let html = '';
     let totalSaldo = 0;
     let totalAplicado = 0;
-    // 
-    let 
 
-    // 
     facturasCliente.forEach((factura, index) => {
         const saldo = parseFloat(factura.saldo_disponible) || 0;
         const montoAplicado = aplicacionesFacturas[factura.id] || 0;
