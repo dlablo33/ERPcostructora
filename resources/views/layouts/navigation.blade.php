@@ -241,14 +241,13 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
     #tabsNavContainer {
         display: flex;
         align-items: center;
-        gap: 6px;
         overflow-x: auto;
         overflow-y: hidden;
         flex: 1 1 0;
         min-width: 0;
         height: 100%;
         scrollbar-width: thin;
-        padding: 0 6px;
+        padding-left: 10px;
         position: relative;
         overscroll-behavior-inline: contain;
     }
@@ -277,22 +276,22 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
     }
 
     .tab-item {
-        display: flex;
-        align-items: center;
+        cursor: pointer;
         flex: 0 0 auto;
-        max-width: min(220px, 55vw);
-        padding: 0 5px;
-        border-radius: 6px;
-        color: white;
+        max-width: 200px;
+        position: relative !important;
+        user-select: none;
+        transition: color 0.15s ease;
+        z-index: 10001 !important;
+        pointer-events: auto !important;
     }
 
-    .tab-item.tab-active { background: #fff; color: #111827; }
-    .tab-open { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px; }
-    .tab-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tab-open { display: inline-flex; align-items: center; min-width: 0; text-align: left; }
     .tab-open:focus-visible, .tab-scroll-button:focus-visible, .tab-item .close-tab:focus-visible {
         outline: 2px solid #2CBF1F;
         outline-offset: -2px;
     }
+    .tab-item:focus-within .close-tab { opacity: 1; }
 
     .tab-item .close-tab {
         transition: opacity 0.15s ease;
@@ -1810,11 +1809,11 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                     <i class="fas fa-times-circle"></i> Cerrar
                 </button>
             </div>
-            <button type="button" id="tabScrollPrevious" class="tab-scroll-button" aria-label="Ver pestañas anteriores" aria-controls="tabsNavContainer" disabled>
+            <button type="button" id="tabScrollPrevious" class="tab-scroll-button" aria-label="Ver pestañas anteriores" aria-controls="tabsNavContainer" hidden disabled>
                 <i class="fas fa-chevron-left" aria-hidden="true"></i>
             </button>
             <nav class="tabs-container-nav" id="tabsNavContainer" aria-label="Pestañas del ERP"></nav>
-            <button type="button" id="tabScrollNext" class="tab-scroll-button" aria-label="Ver pestañas siguientes" aria-controls="tabsNavContainer" disabled>
+            <button type="button" id="tabScrollNext" class="tab-scroll-button" aria-label="Ver pestañas siguientes" aria-controls="tabsNavContainer" hidden disabled>
                 <i class="fas fa-chevron-right" aria-hidden="true"></i>
             </button>
         </div>
@@ -3550,7 +3549,9 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
             updateScrollControls() {
                 const list = this.container;
                 if (!list || !this.previous || !this.next) return;
-                const overflow = list.scrollWidth - list.clientWidth > 2;
+                const widthWithoutControls = list.clientWidth + this.previous.offsetWidth + this.next.offsetWidth;
+                const overflow = list.scrollWidth > widthWithoutControls + 2;
+                this.previous.hidden = this.next.hidden = !overflow;
                 this.previous.disabled = !overflow || list.scrollLeft <= 1;
                 this.next.disabled = !overflow || list.scrollLeft >= list.scrollWidth - list.clientWidth - 2;
             }
@@ -3635,7 +3636,8 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                 for (const tab of this.tabs) {
                     const active = tab.id === this.activeTabId;
                     const item = document.createElement('div');
-                    item.className = 'tab-item' + (active ? ' tab-active' : '');
+                    item.className = 'tab-item group relative inline-flex items-center px-3 py-1 mr-2 text-sm cursor-pointer transition-colors duration-150 '
+                        + (active ? 'text-gray-900 font-medium' : 'text-white hover:text-gray-200');
                     item.addEventListener('contextmenu', event => this.showTabContextMenu(event, tab.id));
 
                     const open = document.createElement('button');
@@ -3646,17 +3648,23 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                     open.addEventListener('click', () => this.handleTabClick(tab.id));
 
                     const icon = document.createElement('i');
-                    icon.className = 'fas ' + (/^fa-[a-z0-9-]+$/.test(tab.icon) ? tab.icon : 'fa-file');
+                    icon.className = 'fas ' + (/^fa-[a-z0-9-]+$/.test(tab.icon) ? tab.icon : 'fa-file')
+                        + (active ? ' mr-2 text-gray-900' : ' mr-2 text-white');
                     icon.setAttribute('aria-hidden', 'true');
                     const label = document.createElement('span');
+                    label.className = 'max-w-xs truncate';
                     label.textContent = tab.title;
                     open.append(icon, label);
 
                     const close = document.createElement('button');
                     close.type = 'button';
-                    close.className = 'close-tab';
+                    close.className = 'close-tab ml-2 p-1 rounded-full hover:bg-white hover:bg-opacity-20 transition-colors opacity-0 group-hover:opacity-100';
                     close.setAttribute('aria-label', `Cerrar ${tab.title}`);
-                    close.textContent = '×';
+                    close.title = 'Cerrar pestaña';
+                    const closeIcon = document.createElement('i');
+                    closeIcon.className = 'fas fa-times text-xs ' + (active ? 'text-gray-600' : 'text-white');
+                    closeIcon.setAttribute('aria-hidden', 'true');
+                    close.append(closeIcon);
                     close.addEventListener('click', () => this.closeTab(tab.id));
                     item.append(open, close);
                     this.container.append(item);
@@ -3669,6 +3677,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                     empty.textContent = 'No hay pestañas abiertas';
                     this.container.append(empty);
                 }
+                this.updateScrollControls();
                 this.container.scrollLeft = position;
                 if (activeItem) {
                     const left = activeItem.offsetLeft;
