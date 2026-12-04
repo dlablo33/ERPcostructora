@@ -12,7 +12,7 @@
     * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 
     nav, #tabNavigationBar, .tab-navigation-bar, #sidebar-toggle-btn, #quick-sidebar,
-    .mobile-menu-sidebar, .erp-no-print, [id^="modal"] { display: none !important; }
+    .mobile-menu-sidebar, .notification-permission-banner, .erp-no-print, [id^="modal"] { display: none !important; }
 
     .main-content-container { margin: 0 !important; padding: 0 !important; width: 100% !important; }
     .erp-reporte { min-height: 0 !important; font-size: 10px !important; }
@@ -31,7 +31,6 @@
     /* Gráficas y paneles */
     .erp-reporte [style*="grid-template-columns"] { gap: 8px !important; margin-bottom: 8px !important; }
     .erp-reporte [style*="border-radius:12px"] { padding: 8px !important; break-inside: avoid; }
-    .erp-reporte [style*="height:220px"] { height: 130px !important; }
     .erp-reporte [style*="margin-top:20px"] { margin-top: 4px !important; }
 
     /* Tabla completa, sin scroll ni columna de acciones */
