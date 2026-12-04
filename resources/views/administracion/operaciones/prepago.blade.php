@@ -394,8 +394,9 @@ document.addEventListener('DOMContentLoaded', function () {
         } catch (err) {
             console.error(err);
             toast(err?.data?.message || err.message || 'Error al cargar prepagos', 'error');
-            $sinDatos.style.display = 'block';
-            $tablaContainer.style.display = 'none';
+            datosOriginales = [];
+            datosFiltrados = [];
+            cargarTabla(datosFiltrados);
         } finally {
             $loading.style.display = 'none';
             $tablaContainer.style.display = 'block';
@@ -494,18 +495,22 @@ document.addEventListener('DOMContentLoaded', function () {
 
         $tablaBody.innerHTML = '';
 
+        // La tabla siempre queda visible; sin registros se muestra un aviso dentro de ella.
+        $sinDatos.style.display = 'none';
+        $tablaContainer.style.display = 'block';
+
         if (!datos.length) {
-            $sinDatos.style.display = 'block';
-            $tablaContainer.style.display = 'none';
-            if ($tablaFoot) $tablaFoot.style.display = 'none';
+            $tablaBody.innerHTML = `
+                <tr><td colspan="5" style="border:1px solid #dee2e6; padding:30px; text-align:center; color:#6c757d;">
+                    <i class="fas fa-hand-holding-usd" style="font-size:28px; color:#ced4da; display:block; margin-bottom:8px;"></i>
+                    No hay prepagos para mostrar en las fechas seleccionadas
+                </td></tr>`;
+            if ($tablaFoot) $tablaFoot.style.display = 'table-footer-group';
             $totalRegistros.textContent = '0';
             $sumMonto.textContent = formatCurrency(0);
             $paginacionInfo.textContent = 'Mostrando 0-0 de 0 registros';
             return;
         }
-
-        $sinDatos.style.display = 'none';
-        $tablaContainer.style.display = 'block';
 
         if (hayGrupos) {
             $tablaFoot.style.display = 'none';
