@@ -59,7 +59,16 @@
                         </div>
                         <div><button id="btnAgregar" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; width: 36px; height: 36px;" onclick="abrirModalPago()"><i class="fas fa-plus" style="color: #083CAE;"></i></button></div>
                         <div><button id="btnExcel" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px;" onclick="exportarExcel()"><i class="fas fa-file-excel" style="color: #083CAE;"></i> Excel</button></div>
-                        <div><button id="btnColumnas" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px;"><i class="fas fa-columns" style="color: #083CAE;"></i> Columnas</button></div>
+                        <div style="position: relative;">
+                            <button type="button" id="btnColumnas" aria-haspopup="true" aria-expanded="false" aria-controls="columnSelector" onclick="toggleColumnSelector()" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px;"><i class="fas fa-columns" style="color: #083CAE;"></i> Columnas</button>
+                            <div id="columnSelector" style="display: none; position: absolute; right: 0; top: 40px; background-color: white; border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); z-index: 9999; min-width: 240px; max-height: 350px; overflow-y: auto;">
+                                <div style="padding: 10px; border-bottom: 1px solid #dee2e6; background-color: #f8f9fa; display: flex; justify-content: space-between; align-items: center;">
+                                    <strong style="color: #083CAE; font-size: 13px;">Seleccionar columnas</strong>
+                                    <button type="button" onclick="cerrarColumnSelector()" aria-label="Cerrar" style="border: none; background: none; cursor: pointer; font-size: 16px;">✕</button>
+                                </div>
+                                <div id="columnasLista" style="padding: 10px;"></div>
+                            </div>
+                        </div>
                         <div style="position: relative;"><i class="fas fa-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #083CAE;"></i><input type="text" id="buscador" placeholder="Buscar..." style="padding: 8px 8px 8px 35px; border: 1px solid #083CAE; border-radius: 4px; width: 200px;"></div>
                     </div>
                 </div>
@@ -89,10 +98,10 @@
                         </tbody>
                         <tfoot style="background-color: #e9ecef; font-weight: bold;">
                             <tr>
-                                <td colspan="8" style="text-align: center;">Totales:</td>
+                                <td colspan="8" style="text-align: center;" id="footTotalesLabel">Totales:</td>
                                 <td style="text-align: right;" id="sumMonto">$0.00</td>
                                 <td style="text-align: right;" id="sumMontoRestante">$0.00</td>
-                                <td colspan="3"></td>
+                                <td colspan="3" id="footTotalesFin"></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -1407,6 +1416,81 @@ $(document).ready(function() {
     debugLog('Select2 inicializado');
     cargarChequesTransferencias();
 });
+
+// ============================================
+// SELECTOR DE COLUMNAS
+// Se ocultan con una regla CSS por posición, así siguen ocultas al recargar la tabla o cambiar de página.
+// ============================================
+const COLUMNAS_STORAGE_KEY = 'tesoreria.transferencias.columnasOcultas';
+let columnasOcultas = [];
+try { columnasOcultas = JSON.parse(localStorage.getItem(COLUMNAS_STORAGE_KEY)) || []; } catch (e) { columnasOcultas = []; }
+
+function obtenerColumnasTabla() {
+    return Array.from(document.querySelectorAll('#tablaChequesTransferencias thead th')).map((th, index) => ({
+        key: th.dataset.columna, label: th.textContent.trim(), position: index + 1
+    })).filter(col => col.key);
+}
+
+function aplicarColumnasOcultas() {
+    const columnas = obtenerColumnasTabla();
+    const ocultas = columnas.filter(col => columnasOcultas.includes(col.key));
+    let style = document.getElementById('estiloColumnasOcultas');
+    if (!style) {
+        style = document.createElement('style');
+        style.id = 'estiloColumnasOcultas';
+        document.head.appendChild(style);
+    }
+    style.textContent = ocultas.map(col =>
+        `#tablaChequesTransferencias thead th:nth-child(${col.position}),` +
+        `#tablaChequesTransferencias tbody td:not([colspan]):nth-child(${col.position}) { display: none; }`
+    ).join('\n');
+
+    // El pie de totales usa celdas combinadas: se ajusta cuántas columnas visibles abarca cada una.
+    const visibles = (keys) => keys.filter(key => !columnasOcultas.includes(key)).length;
+    const etiqueta = document.getElementById('footTotalesLabel');
+    const fin = document.getElementById('footTotalesFin');
+    const spanEtiqueta = visibles(['estatus', 'folio', 'proveedor', 'forma_pago', 'cuenta', 'fecha', 'referencia', 'ref_bancaria']);
+    etiqueta.colSpan = Math.max(spanEtiqueta, 1);
+    etiqueta.style.display = spanEtiqueta ? '' : 'none';
+    document.getElementById('sumMonto').style.display = columnasOcultas.includes('monto') ? 'none' : '';
+    document.getElementById('sumMontoRestante').style.display = columnasOcultas.includes('monto_restante') ? 'none' : '';
+    fin.colSpan = visibles(['moneda', 'descripcion']) + 1; // + Acciones, que siempre se muestra
+}
+
+function toggleColumnSelector() {
+    const selector = document.getElementById('columnSelector');
+    const abrir = selector.style.display === 'none';
+    selector.style.display = abrir ? 'block' : 'none';
+    document.getElementById('btnColumnas').setAttribute('aria-expanded', String(abrir));
+    if (!abrir) return;
+    document.getElementById('columnasLista').innerHTML = obtenerColumnasTabla().map(col => `
+        <div style="padding: 5px 0; display: flex; align-items: center;">
+            <input type="checkbox" id="chk_col_${col.key}" ${columnasOcultas.includes(col.key) ? '' : 'checked'}
+                   style="margin-right: 8px; cursor: pointer;" onchange="toggleColumna('${col.key}', this.checked)">
+            <label for="chk_col_${col.key}" style="font-size: 12px; cursor: pointer; margin: 0;">${escapeHtml(col.label)}</label>
+        </div>
+    `).join('');
+}
+
+function toggleColumna(columna, visible) {
+    columnasOcultas = visible ? columnasOcultas.filter(c => c !== columna)
+        : [...new Set([...columnasOcultas, columna])];
+    localStorage.setItem(COLUMNAS_STORAGE_KEY, JSON.stringify(columnasOcultas));
+    aplicarColumnasOcultas();
+}
+
+function cerrarColumnSelector() {
+    document.getElementById('columnSelector').style.display = 'none';
+    document.getElementById('btnColumnas').setAttribute('aria-expanded', 'false');
+}
+
+document.addEventListener('click', function (e) {
+    if (!e.target.closest('#columnSelector') && !e.target.closest('#btnColumnas')) cerrarColumnSelector();
+});
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') cerrarColumnSelector();
+});
+aplicarColumnasOcultas();
 
 // ============================================
 // CARGA DE DATOS
