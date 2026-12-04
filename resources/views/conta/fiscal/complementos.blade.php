@@ -393,7 +393,7 @@ function renderizarTabla(datos) {
         $('paginacionInfo').textContent = 'Mostrando ' + grupos.length + ' grupos';
     } else {
         datos.forEach(function(item) {
-            totalMonto += item.monto;
+            totalMonto += Number(item.monto) || 0;
             tbody.appendChild(filaDetalle(item));
         });
     }
@@ -462,11 +462,11 @@ function agruparDatos(datos, cols) {
     datos.forEach(function(item) {
         var id = cols.map(function(c) { return item[c] || 'Sin valor'; }).join('||');
         if (!map.has(id)) {
-            map.set(id, { id: id, valor: cols.map(function(c) { return item[c] || 'Sin valor'; }).join(' - '), items: [item], totalMonto: item.monto || 0 });
+            map.set(id, { id: id, valor: cols.map(function(c) { return item[c] || 'Sin valor'; }).join(' - '), items: [item], totalMonto: Number(item.monto) || 0 });
         } else {
             var g = map.get(id);
             g.items.push(item);
-            g.totalMonto += item.monto || 0;
+            g.totalMonto += Number(item.monto) || 0;
         }
     });
     return { grupos: Array.from(map.values()), items: [] };
