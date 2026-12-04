@@ -14,9 +14,9 @@
             <div class="card-body p-4">
                 <!-- Barra de herramientas -->
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
+                    <div id="grupoAgrupacion" style="display: flex; align-items: center; gap: 8px;">
                         <i class="fas fa-layer-group" style="color: #2378e1; font-size: 14px;"></i>
-                        <span style="color: #6c757d; font-size: 12px;">arrastra una columna para agrupar</span>
+                        <span id="textoAgrupar" style="color: #6c757d; font-size: 12px;">arrastra una columna para agrupar</span>
                         <div id="grupoColumnas" style="display: flex; gap: 5px; flex-wrap: wrap;"></div>
                     </div>
                     
@@ -596,5 +596,9 @@ $(document).ready(function() {
     
     cargarDatos();
 });
+</script>
+<script src="{{ asset('js/erp-table-grouping.js') }}?v={{ filemtime(public_path('js/erp-table-grouping.js')) }}"></script>
+<script>
+    ErpTableGrouping.attach({ table: '#tablaGastosFijos', chips: '#grupoColumnas', dropTarget: '#grupoAgrupacion', hint: '#textoAgrupar' });
 </script>
 @endsection

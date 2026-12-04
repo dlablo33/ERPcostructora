@@ -95,7 +95,7 @@
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
                         <div style="display: flex; align-items: center; gap: 8px;" id="grupoAgrupacion">
                             <i class="fas fa-layer-group" style="color: #2378e1; font-size: 14px; cursor: pointer;"></i>
-                            <span style="color: #6c757d; font-size: 12px; font-style: italic;">arrastra una columna para agrupar</span>
+                            <span id="textoAgrupar" style="color: #6c757d; font-size: 12px; font-style: italic;">arrastra una columna para agrupar</span>
                             <div id="grupoColumnas" style="display: flex; gap: 5px; flex-wrap: wrap;"></div>
                         </div>
                         
@@ -143,7 +143,7 @@
 
                 <!-- TABLA -->
                 <div class="table-responsive" style="margin-top: 20px; border: 1px solid #dee2e6; border-radius: 8px; max-height: 600px; overflow-y: auto;">
-                    <table class="table table-bordered" style="width: 100%; font-size: 12px; margin-bottom: 0;">
+                    <table class="table table-bordered" id="tablaDiario" style="width: 100%; font-size: 12px; margin-bottom: 0;">
                         <thead style="position: sticky; top: 0; background: #2378e1; z-index: 20;">
                             <tr>
                                 <th style="background:#2378e1;color:white;">Fecha</th>
@@ -246,5 +246,9 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
+</script>
+<script src="{{ asset('js/erp-table-grouping.js') }}?v={{ filemtime(public_path('js/erp-table-grouping.js')) }}"></script>
+<script>
+    ErpTableGrouping.attach({ table: '#tablaDiario', chips: '#grupoColumnas', dropTarget: '#grupoAgrupacion', hint: '#textoAgrupar' });
 </script>
 @endsection

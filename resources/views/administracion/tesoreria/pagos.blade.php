@@ -1572,4 +1572,8 @@ document.addEventListener('DOMContentLoaded', () => {
     cargarPagos();
 });
 </script>
+<script src="{{ asset('js/erp-table-grouping.js') }}?v={{ filemtime(public_path('js/erp-table-grouping.js')) }}"></script>
+<script>
+    ErpTableGrouping.attach({ table: '#tablaPagos', chips: '#grupoColumnas', dropTarget: '#grupoAgrupacion', hint: '#textoAgrupar' });
+</script>
 @endsection

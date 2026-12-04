@@ -703,4 +703,8 @@
     window.abrirModalEditar = abrirModalEditar;
     window.mostrarModalEliminar = mostrarModalEliminar;
 </script>
+<script src="{{ asset('js/erp-table-grouping.js') }}?v={{ filemtime(public_path('js/erp-table-grouping.js')) }}"></script>
+<script>
+    ErpTableGrouping.attach({ table: '#tablaPolizas', chips: '#grupoColumnas', dropTarget: '#grupoAgrupacion', hint: '#textoAgrupar' });
+</script>
 @endsection
