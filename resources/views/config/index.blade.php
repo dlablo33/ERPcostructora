@@ -876,6 +876,9 @@
             <button class="nav-item" data-tab="templates" onclick="showTab('templates')">
                 <i class="fas fa-file-alt"></i> Plantillas
             </button>
+            <a class="nav-item" href="{{ route('config.notificaciones') }}" style="text-decoration:none;">
+                <i class="fas fa-bell"></i> Notificaciones
+            </a>
             <button class="nav-item" data-tab="audit" onclick="showTab('audit')">
                 <i class="fas fa-history"></i> Auditoría
             </button>
@@ -1451,7 +1454,8 @@
                     <i class="fas fa-file-alt"></i> Plantillas de Notificaciones
                 </div>
                 <div class="section-description">
-                    Gestiona las plantillas de correo y notificaciones del sistema.
+                    Gestiona las plantillas de correo y notificaciones del sistema. Los textos de los avisos (códigos <code>notif.*</code>) también se editan, con sus variables, en
+                    <a href="{{ route('config.notificaciones') }}">Configuración › Notificaciones</a>.
                 </div>
 
                 <div id="templatesAlert" style="display:none;"></div>

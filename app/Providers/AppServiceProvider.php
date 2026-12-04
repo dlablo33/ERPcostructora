@@ -25,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
         // Observer de Asistencia
         Asistencia::observe(AsistenciaObserver::class);
 
+        // Avisos automáticos (campana / push / correo) al crear o cambiar registros clave
+        \App\Notificaciones\Disparadores::registrar();
+
         // Forzar Carbon en español para todo el proyecto
         Carbon::setLocale(config('app.locale', 'es'));
 

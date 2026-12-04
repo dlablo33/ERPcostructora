@@ -1371,31 +1371,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
 
 <body class="bg-gray-50">
 
-    <!-- ===== NOTIFICACIONES PUSH - CONFIGURACIÓN INICIAL ===== -->
-    <script>
-    // Solicitar permisos de notificaciones al cargar la página
-    document.addEventListener('DOMContentLoaded', function() {
-        // Solicitar permisos para notificaciones web
-        if ('Notification' in window && Notification.permission === 'default') {
-            Notification.requestPermission().then(function(permission) {
-                console.log('✅ Permiso de notificaciones:', permission);
-                if (permission === 'granted') {
-                    // Mostrar notificación de bienvenida
-                    setTimeout(function() {
-                        new Notification('✅ Notificaciones activadas', {
-                            body: 'Recibirás alertas en tiempo real del sistema',
-                            icon: '/images/icons/icon-192x192.png',
-                            badge: '/images/icons/icon-72x72.png',
-                            silent: false,
-                            requireInteraction: true
-                        });
-                    }, 2000);
-                }
-            });
-        }
-    });
-    </script>
-    <!-- ===== FIN NOTIFICACIONES PUSH ===== -->
+    <!-- Notificaciones del navegador: el permiso se pide solo cuando el usuario las activa (campana o Preferencias) -->
 
     <div class="app-wrapper">
         @vite(['resources/js/app.js'])
@@ -1663,7 +1639,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
             <div class="flex justify-between items-center">
                 <div>
                     <h3 class="font-bold text-lg"><i class="fas fa-bell"></i> Notificaciones</h3>
-                    <p class="text-blue-100 text-xs mt-1">Tus alertas y mensajes</p>
+                    <p class="text-blue-100 text-xs mt-1" x-text="unreadCount ? unreadCount + ' sin leer' : 'Estás al día'"></p>
                 </div>
                 <div class="flex space-x-2">
                      <button @click="testNotification()" 
@@ -1674,9 +1650,9 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                     <button @click="markAllAsRead()" class="p-1.5 rounded-lg hover:bg-blue-700 transition" title="Marcar todas como leídas">
                         <i class="fas fa-check-double text-white"></i>
                     </button>
-                    <button @click="clearAll()" class="p-1.5 rounded-lg hover:bg-blue-700 transition" title="Eliminar todas">
-                        <i class="fas fa-trash-alt text-white"></i>
-                    </button>
+                    <a href="/notificaciones/preferencias" class="p-1.5 rounded-lg hover:bg-blue-700 transition" title="Preferencias de notificaciones">
+                        <i class="fas fa-sliders-h text-white"></i>
+                    </a>
                 </div>
             </div>
         </div>
@@ -1705,8 +1681,9 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                 <span class="text-xs text-gray-500 ml-2 whitespace-nowrap" x-text="formatTime(notification.timestamp)"></span>
                             </div>
                             <p class="text-xs text-gray-600 mt-1 line-clamp-2" x-text="notification.message"></p>
-                            <div x-show="notification.data?.url" class="mt-1">
-                                <a :href="notification.data.url" class="text-xs text-blue-600 hover:underline" @click.stop>Ver más →</a>
+                            <div class="mt-1 flex items-center gap-2" x-show="notification.modulo_nombre || notification.url || notification.data?.url">
+                                <span x-show="notification.modulo_nombre" class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-600" x-text="notification.modulo_nombre"></span>
+                                <span x-show="notification.url || notification.data?.url" class="text-xs text-blue-600">Abrir →</span>
                             </div>
                         </div>
                         <div x-show="!notification.read" class="w-2 h-2 bg-blue-600 rounded-full mt-2 flex-shrink-0"></div>
@@ -1716,10 +1693,16 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
         </div>
         
         <!-- Footer -->
-        <div class="border-t border-gray-100 p-2 text-center">
-            <button @click="loadMore()" x-show="hasMore" class="text-xs text-blue-600 hover:underline">
-                Cargar más
-            </button>
+        <div class="border-t border-gray-100">
+            <div x-show="pushPermiso === 'default'" class="px-4 py-2 bg-amber-50 text-xs text-amber-800 flex items-center gap-2">
+                <i class="fas fa-desktop"></i>
+                <span class="flex-1">Recibe avisos aunque no tengas el sistema abierto</span>
+                <button @click="activarPush()" class="px-2 py-1 rounded bg-amber-600 text-white font-semibold hover:bg-amber-700">Activar</button>
+            </div>
+            <div class="flex items-center justify-between px-4 py-2 text-xs">
+                <a href="/notificaciones" class="text-blue-700 font-semibold hover:underline">Ver todas <span x-show="unreadCount > notifications.length" x-text="'(' + unreadCount + ')'"></span></a>
+                <a href="/notificaciones/preferencias" class="text-gray-500 hover:text-gray-700 hover:underline">Preferencias</a>
+            </div>
         </div>
     </div>
 </div>
@@ -4643,8 +4626,15 @@ function notificationWidget() {
         hasMore: false,
         loading: false,
         pollingInterval: null,
+        pushPermiso: ('Notification' in window && 'PushManager' in window) ? Notification.permission : 'no-soportado',
 
         initNotificationWidget() {
+            window.addEventListener('notificaciones-cambiaron', () => this.loadNotifications());
+            window.addEventListener('notificaciones-push', (e) => {
+                this.pushPermiso = e.detail;
+                if (e.detail === 'granted') this.showToast('Notificaciones activadas', 'Recibirás avisos en este navegador', 'success');
+                if (e.detail === 'denied') this.showToast('Permiso bloqueado', 'Habilítalo desde la configuración del navegador (icono del candado)', 'warning');
+            });
             console.log('🔔 Inicializando widget de notificaciones...');
             this.loadNotifications();
             this.setupRealtimeListeners();
@@ -4694,7 +4684,7 @@ function notificationWidget() {
             if (window.Echo && window.userId) {
                 try {
                     window.Echo.private(`user.${window.userId}`)
-                        .listen('PushNotificationEvent', (e) => {
+                        .listen('.PushNotificationEvent', (e) => {
                             console.log('🔔 Notificación en tiempo real:', e);
                             this.handleNewNotification(e.notification);
                         });
@@ -4711,9 +4701,9 @@ function notificationWidget() {
         setupServiceWorkerMessages() {
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.addEventListener('message', (event) => {
-                    if (event.data && event.data.type === 'PUSH_NOTIFICATION_RECEIVED') {
-                        console.log('📩 Mensaje del Service Worker:', event.data);
-                        this.handleNewNotification(event.data.data);
+                    // El aviso ya llegó por tiempo real o llegará por el sondeo: solo refrescar la lista
+                    if (event.data && ['PUSH_NOTIFICATION_RECEIVED', 'NOTIFICATION_RECEIVED'].includes(event.data.type)) {
+                        this.loadNotifications();
                     }
                 });
             }
@@ -4732,7 +4722,9 @@ function notificationWidget() {
                 message: notification.message || notification.body || '',
                 type: notification.type || 'info',
                 read: false,
-                timestamp: new Date().toISOString(),
+                timestamp: notification.timestamp || new Date().toISOString(),
+                url: notification.url || notification.data?.url || null,
+                modulo_nombre: notification.modulo_nombre || null,
                 data: notification.data || notification
             });
             
@@ -4770,6 +4762,8 @@ function notificationWidget() {
             // Remover toasts anteriores
             document.querySelectorAll('.custom-toast').forEach(el => el.remove());
             
+            const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+            title = esc(title); message = esc(message);
             const toast = document.createElement('div');
             const bgColor = colors[type] || colors.info;
             const icon = icons[type] || icons.info;
@@ -4939,9 +4933,15 @@ function notificationWidget() {
                 this.markAsRead(notification.id);
             }
             
-            if (notification.data?.url) {
-                window.location.href = notification.data.url;
+            const url = notification.url || notification.data?.url;
+            if (url) {
+                this.isOpen = false;
+                window.location.href = url;
             }
+        },
+
+        activarPush() {
+            requestNotificationPermission();
         },
 
         // ===== CARGAR MÁS =====
@@ -5107,18 +5107,8 @@ function requestNotificationPermission() {
                     subscribeToPush(registration);
                 });
                 
-                // Mostrar notificación de bienvenida
-                setTimeout(() => {
-                    if (window.notificationWidget) {
-                        // Usar el widget para mostrar toast
-                        document.querySelector('[x-data="notificationWidget()"]')?.__x?.showToast(
-                            '✅ Notificaciones activadas',
-                            'Recibirás alertas en tiempo real del sistema',
-                            'success'
-                        );
-                    }
-                }, 500);
             }
+            window.dispatchEvent(new CustomEvent('notificaciones-push', { detail: permission }));
         })
         .catch(error => {
             console.error('❌ Error solicitando permiso:', error);
@@ -5165,7 +5155,7 @@ document.addEventListener('DOMContentLoaded', function() {
     registerServiceWorker();
     
     // 2. Mostrar banner de permisos si es necesario
-    setTimeout(showPermissionBanner, 3000);
+    // (El banner ya no aparece solo: el permiso se pide desde la campana o Preferencias)
     
     // 3. Inicializar resto del sistema (Tab Manager, Favoritos, etc.)
     if (window.tabManager) {

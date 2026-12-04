@@ -24,6 +24,11 @@ class Kernel extends ConsoleKernel
         // Programar la generación automática de lista de asistencia diaria a las 6:00 AM
         $schedule->command('asistencia:generar-lista')->dailyAt('06:00');
         $schedule->command('facturas:sincronizar-estatus --dias=30')->dailyAt('02:00');
+
+        // Notificaciones: revisión diaria, resumen por correo y limpieza semanal
+        $schedule->command('notificaciones:diarias')->dailyAt('08:00')->timezone('America/Mexico_City')->withoutOverlapping();
+        $schedule->command('notificaciones:resumen')->dailyAt('07:30')->timezone('America/Mexico_City')->withoutOverlapping();
+        $schedule->command('notificaciones:limpiar')->weeklyOn(0, '03:00')->timezone('America/Mexico_City');
     }
 
     /**

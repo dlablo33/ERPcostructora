@@ -409,6 +409,9 @@ Route::prefix('config')->middleware(['auth', 'admin'])->group(function () {
     Route::put('/modules/order', [ConfigController::class, 'updateModuleOrder'])->name('config.modules.order');
     Route::get('/templates', [ConfigController::class, 'templates'])->name('config.templates');
     Route::put('/templates/{id}', [ConfigController::class, 'updateTemplate'])->name('config.templates.update');
+    Route::get('/notificaciones', [App\Http\Controllers\NotificacionReglasController::class, 'index'])->name('config.notificaciones');
+    Route::put('/notificaciones/{evento}', [App\Http\Controllers\NotificacionReglasController::class, 'update'])->name('config.notificaciones.update');
+    Route::post('/notificaciones/{evento}/probar', [App\Http\Controllers\NotificacionReglasController::class, 'probar'])->name('config.notificaciones.probar');
     Route::get('/audit', [ConfigController::class, 'audit'])->name('config.audit');
     Route::delete('/audit/clear', [ConfigController::class, 'clearAudit'])->name('config.audit.clear');
     Route::get('/backups', [ConfigController::class, 'backups'])->name('config.backups');
@@ -1918,6 +1921,9 @@ Route::middleware(['auth'])->group(function () {
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/notification/demo', [NotificationController::class, 'demo'])->name('notification.demo');
+    Route::get('/notificaciones', [NotificationController::class, 'historial'])->name('notificaciones.index');
+    Route::get('/notificaciones/preferencias', [NotificationController::class, 'preferencias'])->name('notificaciones.preferencias');
+    Route::post('/notificaciones/preferencias', [NotificationController::class, 'guardarPreferencias'])->name('notificaciones.preferencias.guardar');
 });
 
 Route::prefix('api')->middleware(['auth'])->group(function () {

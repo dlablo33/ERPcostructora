@@ -1,0 +1,212 @@
+<?php
+
+namespace App\Notificaciones;
+
+/**
+ * Catálogo de eventos que pueden notificarse. Cada evento define sus textos por defecto
+ * (editables en Configuración › Plantillas), las variables disponibles y la regla inicial
+ * (editable en Configuración › Notificaciones).
+ *
+ * tipo: 'inmediato' (se dispara al ocurrir) o 'diario' (lo revisa notificaciones:diarias a las 8:00).
+ */
+class Catalogo
+{
+    public const MODULOS = [
+        'compras' => 'Compras y requisiciones',
+        'ventas' => 'Ventas y licitaciones',
+        'facturacion' => 'Facturación y cobranza',
+        'tesoreria' => 'Tesorería y pagos',
+        'obra' => 'Obra y proyectos',
+        'contratistas' => 'Contratistas',
+        'maquinaria' => 'Maquinaria',
+        'inventario' => 'Inventario',
+        'sistema' => 'Sistema',
+    ];
+
+    public static function eventos(): array
+    {
+        $admin = ['Administrador'];
+        $adminPm = ['Administrador', 'PM'];
+
+        return [
+            // ---------------- Inmediatos ----------------
+            'tarea.asignada' => [
+                'nombre' => 'Tarea asignada', 'modulo' => 'compras', 'tipo' => 'inmediato', 'nivel' => 'info',
+                'descripcion' => 'Se crea o reasigna una tarea de flujo (p. ej. autorizar o atender una requisición). Avisa a quien la tiene asignada.',
+                'titulo' => 'Nueva tarea: {titulo}',
+                'cuerpo' => '{descripcion}',
+                'variables' => ['titulo', 'descripcion', 'prioridad', 'vence'],
+                'regla' => ['roles' => [], 'push' => true, 'email' => true, 'prioridad' => 'alta'],
+            ],
+            'licitacion.estado' => [
+                'nombre' => 'Cambio de estado de licitación', 'modulo' => 'ventas', 'tipo' => 'inmediato', 'nivel' => 'info',
+                'descripcion' => 'Una licitación pasa a Adjudicada, No adjudicada, Por vencer, etc.',
+                'titulo' => 'Licitación {folio}: {estado}',
+                'cuerpo' => '{nombre} · {cliente} · {monto}',
+                'variables' => ['folio', 'estado', 'nombre', 'cliente', 'monto'],
+                'regla' => ['roles' => $admin, 'push' => true],
+            ],
+            'factura.timbrada' => [
+                'nombre' => 'Factura timbrada', 'modulo' => 'facturacion', 'tipo' => 'inmediato', 'nivel' => 'success',
+                'descripcion' => 'Se timbra una factura de cliente.',
+                'titulo' => 'Factura {folio} timbrada',
+                'cuerpo' => '{cliente} · {total}',
+                'variables' => ['folio', 'cliente', 'total', 'proyecto'],
+                'regla' => ['roles' => $admin],
+            ],
+            'factura.cancelada' => [
+                'nombre' => 'Factura cancelada', 'modulo' => 'facturacion', 'tipo' => 'inmediato', 'nivel' => 'warning',
+                'descripcion' => 'Se cancela una factura ante el SAT.',
+                'titulo' => 'Factura {folio} cancelada',
+                'cuerpo' => '{cliente} · {total}',
+                'variables' => ['folio', 'cliente', 'total', 'proyecto'],
+                'regla' => ['roles' => $admin, 'push' => true],
+            ],
+            'deposito.registrado' => [
+                'nombre' => 'Depósito registrado', 'modulo' => 'tesoreria', 'tipo' => 'inmediato', 'nivel' => 'success',
+                'descripcion' => 'Se registra un depósito (ingreso) en una cuenta bancaria.',
+                'titulo' => 'Depósito {folio} por {monto}',
+                'cuerpo' => '{concepto} · {proyecto}',
+                'variables' => ['folio', 'monto', 'concepto', 'proyecto', 'fecha'],
+                'regla' => ['roles' => $admin],
+            ],
+            'pago.programado' => [
+                'nombre' => 'Pago programado', 'modulo' => 'tesoreria', 'tipo' => 'inmediato', 'nivel' => 'info',
+                'descripcion' => 'Se crea una programación de pago a proveedor.',
+                'titulo' => 'Pago programado {folio}: {monto}',
+                'cuerpo' => '{proveedor} · se pagará el {fecha} · {descripcion}',
+                'variables' => ['folio', 'monto', 'proveedor', 'fecha', 'descripcion', 'proyecto'],
+                'regla' => ['roles' => $admin],
+            ],
+            'bitacora.incidencia' => [
+                'nombre' => 'Incidencia en bitácora de obra', 'modulo' => 'obra', 'tipo' => 'inmediato', 'nivel' => 'warning',
+                'descripcion' => 'Se registra una incidencia en la bitácora de un proyecto. Avisa también al responsable del proyecto.',
+                'titulo' => 'Incidencia en {proyecto}',
+                'cuerpo' => '{tipo} · prioridad {prioridad}: {titulo}',
+                'variables' => ['proyecto', 'tipo', 'prioridad', 'titulo'],
+                'regla' => ['roles' => $adminPm, 'push' => true, 'prioridad' => 'alta'],
+            ],
+            'calidad.no_conformidad' => [
+                'nombre' => 'No conformidad de calidad', 'modulo' => 'obra', 'tipo' => 'inmediato', 'nivel' => 'danger',
+                'descripcion' => 'Se levanta una no conformidad. Avisa al responsable asignado y al del proyecto.',
+                'titulo' => 'No conformidad {folio} en {proyecto}',
+                'cuerpo' => 'Gravedad {gravedad} · límite {fecha_limite}: {descripcion}',
+                'variables' => ['folio', 'proyecto', 'gravedad', 'fecha_limite', 'descripcion'],
+                'regla' => ['roles' => $adminPm, 'push' => true, 'email' => true, 'prioridad' => 'alta'],
+            ],
+            'contratista.alerta' => [
+                'nombre' => 'Alerta de contratista', 'modulo' => 'contratistas', 'tipo' => 'inmediato', 'nivel' => 'warning',
+                'descripcion' => 'El módulo de contratistas genera una alerta (pagos, avances, documentos).',
+                'titulo' => 'Contratista: {titulo}',
+                'cuerpo' => '{contratista} · {descripcion}',
+                'variables' => ['titulo', 'contratista', 'descripcion', 'nivel'],
+                'regla' => ['roles' => $adminPm],
+            ],
+
+            // ---------------- Diarios (8:00) ----------------
+            'factura.por_vencer' => [
+                'nombre' => 'Factura por vencer', 'modulo' => 'facturacion', 'tipo' => 'diario', 'nivel' => 'warning',
+                'descripcion' => 'Factura de cliente con saldo que vence en 7 o en 3 días.',
+                'titulo' => 'Factura {folio} vence en {dias} días',
+                'cuerpo' => '{cliente} · saldo {saldo} · vence el {vence}',
+                'variables' => ['folio', 'cliente', 'saldo', 'vence', 'dias'],
+                'regla' => ['roles' => $admin, 'email' => true],
+            ],
+            'factura.vencida' => [
+                'nombre' => 'Factura vencida', 'modulo' => 'facturacion', 'tipo' => 'diario', 'nivel' => 'danger',
+                'descripcion' => 'Factura de cliente con saldo y vencida. Se avisa al vencer y luego una vez por semana.',
+                'titulo' => 'Factura {folio} vencida hace {dias} días',
+                'cuerpo' => '{cliente} · saldo {saldo} · venció el {vence}',
+                'variables' => ['folio', 'cliente', 'saldo', 'vence', 'dias'],
+                'regla' => ['roles' => $admin, 'email' => true],
+            ],
+            'cxp.por_vencer' => [
+                'nombre' => 'Factura de proveedor por vencer', 'modulo' => 'tesoreria', 'tipo' => 'diario', 'nivel' => 'warning',
+                'descripcion' => 'Factura de proveedor con saldo que vence en los próximos 3 días.',
+                'titulo' => 'Pagar factura {folio} de {proveedor}',
+                'cuerpo' => 'Saldo {saldo} · vence el {vence}',
+                'variables' => ['folio', 'proveedor', 'saldo', 'vence', 'dias'],
+                'regla' => ['roles' => $admin],
+            ],
+            'pago.programado_hoy' => [
+                'nombre' => 'Pagos programados del día', 'modulo' => 'tesoreria', 'tipo' => 'diario', 'nivel' => 'info',
+                'descripcion' => 'Pagos programados con fecha de hoy que siguen pendientes.',
+                'titulo' => 'Hoy: pago {folio} por {monto}',
+                'cuerpo' => '{proveedor} · {descripcion}',
+                'variables' => ['folio', 'monto', 'proveedor', 'descripcion'],
+                'regla' => ['roles' => $admin, 'push' => true],
+            ],
+            'licitacion.cierre_proximo' => [
+                'nombre' => 'Licitación por cerrar', 'modulo' => 'ventas', 'tipo' => 'diario', 'nivel' => 'warning',
+                'descripcion' => 'Licitación activa cuya fecha de cierre es en 3 días o menos.',
+                'titulo' => 'Licitación {folio} cierra {cuando}',
+                'cuerpo' => '{nombre} · {cliente} · {monto}',
+                'variables' => ['folio', 'nombre', 'cliente', 'monto', 'cuando', 'cierre'],
+                'regla' => ['roles' => $admin, 'push' => true],
+            ],
+            'maquinaria.mantenimiento_proximo' => [
+                'nombre' => 'Mantenimiento de maquinaria próximo', 'modulo' => 'maquinaria', 'tipo' => 'diario', 'nivel' => 'warning',
+                'descripcion' => 'Equipo con servicio programado en los próximos 7 días o mantenimiento pendiente por iniciar.',
+                'titulo' => 'Mantenimiento: {equipo}',
+                'cuerpo' => '{detalle} · {fecha}',
+                'variables' => ['equipo', 'detalle', 'fecha'],
+                'regla' => ['roles' => $adminPm],
+            ],
+            'inventario.stock_bajo' => [
+                'nombre' => 'Stock bajo', 'modulo' => 'inventario', 'tipo' => 'diario', 'nivel' => 'warning',
+                'descripcion' => 'Artículos de un proyecto en o por debajo de su cantidad mínima (un aviso por proyecto, semanal).',
+                'titulo' => '{cantidad} artículo(s) con stock bajo en {proyecto}',
+                'cuerpo' => '{articulos}',
+                'variables' => ['cantidad', 'proyecto', 'articulos'],
+                'regla' => ['roles' => $adminPm],
+            ],
+            'proyecto.atrasado' => [
+                'nombre' => 'Proyecto atrasado', 'modulo' => 'obra', 'tipo' => 'diario', 'nivel' => 'danger',
+                'descripcion' => 'Proyecto activo cuya fecha de fin ya pasó (aviso semanal). Incluye al responsable del proyecto.',
+                'titulo' => 'Proyecto {proyecto} atrasado {dias} días',
+                'cuerpo' => 'Fecha fin {fecha_fin} · estado {estado}',
+                'variables' => ['proyecto', 'dias', 'fecha_fin', 'estado'],
+                'regla' => ['roles' => $adminPm],
+            ],
+            'proyecto.sobre_presupuesto' => [
+                'nombre' => 'Proyecto sobre presupuesto', 'modulo' => 'obra', 'tipo' => 'diario', 'nivel' => 'danger',
+                'descripcion' => 'El costo acumulado del proyecto supera su presupuesto (aviso mensual).',
+                'titulo' => '{proyecto} supera su presupuesto en {porcentaje}',
+                'cuerpo' => 'Costo {costo} vs presupuesto {presupuesto}',
+                'variables' => ['proyecto', 'porcentaje', 'costo', 'presupuesto'],
+                'regla' => ['roles' => $adminPm, 'email' => true, 'prioridad' => 'alta'],
+            ],
+            'contratista.documento_por_vencer' => [
+                'nombre' => 'Documento de contratista por vencer', 'modulo' => 'contratistas', 'tipo' => 'diario', 'nivel' => 'warning',
+                'descripcion' => 'Documento de un contratista (IMSS, póliza, licencia…) que vence en 15 días o menos.',
+                'titulo' => 'Vence {documento} de {contratista}',
+                'cuerpo' => 'Vence el {vence} ({dias} días)',
+                'variables' => ['documento', 'contratista', 'vence', 'dias'],
+                'regla' => ['roles' => $adminPm],
+            ],
+            'tesoreria.saldo_negativo' => [
+                'nombre' => 'Cuenta bancaria en negativo', 'modulo' => 'tesoreria', 'tipo' => 'diario', 'nivel' => 'danger',
+                'descripcion' => 'Una cuenta bancaria tiene saldo actual negativo.',
+                'titulo' => 'Saldo negativo en {cuenta}',
+                'cuerpo' => 'Saldo actual {saldo}',
+                'variables' => ['cuenta', 'saldo'],
+                'regla' => ['roles' => $admin, 'push' => true, 'email' => true, 'prioridad' => 'alta'],
+            ],
+
+            // ---------------- Sistema ----------------
+            'sistema.prueba' => [
+                'nombre' => 'Notificación de prueba', 'modulo' => 'sistema', 'tipo' => 'inmediato', 'nivel' => 'info',
+                'descripcion' => 'El botón de prueba de la campana. Solo llega a quien la pide.',
+                'titulo' => 'Notificación de prueba',
+                'cuerpo' => 'Si ves esto, las notificaciones llegan a tu campana{canales}.',
+                'variables' => ['canales'],
+                'regla' => ['roles' => [], 'push' => true],
+            ],
+        ];
+    }
+
+    public static function evento(string $clave): ?array
+    {
+        return self::eventos()[$clave] ?? null;
+    }
+}

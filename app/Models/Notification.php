@@ -16,13 +16,24 @@ class Notification extends Model
         'body',
         'data',
         'read_at',
-        'sent_at'
+        'sent_at',
+        'evento',
+        'modulo',
+        'url',
+        'clave',
+        'prioridad',
+        'push_enviado_at',
+        'email_enviado_at',
+        'para_resumen',
     ];
 
     protected $casts = [
         'data' => 'array',
         'read_at' => 'datetime',
-        'sent_at' => 'datetime'
+        'sent_at' => 'datetime',
+        'push_enviado_at' => 'datetime',
+        'email_enviado_at' => 'datetime',
+        'para_resumen' => 'boolean',
     ];
 
     public function user()
