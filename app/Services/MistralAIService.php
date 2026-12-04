@@ -22,17 +22,6 @@ class MistralAIService
      */
     public function answerChat(string $question): string
     {
-        $normalized = preg_replace('/[^a-z0-9 ]+/', '', strtolower(\Illuminate\Support\Str::ascii($question)));
-        $help = match (trim($normalized)) {
-            'soporte', 'soporte tecnico', 'crear ticket', 'como crear un ticket' => ['soporte.tickets.create', 'Puedes registrar un ticket de soporte aquí: '],
-            'mis tickets', 'ver mis tickets' => ['soporte.tickets.index', 'Consulta tus tickets de soporte aquí: '],
-            'mi perfil', 'ver mi perfil', 'cambiar mi contrasena' => ['profile.index', 'Puedes gestionar tu perfil y contraseña aquí: '],
-            default => null,
-        };
-        if ($help && \Illuminate\Support\Facades\Route::has($help[0])) {
-            return $help[1] . route($help[0], [], false);
-        }
-
         if ($this->apiKey === '') {
             throw new \RuntimeException('El proveedor de IA no está configurado.');
         }

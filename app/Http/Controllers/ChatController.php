@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
 use App\Events\MessageSent;
 use App\Jobs\AnswerAssistantMessage;
+use App\Services\ChatAssistant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -121,6 +122,9 @@ class ChatController extends Controller
 
         if ($assistant && !$enhanced) {
             abort(503, 'El asistente aún no está habilitado para esta instalación.');
+        }
+        if ($assistant && mb_strlen($data['message'] ?? '') > ChatAssistant::MAX_QUESTION_LENGTH) {
+            throw ValidationException::withMessages(['message' => 'La pregunta al asistente admite hasta 800 caracteres.']);
         }
         if ($file && ($assistant || !$enhanced)) {
             throw ValidationException::withMessages(['attachment' => 'Los adjuntos solo están disponibles entre usuarios de Demo.']);

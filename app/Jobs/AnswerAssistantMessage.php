@@ -4,7 +4,7 @@ namespace App\Jobs;
 
 use App\Events\MessageSent;
 use App\Models\Message;
-use App\Services\MistralAIService;
+use App\Services\ChatAssistant;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -25,7 +25,7 @@ class AnswerAssistantMessage implements ShouldQueue
     {
     }
 
-    public function handle(MistralAIService $assistant): void
+    public function handle(ChatAssistant $assistant): void
     {
         $question = Message::with(['conversation', 'recipient'])->find($this->messageId);
         if (!$question || $question->assistant_status !== 'pending' || $question->recipient?->email !== self::ACCOUNT) {
@@ -33,9 +33,9 @@ class AnswerAssistantMessage implements ShouldQueue
         }
 
         try {
-            $answer = $assistant->answerChat($question->message);
+            $answer = $assistant->answer($question->message, $question->user_id);
         } catch (\RuntimeException $exception) {
-            if (!in_array($exception->getCode(), [401, 403, 429], true)) {
+            if (!in_array($exception->getCode(), [401, 402, 403, 429], true)) {
                 throw $exception;
             }
 
