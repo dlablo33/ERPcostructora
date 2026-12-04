@@ -1251,10 +1251,8 @@ function aplicarPago(id) {
 // Ver detalle en MODAL
 // =============================
 function verDetalle(id) {
-    const body = document.getElementById('verPagoBody');
-    body.innerHTML = '<div class="text-center text-muted"><i class="fas fa-spinner fa-spin"></i> Cargando...</div>';
-    new bootstrap.Modal(document.getElementById('modalVerPago')).show();
-
+    // Ventana de detalle estándar del sistema (public/js/erp-detail-modal.js)
+    ErpDetalle.cargando('Detalle del Pago');
     fetch(`/admin/api/pagos/${id}`, {
         headers: { 'Accept': 'application/json' },
         credentials: 'same-origin'
@@ -1262,36 +1260,36 @@ function verDetalle(id) {
     .then(r => r.json())
     .then(res => {
         const p = res.data || res;
-        body.innerHTML = `
-            <table class="table table-sm table-striped">
-                <tbody>
-                    <tr><th class="detalle-label">Folio</th><td>${escapeHtml(p.folio)}</td></tr>
-                    <tr><th class="detalle-label">Fecha</th><td>${formatDate(p.fecha_pago)}</td></tr>
-                    <tr><th class="detalle-label">Proveedor</th><td>${escapeHtml(p.proveedor?.nombre || p.proveedor_nombre || '-')}</td></tr>
-                    <tr><th class="detalle-label">RFC</th><td>${escapeHtml(p.proveedor?.rfc || p.proveedor_rfc || '-')}</td></tr>
-                    <tr><th class="detalle-label">Proyecto</th><td>${escapeHtml(p.proyecto?.nombre || '-')}</td></tr>
-                    <tr><th class="detalle-label">Tipo de Egreso</th><td>${escapeHtml(p.tipo_egreso?.nombre || '-')}</td></tr>
-                    <tr><th class="detalle-label">Categoría</th><td>${escapeHtml(p.categoria_gasto?.nombre || '-')}</td></tr>
-                    <tr><th class="detalle-label">Método de Pago</th><td>${escapeHtml(p.metodo_pago?.nombre || '-')}</td></tr>
-                    <tr><th class="detalle-label">Moneda</th><td>${escapeHtml(p.moneda?.nombre || '-')}</td></tr>
-                    <tr><th class="detalle-label">Monto</th><td><strong>${formatCurrency(p.monto)}</strong></td></tr>
-                    <tr><th class="detalle-label">Concepto</th><td>${escapeHtml(p.concepto)}</td></tr>
-                    <tr><th class="detalle-label">Factura</th><td>${escapeHtml(p.factura || '-')}</td></tr>
-                    <tr><th class="detalle-label">UUID Factura</th><td>${escapeHtml(p.factura_uuid || '-')}</td></tr>
-                    <tr><th class="detalle-label">Monto Factura</th><td>${p.factura_monto ? formatCurrency(p.factura_monto) : '-'}</td></tr>
-                    <tr><th class="detalle-label">Fecha Factura</th><td>${p.factura_fecha ? formatDate(p.factura_fecha) : '-'}</td></tr>
-                    <tr><th class="detalle-label">Código SAT</th><td>${escapeHtml(p.codigo_sat?.codigo_agrupador || '-')} - ${escapeHtml(p.codigo_sat?.nombre_cuenta || '-')}</td></tr>
-                    <tr><th class="detalle-label">Referencia</th><td>${escapeHtml(p.referencia || '-')}</td></tr>
-                    <tr><th class="detalle-label">Referencia Bancaria</th><td>${escapeHtml(p.referencia_bancaria || '-')}</td></tr>
-                    <tr><th class="detalle-label">Observaciones</th><td>${escapeHtml(p.observaciones || '-')}</td></tr>
-                    <tr><th class="detalle-label">Estatus</th><td><span class="badge ${getBadgeClass(p.estatus)}">${getEstatusTexto(p.estatus)}</span></td></tr>
-                </tbody>
-            </table>
-        `;
+        const sat = p.codigo_sat ? `${p.codigo_sat.codigo_agrupador || ''} - ${p.codigo_sat.nombre_cuenta || ''}` : '';
+        ErpDetalle.abrir({
+            titulo: 'Detalle del Pago',
+            campos: [
+                { label: 'Folio', valor: p.folio },
+                { label: 'Fecha', valor: formatDate(p.fecha_pago) },
+                { label: 'Proveedor', valor: p.proveedor?.nombre || p.proveedor_nombre },
+                { label: 'RFC', valor: p.proveedor?.rfc || p.proveedor_rfc },
+                { label: 'Proyecto', valor: p.proyecto?.nombre },
+                { label: 'Tipo de egreso', valor: p.tipo_egreso?.nombre },
+                { label: 'Categoría', valor: p.categoria_gasto?.nombre },
+                { label: 'Método de pago', valor: p.metodo_pago?.nombre },
+                { label: 'Moneda', valor: p.moneda?.nombre },
+                { label: 'Monto', valor: formatCurrency(p.monto), destacado: true },
+                { label: 'Estatus', html: `<span class="badge ${getBadgeClass(p.estatus)}">${escapeHtml(getEstatusTexto(p.estatus))}</span>` },
+                { label: 'Código SAT', valor: sat },
+                { label: 'Factura', valor: p.factura },
+                { label: 'UUID factura', valor: p.factura_uuid },
+                { label: 'Monto factura', valor: p.factura_monto ? formatCurrency(p.factura_monto) : '' },
+                { label: 'Fecha factura', valor: p.factura_fecha ? formatDate(p.factura_fecha) : '' },
+                { label: 'Referencia', valor: p.referencia },
+                { label: 'Referencia bancaria', valor: p.referencia_bancaria },
+                { label: 'Concepto', valor: p.concepto, completo: true },
+                { label: 'Observaciones', valor: p.observaciones, completo: true },
+            ],
+        });
     })
     .catch(err => {
         console.error(err);
-        body.innerHTML = '<div class="alert alert-danger">Error al cargar el detalle</div>';
+        ErpDetalle.error('Detalle del Pago', 'Error al cargar el detalle');
     });
 }
 
@@ -1580,6 +1578,7 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 <script src="{{ asset('js/erp-table-grouping.js') }}?v={{ filemtime(public_path('js/erp-table-grouping.js')) }}"></script>
 <script src="{{ asset('js/erp-filter-builder.js') }}?v={{ filemtime(public_path('js/erp-filter-builder.js')) }}"></script>
+<script src="{{ asset('js/erp-detail-modal.js') }}?v={{ filemtime(public_path('js/erp-detail-modal.js')) }}"></script>
 <script>
     ErpTableGrouping.attach({ table: '#tablaPagos', chips: '#grupoColumnas', dropTarget: '#grupoAgrupacion', hint: '#textoAgrupar' });
     window.filtroPagos = ErpFilterBuilder.attach({

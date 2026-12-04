@@ -59,7 +59,7 @@
 <!-- Modal para Crear/Editar Cuenta -->
 <!-- ============================= -->
 <div class="modal fade" id="modalCuenta" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header" style="background-color: #083CAE; color: white;">
                 <h5 class="modal-title"><i class="fas fa-book"></i> Cuenta Contable</h5>
@@ -151,7 +151,7 @@
 <!-- Modal para VER Cuenta (alineado al sistema) -->
 <!-- ============================= -->
 <div class="modal fade" id="modalVerCuenta" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header" style="background-color: #083CAE; color: white;">
                 <h5 class="modal-title"><i class="fas fa-eye"></i> Ver Cuenta Contable</h5>
@@ -213,6 +213,12 @@
 </div>
 
 <style>
+    /* Ventanas (modales) por encima del menú superior fijo y centradas en pantalla,
+       así el encabezado con el título siempre queda visible. */
+    .modal { z-index: 30010 !important; }
+    .modal-backdrop { z-index: 30000 !important; }
+    .modal-dialog-scrollable .modal-body { max-height: calc(100vh - 210px); }
+
     .btn-primary {
         background-color: #083CAE;
         border-color: #083CAE;

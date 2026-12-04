@@ -61,7 +61,7 @@
 
 <!-- Modal para Cuenta Bancaria -->
 <div class="modal fade" id="modalCuenta" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header" style="background-color: #083CAE; color: white;">
                 <h5 class="modal-title"><i class="fas fa-university"></i> Cuenta Bancaria</h5>
@@ -160,6 +160,12 @@
 </div>
 
 <style>
+    /* Ventanas (modales) por encima del menú superior fijo y centradas en pantalla,
+       así el encabezado con el título siempre queda visible. */
+    .modal { z-index: 30010 !important; }
+    .modal-backdrop { z-index: 30000 !important; }
+    .modal-dialog-scrollable .modal-body { max-height: calc(100vh - 210px); }
+
     .btn-primary { background-color: #083CAE; border-color: #083CAE; }
     .btn-primary:hover { background-color: #062d82; border-color: #062d82; }
     .btn-info { background-color: #17a2b8; border-color: #17a2b8; color: white; }
@@ -189,6 +195,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ asset('js/erp-detail-modal.js') }}?v={{ filemtime(public_path('js/erp-detail-modal.js')) }}"></script>
 
 <script>
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -307,22 +314,32 @@ function editarCuenta(id) {
 }
 
 function verCuenta(id) {
-    fetch(`/api/cuentas-bancarias/${id}`)
-        .then(response => response.json())
+    // Ventana de detalle estándar del sistema (public/js/erp-detail-modal.js)
+    const dinero = (n) => '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    ErpDetalle.cargando('Detalle de la Cuenta Bancaria', 'fa-university');
+    fetch(`/api/cuentas-bancarias/${id}`, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+        .then(response => { if (!response.ok) throw new Error('HTTP ' + response.status); return response.json(); })
         .then(cuenta => {
-            mostrarNotificacion(`
-Banco: ${cuenta.banco?.nombre}
-Número: ${cuenta.numero_cuenta}
-CLABE: ${cuenta.clabe || 'N/A'}
-Titular: ${cuenta.titular}
-Moneda: ${cuenta.moneda?.nombre}
-Tipo: ${cuenta.tipo_cuenta || 'N/A'}
-Cuenta Contable: ${cuenta.cuenta_contable?.codigo || 'N/A'} - ${cuenta.cuenta_contable?.nombre || 'N/A'}
-Proyecto: ${cuenta.proyecto?.nombre || 'Ninguno'}
-Saldo Inicial: $${Number(cuenta.saldo_inicial).toLocaleString()}
-Saldo Actual: $${Number(cuenta.saldo_actual).toLocaleString()}
-Estado: ${cuenta.activa ? 'Activa' : 'Inactiva'}`, 'info');
-        });
+            ErpDetalle.abrir({
+                titulo: 'Detalle de la Cuenta Bancaria',
+                icono: 'fa-university',
+                campos: [
+                    { label: 'Banco', valor: cuenta.banco?.nombre },
+                    { label: 'Número de cuenta', valor: cuenta.numero_cuenta },
+                    { label: 'CLABE', valor: cuenta.clabe },
+                    { label: 'Titular', valor: cuenta.titular },
+                    { label: 'Moneda', valor: cuenta.moneda?.nombre },
+                    { label: 'Tipo de cuenta', valor: cuenta.tipo_cuenta ? cuenta.tipo_cuenta.toUpperCase() : '' },
+                    { label: 'Cuenta contable', valor: cuenta.cuenta_contable ? `${cuenta.cuenta_contable.codigo} - ${cuenta.cuenta_contable.nombre}` : '' },
+                    { label: 'Proyecto', valor: cuenta.proyecto?.nombre || 'Ninguno' },
+                    { label: 'Saldo inicial', valor: dinero(cuenta.saldo_inicial) },
+                    { label: 'Saldo actual', valor: dinero(cuenta.saldo_actual), destacado: true },
+                    { label: 'Estado', html: `<span class="badge ${cuenta.activa ? 'badge-active' : 'badge-inactive'}">${cuenta.activa ? 'Activa' : 'Inactiva'}</span>` },
+                ],
+                acciones: [{ texto: 'Editar', icono: 'fa-edit', color: '#083CAE', onClick: () => { ErpDetalle.cerrar(); editarCuenta(id); } }],
+            });
+        })
+        .catch(err => { console.error(err); ErpDetalle.error('Detalle de la Cuenta Bancaria', 'No se pudo cargar la cuenta.'); });
 }
 
 function guardarCuenta() {

@@ -236,6 +236,7 @@
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
+<script src="{{ asset('js/erp-detail-modal.js') }}?v={{ filemtime(public_path('js/erp-detail-modal.js')) }}"></script>
 <script>
 // API URLs
 const API_URL = '/api/retenciones/data';
@@ -579,7 +580,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (e.target.classList.contains('fa-eye')) {
             const rfc = e.target.dataset.rfc;
             const tipo = e.target.dataset.tipo;
-            mostrarToast(`Ver detalle de retención ${tipo.toUpperCase()} para RFC: ${rfc}`, 'info');
+            verDetalleRetencion(rfc, tipo);
         } else if (e.target.classList.contains('fa-file-pdf')) {
             const rfc = e.target.dataset.rfc;
             const tipo = e.target.dataset.tipo;
@@ -588,6 +589,39 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 });
+
+// Ver detalle de una retención (ventana estándar, public/js/erp-detail-modal.js)
+function verDetalleRetencion(rfc, tipo) {
+    const lista = (datosActuales && (tipo === 'iva' ? datosActuales.retenciones_iva : datosActuales.retenciones_isr)) || [];
+    const r = lista.find(x => String(x.rfc) === String(rfc));
+    if (!r) { mostrarToast('No se encontró la retención seleccionada', 'error'); return; }
+    const periodo = `${mesSelect.options[mesSelect.selectedIndex]?.text || mesSelect.value} ${anioSelect.value}`;
+    const esIva = tipo === 'iva';
+    const campos = [
+        { label: 'Proveedor', valor: r.razon_social || r.nombre, completo: true },
+        { label: 'RFC', valor: r.rfc },
+        { label: 'Período', valor: periodo },
+        { label: 'Tipo de retención', valor: esIva ? 'IVA' : 'ISR' },
+        { label: 'Subtotal (base)', valor: formatCurrency(r.subtotal) },
+    ];
+    if (esIva) {
+        campos.push({ label: 'IVA trasladado (16%)', valor: formatCurrency(r.iva_calculado) });
+        campos.push({ label: 'Tasa de retención', valor: '2/3 del IVA (10.67%)' });
+        campos.push({ label: 'IVA retenido', valor: formatCurrency(r.iva_retenido), destacado: true });
+    } else {
+        campos.push({ label: 'Tasa de retención', valor: '10%' });
+        campos.push({ label: 'ISR retenido', valor: formatCurrency(r.isr_retenido), destacado: true });
+    }
+    ErpDetalle.abrir({
+        titulo: `Detalle de Retención ${esIva ? 'IVA' : 'ISR'}`,
+        icono: 'fa-receipt',
+        campos,
+        acciones: [{ texto: 'Descargar PDF', icono: 'fa-file-pdf', color: '#dc3545', onClick: () => {
+            const params = new URLSearchParams({ mes: mesSelect.value, anio: anioSelect.value, rfc, tipo });
+            window.open('{{ route('api.retenciones.pdf') }}?' + params.toString(), '_blank');
+        } }],
+    });
+}
 
 // Estilos adicionales
 const style = document.createElement('style');

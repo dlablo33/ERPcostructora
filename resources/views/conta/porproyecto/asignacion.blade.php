@@ -948,6 +948,7 @@
     </div>
 </div>
 
+<script src="{{ asset('js/erp-detail-modal.js') }}?v={{ filemtime(public_path('js/erp-detail-modal.js')) }}"></script>
 <script>
 // Configuración API
 const API_URL = '/api/gastos-proyecto';
@@ -1238,9 +1239,25 @@ function limpiarFormulario() {
 // Ver detalle
 function verDetalle(id) {
     const gasto = gastosData.find(g => g.id === id);
-    if (gasto) {
-        mostrarToast(`${gasto.folio} - ${gasto.categoria} - ${gasto.monto_formateado}`, 'info');
-    }
+    if (!gasto) return;
+    ErpDetalle.abrir({
+        titulo: 'Detalle del Gasto',
+        icono: 'fa-eye',
+        campos: [
+            { label: 'Folio', valor: gasto.folio },
+            { label: 'Fecha', valor: gasto.fecha_lista || gasto.fecha },
+            { label: 'Proyecto', valor: [gasto.proyecto_codigo, gasto.proyecto_nombre].filter(Boolean).join(' - ') },
+            { label: 'Categoría', valor: gasto.categoria },
+            { label: 'Proveedor', valor: gasto.proveedor },
+            { label: 'Partida', valor: gasto.partida },
+            { label: 'Tipo de documento', valor: gasto.tipo_documento },
+            { label: 'Monto', valor: gasto.monto_formateado || formatMoney(gasto.monto), destacado: true },
+            { label: 'Avance', valor: (gasto.avance ?? 0) + '%' },
+            { label: 'Estatus', html: `<span class="badge ${gasto.badge_class || ''}">${gasto.estatus || ''}</span>` },
+            { label: 'Notas', valor: gasto.notas, completo: true },
+        ],
+        acciones: [{ texto: 'Editar', icono: 'fa-edit', color: '#083CAE', onClick: () => { ErpDetalle.cerrar(); editarGasto(id); } }],
+    });
 }
 
 // Editar gasto

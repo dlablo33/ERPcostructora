@@ -271,7 +271,7 @@
 
 <!-- Modal para Monedas -->
 <div class="modal fade" id="modalMoneda" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header" style="background-color: #083CAE; color: white;">
                 <h5 class="modal-title"><i class="fas fa-coins"></i> Moneda</h5>
@@ -312,7 +312,7 @@
 
 <!-- Modal para Tipos de Cambio -->
 <div class="modal fade" id="modalTipoCambio" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header" style="background-color: #083CAE; color: white;">
                 <h5 class="modal-title"><i class="fas fa-exchange-alt"></i> Tipo de Cambio</h5>
@@ -349,7 +349,7 @@
 
 <!-- Modal para Bancos -->
 <div class="modal fade" id="modalBanco" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header" style="background-color: #083CAE; color: white;">
                 <h5 class="modal-title"><i class="fas fa-university"></i> Banco</h5>
@@ -384,7 +384,7 @@
 
 <!-- Modal para Métodos de Pago -->
 <div class="modal fade" id="modalMetodoPago" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header" style="background-color: #083CAE; color: white;">
                 <h5 class="modal-title"><i class="fas fa-credit-card"></i> Método de Pago</h5>
@@ -419,7 +419,7 @@
 
 <!-- Modal para Tipos de Ingreso -->
 <div class="modal fade" id="modalTipoIngreso" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header" style="background-color: #083CAE; color: white;">
                 <h5 class="modal-title"><i class="fas fa-arrow-up"></i> Tipo de Ingreso</h5>
@@ -454,7 +454,7 @@
 
 <!-- Modal para Tipos de Egreso -->
 <div class="modal fade" id="modalTipoEgreso" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header" style="background-color: #083CAE; color: white;">
                 <h5 class="modal-title"><i class="fas fa-arrow-down"></i> Tipo de Egreso</h5>
@@ -489,7 +489,7 @@
 
 <!-- Modal para Categorías de Gasto -->
 <div class="modal fade" id="modalCategoriaGasto" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header" style="background-color: #083CAE; color: white;">
                 <h5 class="modal-title"><i class="fas fa-tags"></i> Categoría de Gasto</h5>
@@ -527,6 +527,12 @@
 </div>
 
 <style>
+    /* Ventanas (modales) por encima del menú superior fijo y centradas en pantalla,
+       así el encabezado con el título siempre queda visible. */
+    .modal { z-index: 30010 !important; }
+    .modal-backdrop { z-index: 30000 !important; }
+    .modal-dialog-scrollable .modal-body { max-height: calc(100vh - 210px); }
+
     .nav-tabs .nav-link {
         border: none;
         color: #FFFFFF;
