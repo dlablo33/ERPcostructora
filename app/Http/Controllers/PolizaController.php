@@ -164,6 +164,9 @@ class PolizaController extends Controller
                 'movimientos.*.debe' => 'required|numeric|min:0',
                 'movimientos.*.haber' => 'required|numeric|min:0',
                 'movimientos.*.descripcion' => 'nullable|string'
+            ], [
+                'origen_id.integer' => 'El folio de origen debe ser un número.',
+                'movimientos.*.cuenta_contable_id.required' => 'Seleccione la cuenta contable de cada movimiento.',
             ]);
 
             if (abs($validated['total_debe'] - $validated['total_haber']) > 0.01) {
@@ -261,6 +264,9 @@ class PolizaController extends Controller
                 'movimientos.*.debe' => 'required|numeric|min:0',
                 'movimientos.*.haber' => 'required|numeric|min:0',
                 'movimientos.*.descripcion' => 'nullable|string'
+            ], [
+                'origen_id.integer' => 'El folio de origen debe ser un número.',
+                'movimientos.*.cuenta_contable_id.required' => 'Seleccione la cuenta contable de cada movimiento.',
             ]);
 
             if (abs($validated['total_debe'] - $validated['total_haber']) > 0.01) {
