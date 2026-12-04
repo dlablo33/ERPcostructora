@@ -579,6 +579,7 @@ Route::post('/recibos/{id}/enviar',     [ReciboNominaController::class, 'enviarC
     // ---------- NÓMINA (VISTAS Y ACCIONES) ----------
     Route::get('/nomina', [NominaController::class, 'indexView'])->name('nomina');
     Route::get('/calculo', [NominaController::class, 'indexView'])->name('calculo');
+    Route::get('/nomina/costo-personal', \App\Http\Controllers\EmployeePayrollCostController::class)->middleware('auth')->name('nomina.costo-personal');
     Route::post('/calcular', [NominaController::class, 'calcular'])->name('calcular');
     Route::get('/exportar', [NominaController::class, 'exportar'])->name('exportar');
     Route::post('/exportar', [NominaController::class, 'exportar'])->name('exportar.post');

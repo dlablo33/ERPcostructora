@@ -2661,6 +2661,12 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                         <i class="fas fa-chevron-right"></i>
                     </div>
                     <div id="proyectos-personal" class="sidebar-submenu">
+                        @if(in_array(auth()->user()?->rol, \App\Http\Controllers\EmployeePayrollCostController::ROLES, true))
+                            <div class="sidebar-submenu-item" onclick="navigateTo('Costo de personal', 'proyectos', '{{ route('rh.nomina.costo-personal') }}', 'fa-coins')">
+                                <div class="flex items-center flex-1"><i class="fas fa-coins"></i><span>Costo de personal</span></div>
+                            </div>
+                        @endif
+
                         @php
                             $proyectosAsignada = ModuleConfig::where('name', 'proyectos_asignada')->where('is_enabled', true)->exists();
                             $proyectosFlotillas = ModuleConfig::where('name', 'proyectos_flotillas')->where('is_enabled', true)->exists();
@@ -2893,6 +2899,12 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                         <i class="fas fa-chevron-right"></i>
                     </div>
                     <div id="rrhh-nomina" class="sidebar-submenu">
+                        @if(in_array(auth()->user()?->rol, \App\Http\Controllers\EmployeePayrollCostController::ROLES, true))
+                            <div class="sidebar-submenu-item" onclick="navigateTo('Costo de personal', 'rrhh', '{{ route('rh.nomina.costo-personal') }}', 'fa-coins')">
+                                <div class="flex items-center flex-1"><i class="fas fa-coins"></i><span>Costo de personal</span></div>
+                            </div>
+                        @endif
+
                         @php
                             $rrhhCalculo = ModuleConfig::where('name', 'rrhh_calculo')->where('is_enabled', true)->exists();
                             $rrhhPagos = ModuleConfig::where('name', 'rrhh_pagos')->where('is_enabled', true)->exists();

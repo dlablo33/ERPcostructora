@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Nomina;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+final class EmployeePayrollCostController extends Controller
+{
+    public const ROLES = ['Administrador', 'admin', 'super_admin'];
+
+    private const AMOUNTS = [
+        'salary' => 'sueldo_base',
+        'attendance_bonus' => 'bono_asistencia',
+        'productivity_bonus' => 'bono_productividad',
+        'overtime' => 'horas_extras',
+        'vacation_premium' => 'prima_vacacional',
+        'annual_bonus' => 'aguinaldo_proporcional',
+        'other_income' => 'otras_percepciones',
+        'imss_withheld' => 'imss',
+        'gross' => 'total_percepciones',
+    ];
+
+    public function __invoke(Request $request)
+    {
+        abort_unless($request->user()?->estatus === 'Activo'
+            && in_array($request->user()->rol, self::ROLES, true), 403);
+        $dates = $request->validate([
+            'desde' => 'required_with:hasta|nullable|date_format:Y-m-d',
+            'hasta' => 'required_with:desde|nullable|date_format:Y-m-d|after_or_equal:desde',
+        ]);
+        $from = $dates['desde'] ?? today()->startOfMonth()->toDateString();
+        $through = $dates['hasta'] ?? today()->toDateString();
+
+        $payroll = Nomina::query()->where('estatus', Nomina::ESTATUS_PAGADA)
+            ->whereBetween('fecha_pago', [$from, $through])
+            ->selectRaw('empleado_id, count(*) as payroll_count')->groupBy('empleado_id');
+        foreach (self::AMOUNTS as $alias => $column) {
+            $payroll->selectRaw("coalesce(sum($column),0) * 100 as $alias");
+        }
+        $rows = DB::table('plantillas as employee')
+            ->leftJoinSub($payroll, 'payroll', 'payroll.empleado_id', '=', 'employee.plantilla_id')
+            ->where(fn ($query) => $query->where(fn ($query) => $query->where('employee.estatus', 'Activo')->whereNull('employee.deleted_at'))
+                ->orWhereNotNull('payroll.empleado_id'))
+            ->selectRaw("concat_ws(' ',employee.nombre,employee.apellido_paterno,employee.apellido_materno) as employee_name")
+            ->addSelect('employee.plantilla_id', 'payroll.payroll_count', ...array_map(fn ($key) => 'payroll.'.$key, array_keys(self::AMOUNTS)))
+            ->orderBy('employee.nombre')->orderBy('employee.plantilla_id')->get();
+
+        $totals = [];
+        foreach (array_keys(self::AMOUNTS) as $amount) {
+            $totals[$amount] = $rows->sum(fn ($row) => (int) $row->{$amount});
+        }
+
+        return response()->view('rh.nomina.costo-personal', compact('rows', 'totals', 'from', 'through'))
+            ->header('Cache-Control', 'private, no-store');
+    }
+}
