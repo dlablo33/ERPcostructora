@@ -118,7 +118,7 @@
                     <div style="display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; align-items: center;">
                         <div style="flex: 1; min-width: 200px; position: relative;">
                             <i class="fas fa-search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #999;"></i>
-                            <input type="text" id="searchContratista" placeholder="Buscar contratista..." style="width: 100%; padding: 8px 8px 8px 35px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                            <input type="text" id="searchContratista" placeholder="Buscar por código, nombre o especialidad..." style="width: 100%; padding: 8px 8px 8px 35px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
                         </div>
                         <select id="filtroEspecialidad" style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;">
                             <option value="">Todas las especialidades</option>
@@ -1508,6 +1508,65 @@ function guardarAsignacion() {
     });
 }
 
+// ============================================
+// FILTROS DE ASIGNACIONES, GASTOS Y PAGOS
+// Antes cada filtro volvía a pedir todos los registros al servidor sin aplicar nada; ahora se
+// filtra en memoria lo ya cargado (igual que el Listado).
+// ============================================
+let datosAsignaciones = [], datosGastos = [], datosPagos = [];
+
+// "2026-10-13T00:00:00.000000Z" -> "13/10/2026" sin convertir zona horaria (new Date lo mostraba un día antes)
+function fechaCorta(valor) {
+    const m = String(valor || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : (valor || '-');
+}
+
+function coincideTexto(busqueda, campos) {
+    const b = normText(busqueda).trim();
+    return !b || campos.some(v => normText(v).includes(b));
+}
+
+function mensajeSinCoincidencias(tbodyId, colspan) {
+    document.getElementById(tbodyId).innerHTML = `<tr><td colspan="${colspan}" style="text-align:center; padding:40px; color:#6c757d;"><i class="fas fa-info-circle"></i> No hay registros que coincidan con los filtros</td></tr>`;
+}
+
+function filtrarAsignaciones() {
+    const status = document.getElementById('filtroStatusAsignacion')?.value || '';
+    const texto = document.getElementById('searchAsignacion')?.value || '';
+    const filtrados = datosAsignaciones.filter(a =>
+        (!status || a.status === status) &&
+        coincideTexto(texto, [a.contratista?.nombre_comercial, a.contratista?.codigo, a.proyecto?.nombre, a.proyecto?.codigo, a.seccion, a.status])
+    );
+    if (datosAsignaciones.length && !filtrados.length) return mensajeSinCoincidencias('tablaAsignacionesBody', 9);
+    renderizarTablaAsignaciones(filtrados);
+}
+
+function filtrarGastos() {
+    const tipo = document.getElementById('filtroTipoGasto')?.value || '';
+    const status = document.getElementById('filtroStatusPagoGasto')?.value || '';
+    const texto = document.getElementById('searchGasto')?.value || '';
+    const filtrados = datosGastos.filter(g =>
+        (!tipo || g.tipo_gasto === tipo) &&
+        (!status || (g.status_pago || 'pendiente') === status) &&
+        coincideTexto(texto, [g.concepto, g.descripcion, g.factura, g.proveedor_externo, g.contratista?.nombre_comercial, g.asignacion?.proyecto?.nombre, g.tipo_gasto, fechaCorta(g.fecha_gasto)])
+    );
+    if (datosGastos.length && !filtrados.length) return mensajeSinCoincidencias('tablaGastosBody', 8);
+    renderizarTablaGastos(filtrados);
+}
+
+function filtrarPagos() {
+    const forma = document.getElementById('filtroFormaPago')?.value || '';
+    const fecha = document.getElementById('filtroFechaPago')?.value || '';
+    const texto = document.getElementById('searchPago')?.value || '';
+    const filtrados = datosPagos.filter(p =>
+        (!forma || p.forma_pago === forma) &&
+        (!fecha || String(p.fecha_pago || '').slice(0, 10) === fecha) &&
+        coincideTexto(texto, [p.folio, p.contratista?.nombre_comercial, p.referencia, p.cuenta_bancaria, p.observaciones, p.forma_pago, fechaCorta(p.fecha_pago)])
+    );
+    if (datosPagos.length && !filtrados.length) return mensajeSinCoincidencias('tablaPagosBody', 8);
+    renderizarTablaPagos(filtrados);
+}
+
 function cargarAsignaciones() {
     showLoading(true);
     fetch('/proyectos/api/asignaciones', {
@@ -1515,7 +1574,8 @@ function cargarAsignaciones() {
     })
         .then(response => response.json())
         .then(data => {
-            renderizarTablaAsignaciones(data.data || []);
+            datosAsignaciones = data.data || [];
+            filtrarAsignaciones();
             showLoading(false);
         })
         .catch(error => {
@@ -1604,7 +1664,8 @@ function cargarGastos() {
     })
         .then(response => response.json())
         .then(data => {
-            renderizarTablaGastos(data.data || []);
+            datosGastos = data.data || [];
+            filtrarGastos();
             showLoading(false);
         })
         .catch(error => {
@@ -1629,7 +1690,7 @@ function renderizarTablaGastos(data) {
         
         html += `
             <tr>
-                <td style="padding:10px 6px; text-align:center;">${new Date(g.fecha_gasto).toLocaleDateString()}</td>
+                <td style="padding:10px 6px; text-align:center;">${fechaCorta(g.fecha_gasto)}</td>
                 <td style="padding:10px 6px;">${g.contratista?.nombre_comercial || 'N/A'}</td>
                 <td style="padding:10px 6px;">${g.asignacion?.proyecto?.nombre || 'N/A'}</td>
                 <td style="padding:10px 6px;">${g.concepto}</td>
@@ -1666,7 +1727,7 @@ function verGasto(id) {
                         <p><strong>Descripción:</strong> ${g.descripcion || 'N/A'}</p>
                         <p><strong>Tipo:</strong> ${g.tipo_gasto}</p>
                         <p><strong>Monto:</strong> ${formatCurrency(g.monto)}</p>
-                        <p><strong>Fecha:</strong> ${new Date(g.fecha_gasto).toLocaleDateString()}</p>
+                        <p><strong>Fecha:</strong> ${fechaCorta(g.fecha_gasto)}</p>
                         <p><strong>Status:</strong> ${g.status_pago.toUpperCase()}</p>
                     </div>`,
                 icon: 'info',
@@ -2082,7 +2143,8 @@ function cargarPagos() {
     })
         .then(response => response.json())
         .then(data => {
-            renderizarTablaPagos(data.data || []);
+            datosPagos = data.data || [];
+            filtrarPagos();
             showLoading(false);
         })
         .catch(error => {
@@ -2107,7 +2169,7 @@ function renderizarTablaPagos(data) {
         html += `
             <tr>
                 <td style="padding:10px 6px; text-align:center; font-weight:bold;">${p.folio}</td>
-                <td style="padding:10px 6px; text-align:center;">${new Date(p.fecha_pago).toLocaleDateString()}</td>
+                <td style="padding:10px 6px; text-align:center;">${fechaCorta(p.fecha_pago)}</td>
                 <td style="padding:10px 6px;">${p.contratista?.nombre_comercial || 'N/A'}</td>
                 <td style="padding:10px 6px; text-align:right; color:#28a745; font-weight:600;">${formatCurrency(p.monto)}</td>
                 <td style="padding:10px 6px; text-align:center;"><span class="badge badge-info">${formaLabels[p.forma_pago] || p.forma_pago}</span></td>
@@ -2137,7 +2199,7 @@ function verPago(id) {
                 html: `
                     <div style="text-align:left;">
                         <p><strong>Folio:</strong> ${data.folio}</p>
-                        <p><strong>Fecha:</strong> ${new Date(data.fecha_pago).toLocaleDateString()}</p>
+                        <p><strong>Fecha:</strong> ${fechaCorta(data.fecha_pago)}</p>
                         <p><strong>Contratista:</strong> ${data.contratista?.nombre_comercial || 'N/A'}</p>
                         <p><strong>Monto:</strong> ${formatCurrency(data.monto)}</p>
                         <p><strong>Forma:</strong> ${data.forma_pago}</p>
@@ -2354,18 +2416,18 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('filtroStatus')?.addEventListener('change', aplicarFiltrosContratistas);
     
     // Filtros de asignaciones
-    document.getElementById('filtroStatusAsignacion')?.addEventListener('change', cargarAsignaciones);
-    document.getElementById('searchAsignacion')?.addEventListener('input', cargarAsignaciones);
+    document.getElementById('filtroStatusAsignacion')?.addEventListener('change', filtrarAsignaciones);
+    document.getElementById('searchAsignacion')?.addEventListener('input', filtrarAsignaciones);
     
     // Filtros de gastos
-    document.getElementById('filtroTipoGasto')?.addEventListener('change', cargarGastos);
-    document.getElementById('filtroStatusPagoGasto')?.addEventListener('change', cargarGastos);
-    document.getElementById('searchGasto')?.addEventListener('input', cargarGastos);
+    document.getElementById('filtroTipoGasto')?.addEventListener('change', filtrarGastos);
+    document.getElementById('filtroStatusPagoGasto')?.addEventListener('change', filtrarGastos);
+    document.getElementById('searchGasto')?.addEventListener('input', filtrarGastos);
     
     // Filtros de pagos
-    document.getElementById('filtroFormaPago')?.addEventListener('change', cargarPagos);
-    document.getElementById('filtroFechaPago')?.addEventListener('change', cargarPagos);
-    document.getElementById('searchPago')?.addEventListener('input', cargarPagos);
+    document.getElementById('filtroFormaPago')?.addEventListener('change', filtrarPagos);
+    document.getElementById('filtroFechaPago')?.addEventListener('change', filtrarPagos);
+    document.getElementById('searchPago')?.addEventListener('input', filtrarPagos);
 });
 </script>
 @endsection

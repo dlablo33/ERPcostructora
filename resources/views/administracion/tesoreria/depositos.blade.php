@@ -704,6 +704,7 @@ const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribut
 let columnasAgrupadas = [];
 let expandedGroups = new Set();
 let datosOriginales = [];
+let filtroAvanzado = null; // función del botón "Crear filtro" (ErpFilterBuilder)
 let currentPage = 1;
 let rowsPerPage = 10;
 
@@ -740,6 +741,10 @@ function formatCurrency(amount) {
 
 function formatDate(dateString) {
     if (!dateString) return '-';
+    // Las fechas llegan como "2026-11-01" o "2026-11-01T00:00:00.000000Z" (UTC). Convertirlas con
+    // new Date() las mostraba un día antes en México; se toma la fecha tal cual.
+    const ymd = String(dateString).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (ymd) return `${ymd[3]}/${ymd[2]}/${ymd[1]}`;
     try {
         const date = new Date(dateString);
         if (isNaN(date.getTime())) return '-';
@@ -1018,7 +1023,7 @@ function cargarDepositos() {
         datosOriginales = data.map(d => ({
             id: d.id,
             folio: d.folio,
-            fecha: d.fecha,
+            fecha: String(d.fecha || '').slice(0, 10),
             banco: d.cuenta_bancaria?.banco?.nombre || '-',
             cuenta: d.cuenta_bancaria?.numero_cuenta || '-',
             monto: parseFloat(d.monto) || 0,
@@ -1109,7 +1114,20 @@ function calcularTotales(datos) {
     if (sumMontoEl) sumMontoEl.textContent = formatCurrency(totalMonto);
 }
 
+// Datos con el buscador y el filtro avanzado aplicados. La paginación, el agrupado y el cambio
+// de columnas llaman cargarTabla(datosOriginales); antes eso descartaba la búsqueda activa.
+function datosFiltrados() {
+    const busqueda = (document.getElementById('buscador')?.value || '').toLowerCase().trim();
+    return datosOriginales.filter(item => {
+        if (busqueda && ![item.folio, item.banco, item.cuenta, item.concepto, item.tipo_ingreso, item.estatus, formatDate(item.fecha)]
+                .some(v => v && String(v).toLowerCase().includes(busqueda))) return false;
+        if (filtroAvanzado && !filtroAvanzado(item)) return false;
+        return true;
+    });
+}
+
 function cargarTabla(datos) {
+    if (datos === datosOriginales) datos = datosFiltrados();
     const tablaBody = document.getElementById('tablaBody');
     const textoAgrupar = document.getElementById('textoAgrupar');
     
@@ -1346,7 +1364,7 @@ function editarDeposito(id) {
     .then(response => response.json())
     .then(deposito => {
         document.getElementById('deposito_id').value = deposito.id;
-        document.getElementById('fecha').value = deposito.fecha;
+        document.getElementById('fecha').value = String(deposito.fecha || '').slice(0, 10);
         document.getElementById('cuenta_bancaria_id').value = deposito.cuenta_bancaria_id;
         document.getElementById('proyecto_id').value = deposito.proyecto_id || '';
         document.getElementById('tipo_ingreso_id').value = deposito.tipo_ingreso_id;
@@ -2112,22 +2130,8 @@ document.getElementById('btnUltima')?.addEventListener('click', () => {
 
 // ✅ FIX: Buscador con debounce y reutilizable
 function aplicarFiltroBuscador() {
-    const input = document.getElementById('buscador');
-    const busqueda = (input?.value || '').toLowerCase().trim();
-    
-    if (!busqueda) {
-        cargarTabla(datosOriginales);
-        return;
-    }
-    
-    const filtrados = datosOriginales.filter(item => 
-        (item.folio && item.folio.toLowerCase().includes(busqueda)) ||
-        (item.banco && item.banco.toLowerCase().includes(busqueda)) ||
-        (item.concepto && item.concepto.toLowerCase().includes(busqueda)) ||
-        (item.estatus && item.estatus.toLowerCase().includes(busqueda))
-    );
     currentPage = 1;
-    cargarTabla(filtrados);
+    cargarTabla(datosOriginales);
 }
 
 const buscarConDebounce = debounce(() => {
@@ -2145,10 +2149,6 @@ const recargarConDebounce = debounce(() => {
 document.getElementById('fechaInicio')?.addEventListener('change', recargarConDebounce);
 document.getElementById('fechaFin')?.addEventListener('change', recargarConDebounce);
 
-// ✅ FIX: Botón Crear filtro ahora con feedback visible
-document.getElementById('btnCrearFiltro')?.addEventListener('click', () => {
-    mostrarNotificacion('Funcionalidad de filtros avanzados en desarrollo. Por ahora puede usar las fechas y el buscador.', 'info');
-});
 
 document.getElementById('btnColumnas')?.addEventListener('click', abrirModalColumnas);
 
@@ -2162,5 +2162,24 @@ document.getElementById('monto')?.addEventListener('input', function() {
 });
 
 document.getElementById('cliente_select')?.addEventListener('change', cargarCliente);
+</script>
+<script src="{{ asset('js/erp-filter-builder.js') }}?v={{ filemtime(public_path('js/erp-filter-builder.js')) }}"></script>
+<script>
+    // "Crear filtro": condiciones Y/O sobre los depósitos del rango de fechas cargado
+    window.filtroDepositos = ErpFilterBuilder.attach({
+        button: '#btnCrearFiltro',
+        storageKey: 'depositos.filtroAvanzado.v1',
+        fields: [
+            { key: 'folio', label: 'Folio' },
+            { key: 'fecha', label: 'Fecha', type: 'date' },
+            { key: 'banco', label: 'Banco' },
+            { key: 'cuenta', label: 'Cuenta' },
+            { key: 'monto', label: 'Monto', type: 'number' },
+            { key: 'concepto', label: 'Concepto' },
+            { key: 'tipo_ingreso', label: 'Tipo de ingreso' },
+            { key: 'estatus', label: 'Estatus', type: 'select', options: ['pendiente', 'proceso', 'aplicado', 'rechazado'].map(v => ({ value: v, label: getEstatusTexto(v) })) },
+        ],
+        onChange: (coincide) => { filtroAvanzado = coincide; currentPage = 1; cargarTabla(datosOriginales); },
+    });
 </script>
 @endsection
