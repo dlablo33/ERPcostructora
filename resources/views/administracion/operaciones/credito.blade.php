@@ -309,6 +309,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="{{ asset('js/erp-table-columns.js') }}?v={{ filemtime(public_path('js/erp-table-columns.js')) }}"></script>
 <script>
 /* ============================================================
  *  CRÉDITOS - JS CON LLAMADAS AJAX REALES
@@ -450,13 +451,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const { ok, data } = await apiFetch(`${ROUTES.listar}?${params.toString()}`);
         if (!ok || !data?.success) {
             datosOriginales = [];
-            datosFiltrados  = [];
         } else {
             datosOriginales = data.data || [];
-            datosFiltrados  = [...datosOriginales];
         }
-        paginaActual = 1;
-        cargarTabla(datosFiltrados);
+        filtrarPorBusqueda();
     }
 
     /* ---------- Agrupación ---------- */
@@ -556,18 +554,23 @@ document.addEventListener('DOMContentLoaded', function () {
 
         tablaBody.innerHTML = '';
 
+        // La tabla siempre queda visible (encabezados, filtros y totales); sin registros se avisa dentro de ella.
+        sinDatosMensaje.style.display = 'none';
+        tablaContainer.style.display = 'block';
+
         if (datos.length === 0) {
-            sinDatosMensaje.style.display = 'block';
-            tablaContainer.style.display = 'none';
-            if (tablaFoot) tablaFoot.style.display = 'none';
+            const hayFiltros = buscador.value.trim() !== '' || Object.keys(filtrosColumna).length > 0;
+            tablaBody.innerHTML = `
+                <tr><td colspan="9" style="border: 1px solid #dee2e6; padding: 30px; text-align: center; color: #6c757d;">
+                    <i class="fas fa-credit-card" style="font-size: 28px; color: #ced4da; display: block; margin-bottom: 8px;"></i>
+                    ${hayFiltros ? 'Ningún crédito coincide con los filtros aplicados' : 'No hay créditos para mostrar en las fechas seleccionadas'}
+                </td></tr>`;
+            if (tablaFoot) tablaFoot.style.display = 'table-footer-group';
             totalRegistros.textContent = '0';
             sumMonto.textContent = sumPendiente.textContent = sumMontoCapital.textContent = sumRestanteCapital.textContent = formatCurrency(0);
             paginacionInfo.textContent = 'Mostrando 0-0 de 0 registros';
             return;
         }
-
-        sinDatosMensaje.style.display = 'none';
-        tablaContainer.style.display = 'block';
 
         if (hayGrupos) {
             if (tablaFoot) tablaFoot.style.display = 'none';
@@ -738,17 +741,33 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     /* ---------- Búsqueda local ---------- */
+    // Filtros por columna (embudo del encabezado): { columna: texto }
+    let filtrosColumna = {};
+    function valorColumna(item, key) {
+        const dinero = (v) => (v ? formatCurrency(v) : '-') + ' ' + (v ?? '');
+        switch (key) {
+            case 'no_credito':         return item.numero;
+            case 'entidad_financiera': return item.entidad_financiera;
+            case 'fecha':              return (item.fecha ? formatDate(item.fecha) : '-') + ' ' + (item.fecha || '');
+            case 'monto':              return dinero(item.monto_total);
+            case 'pendiente':          return dinero(item.monto_pendiente);
+            case 'monto_capital':      return dinero(item.monto_capital);
+            case 'restante_capital':   return dinero(item.monto_capital_restante);
+            case 'parcialidad_actual': return item.parcialidad_actual;
+            default:                   return '';
+        }
+    }
+
     function filtrarPorBusqueda() {
         const t = buscador.value.toLowerCase().trim();
-        if (t === '') {
-            datosFiltrados = [...datosOriginales];
-        } else {
-            datosFiltrados = datosOriginales.filter(item =>
+        const filtros = Object.entries(filtrosColumna);
+        datosFiltrados = datosOriginales.filter(item =>
+            (t === '' ||
                 (item.numero || '').toLowerCase().includes(t) ||
                 (item.entidad_financiera || '').toLowerCase().includes(t) ||
-                (item.parcialidad_actual || '').toLowerCase().includes(t)
-            );
-        }
+                (item.parcialidad_actual || '').toLowerCase().includes(t)) &&
+            filtros.every(([key, texto]) => ErpColumnFilter.matches(valorColumna(item, key), texto))
+        );
         paginaActual = 1;
         cargarTabla(datosFiltrados);
     }
@@ -1122,10 +1141,7 @@ document.addEventListener('DOMContentLoaded', function () {
         window.open(`${ROUTES.exportar}?${params.toString()}`, '_blank');
     });
 
-    btnColumnas.addEventListener('click', function () {
-        const cols = ['No. Crédito','Entidad Financiera','Fecha','Monto','Pendiente','Monto Capital','Restante Capital','Parcialidad Actual'];
-        alert('Columnas disponibles:\n- ' + cols.join('\n- ') + '\n\n(Funcionalidad de ocultar/mostrar en próxima iteración)');
-    });
+    ErpColumnSelector.attach({ table: '#tablaCreditos', button: btnColumnas, storageKey: 'creditos.columnasOcultas.v1' });
 
     btnCrearFiltro.addEventListener('click', cargarCreditos);
     buscador.addEventListener('input', filtrarPorBusqueda);
@@ -1140,10 +1156,9 @@ document.addEventListener('DOMContentLoaded', function () {
     btnSiguiente.addEventListener('click', () => cambiarPagina(paginaActual + 1));
     btnUltima.addEventListener('click', () => cambiarPagina(Math.ceil(datosFiltrados.length / registrosPorPagina)));
 
-    document.querySelectorAll('.table th i.fa-filter').forEach(icon => {
-        icon.addEventListener('click', function () {
-            alert('Filtro de columna - Próxima iteración');
-        });
+    ErpColumnFilter.attach({
+        table: '#tablaCreditos',
+        onChange: (filtros) => { filtrosColumna = filtros; filtrarPorBusqueda(); },
     });
 
     /* ---------- Cerrar modales ---------- */

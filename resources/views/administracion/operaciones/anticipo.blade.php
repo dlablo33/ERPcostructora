@@ -491,6 +491,7 @@
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
+<script src="{{ asset('js/erp-table-columns.js') }}?v={{ filemtime(public_path('js/erp-table-columns.js')) }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     // ============================
@@ -788,9 +789,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             const res = await fetchJSON(ruta('listar') + '?' + params.toString());
             datosOriginales = res.data || [];
-            datosFiltrados = [...datosOriginales];
-            paginaActual = 1;
-            cargarTabla(datosFiltrados);
+            filtrarBusqueda();
         } catch (err) {
             console.error(err);
             showToast('Error al cargar anticipos', 'error');
@@ -954,15 +953,21 @@ document.addEventListener('DOMContentLoaded', function () {
         const totalColumnasVisibles = columnasVisibles.size + 1; // + Acciones
         tablaBody.innerHTML = '';
 
+        // La tabla siempre queda visible (encabezados, filtros y totales); sin registros se avisa dentro de ella.
+        sinDatosMensaje.style.display = 'none';
+        tablaContainer.style.display = 'block';
         if (datos.length === 0) {
-            sinDatosMensaje.style.display = 'block';
-            tablaContainer.style.display = 'none';
-            if (tablaFoot) tablaFoot.style.display = 'none';
+            const hayFiltros = buscador.value.trim() !== '' || Object.keys(filtrosColumna).length > 0;
+            tablaBody.innerHTML = `
+                <tr><td colspan="${totalColumnasVisibles}" style="border: 1px solid #dee2e6; padding: 30px; text-align: center; color: #6c757d;">
+                    <i class="fas fa-hand-holding-usd" style="font-size: 28px; color: #ced4da; display: block; margin-bottom: 8px;"></i>
+                    ${hayFiltros ? 'Ningún anticipo coincide con los filtros aplicados' : 'No hay anticipos para mostrar en las fechas seleccionadas'}
+                </td></tr>`;
+            if (tablaFoot) tablaFoot.style.display = 'table-footer-group';
+            renderFooter([]);
             paginacionInfo.textContent = 'Mostrando 0-0 de 0 registros';
             return;
         }
-        sinDatosMensaje.style.display = 'none';
-        tablaContainer.style.display = 'block';
 
         if (hayGrupos) {
             if (tablaFoot) tablaFoot.style.display = 'none';
@@ -1077,15 +1082,38 @@ document.addEventListener('DOMContentLoaded', function () {
     // ============================
     // BUSCADOR Y PAGINACIÓN
     // ============================
+    // Filtros por columna (embudo del encabezado): { columna: texto }
+    let filtrosColumna = {};
+    const valorColumna = (i, key) => {
+        switch (key) {
+            case 'estatus':         return i.estatus;
+            case 'folio':           return i.anticipo_id;
+            case 'proveedor':       return i.proveedor;
+            case 'forma_pago':      return i.forma_pago;
+            case 'cuenta_bancaria': return i.cuenta_bancaria;
+            case 'fecha':           return formatDate(i.fecha) + ' ' + (i.fecha || '');
+            case 'referencia':      return i.referencia;
+            case 'ref_bancaria':    return i.referencia_bancaria;
+            case 'monto_pesos':     return formatCurrency(i.monto) + ' ' + (i.monto ?? '');
+            case 'monto_restante':  return formatCurrency(i.monto_restante) + ' ' + (i.monto_restante ?? '');
+            case 'moneda':          return i.moneda;
+            case 'tipo_cambio':     return Number(i.tipo_cambio || 0).toFixed(2);
+            case 'descripcion':     return i.descripcion;
+            default:                return '';
+        }
+    };
     const filtrarBusqueda = () => {
         const term = buscador.value.toLowerCase().trim();
-        datosFiltrados = !term ? [...datosOriginales] : datosOriginales.filter(i =>
-            (i.proveedor || '').toLowerCase().includes(term) ||
-            (i.referencia || '').toLowerCase().includes(term) ||
-            (i.referencia_bancaria || '').toLowerCase().includes(term) ||
-            (i.descripcion || '').toLowerCase().includes(term) ||
-            (i.estatus || '').toLowerCase().includes(term) ||
-            String(i.anticipo_id || '').includes(term)
+        const filtros = Object.entries(filtrosColumna);
+        datosFiltrados = datosOriginales.filter(i =>
+            (!term ||
+                (i.proveedor || '').toLowerCase().includes(term) ||
+                (i.referencia || '').toLowerCase().includes(term) ||
+                (i.referencia_bancaria || '').toLowerCase().includes(term) ||
+                (i.descripcion || '').toLowerCase().includes(term) ||
+                (i.estatus || '').toLowerCase().includes(term) ||
+                String(i.anticipo_id || '').includes(term)) &&
+            filtros.every(([key, texto]) => ErpColumnFilter.matches(valorColumna(i, key), texto))
         );
         paginaActual = 1;
         cargarTabla(datosFiltrados);
@@ -1336,10 +1364,11 @@ document.addEventListener('DOMContentLoaded', function () {
     fechaFin.addEventListener('change', () => { paginaActual = 1; cargarDatos(); });
 
     // ============================
-    // FILTRO POR COLUMNA (pendiente, ticket aparte)
+    // FILTRO POR COLUMNA
     // ============================
-    document.querySelectorAll('.table th i.fa-filter').forEach(ic => {
-        ic.addEventListener('click', () => showToast('Filtro de columna - próximamente', 'info'));
+    ErpColumnFilter.attach({
+        table: '#tablaAnticipos',
+        onChange: (filtros) => { filtrosColumna = filtros; filtrarBusqueda(); },
     });
 
     // ============================

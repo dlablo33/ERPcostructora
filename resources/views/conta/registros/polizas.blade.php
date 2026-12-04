@@ -57,14 +57,14 @@
                             </tr>
                         </thead>
                         <tbody id="tablaBody">
-                            <tr><td colspan="13" style="text-align: center; padding: 40px;"><i class="fas fa-spinner fa-spin"></i> Cargando datos...<\/td></tr>
+                            <tr><td colspan="13" style="text-align: center; padding: 40px;"><i class="fas fa-spinner fa-spin"></i> Cargando datos...</td></tr>
                         </tbody>
                         <tfoot style="background-color: #e9ecef; font-weight: bold;">
                             <tr>
                                 <td colspan="10" style="text-align: right;">TOTALES:</td>
-                                <td id="totalCargos" style="text-align: right;">$0.00<\/td>
-                                <td id="totalAbonos" style="text-align: right;">$0.00<\/td>
-                                <td style="text-align: right;">&nbsp;<\/td>
+                                <td id="totalCargos" style="text-align: right;">$0.00</td>
+                                <td id="totalAbonos" style="text-align: right;">$0.00</td>
+                                <td style="text-align: right;">&nbsp;</td>
                             </tr>
                         </tfoot>
                     </table>
@@ -132,13 +132,13 @@
                         </thead>
                         <tbody id="movimientosBody"></tbody>
                         <tfoot>
-                            <tr><td colspan="6"><button type="button" id="btnAgregarMovimiento" class="btn" style="background-color: #28a745; color: white; border: none; padding: 6px 15px; border-radius: 4px; cursor: pointer;"><i class="fas fa-plus"></i> Agregar Movimiento</button><\/td></tr>
+                            <tr><td colspan="6"><button type="button" id="btnAgregarMovimiento" class="btn" style="background-color: #28a745; color: white; border: none; padding: 6px 15px; border-radius: 4px; cursor: pointer;"><i class="fas fa-plus"></i> Agregar Movimiento</button></td></tr>
                             <tr style="background-color: #e9ecef; font-weight: bold;">
-                                <td colspan="2" style="text-align: right;">TOTALES:<\/td>
-                                <td id="totalDebe" style="text-align: right;">$0.00<\/td>
-                                <td id="totalHaber" style="text-align: right;">$0.00<\/td>
-                                <td id="diferencia" style="text-align: right; color: green;">Balanceado: $0.00<\/td>
-                                <td><\/td>
+                                <td colspan="2" style="text-align: right;">TOTALES:</td>
+                                <td id="totalDebe" style="text-align: right;">$0.00</td>
+                                <td id="totalHaber" style="text-align: right;">$0.00</td>
+                                <td id="diferencia" style="text-align: right; color: green;">Balanceado: $0.00</td>
+                                <td></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -199,6 +199,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 
+<script src="{{ asset('js/erp-table-columns.js') }}?v={{ filemtime(public_path('js/erp-table-columns.js')) }}"></script>
 <script>
     // ============================================
     // VARIABLES GLOBALES
@@ -649,9 +650,7 @@
         if (proyectoId) url += `&proyecto_id=${proyectoId}`;
         window.location.href = url;
     });
-    document.getElementById('btnColumnas')?.addEventListener('click', () => {
-        alert('Selector de columnas en desarrollo');
-    });
+    ErpColumnSelector.attach({ table: '#tablaPolizas', button: '#btnColumnas', storageKey: 'polizas.columnasOcultas.v1' });
     
     document.querySelectorAll('.btn-pagina').forEach(btn => {
         btn.addEventListener('click', function() {
