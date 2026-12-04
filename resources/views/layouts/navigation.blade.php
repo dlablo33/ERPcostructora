@@ -238,30 +238,30 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
         font-size: 14px;
     }
 
-    .tabs-container-nav {
-        display: flex;
-        align-items: center;
-        overflow-x: auto;
-        overflow-y: hidden;
-        flex: 1;
-        height: 100%;
-        scrollbar-width: thin;
-        padding-left: 10px;
-        position: relative !important;
-        z-index: 10001 !important;
-        pointer-events: auto !important;
-    }
-
     #tabsNavContainer {
         display: flex;
         align-items: center;
+        gap: 6px;
         overflow-x: auto;
         overflow-y: hidden;
-        flex: 1;
+        flex: 1 1 0;
+        min-width: 0;
         height: 100%;
         scrollbar-width: thin;
-        padding-left: 10px;
+        padding: 0 6px;
+        position: relative;
+        overscroll-behavior-inline: contain;
     }
+
+    .tab-scroll-button {
+        flex: 0 0 32px;
+        height: 32px;
+        color: white;
+        border-radius: 5px;
+    }
+
+    .tab-scroll-button:hover:not(:disabled) { background: rgba(255,255,255,.2); }
+    .tab-scroll-button:disabled { opacity: .35; }
 
     #tabsNavContainer::-webkit-scrollbar {
         height: 3px;
@@ -277,13 +277,21 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
     }
 
     .tab-item {
-        cursor: pointer;
-        max-width: 200px;
-        position: relative !important;
-        user-select: none;
-        transition: color 0.15s ease;
-        z-index: 10001 !important;
-        pointer-events: auto !important;
+        display: flex;
+        align-items: center;
+        flex: 0 0 auto;
+        max-width: min(220px, 55vw);
+        padding: 0 5px;
+        border-radius: 6px;
+        color: white;
+    }
+
+    .tab-item.tab-active { background: #fff; color: #111827; }
+    .tab-open { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px; }
+    .tab-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tab-open:focus-visible, .tab-scroll-button:focus-visible, .tab-item .close-tab:focus-visible {
+        outline: 2px solid #2CBF1F;
+        outline-offset: -2px;
     }
 
     .tab-item .close-tab {
@@ -1802,7 +1810,13 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                     <i class="fas fa-times-circle"></i> Cerrar
                 </button>
             </div>
-            <div class="tabs-container-nav" id="tabsNavContainer"></div>
+            <button type="button" id="tabScrollPrevious" class="tab-scroll-button" aria-label="Ver pestañas anteriores" aria-controls="tabsNavContainer" disabled>
+                <i class="fas fa-chevron-left" aria-hidden="true"></i>
+            </button>
+            <nav class="tabs-container-nav" id="tabsNavContainer" aria-label="Pestañas del ERP"></nav>
+            <button type="button" id="tabScrollNext" class="tab-scroll-button" aria-label="Ver pestañas siguientes" aria-controls="tabsNavContainer" disabled>
+                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+            </button>
         </div>
 
         <!-- MENÚ HAMBURGUESA MÓVIL -->
@@ -3437,160 +3451,319 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
         // ========== TAB MANAGER ==========
         class TabManager {
             constructor() {
-                this.tabs = JSON.parse(localStorage.getItem('appTabs')) || [];
-                this.activeTabId = localStorage.getItem('activeTabId') || null;
+                this.container = document.getElementById('tabsNavContainer');
+                this.home = this.safeUrl(@json(route('home'))) || window.location.origin;
+                this.storageKey = 'erpTabs:' + @json(data_get(request()->attributes->get('erp_installation'), 'id', 'demo')) + ':' + window.userId;
                 this.maxTabs = 15;
                 this.isNavigating = false;
-                this.init();
-            }
-
-            init() {
-                this.render();
+                this.tabs = [];
+                this.activeTabId = null;
+                this.restore();
                 this.setupEventListeners();
-                this.sincronizarConPaginaActual();
+                this.syncCurrentPage();
+                this.render();
             }
 
-            // La página que se está viendo manda: antes se redirigía a la pestaña activa cuando la URL
-            // no coincidía, y eso regresaba al grid al abrir "Editar" u otro enlace a otra página.
-            sincronizarConPaginaActual() {
-                if (this.isNavigating) return;
-                const ruta = (u) => { try { return new URL(u, window.location.origin).pathname.replace(/\/+$/, '') || '/'; } catch (e) { return ''; } };
-                const actual = ruta(window.location.href);
-                const home = ruta('{{ route('home') }}');
-                const activa = this.tabs.find(t => t.id === this.activeTabId);
+            safeUrl(value) {
+                if (typeof value !== 'string' || !value || value === '#') return null;
+                try {
+                    const url = new URL(value, window.location.origin);
+                    return url.origin === window.location.origin && /^https?:$/.test(url.protocol) && !url.username && !url.password
+                        ? url.href : null;
+                } catch {
+                    return null;
+                }
+            }
 
-                // En el inicio (p. ej. tras iniciar sesión) se restaura la última pestaña activa.
-                if (actual === home || actual === '/') {
-                    if (activa && activa.url && activa.url !== '#' && ruta(activa.url) !== home) this.navigateToUrl(activa.url);
+            restore() {
+                try {
+                    const saved = JSON.parse(localStorage.getItem(this.storageKey));
+                    if (!Array.isArray(saved?.tabs)) return;
+                    this.tabs = saved.tabs.filter(tab =>
+                        typeof tab?.id === 'string' && typeof tab.title === 'string' && this.safeUrl(tab.url)
+                    ).slice(0, this.maxTabs).map(tab => ({ ...tab, url: this.safeUrl(tab.url) }));
+                    this.activeTabId = this.tabs.some(tab => tab.id === saved.activeTabId) ? saved.activeTabId : null;
+                } catch {
+                    // The tab bar still works when browser storage is unavailable.
+                }
+            }
+
+            saveTabs() {
+                try {
+                    localStorage.setItem(this.storageKey, JSON.stringify({ tabs: this.tabs, activeTabId: this.activeTabId }));
+                } catch {
+                    // Keep the current tab state in memory.
+                }
+            }
+
+            syncCurrentPage() {
+                const current = this.safeUrl(window.location.href);
+                if (!current) return;
+                const active = this.tabs.find(tab => tab.id === this.activeTabId);
+                if (active?.url === current) return;
+                const existing = this.tabs.find(tab => tab.url === current);
+                if (existing) {
+                    this.activeTabId = existing.id;
+                    this.saveTabs();
                     return;
                 }
-                if (activa && activa.url && ruta(activa.url) === actual) return;
 
-                const existente = this.tabs.find(t => t.url && t.url !== '#' && ruta(t.url) === actual);
-                if (existente) { this.activateTab(existente.id); return; }
-                if (this.tabs.length >= this.maxTabs) return;
+                if (current === this.home || new URL(current).pathname === '/') {
+                    this.activeTabId = null;
+                    this.saveTabs();
+                    return;
+                }
 
-                const encabezado = document.querySelector('#mainContent h1, #mainContent h2, #mainContent h3');
-                const titulo = ((encabezado && encabezado.textContent) || document.title || 'Página').replace(/\s+/g, ' ').trim().slice(0, 60);
-                const seccion = activa ? activa.section : 'home';
-                const tab = {
-                    id: 'tab_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
-                    title: titulo, section: seccion, icon: 'fa-file', url: window.location.href,
-                    timestamp: new Date().toISOString(),
-                    favicon: this.getFaviconForSection(seccion, 'fa-file')
-                };
-                this.tabs.push(tab);
-                this.activateTab(tab.id);
-                this.saveTabs();
+                const heading = document.querySelector('#mainContent h1, #mainContent h2, #mainContent h3');
+                const title = (heading?.textContent || document.title || 'Página').replace(/\s+/g, ' ').trim().slice(0, 60);
+                if (this.tabs.length >= this.maxTabs) {
+                    this.activeTabId = null;
+                    this.saveTabs();
+                    return;
+                }
+                this.createNewTab(title, active?.section || 'home', 'fa-file', current);
             }
 
             setupEventListeners() {
-                document.addEventListener('keydown', (e) => {
-                    if (e.ctrlKey && e.key === 'w') {
-                        e.preventDefault();
-                        if (this.activeTabId) this.closeTab(this.activeTabId);
-                    }
-                    if (e.ctrlKey && e.key === 't') {
-                        e.preventDefault();
-                        this.createNewTab('Inicio', 'home', 'fa-home', '{{ route('home') }}');
-                    }
+                if (!this.container) return;
+                this.previous = document.getElementById('tabScrollPrevious');
+                this.next = document.getElementById('tabScrollNext');
+                this.previous?.addEventListener('click', () => this.scrollTabs(-1));
+                this.next?.addEventListener('click', () => this.scrollTabs(1));
+                this.container.addEventListener('scroll', () => this.updateScrollControls(), { passive: true });
+                if (typeof ResizeObserver !== 'undefined') {
+                    this.resizeObserver = new ResizeObserver(() => this.updateScrollControls());
+                    this.resizeObserver.observe(this.container);
+                }
+                this.container.addEventListener('keydown', event => {
+                    const buttons = [...this.container.querySelectorAll('.tab-open')];
+                    const index = buttons.indexOf(event.target);
+                    if (index < 0) return;
+                    const targets = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: buttons.length - 1 };
+                    if (!(event.key in targets)) return;
+                    event.preventDefault();
+                    const target = buttons[Math.min(buttons.length - 1, Math.max(0, targets[event.key]))];
+                    target?.focus();
                 });
             }
 
-            navigateToUrl(url) {
-                if (!url || url === '#' || url === '{{ route('home') }}' || this.isNavigating) return;
-                this.isNavigating = true;
-                window.location.href = url;
+            updateScrollControls() {
+                const list = this.container;
+                if (!list || !this.previous || !this.next) return;
+                const overflow = list.scrollWidth - list.clientWidth > 2;
+                this.previous.disabled = !overflow || list.scrollLeft <= 1;
+                this.next.disabled = !overflow || list.scrollLeft >= list.scrollWidth - list.clientWidth - 2;
             }
 
-            createNewTab(title, section, icon, url = null) {
-                if (this.tabs.length >= this.maxTabs) {
-                    this.showNotification(`No puedes tener más de ${this.maxTabs} pestañas abiertas`, 'warning');
+            scrollTabs(direction) {
+                this.container.scrollBy({ left: direction * Math.max(100, this.container.clientWidth * 0.7), behavior: 'smooth' });
+            }
+
+            navigateToUrl(value) {
+                const url = this.safeUrl(value);
+                if (!url || url === window.location.href || this.isNavigating) return;
+                this.isNavigating = true;
+                window.location.assign(url);
+            }
+
+            createNewTab(title, section, icon, value = null) {
+                const url = this.safeUrl(value);
+                if (!url) return;
+                const existing = this.tabs.find(tab => tab.url === url);
+                if (existing) {
+                    this.handleTabClick(existing.id);
                     return;
                 }
-                if (url && url !== '#' && url !== '{{ route('home') }}') {
-                    const existingTab = this.tabs.find(t => t.url === url);
-                    if (existingTab) {
-                        this.activateTab(existingTab.id);
-                        if (!this.isNavigating) this.navigateToUrl(url);
-                        return;
-                    }
+                if (this.tabs.length >= this.maxTabs) {
+                    this.showNotification(`Puedes abrir hasta ${this.maxTabs} pestañas. Cierra una para abrir otra.`);
+                    return;
                 }
-                const tab = {
-                    id: 'tab_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
-                    title: title, section: section, icon: icon || 'fa-file', url: url,
-                    timestamp: new Date().toISOString(),
-                    favicon: this.getFaviconForSection(section, icon)
-                };
+                const tab = { id: this.tabId(), title, section, icon, url };
                 this.tabs.push(tab);
-                this.activateTab(tab.id);
+                this.handleTabClick(tab.id);
+            }
+
+            tabId() {
+                return 'tab_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+            }
+
+            activateTab(tabId) {
+                if (!this.tabs.some(tab => tab.id === tabId)) return;
+                this.activeTabId = tabId;
                 this.saveTabs();
                 this.render();
-                if (url && url !== '#' && url !== '{{ route('home') }}' && !this.isNavigating) this.navigateToUrl(url);
             }
 
-            getFaviconForSection(section, icon) {
-                const iconMap = {'bi':'fa-chart-line','administracion':'fa-money-bill-wave','contabilidad':'fa-calculator','proyectos':'fa-project-diagram','rrhh':'fa-users','inventarios':'fa-boxes','compras':'fa-shopping-cart','home':'fa-home'};
-                return icon || iconMap[section] || 'fa-file';
+            handleTabClick(tabId) {
+                const tab = this.tabs.find(item => item.id === tabId);
+                if (!tab) return;
+                this.activateTab(tab.id);
+                this.navigateToUrl(tab.url);
             }
-
-            activateTab(tabId) { this.activeTabId = tabId; localStorage.setItem('activeTabId', tabId); this.render(); }
 
             closeTab(tabId) {
-                try {
-                    const tabIndex = this.tabs.findIndex(t => t && t.id === tabId);
-                    if (tabIndex === -1) { this.forceCleanTabs(); return false; }
-                    this.tabs.splice(tabIndex, 1);
-                    if (this.tabs.length === 0) {
-                        this.activeTabId = null;
-                        localStorage.removeItem('activeTabId');
-                        localStorage.setItem('appTabs', '[]');
-                        if (window.location.href !== '{{ route('home') }}') window.location.href = '{{ route('home') }}';
-                        this.render();
-                        return true;
+                const index = this.tabs.findIndex(tab => tab.id === tabId);
+                if (index < 0) return;
+                this.tabs.splice(index, 1);
+                if (this.activeTabId === tabId) {
+                    const next = this.tabs[Math.min(index, this.tabs.length - 1)];
+                    if (next) {
+                        this.handleTabClick(next.id);
+                        return;
                     }
-                    if (this.activeTabId === tabId) {
-                        const newActiveIndex = Math.min(tabIndex, this.tabs.length - 1);
-                        const newActiveTab = this.tabs[newActiveIndex];
-                        this.activeTabId = newActiveTab.id;
-                        if (newActiveTab.url && newActiveTab.url !== '#' && newActiveTab.url !== '{{ route('home') }}') window.location.href = newActiveTab.url;
-                    }
-                    this.saveTabs();
-                    this.render();
-                    return true;
-                } catch (error) { this.forceCleanTabs(); return false; }
+                    this.activeTabId = null;
+                    this.navigateToUrl(this.home);
+                }
+                this.saveTabs();
+                this.render();
             }
 
-            forceCleanTabs() { this.tabs = []; this.activeTabId = null; localStorage.removeItem('appTabs'); localStorage.removeItem('activeTabId'); const container = document.getElementById('tabsNavContainer'); if(container) container.innerHTML = '<div class="text-white text-sm px-3 opacity-70">No hay pestañas abiertas</div>'; if(window.location.pathname !== '/home' && !window.location.href.includes('home')) window.location.href = '{{ route('home') }}'; }
-
-            closeAllTabs() { if(this.tabs.length===0) return; if(confirm('¿Estás seguro de que deseas cerrar todas las pestañas?')){ this.tabs=[]; this.activeTabId=null; localStorage.removeItem('appTabs'); localStorage.removeItem('activeTabId'); this.render(); window.location.href='{{ route('home') }}'; this.showNotification('Todas las pestañas han sido cerradas','info'); return true; } return false; }
-
-            saveTabs() { localStorage.setItem('appTabs', JSON.stringify(this.tabs)); }
+            closeAllTabs() {
+                if (!this.tabs.length || !confirm('¿Quieres cerrar todas las pestañas del ERP?')) return;
+                this.tabs = [];
+                this.activeTabId = null;
+                this.saveTabs();
+                this.render();
+                this.navigateToUrl(this.home);
+            }
 
             render() {
-                const container = document.getElementById('tabsNavContainer');
-                if (!container) return;
-                if (!Array.isArray(this.tabs)) this.tabs = [];
-                this.tabs = this.tabs.filter(tab => tab && tab.id && tab.title);
-                if (this.tabs.length === 0) { container.innerHTML = '<div class="text-white text-sm px-3 opacity-70">No hay pestañas abiertas</div>'; return; }
-                let html = '';
-                this.tabs.forEach((tab, index) => {
-                    if (!tab || !tab.id) return;
-                    const isActive = tab.id === this.activeTabId;
-                    const icon = tab.favicon || tab.icon || 'fa-file';
-                    const title = tab.title || 'Sin título';
-                    html += `<div class="tab-item group relative inline-flex items-center px-3 py-1 mr-2 text-sm cursor-pointer transition-colors duration-150 ${isActive ? 'text-gray-900 font-medium' : 'text-white hover:text-gray-200'}" data-tab-id="${tab.id}" data-tab-index="${index}" onclick="tabManager.handleTabClick('${tab.id}', '${tab.url || ''}')" oncontextmenu="tabManager.showTabContextMenu(event, '${tab.id}')"><i class="fas ${icon} mr-2 ${isActive ? 'text-gray-900' : 'text-white'}"></i><span class="max-w-xs truncate">${this.escapeHtml(title)}</span><button class="close-tab ml-2 p-1 rounded-full hover:bg-white hover:bg-opacity-20 transition-colors opacity-0 group-hover:opacity-100" onclick="event.stopPropagation(); tabManager.closeTab('${tab.id}')" title="Cerrar pestaña (Ctrl+W)"><i class="fas fa-times text-xs ${isActive ? 'text-gray-600' : 'text-white'}"></i></button></div>`;
-                });
-                container.innerHTML = html;
+                if (!this.container) return;
+                const position = this.container.scrollLeft;
+                this.container.replaceChildren();
+                let activeItem;
+                for (const tab of this.tabs) {
+                    const active = tab.id === this.activeTabId;
+                    const item = document.createElement('div');
+                    item.className = 'tab-item' + (active ? ' tab-active' : '');
+                    item.addEventListener('contextmenu', event => this.showTabContextMenu(event, tab.id));
+
+                    const open = document.createElement('button');
+                    open.type = 'button';
+                    open.className = 'tab-open';
+                    if (active) open.setAttribute('aria-current', 'page');
+                    open.title = tab.title;
+                    open.addEventListener('click', () => this.handleTabClick(tab.id));
+
+                    const icon = document.createElement('i');
+                    icon.className = 'fas ' + (/^fa-[a-z0-9-]+$/.test(tab.icon) ? tab.icon : 'fa-file');
+                    icon.setAttribute('aria-hidden', 'true');
+                    const label = document.createElement('span');
+                    label.textContent = tab.title;
+                    open.append(icon, label);
+
+                    const close = document.createElement('button');
+                    close.type = 'button';
+                    close.className = 'close-tab';
+                    close.setAttribute('aria-label', `Cerrar ${tab.title}`);
+                    close.textContent = '×';
+                    close.addEventListener('click', () => this.closeTab(tab.id));
+                    item.append(open, close);
+                    this.container.append(item);
+                    if (active) activeItem = item;
+                }
+
+                if (!this.tabs.length) {
+                    const empty = document.createElement('span');
+                    empty.className = 'text-white text-sm px-3';
+                    empty.textContent = 'No hay pestañas abiertas';
+                    this.container.append(empty);
+                }
+                this.container.scrollLeft = position;
+                if (activeItem) {
+                    const left = activeItem.offsetLeft;
+                    const right = left + activeItem.offsetWidth;
+                    if (left < position) this.container.scrollLeft = left;
+                    else if (right > position + this.container.clientWidth) this.container.scrollLeft = right - this.container.clientWidth;
+                }
+                this.updateScrollControls();
             }
 
-            escapeHtml(text) { if(!text) return ''; const div = document.createElement('div'); div.textContent = text; return div.innerHTML; }
-            handleTabClick(tabId, url) { this.activateTab(tabId); if(url && url!=='#' && url!=='{{ route('home') }}' && !this.isNavigating){ const currentUrl=window.location.href; const tabPath=url.split('?')[0].split('#')[0]; const currentPath=currentUrl.split('?')[0].split('#')[0]; if(tabPath!==currentPath) this.navigateToUrl(url); } }
-            showTabContextMenu(event, tabId) { event.preventDefault(); const existingMenu=document.querySelector('.tab-context-menu'); if(existingMenu) existingMenu.remove(); const tab=this.tabs.find(t=>t.id===tabId); if(!tab) return; const menu=document.createElement('div'); menu.className='tab-context-menu fixed bg-white rounded-lg shadow-xl py-2 z-[1100] min-w-[200px] text-sm border border-gray-200'; menu.style.left=event.pageX+'px'; menu.style.top=event.pageY+'px'; menu.innerHTML=`<div class="px-4 py-2 border-b border-gray-100 bg-gray-50"><div class="font-semibold text-gray-700">${tab.title}</div><div class="text-xs text-gray-500 mt-1">${new Date(tab.timestamp).toLocaleString()}</div></div><button class="context-menu-item w-full text-left px-4 py-2 hover:bg-blue-50 flex items-center" onclick="tabManager.duplicateTab('${tab.id}')"><i class="fas fa-copy w-5 text-gray-500"></i><span class="ml-2">Duplicar pestaña</span></button><button class="context-menu-item w-full text-left px-4 py-2 hover:bg-blue-50 flex items-center" onclick="tabManager.closeOtherTabs('${tab.id}')"><i class="fas fa-times-circle w-5 text-gray-500"></i><span class="ml-2">Cerrar otras pestañas</span></button><button class="context-menu-item w-full text-left px-4 py-2 hover:bg-blue-50 flex items-center" onclick="tabManager.closeTabsToTheRight('${tab.id}')"><i class="fas fa-arrow-right w-5 text-gray-500"></i><span class="ml-2">Cerrar pestañas a la derecha</span></button><div class="border-t border-gray-100 my-1"></div><button class="context-menu-item w-full text-left px-4 py-2 hover:bg-red-50 flex items-center text-red-600" onclick="tabManager.closeTab('${tab.id}')"><i class="fas fa-trash-alt w-5"></i><span class="ml-2">Cerrar pestaña</span></button><button class="context-menu-item w-full text-left px-4 py-2 hover:bg-red-50 flex items-center text-red-600" onclick="tabManager.closeAllTabs()"><i class="fas fa-times-circle w-5"></i><span class="ml-2">Cerrar todas las pestañas</span></button>`; document.body.appendChild(menu); const closeMenu=(e)=>{ if(!menu.contains(e.target)){ menu.remove(); document.removeEventListener('click',closeMenu); } }; setTimeout(()=>document.addEventListener('click',closeMenu),100); }
-            duplicateTab(tabId) { const originalTab=this.tabs.find(t=>t.id===tabId); if(!originalTab) return; if(this.tabs.length>=this.maxTabs){ this.showNotification(`Límite de ${this.maxTabs} pestañas alcanzado`,'warning'); return; } const duplicate={...originalTab, id:'tab_'+Date.now()+'_'+Math.random().toString(36).substr(2,9), title:`${originalTab.title} (copia)`, timestamp:new Date().toISOString()}; this.tabs.push(duplicate); this.activateTab(duplicate.id); this.saveTabs(); this.render(); if(duplicate.url && duplicate.url!=='#' && duplicate.url!=='{{ route('home') }}' && !this.isNavigating){ const currentUrl=window.location.href; const tabPath=duplicate.url.split('?')[0].split('#')[0]; const currentPath=currentUrl.split('?')[0].split('#')[0]; if(tabPath!==currentPath) this.navigateToUrl(duplicate.url); } }
-            closeOtherTabs(tabId) { const tabToKeep=this.tabs.find(t=>t.id===tabId); if(!tabToKeep) return; this.tabs=[tabToKeep]; this.activateTab(tabToKeep.id); this.saveTabs(); this.render(); if(tabToKeep.url && tabToKeep.url!=='#' && tabToKeep.url!=='{{ route('home') }}' && !this.isNavigating){ const currentUrl=window.location.href; const tabPath=tabToKeep.url.split('?')[0].split('#')[0]; const currentPath=currentUrl.split('?')[0].split('#')[0]; if(tabPath!==currentPath) this.navigateToUrl(tabToKeep.url); } this.showNotification('Otras pestañas cerradas','info'); }
-            closeTabsToTheRight(tabId) { const tabIndex=this.tabs.findIndex(t=>t.id===tabId); if(tabIndex===-1) return; this.tabs=this.tabs.slice(0,tabIndex+1); this.activateTab(tabId); this.saveTabs(); this.render(); }
-            showNotification(message, type='info') { const notification=document.createElement('div'); const bgColor=type==='success'?'bg-green-600':type==='warning'?'bg-yellow-600':type==='error'?'bg-red-600':'bg-blue-600'; notification.className=`fixed top-20 right-4 ${bgColor} text-white px-4 py-2 rounded-lg shadow-lg z-[1100] text-sm flex items-center`; notification.innerHTML=`<i class="fas ${type==='success'?'fa-check-circle':type==='warning'?'fa-exclamation-triangle':'fa-info-circle'} mr-2"></i>${message}`; document.body.appendChild(notification); setTimeout(()=>{ notification.style.opacity='0'; setTimeout(()=>notification.remove(),300); },3000); }
+            showTabContextMenu(event, tabId) {
+                event.preventDefault();
+                this.closeContextMenu?.();
+                const tab = this.tabs.find(item => item.id === tabId);
+                if (!tab) return;
+                const menu = document.createElement('div');
+                menu.className = 'tab-context-menu fixed bg-white rounded-lg shadow-xl py-2 text-sm border border-gray-200';
+                menu.style.zIndex = '2501';
+                const title = document.createElement('div');
+                title.className = 'px-4 py-2 font-semibold text-gray-700';
+                title.textContent = tab.title;
+                menu.append(title);
+
+                const actions = [
+                    ['Duplicar pestaña', () => this.duplicateTab(tabId)],
+                    ['Cerrar otras pestañas', () => this.closeOtherTabs(tabId)],
+                    ['Cerrar pestañas a la derecha', () => this.closeTabsToTheRight(tabId)],
+                    ['Cerrar pestaña', () => this.closeTab(tabId)],
+                    ['Cerrar todas las pestañas', () => this.closeAllTabs()],
+                ];
+                for (const [label, action] of actions) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'block w-full text-left px-4 py-2 hover:bg-blue-50';
+                    button.textContent = label;
+                    button.addEventListener('click', () => { this.closeContextMenu(); action(); });
+                    menu.append(button);
+                }
+                document.body.append(menu);
+                menu.style.left = Math.max(0, Math.min(event.clientX, window.innerWidth - menu.offsetWidth)) + 'px';
+                menu.style.top = Math.max(0, Math.min(event.clientY, window.innerHeight - menu.offsetHeight)) + 'px';
+                const dismiss = outside => {
+                    if (!menu.contains(outside.target)) this.closeContextMenu();
+                };
+                const escape = key => {
+                    if (key.key === 'Escape') this.closeContextMenu();
+                };
+                this.closeContextMenu = () => {
+                    menu.remove();
+                    document.removeEventListener('pointerdown', dismiss);
+                    document.removeEventListener('keydown', escape);
+                };
+                document.addEventListener('pointerdown', dismiss);
+                document.addEventListener('keydown', escape);
+            }
+
+            duplicateTab(tabId) {
+                const tab = this.tabs.find(item => item.id === tabId);
+                if (!tab) return;
+                if (this.tabs.length >= this.maxTabs) {
+                    this.showNotification(`Límite de ${this.maxTabs} pestañas alcanzado.`);
+                    return;
+                }
+                const copy = { ...tab, id: this.tabId(), title: tab.title + ' (copia)' };
+                this.tabs.push(copy);
+                this.handleTabClick(copy.id);
+            }
+
+            closeOtherTabs(tabId) {
+                const tab = this.tabs.find(item => item.id === tabId);
+                if (!tab) return;
+                this.tabs = [tab];
+                this.handleTabClick(tab.id);
+            }
+
+            closeTabsToTheRight(tabId) {
+                const index = this.tabs.findIndex(tab => tab.id === tabId);
+                if (index < 0) return;
+                this.tabs = this.tabs.slice(0, index + 1);
+                if (!this.tabs.some(tab => tab.id === this.activeTabId)) this.handleTabClick(tabId);
+                else {
+                    this.saveTabs();
+                    this.render();
+                }
+            }
+
+            showNotification(message) {
+                const notice = document.createElement('div');
+                notice.className = 'fixed top-20 right-4 bg-blue-600 text-white px-4 py-2 rounded-lg shadow-lg text-sm';
+                notice.style.zIndex = '2501';
+                notice.setAttribute('role', 'status');
+                notice.textContent = message;
+                document.body.append(notice);
+                setTimeout(() => notice.remove(), 3000);
+            }
         }
 
         function navigateTo(pageName, module, route, icon) { if(window.tabManager) window.tabManager.createNewTab(pageName, module, icon, route); closeSectionSidebar(); }
