@@ -32,7 +32,16 @@ class AnswerAssistantMessage implements ShouldQueue
             return;
         }
 
-        $answer = $assistant->answerChat($question->message);
+        try {
+            $answer = $assistant->answerChat($question->message);
+        } catch (\RuntimeException $exception) {
+            if (!in_array($exception->getCode(), [401, 403, 429], true)) {
+                throw $exception;
+            }
+
+            $this->markFailed((int) $exception->getCode());
+            return;
+        }
         $reply = DB::transaction(function () use ($question, $answer) {
             $current = Message::lockForUpdate()->find($question->id);
             if (!$current || $current->assistant_status !== 'pending') {
@@ -65,8 +74,13 @@ class AnswerAssistantMessage implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
+        $this->markFailed($exception?->getCode());
+    }
+
+    private function markFailed(int|string|null $code): void
+    {
         Message::whereKey($this->messageId)->where('assistant_status', 'pending')
             ->update(['assistant_status' => 'failed']);
-        Log::warning('Chat IA: se agotaron los reintentos.', ['message_id' => $this->messageId]);
+        Log::warning('Chat IA: respuesta no disponible.', ['message_id' => $this->messageId, 'code' => $code]);
     }
 }

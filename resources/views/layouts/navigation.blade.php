@@ -1559,8 +1559,9 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                         </div>
                                     </div>
 
-                                    <p x-show="mode === 'assistant' && assistantStatus === 'pending'" role="status" class="chat-assistant-state">El asistente está preparando la respuesta.</p>
-                                    <p x-show="mode === 'assistant' && assistantStatus === 'failed'" role="status" class="chat-assistant-state">No pudimos obtener una respuesta. Puedes enviar de nuevo tu pregunta.</p>
+                                    <p x-show="mode === 'assistant' && assistantStatus === 'pending' && !messageError" role="status" class="chat-assistant-state">El asistente está preparando la respuesta.</p>
+                                    <p x-show="mode === 'assistant' && assistantStatus === 'pending' && messageError" role="status" class="chat-assistant-state">No se pudo actualizar el estado. El chat volverá a intentarlo.</p>
+                                    <p x-show="mode === 'assistant' && assistantStatus === 'failed'" role="status" class="chat-assistant-state">El asistente no pudo responder. Puedes enviar «soporte» o «mis tickets» para recibir ayuda local.</p>
                                     <div x-show="attachment" class="chat-file-picker">
                                         <span x-text="attachment?.name"></span>
                                         <button type="button" class="ml-2 underline" @click="clearAttachment()">Quitar</button>
@@ -3905,6 +3906,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                 mode: 'people',
                 assistantAvailable: @json(!config('control_center.tenant_login')),
                 assistantStatus: null,
+                lastChatPoll: 0,
                 attachment: null,
                 contactSearch: '',
                 oldestId: null,
@@ -3945,10 +3947,13 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
 
                     this.pollingInterval = setInterval(() => {
                         if (document.hidden || this.isSending) return;
+                        const pending = this.isOpen && this.mode === 'assistant' && this.assistantStatus === 'pending';
+                        if (!pending && Date.now() - this.lastChatPoll < 10000) return;
+                        this.lastChatPoll = Date.now();
                         if (this.isOpen && this.selectedUser) this.refreshMessages();
                         else if (this.isOpen) this.fetchUsers();
                         else this.updateGlobalUnreadCount();
-                    }, 10000);
+                    }, 3000);
                 },
 
                 /**
@@ -4218,7 +4223,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                 },
 
                 refreshMessages() {
-                    if (this.selectedUser && !this.messageError) {
+                    if (this.selectedUser && (!this.messageError || (this.mode === 'assistant' && this.assistantStatus === 'pending'))) {
                         this.loadConversation(this.selectedUser.id, this.newestId ? 'newer' : 'initial');
                     }
                 },

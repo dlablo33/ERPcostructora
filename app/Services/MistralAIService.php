@@ -51,7 +51,7 @@ class MistralAIService
 
         $answer = $response->json('choices.0.message.content');
         if (!$response->successful() || !is_string($answer) || trim($answer) === '') {
-            throw new \RuntimeException('El proveedor de IA no devolvió una respuesta válida.');
+            throw new \RuntimeException('El proveedor de IA no devolvió una respuesta válida.', $response->status());
         }
 
         return trim($answer);
