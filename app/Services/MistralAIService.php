@@ -14,12 +14,49 @@ class MistralAIService
     
     public function __construct()
     {
-        $this->apiKey = '5pP4gWElZmChg9eKYRVowuVPpywQOxET';
+        $this->apiKey = (string) config('chat.mistral_api_key');
     }
     
     /**
      * Preguntar a la IA - Obtiene respuesta del análisis, conocimiento local o Mistral
      */
+    public function answerChat(string $question): string
+    {
+        $normalized = preg_replace('/[^a-z0-9 ]+/', '', strtolower(\Illuminate\Support\Str::ascii($question)));
+        $help = match (trim($normalized)) {
+            'soporte', 'soporte tecnico', 'crear ticket', 'como crear un ticket' => ['soporte.tickets.create', 'Puedes registrar un ticket de soporte aquí: '],
+            'mis tickets', 'ver mis tickets' => ['soporte.tickets.index', 'Consulta tus tickets de soporte aquí: '],
+            'mi perfil', 'ver mi perfil', 'cambiar mi contrasena' => ['profile.index', 'Puedes gestionar tu perfil y contraseña aquí: '],
+            default => null,
+        };
+        if ($help && \Illuminate\Support\Facades\Route::has($help[0])) {
+            return $help[1] . route($help[0], [], false);
+        }
+
+        if ($this->apiKey === '') {
+            throw new \RuntimeException('El proveedor de IA no está configurado.');
+        }
+
+        $response = Http::withToken($this->apiKey)
+            ->connectTimeout(4)->timeout(20)
+            ->post($this->apiUrl, [
+                'model' => 'mistral-small-latest',
+                'messages' => [
+                    ['role' => 'system', 'content' => 'Eres el asistente de MejoraSoft. Responde en español y de forma concisa. Puedes explicar conceptos y pedir contexto. No afirmes haber consultado datos del ERP ni inventes rutas, botones, permisos o cifras. Si no puedes verificar una instrucción concreta, dilo.'],
+                    ['role' => 'user', 'content' => $question],
+                ],
+                'max_tokens' => 500,
+                'temperature' => 0.2,
+            ]);
+
+        $answer = $response->json('choices.0.message.content');
+        if (!$response->successful() || !is_string($answer) || trim($answer) === '') {
+            throw new \RuntimeException('El proveedor de IA no devolvió una respuesta válida.');
+        }
+
+        return trim($answer);
+    }
+
     public function ask($userQuestion)
     {
         // 1. Buscar en cache

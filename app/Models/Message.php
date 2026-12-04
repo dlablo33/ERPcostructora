@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Message extends Model
 {
     protected $table = 'messages';
+
+    protected $hidden = ['attachment_path'];
     
     protected $fillable = [
         'conversation_id',

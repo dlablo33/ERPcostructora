@@ -750,7 +750,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
         position: fixed !important;
         top: 80px !important;
         right: 20px !important;
-        width: min(440px, calc(100vw - 40px));
+        width: min(520px, calc(100vw - 40px));
         background: white;
         border-radius: 16px;
         box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.2);
@@ -907,6 +907,13 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
     }
 
     .chat-user-item { width: 100%; text-align: left; }
+    .chat-mode-tabs { display: flex; gap: 8px; padding: 10px 12px; background: #edf3ff; }
+    .chat-mode-tabs button { flex: 1; padding: 9px; border-radius: 8px; color: #062D8A; font-weight: 600; }
+    .chat-mode-tabs button[aria-pressed="true"] { background: #083CAE; color: white; }
+    .chat-attachment { display: block; text-decoration: underline; overflow-wrap: anywhere; }
+    .chat-attachment img { max-width: min(225px, 100%); max-height: 170px; object-fit: contain; border-radius: 8px; margin-bottom: 5px; }
+    .chat-file-picker { display: block; padding: 8px 14px; background: #edf3ff; font-size: 13px; overflow-wrap: anywhere; }
+    .chat-assistant-state { color: #52627a; font-size: 12px; text-align: center; }
     .chat-contact-search { padding: 12px 16px; border-bottom: 1px solid #e5e7eb; }
     .chat-contact-search input { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; }
     .chat-history-control { align-self: center; padding: 6px 12px; border-radius: 8px; background: #e8efff; color: #083CAE; font-size: 13px; }
@@ -1438,10 +1445,22 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                     </div>
                                 </div>
 
-                                <div x-show="!selectedUser" class="chat-contact-search">
+                                <div class="chat-mode-tabs" aria-label="Tipo de conversación">
+                                    <button type="button" :aria-pressed="mode === 'people'" @click="openPeople()">
+                                        <i class="fas fa-users mr-1" aria-hidden="true"></i> Usuarios
+                                    </button>
+                                    <button type="button" :aria-pressed="mode === 'assistant'" @click="openAssistant()">
+                                        <i class="fas fa-robot mr-1" aria-hidden="true"></i> Asistente IA
+                                    </button>
+                                </div>
+                                <div x-show="mode === 'assistant' && !selectedUser" class="chat-empty">
+                                    <i class="fas fa-robot" aria-hidden="true"></i>
+                                    <p x-text="assistantAvailable ? 'Cargando el asistente…' : 'El asistente no está disponible en esta instalación.'"></p>
+                                </div>
+                                <div x-show="mode === 'people' && !selectedUser" class="chat-contact-search">
                                     <input type="search" x-model="contactSearch" aria-label="Buscar contacto" placeholder="Buscar por nombre o correo">
                                 </div>
-                                <div x-show="!selectedUser" class="chat-users-list">
+                                <div x-show="mode === 'people' && !selectedUser" class="chat-users-list">
                                     <template x-for="user in filteredUsers" :key="user.id">
                                         <button type="button" @click="selectUser(user)"
                                              :class="{'active': selectedUser && selectedUser.id === user.id}"
@@ -1467,7 +1486,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                 <div x-show="selectedUser" class="chat-conversation">
                                     <div class="chat-conversation-header">
                                         <div class="flex items-center gap-2">
-                                            <button @click="backToList()" class="chat-back-btn">
+                                            <button type="button" x-show="mode === 'people'" @click="backToList()" class="chat-back-btn">
                                                 <i class="fas fa-arrow-left"></i>
                                                 <span>Volver</span>
                                             </button>
@@ -1489,6 +1508,14 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                         <template x-for="msg in messages" :key="msg.id">
                                             <div :class="msg.isOwn ? 'message-own' : 'message-other'" class="message-bubble">
                                                 <span x-text="msg.text"></span>
+                                                <template x-if="msg.attachment_name">
+                                                    <a class="chat-attachment" :href="`/chat/attachments/${Number(msg.id)}`" target="_blank" rel="noopener">
+                                                        <template x-if="['image/jpeg', 'image/png', 'image/webp'].includes(msg.attachment_mime)">
+                                                            <img loading="lazy" :src="`/chat/attachments/${Number(msg.id)}`" :alt="msg.attachment_name">
+                                                        </template>
+                                                        <span x-text="msg.attachment_name"></span>
+                                                    </a>
+                                                </template>
                                                 <span class="message-time" x-text="formatTime(msg.created_at)"></span>
                                             </div>
                                         </template>
@@ -1499,6 +1526,12 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                         </div>
                                     </div>
 
+                                    <p x-show="mode === 'assistant' && assistantStatus === 'pending'" role="status" class="chat-assistant-state">El asistente está preparando la respuesta.</p>
+                                    <p x-show="mode === 'assistant' && assistantStatus === 'failed'" role="status" class="chat-assistant-state">No pudimos obtener una respuesta. Puedes enviar de nuevo tu pregunta.</p>
+                                    <div x-show="attachment" class="chat-file-picker">
+                                        <span x-text="attachment?.name"></span>
+                                        <button type="button" class="ml-2 underline" @click="clearAttachment()">Quitar</button>
+                                    </div>
                                     <div class="chat-input-area">
     <input type="text" 
            x-model="newMessage" 
@@ -1509,6 +1542,10 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
            class="chat-input"
            id="chat-input-message">
     
+    <input type="file" x-ref="attachment" class="hidden" accept=".jpg,.jpeg,.png,.webp,.pdf,.docx,.xlsx,.pptx,.txt" @change="chooseAttachment($event)">
+    <button type="button" x-show="mode === 'people' && assistantAvailable" class="chat-send-btn" aria-label="Adjuntar foto o documento" title="Adjuntar archivo (hasta 2 MB)" @click="$refs.attachment.click()">
+        <i class="fas fa-paperclip" aria-hidden="true"></i>
+    </button>
     <!-- 🎤 BOTÓN DE MICRÓFONO -->
     <button type="button" 
             id="btn-grabar-voz" 
@@ -1519,7 +1556,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
     </button>
     
     <!-- Botón de enviar (el que ya tenías) -->
-    <button type="button" aria-label="Enviar mensaje" @click="sendMessage()" :disabled="isSending || !newMessage.trim()" class="chat-send-btn">
+    <button type="button" aria-label="Enviar mensaje" @click="sendMessage()" :disabled="isSending || (!newMessage.trim() && !attachment)" class="chat-send-btn">
         <i class="fas fa-paper-plane"></i>
     </button>
 </div>
@@ -3541,6 +3578,10 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                 unreadMessagesCount: 0, 
                 pollingInterval: null,
                 
+                mode: 'people',
+                assistantAvailable: @json(!config('control_center.tenant_login')),
+                assistantStatus: null,
+                attachment: null,
                 contactSearch: '',
                 oldestId: null,
                 newestId: null,
@@ -3554,9 +3595,9 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
 
                 get filteredUsers() {
                     const search = this.contactSearch.trim().toLocaleLowerCase();
-                    return this.users.filter(user =>
+                    return this.users.filter(user => !user.assistant && (
                         !search || [user.name, user.email].some(value => (value || '').toLocaleLowerCase().includes(search))
-                    );
+                    ));
                 },
 
                 initChat() {
@@ -3752,7 +3793,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                 },
                 
                 fetchUsers() { 
-                    fetch('/chat/users', {
+                    return fetch('/chat/users', {
                         headers: {
                             'Accept': 'application/json',
                             'X-Requested-With': 'XMLHttpRequest'
@@ -3768,6 +3809,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                             id: user.id,
                             name: user.name,
                             email: user.email,
+                            assistant: user.is_assistant,
                             unread: user.unread_count || 0
                         }));
                         
@@ -3776,7 +3818,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                     })
                     .catch(error => { 
                         console.error('Error fetching users:', error); 
-                        this.users = [];
+                        return false;
                     }); 
                 },
                 
@@ -3790,6 +3832,40 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                     this.isOpen = false; 
                 },
                 
+                openPeople() {
+                    this.mode = 'people';
+                    this.backToList();
+                    this.fetchUsers();
+                },
+
+                async openAssistant() {
+                    if (this.mode === 'assistant' && this.selectedUser) return;
+                    this.mode = 'assistant';
+                    this.backToList();
+                    if (!this.assistantAvailable) return;
+                    if (!this.users.some(user => user.assistant)) await this.fetchUsers();
+                    if (this.mode !== 'assistant') return;
+                    const assistant = this.users.find(user => user.assistant);
+                    if (assistant) this.selectUser(assistant);
+                    else this.assistantAvailable = false;
+                },
+
+                chooseAttachment(event) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+                    if (file.size > 2 * 1024 * 1024) {
+                        this.clearAttachment();
+                        this.showTemporaryError('El archivo supera los 2 MB.');
+                        return;
+                    }
+                    this.attachment = file;
+                },
+
+                clearAttachment() {
+                    this.attachment = null;
+                    if (this.$refs.attachment) this.$refs.attachment.value = '';
+                },
+
                 selectUser(user) {
                     this.backToList();
                     this.selectedUser = user;
@@ -3802,6 +3878,8 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                     this.selectedUser = null;
                     this.messages = [];
                     this.newMessage = '';
+                    this.assistantStatus = null;
+                    this.clearAttachment();
                     this.oldestId = null;
                     this.newestId = null;
                     this.hasOlder = false;
@@ -3841,6 +3919,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                         const previousHeight = container?.scrollHeight ?? 0;
                         const previousTop = container?.scrollTop ?? 0;
                         const atBottom = !container || previousHeight - previousTop - container.clientHeight < 80;
+                        if (mode !== 'older') this.assistantStatus = data.assistant_status;
                         const combined = new Map(this.messages.map(message => [Number(message.id) || message.id, message]));
                         for (const message of data.messages) {
                             combined.set(Number(message.id), {
@@ -3880,115 +3959,47 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                     }
                 },
 
-                sendMessage() { 
-    if (this.isSending || !this.newMessage.trim() || !this.selectedUser) return;
-    
-    const messageText = this.newMessage.trim();
-    const messageData = {
-        recipient_id: this.selectedUser.id,
-        message: messageText
-    };
-    
-    const recipientId = this.selectedUser.id;
-    this.newMessage = '';
-    
-    // Pausar polling mientras se envía
-    this.isSending = true;
-    
-    // Agregar mensaje temporal (se verá inmediatamente)
-    const tempMsg = {
-        id: 'temp_' + Date.now(),
-        text: messageText,
-        user_id: window.userId,
-        recipient_id: recipientId,
-        isOwn: true,
-        created_at: new Date().toISOString()
-    };
-    this.messages.push(tempMsg);
-    
-    this.$nextTick(() => {
-        const container = this.$refs.messagesContainer;
-        if (container) container.scrollTop = container.scrollHeight;
-    });
-    
-    fetch('/chat/send', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-        },
-        body: JSON.stringify(messageData)
-    })
-    .then(response => {
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-        return response.json();
-    })
-    .then(data => {
-        if (Number(this.selectedUser?.id) !== Number(recipientId)) return;
-        if (data.success) {
-            // Reemplazar el tempMsg con el mensaje real del servidor
-            const realMsg = data.user_message || {
-                id: data.id,
-                text: data.message,
-                user_id: data.user_id,
-                recipient_id: data.recipient_id,
-                created_at: data.created_at
-            };
-            
-            // Buscar el tempMsg y reemplazarlo
-            const existing = this.messages.some(m => Number(m.id) === Number(realMsg.id));
-            if (existing) this.messages = this.messages.filter(m => m.id !== tempMsg.id);
-            const index = this.messages.findIndex(m => m.id === tempMsg.id);
-            if (index !== -1) {
-                this.messages[index] = {
-                    id: realMsg.id,
-                    text: realMsg.message || realMsg.text,
-                    user_id: realMsg.user_id,
-                    recipient_id: realMsg.recipient_id,
-                    isOwn: true,
-                    created_at: realMsg.created_at
-                };
-            }
-            
-            // Si es respuesta de IA, agregar el mensaje de la IA
-            if (data.is_ai_response && data.ai_response && !this.messages.some(m => Number(m.id) === Number(data.ai_response.id))) {
-                this.messages.push({
-                    id: data.ai_response.id,
-                    text: data.ai_response.message,
-                    user_id: data.ai_response.user_id,
-                    recipient_id: data.ai_response.recipient_id,
-                    isOwn: false,
-                    created_at: data.ai_response.created_at
-                });
-            }
-            
-            this.$nextTick(() => {
-                const container = this.$refs.messagesContainer;
-                if (container) container.scrollTop = container.scrollHeight;
-            });
-            
-            this.fetchUsers();
-            this.updateGlobalUnreadCount();
-        } else {
-            // Si falló, quitar el mensaje temporal
-            this.messages = this.messages.filter(m => m.id !== tempMsg.id);
-            this.showTemporaryError('Error al enviar: ' + (data.error || 'Desconocido'));
-        }
-    })
-    .catch(error => {
-        if (Number(this.selectedUser?.id) === Number(recipientId) && !this.newMessage) {
-            this.newMessage = messageText;
-        }
-        console.error('Error al enviar mensaje:', error);
-        this.messages = this.messages.filter(m => m.id !== tempMsg.id);
-        this.showTemporaryError('Error al enviar mensaje: ' + error.message);
-    })
-    .finally(() => {
-        this.isSending = false;
-    });
-},
-                
+                async sendMessage() {
+                    const text = this.newMessage.trim();
+                    const file = this.attachment;
+                    if (this.isSending || (!text && !file) || !this.selectedUser) return;
+                    const recipient = Number(this.selectedUser.id);
+                    const data = new FormData();
+                    data.set('recipient_id', recipient);
+                    data.set('message', text);
+                    if (file) data.set('attachment', file);
+                    this.isSending = true;
+                    try {
+                        const response = await fetch('/chat/send', {
+                            method: 'POST',
+                            headers: {
+                                Accept: 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                            },
+                            body: data,
+                        });
+                        const result = await response.json();
+                        if (!response.ok || !result.success) {
+                            throw new Error(Object.values(result.errors || {}).flat()[0] || result.message || 'No se pudo enviar el mensaje.');
+                        }
+                        if (Number(this.selectedUser?.id) !== recipient) return;
+                        if (this.newMessage.trim() === text) this.newMessage = '';
+                        if (this.attachment === file) this.clearAttachment();
+                        if (result.assistant_status) this.assistantStatus = result.assistant_status;
+                        if (!this.messages.some(message => Number(message.id) === Number(result.id))) {
+                            this.messages.push({ ...result, text: result.message, isOwn: true });
+                        }
+                        this.$nextTick(() => {
+                            const container = this.$refs.messagesContainer;
+                            if (container) container.scrollTop = container.scrollHeight;
+                        });
+                    } catch (error) {
+                        this.showTemporaryError(error.message);
+                    } finally {
+                        this.isSending = false;
+                    }
+                },
+
                 showTemporaryError(message) {
                     const errorDiv = document.createElement('div');
                     errorDiv.className = 'fixed bottom-20 right-4 bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg z-[9999] text-sm';

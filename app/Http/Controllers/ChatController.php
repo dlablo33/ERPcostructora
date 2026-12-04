@@ -10,7 +10,11 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
 use App\Events\MessageSent;
-use App\Services\MistralAIService;
+use App\Jobs\AnswerAssistantMessage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rules\File;
 
 class ChatController extends Controller
 {
@@ -27,32 +31,21 @@ class ChatController extends Controller
         try {
             $currentUserId = Auth::id();
             
-            $users = User::where('id', '!=', $currentUserId)
-                ->select('id', 'name', 'email')
-                ->get();
-            
+            $unread = Message::query()->where('recipient_id', $currentUserId)
+                ->where('is_read', false)->where('is_deleted_for_recipient', false)
+                ->selectRaw('user_id, count(*) as unread_count')->groupBy('user_id');
+
+            $users = User::query()->where('users.id', '!=', $currentUserId)
+                ->leftJoinSub($unread, 'unread', 'unread.user_id', '=', 'users.id')
+                ->select('users.id', 'users.name', 'users.email')
+                ->selectRaw('COALESCE(unread.unread_count, 0) as unread_count')
+                ->orderByDesc('unread_count')->orderBy('users.name')->get();
+
             foreach ($users as $user) {
-                $conversation = Conversation::where(function($q) use ($currentUserId, $user) {
-                    $q->where('user_one_id', $currentUserId)->where('user_two_id', $user->id);
-                })->orWhere(function($q) use ($currentUserId, $user) {
-                    $q->where('user_one_id', $user->id)->where('user_two_id', $currentUserId);
-                })->first();
-                
-                if ($conversation) {
-                    $user->unread_count = Message::where('conversation_id', $conversation->id)
-                        ->where('recipient_id', $currentUserId)
-                        ->where('is_read', false)
-                        ->count();
-                } else {
-                    $user->unread_count = 0;
-                }
+                $user->is_assistant = $user->email === AnswerAssistantMessage::ACCOUNT;
             }
-            
-            $users = $users->sortByDesc(function($user) {
-                return $user->unread_count;
-            })->values();
-            
-            return response()->json($users);
+
+            return response()->json($users)->header('Cache-Control', 'private, no-store');
             
         } catch (\Exception $e) {
             Log::error('getUsers error: ' . $e->getMessage());
@@ -63,221 +56,169 @@ class ChatController extends Controller
     /**
      * Obtener mensajes de una conversación específica
      */
-    public function getMessages($userId)
-{
-    try {
-        $currentUserId = Auth::id();
-        
-        // 1. Intentar encontrar la conversación
-        $conversation = Conversation::where(function($q) use ($currentUserId, $userId) {
-            $q->where('user_one_id', $currentUserId)->where('user_two_id', $userId);
-        })->orWhere(function($q) use ($currentUserId, $userId) {
-            $q->where('user_one_id', $userId)->where('user_two_id', $currentUserId);
-        })->first();
-        
-        // 2. Si no se encuentra la conversación, buscar mensajes directamente
-        if (!$conversation) {
-            Log::warning('getMessages: Conversación no encontrada entre ' . $currentUserId . ' y ' . $userId . '. Buscando mensajes directamente.');
-            
-            $messages = Message::where(function($q) use ($currentUserId, $userId) {
-                $q->where('user_id', $currentUserId)->where('recipient_id', $userId);
-            })->orWhere(function($q) use ($currentUserId, $userId) {
-                $q->where('user_id', $userId)->where('recipient_id', $currentUserId);
-            })->orderBy('created_at', 'asc')->get();
-            
-            return response()->json($messages->map(function($msg) use ($currentUserId) {
-                return [
-                    'id' => $msg->id,
-                    'message' => $msg->message,
-                    'user_id' => $msg->user_id,
-                    'recipient_id' => $msg->recipient_id,
-                    'is_read' => $msg->is_read,
-                    'read_at' => $msg->read_at,
-                    'created_at' => $msg->created_at,
-                ];
-            }));
-        }
-        
-        // 3. Si se encuentra la conversación, traer sus mensajes
-        $messages = Message::where('conversation_id', $conversation->id)
-            ->orderBy('created_at', 'asc')
-            ->get()
-            ->map(function($msg) use ($currentUserId) {
-                return [
-                    'id' => $msg->id,
-                    'message' => $msg->message,
-                    'user_id' => $msg->user_id,
-                    'recipient_id' => $msg->recipient_id,
-                    'is_read' => $msg->is_read,
-                    'read_at' => $msg->read_at,
-                    'created_at' => $msg->created_at,
-                ];
+    public function getMessages(Request $request, int $userId)
+    {
+        $cursor = $request->validate([
+            'before' => ['nullable', 'integer', 'min:1', 'prohibits:after'],
+            'after' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $viewer = Auth::id();
+        $limit = 30;
+        $forward = isset($cursor['after']);
+        $query = Message::query()
+            ->where(function ($pair) use ($viewer, $userId) {
+                $pair->where(function ($sent) use ($viewer, $userId) {
+                    $sent->where('user_id', $viewer)->where('recipient_id', $userId)
+                        ->where('is_deleted_for_sender', false);
+                })->orWhere(function ($received) use ($viewer, $userId) {
+                    $received->where('user_id', $userId)->where('recipient_id', $viewer)
+                        ->where('is_deleted_for_recipient', false);
+                });
             });
-        
-        return response()->json($messages);
-        
-    } catch (\Exception $e) {
-        Log::error('getMessages error: ' . $e->getMessage());
-        return response()->json(['error' => $e->getMessage()], 500);
+
+        $assistantStatus = $this->enhancedChat()
+            ? (clone $query)->where('user_id', $viewer)->whereNotNull('assistant_status')->latest('id')->value('assistant_status')
+            : null;
+
+        if ($forward) {
+            $query->where('id', '>', $cursor['after']);
+        } elseif (isset($cursor['before'])) {
+            $query->where('id', '<', $cursor['before']);
+        }
+
+        $columns = ['id', 'message', 'user_id', 'recipient_id', 'is_read', 'read_at', 'created_at'];
+        if ($this->enhancedChat()) {
+            array_push($columns, 'attachment_name', 'attachment_mime', 'assistant_status');
+        }
+        $rows = $query->orderBy('id', $forward ? 'asc' : 'desc')->limit($limit + 1)->get($columns);
+        $page = $rows->take($limit);
+        $messages = ($forward ? $page : $page->reverse())->values();
+
+        return response()->json([
+            'messages' => $messages,
+            'has_more' => $rows->count() > $limit,
+            'oldest_id' => $messages->first()?->id,
+            'newest_id' => $messages->last()?->id,
+            'assistant_status' => $assistantStatus,
+        ])->header('Cache-Control', 'private, no-store');
     }
-}
 
     /**
      * Enviar mensaje y actualizar contadores
      */
     public function sendMessage(Request $request)
     {
-        Log::info('=== sendMessage INICIADO ===');
-        Log::info('recipient_id: ' . $request->recipient_id);
-        Log::info('message: ' . substr($request->message, 0, 100));
-        
-        try {
-            $request->validate([
-                'recipient_id' => 'required|exists:users,id',
-                'message' => 'required|string|max:5000'
-            ]);
-            
-            $currentUserId = Auth::id();
-            $recipientId = $request->recipient_id;
-            
-            Log::info('Current User ID: ' . $currentUserId);
-            
-            // Verificar si el destinatario es la IA
-            $recipient = User::find($recipientId);
-            $isAI = $recipient && $recipient->email === 'ia@mejorasoft.com';
-            
-            Log::info('Is AI: ' . ($isAI ? 'YES' : 'NO'));
-            Log::info('Recipient email: ' . ($recipient ? $recipient->email : 'NOT FOUND'));
-            
-            // Crear o obtener conversación
-            $conversation = Conversation::where(function($q) use ($currentUserId, $recipientId) {
-                $q->where('user_one_id', $currentUserId)->where('user_two_id', $recipientId);
-            })->orWhere(function($q) use ($currentUserId, $recipientId) {
-                $q->where('user_one_id', $recipientId)->where('user_two_id', $currentUserId);
-            })->first();
-            
-            if (!$conversation) {
-                $conversation = Conversation::create([
-                    'user_one_id' => $currentUserId,
-                    'user_two_id' => $recipientId,
-                    'last_message_at' => now(),
-                ]);
-                Log::info('Nueva conversación creada ID: ' . $conversation->id);
-            } else {
-                Log::info('Usando conversación existente ID: ' . $conversation->id);
-            }
-            
-            // Guardar mensaje del usuario
-            $message = Message::create([
-                'conversation_id' => $conversation->id,
-                'user_id' => $currentUserId,
-                'recipient_id' => $recipientId,
-                'message' => $request->message,
-                'is_read' => false,
-            ]);
-            
-            Log::info('Mensaje guardado ID: ' . $message->id);
-            
-            $conversation->update(['last_message_at' => now()]);
-            
-            $user = Auth::user();
-            
-            broadcast(new MessageSent($message, $conversation, $user))->toOthers();
-            
-            // SI ES IA: Generar respuesta automática
-            if ($isAI) {
-                Log::info('=== GENERANDO RESPUESTA IA ===');
-                
-                try {
-                    $mistral = new MistralAIService();
-                    $aiResponseText = $mistral->ask($request->message);
-                    
-                    Log::info('Respuesta IA generada: ' . substr($aiResponseText, 0, 100));
-                    
-                    $aiMessage = Message::create([
-                        'conversation_id' => $conversation->id,
-                        'user_id' => $recipientId,
-                        'recipient_id' => $currentUserId,
-                        'message' => $aiResponseText,
-                        'is_read' => false,
-                    ]);
-                    
-                    Log::info('Mensaje IA guardado ID: ' . $aiMessage->id);
-                    
-                    $conversation->update(['last_message_at' => now()]);
-                    
-                    broadcast(new MessageSent($aiMessage, $conversation, $recipient))->toOthers();
-                    
-                    return response()->json([
-                        'success' => true,
-                        'is_ai_response' => true,
-                        'user_message' => [
-                            'id' => $message->id,
-                            'message' => $message->message,
-                            'user_id' => $message->user_id,
-                            'recipient_id' => $message->recipient_id,
-                            'created_at' => $message->created_at,
-                            'sender_name' => $user->name
-                        ],
-                        'ai_response' => [
-                            'id' => $aiMessage->id,
-                            'message' => $aiMessage->message,
-                            'user_id' => $aiMessage->user_id,
-                            'recipient_id' => $aiMessage->recipient_id,
-                            'created_at' => $aiMessage->created_at,
-                            'sender_name' => $recipient->name
-                        ]
-                    ]);
-                    
-                } catch (\Exception $e) {
-                    Log::error('ERROR al generar respuesta IA: ' . $e->getMessage());
-                    Log::error($e->getTraceAsString());
-                    
-                    return response()->json([
-                        'success' => true,
-                        'is_ai_response' => false,
-                        'ai_error' => $e->getMessage(),
-                        'id' => $message->id,
-                        'message' => $message->message,
-                        'user_id' => $message->user_id,
-                        'recipient_id' => $message->recipient_id,
-                        'created_at' => $message->created_at,
-                        'sender_name' => $user->name
-                    ]);
-                }
-            }
-            
-            // Respuesta normal (no IA)
-            return response()->json([
-                'success' => true,
-                'is_ai_response' => false,
-                'id' => $message->id,
-                'message' => $message->message,
-                'user_id' => $message->user_id,
-                'recipient_id' => $message->recipient_id,
-                'created_at' => $message->created_at,
-                'sender_name' => $user->name
-            ]);
-            
-        } catch (\Exception $e) {
-            Log::error('ERROR CRÍTICO en sendMessage: ' . $e->getMessage());
-            Log::error('Archivo: ' . $e->getFile() . ' Línea: ' . $e->getLine());
-            Log::error($e->getTraceAsString());
-            
-            return response()->json([
-                'success' => false,
-                'error' => $e->getMessage(),
-                'file' => basename($e->getFile()),
-                'line' => $e->getLine()
-            ], 500);
+        $data = $request->validate([
+            'recipient_id' => ['required', 'integer', 'exists:users,id', 'not_in:' . Auth::id()],
+            'message' => ['nullable', 'required_without:attachment', 'string', 'max:5000'],
+            'attachment' => ['nullable', File::types(['jpg', 'jpeg', 'png', 'webp', 'pdf', 'docx', 'xlsx', 'pptx', 'txt'])->max(2048)],
+        ]);
+        $sender = Auth::user();
+        $recipient = User::findOrFail($data['recipient_id']);
+        $assistant = $recipient->email === AnswerAssistantMessage::ACCOUNT;
+        $enhanced = $this->enhancedChat();
+        $file = $request->file('attachment');
+
+        if ($assistant && !$enhanced) {
+            abort(503, 'El asistente aún no está habilitado para esta instalación.');
         }
+        if ($file && ($assistant || !$enhanced)) {
+            throw ValidationException::withMessages(['attachment' => 'Los adjuntos solo están disponibles entre usuarios de Demo.']);
+        }
+
+        $path = $file?->store('private-chat', 'local');
+        if ($file && !$path) {
+            abort(503, 'No se pudo guardar el adjunto.');
+        }
+        try {
+            [$message, $conversation] = DB::transaction(function () use ($data, $sender, $recipient, $assistant, $file, $path) {
+                [$first, $second] = [min($sender->id, $recipient->id), max($sender->id, $recipient->id)];
+                $conversation = Conversation::query()->where(function ($query) use ($first, $second) {
+                    $query->where(['user_one_id' => $first, 'user_two_id' => $second])
+                        ->orWhere(['user_one_id' => $second, 'user_two_id' => $first]);
+                })->orderBy('id')->first()
+                    ?? Conversation::firstOrCreate(['user_one_id' => $first, 'user_two_id' => $second]);
+
+                $message = new Message([
+                    'conversation_id' => $conversation->id,
+                    'user_id' => $sender->id,
+                    'recipient_id' => $recipient->id,
+                    'message' => $data['message'] ?? '',
+                    'is_read' => false,
+                ]);
+                if ($file) {
+                    $message->attachment_path = $path;
+                    $message->attachment_name = mb_strcut(basename(str_replace('\\', '/', $file->getClientOriginalName())), 0, 200);
+                    $message->attachment_mime = $file->getMimeType();
+                }
+                if ($assistant) {
+                    $message->assistant_status = 'pending';
+                }
+                $message->save();
+                $conversation->update(['last_message_at' => now()]);
+
+                if ($assistant) {
+                    AnswerAssistantMessage::dispatch($message->id)->onConnection('database')->onQueue('chat-ai')->beforeCommit();
+                }
+
+                return [$message, $conversation];
+            });
+        } catch (\Throwable $exception) {
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $exception;
+        }
+
+        if (!$assistant) {
+            try {
+                broadcast(new MessageSent($message, $conversation, $sender))->toOthers();
+            } catch (\Throwable) {
+                Log::warning('Chat: notificación en tiempo real no disponible.', ['message_id' => $message->id]);
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'id' => $message->id,
+            'message' => $message->message,
+            'user_id' => $message->user_id,
+            'recipient_id' => $message->recipient_id,
+            'created_at' => $message->created_at,
+            'attachment_name' => $message->attachment_name,
+            'attachment_mime' => $message->attachment_mime,
+            'assistant_status' => $message->assistant_status,
+        ], $assistant ? 202 : 201);
+    }
+
+    public function attachment(int $messageId)
+    {
+        abort_unless($this->enhancedChat(), 404);
+        $message = Message::findOrFail($messageId);
+        $viewer = (int) Auth::id();
+        $canRead = ($viewer === (int) $message->user_id && !$message->is_deleted_for_sender)
+            || ($viewer === (int) $message->recipient_id && !$message->is_deleted_for_recipient);
+
+        abort_unless($canRead && $message->attachment_path && Storage::disk('local')->exists($message->attachment_path), 404);
+        $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'];
+        if (in_array($message->attachment_mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return Storage::disk('local')->response($message->attachment_path, $message->attachment_name, $headers);
+        }
+
+        return Storage::disk('local')->download($message->attachment_path, $message->attachment_name, $headers);
+    }
+
+    private function enhancedChat(): bool
+    {
+        return !config('control_center.tenant_login');
     }
 
     /**
      * Marcar mensajes como leídos y obtener contadores actualizados
      */
-    public function markAsRead($userId)
+    public function markAsRead(Request $request, $userId)
     {
+        $input = $request->validate(['through' => ['nullable', 'integer', 'min:1']]);
         try {
             $currentUserId = Auth::id();
             
@@ -292,7 +233,9 @@ class ChatController extends Controller
             if ($conversation) {
                 $updated = Message::where('conversation_id', $conversation->id)
                     ->where('recipient_id', $currentUserId)
+                    ->where('user_id', $userId)
                     ->where('is_read', false)
+                    ->when(isset($input['through']), fn ($query) => $query->where('id', '<=', $input['through']))
                     ->update([
                         'is_read' => true,
                         'read_at' => now()
@@ -422,7 +365,7 @@ class ChatController extends Controller
             }
 
             // 2. Enviar el audio a la API de Mistral
-            $apiKey = env('MISTRAL_API_KEY');
+            $apiKey = config('chat.mistral_api_key');
             if (!$apiKey) {
                 throw new \Exception('MISTRAL_API_KEY no está configurada en .env');
             }
