@@ -218,7 +218,8 @@ Route::prefix('bi')->group(function () {
     Route::get('/seguimientofacturacion', function () { return view('bi.facturacion.seguimiento'); })->name('facturacion.seguimiento');
     Route::get('/pendientefacturacion', function () { return view('bi.facturacion.pendiente'); })->name('facturacion.pendiente');
     Route::get('/facturacion', function () { return view('bi.facturacion.facturacion'); })->name('facturacion.facturacion');
-    Route::get('/historial', function () { return view('bi.cobranza.historial'); })->name('cobranza.historial');
+    Route::get('/historial', [App\Http\Controllers\HistorialPagosController::class, 'index'])->middleware('auth')->name('cobranza.historial');
+    Route::get('/historial/data', [App\Http\Controllers\HistorialPagosController::class, 'data'])->middleware('auth')->name('cobranza.historial.data');
     Route::get('/proyecciones', function () { return view('bi.cobranza.proyecciones'); })->name('cobranza.proyecciones');
 });
 
