@@ -38,6 +38,9 @@ class NotificacionesDiarias extends Command
             'proyecto.sobre_presupuesto' => 'sobrePresupuesto',
             'contratista.documento_por_vencer' => 'documentosContratista',
             'tesoreria.saldo_negativo' => 'saldosNegativos',
+            'tarea.por_vencer' => 'tareasPorVencer',
+            'tarea.vencida' => 'tareasVencidas',
+            'tarea.escalada' => 'tareasEscaladas',
         ];
         $solo = $this->option('solo');
 
@@ -327,5 +330,81 @@ class NotificacionesDiarias extends Command
             ]);
         }
         return $n;
+    }
+
+    // ------------------------------------------------------------------ tareas
+
+    /** Tareas abiertas agrupadas por usuario (asignado, o todos los del rol si nadie la tomó). */
+    private function tareasPorUsuario($consulta): \Illuminate\Support\Collection
+    {
+        $rolUsuarios = \App\Models\User::whereNull('deleted_at')->where('estatus', 'Activo')->get(['id', 'rol'])->groupBy('rol');
+        $porUsuario = collect();
+        foreach ($consulta->get() as $t) {
+            $ids = $t->assigned_to ? [(int) $t->assigned_to] : ($rolUsuarios[$t->assigned_role] ?? collect())->pluck('id')->all();
+            foreach ($ids as $id) $porUsuario[$id] = ($porUsuario[$id] ?? collect())->push($t);
+        }
+        return $porUsuario;
+    }
+
+    private function listaTareas($tareas, bool $conDias = false): string
+    {
+        return $tareas->take(5)->map(fn ($t) => '• ' . $t->title . ($conDias && $t->due_date
+                ? ' (' . (int) abs($this->hoy->diffInDays(Carbon::parse($t->due_date)->startOfDay())) . ' d)' : ''))->implode("\n")
+            . ($tareas->count() > 5 ? "\n… y " . ($tareas->count() - 5) . ' más' : '');
+    }
+
+    private function tareasAbiertas()
+    {
+        return \App\Models\WorkflowTask::whereIn('status', ['pending', 'in_progress'])->whereNotNull('due_date')->orderBy('due_date');
+    }
+
+    private function tareasPorVencer(string $evento): int
+    {
+        $n = 0;
+        $q = $this->tareasAbiertas()->whereBetween('due_date', [$this->hoy, $this->hoy->copy()->addDay()->endOfDay()]);
+        foreach ($this->tareasPorUsuario($q) as $userId => $tareas) {
+            $hoy = $tareas->filter(fn ($t) => Carbon::parse($t->due_date)->isSameDay($this->hoy))->count();
+            $n += $this->disparar($evento, [
+                'vars' => ['cantidad' => $tareas->count(), 'cuando' => $hoy === $tareas->count() ? 'hoy' : ($hoy ? 'hoy o mañana' : 'mañana'),
+                    'tareas' => $this->listaTareas($tareas)],
+                'url' => '/tareas',
+                'solo_para' => [$userId],
+                'clave' => "$evento:u$userId:" . $this->hoy->toDateString(),
+            ]);
+        }
+        return $n;
+    }
+
+    private function tareasVencidas(string $evento): int
+    {
+        $n = 0;
+        $q = $this->tareasAbiertas()->where('due_date', '<', $this->hoy);
+        foreach ($this->tareasPorUsuario($q) as $userId => $tareas) {
+            $n += $this->disparar($evento, [
+                'vars' => ['cantidad' => $tareas->count(), 'tareas' => $this->listaTareas($tareas, true)],
+                'url' => '/tareas?vencidas=1',
+                'solo_para' => [$userId],
+                'clave' => "$evento:u$userId:" . $this->hoy->toDateString(),
+            ]);
+        }
+        return $n;
+    }
+
+    private function tareasEscaladas(string $evento): int
+    {
+        $dias = 3;
+        $tareas = $this->tareasAbiertas()->where('due_date', '<', $this->hoy->copy()->subDays($dias))->get();
+        if ($tareas->isEmpty()) return 0;
+        $nombres = \App\Models\User::whereIn('id', $tareas->pluck('assigned_to')->filter())->pluck('name', 'id');
+        $lista = $tareas->take(8)->map(fn ($t) => '• ' . $t->title . ' — ' . ($t->assigned_to ? ($nombres[$t->assigned_to] ?? '¿?') : 'rol ' . $t->assigned_role)
+            . ' (' . (int) abs($this->hoy->diffInDays(Carbon::parse($t->due_date)->startOfDay())) . ' d)')->implode("\n")
+            . ($tareas->count() > 8 ? "\n… y " . ($tareas->count() - 8) . ' más' : '');
+
+        return $this->disparar($evento, [
+            'vars' => ['cantidad' => $tareas->count(), 'dias' => $dias, 'tareas' => $lista],
+            'url' => '/tareas?vista=todas&vencidas=1',
+            'involucrados' => [],
+            'clave' => "$evento:s" . $this->hoy->format('oW'),
+        ]);
     }
 }

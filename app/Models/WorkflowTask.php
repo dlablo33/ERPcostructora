@@ -23,13 +23,20 @@ class WorkflowTask extends Model
         'priority',
         'due_date',
         'metadata',        // ← NUEVO: Para guardar datos adicionales
-        'completed_at'     // ← NUEVO: Para saber cuándo se completó
+        'completed_at',    // ← NUEVO: Para saber cuándo se completó
+        'clave',           // tipo:registro de las tareas automáticas
+        'origen',          // auto | manual
+        'assigned_role',   // rol responsable cuando no hay persona asignada
+        'url',             // a dónde lleva "Ir al registro"
+        'completed_by',
+        'tags',
     ];
 
     protected $casts = [
         'due_date' => 'datetime',
         'completed_at' => 'datetime',
-        'metadata' => 'array'  // ← NUEVO: Para convertir metadata a array
+        'metadata' => 'array',  // ← NUEVO: Para convertir metadata a array
+        'tags' => 'array',
     ];
 
     /*
@@ -51,6 +58,11 @@ class WorkflowTask extends Model
     public function logs()
     {
         return $this->hasMany(WorkflowLog::class);
+    }
+
+    public function completedByUser()
+    {
+        return $this->belongsTo(User::class, 'completed_by');
     }
 
     // ← NUEVA RELACIÓN: Relación polimórfica con requisiciones
@@ -170,17 +182,12 @@ class WorkflowTask extends Model
      */
     public function getActionUrl()
     {
-        $module = $this->module;
-        $recordId = $this->record_id;
-
-        switch ($module) {
-            case 'requisiciones':
-                return route('requisiciones.show', $recordId);
-            case 'cotizaciones':
-                return route('cotizaciones.show', $recordId);
-            default:
-                return '#';
-        }
+        if ($this->url) return $this->url;
+        return match ($this->module) {
+            'requisiciones', 'compras' => '/compras/requisicion',
+            'cotizaciones' => '/compras/cotizaciones',
+            default => null,
+        };
     }
 
     /**

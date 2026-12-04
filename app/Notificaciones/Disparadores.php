@@ -23,7 +23,8 @@ class Disparadores
     public static function registrar(): void
     {
         WorkflowTask::created(fn ($t) => self::tarea($t));
-        WorkflowTask::updated(fn ($t) => $t->wasChanged('assigned_to') ? self::tarea($t) : null);
+        WorkflowTask::updated(fn ($t) => $t->wasChanged('assigned_to') || ($t->wasChanged('assigned_role') && !$t->assigned_to)
+            ? self::tarea($t) : null);
 
         Licitacion::updated(function ($l) {
             if (!$l->wasChanged('estado') || !$l->estado) return;
@@ -104,16 +105,25 @@ class Disparadores
         ]));
     }
 
+    /** Aviso a quien recibe la tarea; si es de un rol sin persona, a todos los del rol. */
     private static function tarea($t): void
     {
-        if (!$t->assigned_to || in_array($t->status, ['completed', 'cancelled'], true)) return;
+        if (!in_array($t->status, ['pending', 'in_progress'], true) || \App\Services\Tareas\Tareas::$silencioso) return;
+        $para = $t->assigned_to ? [(int) $t->assigned_to]
+            : ($t->assigned_role ? \App\Models\User::where('rol', $t->assigned_role)->where('estatus', 'Activo')
+                ->whereNull('deleted_at')->pluck('id')->all() : []);
+        if (!$para) return;
+
+        $prioridad = ['high' => 'alta', 'medium' => 'media', 'low' => 'baja'][$t->priority] ?? ($t->priority ?: 'normal');
         N::disparar('tarea.asignada', [
-            'vars' => ['titulo' => $t->title, 'descripcion' => $t->description ?: 'Revisa la tarea en tu bandeja.',
-                'prioridad' => $t->priority ?: 'normal', 'vence' => N::fecha($t->due_date)],
-            'url' => '/tareas',
-            'involucrados' => [$t->assigned_to],
-            'clave' => "tarea.asignada:{$t->id}:{$t->assigned_to}",
-            'nivel' => in_array($t->priority, ['high', 'alta', 'urgent', 'urgente'], true) ? 'warning' : 'info',
+            'vars' => ['titulo' => $t->title,
+                'descripcion' => trim(strtok((string) $t->description, "\n") ?: '') ?: 'Revisa la tarea en tu bandeja.',
+                'prioridad' => $prioridad, 'vence' => N::fecha($t->due_date),
+                'asigno' => $t->created_by ? (\App\Models\User::where('id', $t->created_by)->value('name') ?? '') : 'Sistema'],
+            'url' => '/tareas?ver=' . $t->id,
+            'solo_para' => $para,
+            'clave' => 'tarea.asignada:' . $t->id . ':' . ($t->assigned_to ?: 'r-' . $t->assigned_role),
+            'nivel' => $t->priority === 'high' ? 'warning' : 'info',
         ]);
     }
 

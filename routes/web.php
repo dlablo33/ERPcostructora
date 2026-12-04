@@ -194,6 +194,12 @@ Route::middleware('auth')->prefix('workflow')->name('workflow.')->group(function
     Route::put('/tareas/{id}/reassign', [WorkflowController::class, 'reassign'])->name('tareas.reassign');
     Route::put('/tareas/{id}/priority', [WorkflowController::class, 'updatePriority'])->name('tareas.priority');
     Route::delete('/tareas/{id}', [WorkflowController::class, 'destroy'])->name('tareas.destroy');
+    Route::post('/tareas', [WorkflowController::class, 'store'])->name('tareas.store');
+    Route::put('/tareas/{id}', [WorkflowController::class, 'update'])->name('tareas.update')->where('id', '[0-9]+');
+    Route::post('/tareas/{id}/reabrir', [WorkflowController::class, 'reabrir'])->name('tareas.reabrir')->where('id', '[0-9]+');
+    Route::post('/tareas/{id}/tomar', [WorkflowController::class, 'tomar'])->name('tareas.tomar')->where('id', '[0-9]+');
+    Route::post('/tareas/{id}/comentarios', [WorkflowController::class, 'comentar'])->name('tareas.comentar')->where('id', '[0-9]+');
+    Route::get('/api/tareas', [WorkflowController::class, 'listado'])->name('api.tareas');
     Route::post('/{id}/approve', [WorkflowController::class, 'approve'])->name('approve');
     Route::post('/{id}/reject', [WorkflowController::class, 'reject'])->name('reject');
     Route::get('/{id}/history', [WorkflowController::class, 'history'])->name('history');
@@ -412,6 +418,9 @@ Route::prefix('config')->middleware(['auth', 'admin'])->group(function () {
     Route::get('/notificaciones', [App\Http\Controllers\NotificacionReglasController::class, 'index'])->name('config.notificaciones');
     Route::put('/notificaciones/{evento}', [App\Http\Controllers\NotificacionReglasController::class, 'update'])->name('config.notificaciones.update');
     Route::post('/notificaciones/{evento}/probar', [App\Http\Controllers\NotificacionReglasController::class, 'probar'])->name('config.notificaciones.probar');
+    Route::get('/tareas', [App\Http\Controllers\TareaReglasController::class, 'index'])->name('config.tareas');
+    Route::put('/tareas/{tipo}', [App\Http\Controllers\TareaReglasController::class, 'update'])->name('config.tareas.update');
+    Route::post('/tareas/sincronizar', [App\Http\Controllers\TareaReglasController::class, 'sincronizar'])->name('config.tareas.sincronizar');
     Route::get('/audit', [ConfigController::class, 'audit'])->name('config.audit');
     Route::delete('/audit/clear', [ConfigController::class, 'clearAudit'])->name('config.audit.clear');
     Route::get('/backups', [ConfigController::class, 'backups'])->name('config.backups');

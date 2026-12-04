@@ -28,6 +28,9 @@ class AppServiceProvider extends ServiceProvider
         // Avisos automáticos (campana / push / correo) al crear o cambiar registros clave
         \App\Notificaciones\Disparadores::registrar();
 
+        // Tareas automáticas: se abren y cierran solas según el estado de los registros
+        \App\Tareas\Enganches::registrar();
+
         // Forzar Carbon en español para todo el proyecto
         Carbon::setLocale(config('app.locale', 'es'));
 

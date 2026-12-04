@@ -28,6 +28,7 @@ class Kernel extends ConsoleKernel
         // Notificaciones: revisión diaria, resumen por correo y limpieza semanal
         $schedule->command('notificaciones:diarias')->dailyAt('08:00')->timezone('America/Mexico_City')->withoutOverlapping();
         $schedule->command('notificaciones:resumen')->dailyAt('07:30')->timezone('America/Mexico_City')->withoutOverlapping();
+        $schedule->command('tareas:sincronizar')->hourly()->withoutOverlapping();
         $schedule->command('notificaciones:limpiar')->weeklyOn(0, '03:00')->timezone('America/Mexico_City');
     }
 

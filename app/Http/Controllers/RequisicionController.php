@@ -642,24 +642,8 @@ public function getArticulos(Request $request)
                 'fecha_aprobacion' => now(),
             ]);
             
-            // Actualizar tarea si existe
-            try {
-                if (class_exists('App\Models\WorkflowTask')) {
-                    $tarea = \App\Models\WorkflowTask::where('module', 'requisiciones')
-                        ->where('record_id', $requisicion->id)
-                        ->first();
-                    
-                    if ($tarea) {
-                        $tarea->update([
-                            'status' => 'in_progress',
-                            'title' => "✅ Requisición Aprobada: " . $requisicion->folio
-                        ]);
-                    }
-                }
-            } catch (\Exception $e) {
-                Log::error('Error al actualizar tarea en aprobación: ' . $e->getMessage());
-            }
-            
+            // La tarea de autorizar se cierra sola y se abre la de cotizar (motor de tareas)
+
             return response()->json([
                 'success' => true,
                 'message' => 'Requisición aprobada exitosamente'

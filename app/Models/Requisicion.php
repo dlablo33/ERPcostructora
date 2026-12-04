@@ -41,24 +41,10 @@ class Requisicion extends Model
      */
     protected static function booted()
     {
-        // Cuando se crea una requisición
-        static::created(function ($requisicion) {
-            $requisicion->generarTareaDesdeRequisicion();
-        });
-
-        // Cuando se actualiza una requisición
-        static::updated(function ($requisicion) {
-            // Si cambió el estatus a aprobada
-            if ($requisicion->wasChanged('estatus') && $requisicion->estatus === 'aprobada') {
-                $requisicion->actualizarTareaPorAprobacion();
-            }
-            
-            // Si cambió el estatus de cotización a Cotizada
-            if ($requisicion->wasChanged('estatus_cotizacion') && 
-                $requisicion->estatus_cotizacion === 'Cotizada') {
-                $requisicion->generarTareaOrdenCompra();
-            }
-        });
+        // Las tareas de compras (autorizar, cotizar, autorizar cotizaciones, surtir) se abren y
+        // cierran solas según el estatus; ver App\Tareas\TiposTarea.
+        static::saved(fn () => \App\Services\Tareas\Tareas::sincronizarLuego('compras.*'));
+        static::deleted(fn () => \App\Services\Tareas\Tareas::sincronizarLuego('compras.*'));
     }
 
     // ========== RELACIONES ==========
@@ -99,140 +85,26 @@ class Requisicion extends Model
     }
 
     // ========== MÉTODOS DE GENERACIÓN DE TAREAS ==========
-    
-    /**
- * Genera una tarea desde la requisición (al crearse)
- */
-public function generarTareaDesdeRequisicion()
-{
-    try {
-        // Verificar si ya existe una tarea para esta requisición
-        $tareaExistente = WorkflowTask::where('module', 'requisiciones')
-            ->where('record_id', $this->id)
-            ->first();
+    // Se conservan por compatibilidad: ahora delegan en el motor de tareas automáticas.
 
-        if ($tareaExistente) {
-            return $tareaExistente;
-        }
+    /** Sincroniza las tareas de compras y devuelve la tarea abierta de esta requisición, si hay. */
+    public function generarTareaDesdeRequisicion()
+    {
+        \App\Services\Tareas\Tareas::sincronizar(array_keys(array_filter(
+            \App\Tareas\TiposTarea::todos(), fn ($d, $k) => str_starts_with($k, 'compras.'), ARRAY_FILTER_USE_BOTH)));
 
-        // Obtener el ID del usuario
-        $userId = $this->creado_por ?? 1;
-
-        // Crear la tarea - EXACTAMENTE como funcionó en Tinker
-        $tarea = WorkflowTask::create([
-            'module' => 'requisiciones',
-            'record_id' => $this->id,
-            'title' => 'Requisicion: ' . ($this->folio ?? 'Sin folio'),
-            'description' => 'Requisición ' . ($this->folio ?? 'Sin folio') . ' - Pendiente de revisión',
-            'created_by' => $userId,
-            'assigned_to' => $userId,
-            'status' => 'pending',
-            'priority' => 'medium',
-            'due_date' => now()->addDays(3)
-        ]);
-
-        return $tarea;
-
-    } catch (\Exception $e) {
-        \Log::error('Error en generarTareaDesdeRequisicion: ' . $e->getMessage(), [
-            'requisicion_id' => $this->id ?? null,
-            'folio' => $this->folio ?? null
-        ]);
-        return null;
+        return WorkflowTask::where('module', 'compras')->where('record_id', $this->id)
+            ->whereIn('status', \App\Services\Tareas\Tareas::ABIERTAS)->latest('id')->first();
     }
-}
 
-    /**
-     * Genera tarea para crear Orden de Compra (cuando está cotizada)
-     */
     public function generarTareaOrdenCompra()
     {
-        try {
-            // Verificar si ya existe una tarea de OC para esta requisición
-            $tareaExistente = WorkflowTask::where('module', 'requisiciones')
-                ->where('record_id', $this->id)
-                ->where('metadata->tipo', 'orden_compra')
-                ->first();
-
-            if ($tareaExistente) {
-                return $tareaExistente;
-            }
-
-            // Buscar usuario de compras
-            $usuarioCompras = User::whereHas('rol', function($query) {
-                $query->where('nombre', 'Compras');
-            })->first();
-
-            $tarea = WorkflowTask::create([
-                'module' => 'requisiciones',
-                'record_id' => $this->id,
-                'title' => "🛒 Crear Orden de Compra - " . ($this->folio ?? 'Sin folio'),
-                'description' => $this->generarDescripcionOrdenCompra(),
-                'created_by' => $this->creado_por ?? auth()->id(),
-                'assigned_to' => $usuarioCompras->id ?? $this->creado_por ?? auth()->id(),
-                'status' => 'pending',
-                'priority' => 'high',
-                'due_date' => now()->addDays(5),
-                'metadata' => [
-                    'tipo' => 'orden_compra',
-                    'requisicion_id' => $this->id,
-                    'folio_requisicion' => $this->folio,
-                    'proyecto_id' => $this->proyecto_id,
-                    'accion' => 'crear_orden_compra'
-                ]
-            ]);
-
-            // Registrar en bitácora
-            $this->registrarEnBitacora(
-                "Orden de Compra pendiente para requisición {$this->folio}",
-                "La requisición {$this->folio} está cotizada y lista para crear la Orden de Compra"
-            );
-
-            Log::info("Tarea de Orden de Compra generada", [
-                'requisicion_id' => $this->id,
-                'folio' => $this->folio,
-                'tarea_id' => $tarea->id
-            ]);
-
-            return $tarea;
-
-        } catch (\Exception $e) {
-            Log::error("Error al generar tarea de Orden de Compra: " . $e->getMessage(), [
-                'requisicion_id' => $this->id ?? null
-            ]);
-            return null;
-        }
+        return $this->generarTareaDesdeRequisicion();
     }
 
-    /**
-     * Actualiza tarea cuando la requisición es aprobada
-     */
     public function actualizarTareaPorAprobacion()
     {
-        try {
-            $tarea = WorkflowTask::where('module', 'requisiciones')
-                ->where('record_id', $this->id)
-                ->first();
-
-            if ($tarea) {
-                $tarea->update([
-                    'status' => 'in_progress',
-                    'title' => "✅ Requisición Aprobada: " . ($this->folio ?? 'Sin folio'),
-                    'description' => $tarea->description . "\n\n✅ REQUISICIÓN APROBADA - Proceder con cotizaciones"
-                ]);
-
-                Log::info("Tarea actualizada por aprobación", [
-                    'requisicion_id' => $this->id,
-                    'folio' => $this->folio,
-                    'tarea_id' => $tarea->id
-                ]);
-            }
-
-        } catch (\Exception $e) {
-            Log::error("Error al actualizar tarea por aprobación: " . $e->getMessage(), [
-                'requisicion_id' => $this->id ?? null
-            ]);
-        }
+        $this->generarTareaDesdeRequisicion();
     }
 
     // ========== MÉTODOS DE DESCRIPCIÓN ==========

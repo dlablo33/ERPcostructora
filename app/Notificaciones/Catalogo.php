@@ -12,6 +12,7 @@ namespace App\Notificaciones;
 class Catalogo
 {
     public const MODULOS = [
+        'tareas' => 'Tareas',
         'compras' => 'Compras y requisiciones',
         'ventas' => 'Ventas y licitaciones',
         'facturacion' => 'Facturación y cobranza',
@@ -31,12 +32,28 @@ class Catalogo
         return [
             // ---------------- Inmediatos ----------------
             'tarea.asignada' => [
-                'nombre' => 'Tarea asignada', 'modulo' => 'compras', 'tipo' => 'inmediato', 'nivel' => 'info',
-                'descripcion' => 'Se crea o reasigna una tarea de flujo (p. ej. autorizar o atender una requisición). Avisa a quien la tiene asignada.',
+                'nombre' => 'Tarea asignada', 'modulo' => 'tareas', 'tipo' => 'inmediato', 'nivel' => 'info',
+                'descripcion' => 'Te asignan una tarea (o le llega a tu rol): autorizar, cotizar, surtir, pagar o una tarea manual.',
                 'titulo' => 'Nueva tarea: {titulo}',
                 'cuerpo' => '{descripcion}',
-                'variables' => ['titulo', 'descripcion', 'prioridad', 'vence'],
+                'variables' => ['titulo', 'descripcion', 'prioridad', 'vence', 'asigno'],
                 'regla' => ['roles' => [], 'push' => true, 'email' => true, 'prioridad' => 'alta'],
+            ],
+            'tarea.comentario' => [
+                'nombre' => 'Comentario en una tarea', 'modulo' => 'tareas', 'tipo' => 'inmediato', 'nivel' => 'info',
+                'descripcion' => 'Alguien comenta una tarea que tienes asignada o que creaste.',
+                'titulo' => '{usuario} comentó: {titulo}',
+                'cuerpo' => '{comentario}',
+                'variables' => ['titulo', 'usuario', 'comentario'],
+                'regla' => ['roles' => [], 'push' => true],
+            ],
+            'tarea.completada' => [
+                'nombre' => 'Tarea completada', 'modulo' => 'tareas', 'tipo' => 'inmediato', 'nivel' => 'success',
+                'descripcion' => 'Completan una tarea que tú creaste.',
+                'titulo' => '{usuario} completó: {titulo}',
+                'cuerpo' => '{comentario}',
+                'variables' => ['titulo', 'usuario', 'comentario'],
+                'regla' => ['roles' => []],
             ],
             'licitacion.estado' => [
                 'nombre' => 'Cambio de estado de licitación', 'modulo' => 'ventas', 'tipo' => 'inmediato', 'nivel' => 'info',
@@ -191,6 +208,31 @@ class Catalogo
                 'cuerpo' => 'Saldo actual {saldo}',
                 'variables' => ['cuenta', 'saldo'],
                 'regla' => ['roles' => $admin, 'push' => true, 'email' => true, 'prioridad' => 'alta'],
+            ],
+
+            'tarea.por_vencer' => [
+                'nombre' => 'Tarea por vencer', 'modulo' => 'tareas', 'tipo' => 'diario', 'nivel' => 'warning',
+                'descripcion' => 'Tareas abiertas que vencen hoy o mañana (al responsable o a su rol).',
+                'titulo' => '{cantidad} tarea(s) vencen {cuando}',
+                'cuerpo' => '{tareas}',
+                'variables' => ['cantidad', 'cuando', 'tareas'],
+                'regla' => ['roles' => [], 'push' => true],
+            ],
+            'tarea.vencida' => [
+                'nombre' => 'Tareas vencidas', 'modulo' => 'tareas', 'tipo' => 'diario', 'nivel' => 'danger',
+                'descripcion' => 'Resumen diario de tus tareas abiertas que ya vencieron.',
+                'titulo' => 'Tienes {cantidad} tarea(s) vencida(s)',
+                'cuerpo' => '{tareas}',
+                'variables' => ['cantidad', 'tareas'],
+                'regla' => ['roles' => [], 'push' => true, 'email' => true],
+            ],
+            'tarea.escalada' => [
+                'nombre' => 'Tareas vencidas del equipo (escalamiento)', 'modulo' => 'tareas', 'tipo' => 'diario', 'nivel' => 'danger',
+                'descripcion' => 'Tareas con 3 días o más de vencidas, para quien supervisa (aviso semanal por tarea).',
+                'titulo' => '{cantidad} tarea(s) con más de {dias} días de retraso',
+                'cuerpo' => '{tareas}',
+                'variables' => ['cantidad', 'dias', 'tareas'],
+                'regla' => ['roles' => ['Administrador'], 'email' => true, 'prioridad' => 'alta'],
             ],
 
             // ---------------- Sistema ----------------

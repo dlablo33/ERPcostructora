@@ -2,659 +2,457 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\WorkflowTask;
-use App\Models\WorkflowLog;
-use App\Models\Requisicion;
 use App\Models\User;
+use App\Models\WorkflowLog;
+use App\Models\WorkflowTask;
+use App\Services\Notificaciones\Notificador;
+use App\Services\Tareas\Tareas;
+use App\Tareas\TiposTarea;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 
+/**
+ * Bandeja de tareas: las generadas por el sistema (se abren y cierran solas según el estado del
+ * registro) y las manuales entre personas. Una tarea puede estar asignada a una persona o a un rol;
+ * en ese caso cualquiera del rol la ve y la puede tomar.
+ */
 class WorkflowController extends Controller
 {
-    /**
-     * Constructor - Aplicar middleware de autenticación
-     */
+    private const PRIORIDADES = ['low' => 'Baja', 'medium' => 'Media', 'high' => 'Alta'];
+    private const ESTADOS = ['pending' => 'Pendiente', 'in_progress' => 'En progreso', 'completed' => 'Completada',
+        'approved' => 'Aprobada', 'rejected' => 'Rechazada'];
+    private const ACCIONES = [
+        'creada' => 'Creó la tarea', 'in_progress' => 'La inició', 'completed' => 'La completó', 'approved' => 'La aprobó',
+        'rejected' => 'La rechazó', 'reassigned' => 'Reasignó', 'tomada' => 'La tomó', 'reabierta' => 'La reabrió',
+        'priority_changed' => 'Cambió la prioridad', 'editada' => 'Editó la tarea', 'comentario' => 'Comentó',
+        'auto_cerrada' => 'Sistema',
+    ];
+
     public function __construct()
     {
         $this->middleware('auth');
     }
 
-    /**
-     * Muestra el panel de tareas del usuario
-     */
-    /**
- * Muestra el panel de tareas del usuario
- */
-public function index(Request $request)
-{
-    $userId = Auth::id();
-    
-    // Consulta base: tareas asignadas al usuario
-    $query = WorkflowTask::where('assigned_to', $userId)
-        ->orderBy('created_at', 'desc');
+    // ------------------------------------------------------------------ página
 
-    // Aplicar filtros
-    if ($request->filled('status')) {
-        $query->where('status', $request->status);
-    }
-
-    if ($request->filled('priority')) {
-        $query->where('priority', $request->priority);
-    }
-
-    if ($request->filled('module')) {
-        $query->where('module', $request->module);
-    }
-
-    // Obtener tareas con paginación
-    $tasks = $query->paginate(15);
-
-    // Obtener estadísticas
-    $stats = $this->getTaskStats($userId);
-
-    // Obtener módulos disponibles para filtro
-    $modules = WorkflowTask::where('assigned_to', $userId)
-        ->distinct()
-        ->pluck('module');
-
-    // 👇 CORREGIDO: Cambiar 'tasks.index' por 'tareas.index'
-    return view('tareas.index', compact('tasks', 'stats', 'modules'));
-}
-
-    /**
-     * Muestra las tareas en formato JSON (para API/Ajax)
-     */
-    public function getTasksJson(Request $request)
+    public function index(Request $request)
     {
-        $userId = Auth::id();
-        
-        $query = WorkflowTask::where('assigned_to', $userId);
+        $u = Auth::user();
+        $usuarios = User::whereNull('deleted_at')->where('estatus', 'Activo')->orderBy('name')->get(['id', 'name', 'rol']);
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        return view('tareas.index', [
+            'usuarios' => $usuarios->map(fn ($x) => ['id' => $x->id, 'name' => $x->name, 'rol' => $x->rol])->values(),
+            'roles' => $usuarios->pluck('rol')->filter()->unique()->sort()->values(),
+            'modulos' => collect(TiposTarea::MODULOS)->except('requisiciones'),
+            'veTodo' => Tareas::veTodo($u),
+            'esAdmin' => Tareas::esAdmin($u),
+            'verId' => (int) $request->get('ver') ?: null,
+        ]);
+    }
+
+    // ------------------------------------------------------------------ API
+
+    /** Listado con filtros: vista (mias|creadas|todas), estado, prioridad, modulo, q, vencidas, origen, page. */
+    public function listado(Request $request)
+    {
+        $u = Auth::user();
+        $vista = $request->get('vista', 'mias');
+        if ($vista === 'todas' && !Tareas::veTodo($u)) $vista = 'mias';
+
+        $q = $this->consultaVista($vista, $u);
+        $estado = $request->get('estado', $request->get('status', 'abiertas'));
+        if ($estado === 'abiertas') $q->whereIn('status', Tareas::ABIERTAS);
+        elseif ($estado && $estado !== 'todas' && $estado !== 'all') $q->where('status', $estado);
+        if ($request->filled('prioridad') || $request->filled('priority')) $q->where('priority', $request->get('prioridad', $request->priority));
+        if ($request->filled('modulo') || $request->filled('module')) {
+            $m = $request->get('modulo', $request->module);
+            $m === 'compras' ? $q->whereIn('module', ['compras', 'requisiciones', 'cotizaciones']) : $q->where('module', $m);
+        }
+        if ($request->filled('origen')) $q->where('origen', $request->origen);
+        if ($request->boolean('vencidas')) $q->whereIn('status', Tareas::ABIERTAS)->where('due_date', '<', now());
+        if ($request->filled('q') || $request->filled('search')) {
+            $t = '%' . str_replace(['%', '_'], ['\%', '\_'], $request->get('q', $request->search)) . '%';
+            $q->where(fn ($w) => $w->where('title', 'ILIKE', $t)->orWhere('description', 'ILIKE', $t));
         }
 
-        if ($request->filled('priority')) {
-            $query->where('priority', $request->priority);
-        }
+        // Abiertas primero; entre ellas, lo vencido / más próximo y lo más prioritario
+        $q->orderByRaw("case when status in ('pending','in_progress') then 0 else 1 end")
+            ->orderByRaw("case when status in ('pending','in_progress') then due_date end asc nulls last")
+            ->orderByRaw("case priority when 'high' then 0 when 'medium' then 1 else 2 end")
+            ->orderByDesc('completed_at')->orderByDesc('id');
 
-        $tasks = $query->orderBy('created_at', 'desc')->get();
+        $pag = $q->paginate(min(100, max(5, (int) $request->get('per_page', 20))));
+        $nombres = $this->nombres(collect($pag->items()));
 
         return response()->json([
             'success' => true,
-            'tasks' => $tasks
+            'tasks' => collect($pag->items())->map(fn ($t) => $this->formato($t, $u, $nombres)),
+            'total' => $pag->total(),
+            'page' => $pag->currentPage(),
+            'last_page' => $pag->lastPage(),
+            'stats' => $this->estadisticas($u),
         ]);
     }
 
-    /**
-     * Muestra el detalle de una tarea específica
-     */
-    /**
- * Muestra el detalle de una tarea específica
- */
-public function show($id)
-{
-    $task = WorkflowTask::findOrFail($id);
-    
-    // Verificar que el usuario tenga acceso
-    if ($task->assigned_to !== Auth::id() && $task->created_by !== Auth::id()) {
-        abort(403, 'No tienes permiso para ver esta tarea');
-    }
-
-    // Obtener el registro relacionado si existe
-    $relatedRecord = $this->getRelatedRecord($task);
-
-    // Obtener logs de la tarea
-    $logs = WorkflowLog::where('workflow_task_id', $task->id)
-        ->orderBy('created_at', 'desc')
-        ->get();
-
-    // 👇 CORREGIDO: Cambiar 'tasks.show' por 'tareas.show'
-    return view('tareas.show', compact('task', 'relatedRecord', 'logs'));
-}
-
-    /**
-     * Marca una tarea como completada
-     */
-    public function complete(Request $request, $id)
+    public function show($id)
     {
-        $task = WorkflowTask::findOrFail($id);
-        
-        // Verificar que el usuario sea el asignado
-        if ($task->assigned_to !== Auth::id()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No tienes permiso para completar esta tarea'
-            ], 403);
-        }
+        $u = Auth::user();
+        $t = WorkflowTask::findOrFail($id);
+        abort_unless(Tareas::puedeVer($t, $u), 403, 'No tienes permiso para ver esta tarea');
 
-        try {
-            $task->markAsCompleted();
+        $logs = WorkflowLog::where('workflow_task_id', $t->id)->orderBy('created_at')->orderBy('id')->get();
+        $nombres = $this->nombres(collect([$t]), $logs->pluck('user_id'));
 
-            // Registrar en logs de workflow
-            $this->createWorkflowLog($task, 'completed', 'Tarea completada por el usuario');
-
-            // Si es una tarea de requisición, actualizar estado
-            if ($task->module === 'requisiciones' && $task->record_id) {
-                $this->handleTaskCompletionForRequisicion($task);
-            }
-
-            Log::info("Tarea completada", [
-                'task_id' => $task->id,
-                'user_id' => Auth::id(),
-                'module' => $task->module,
-                'record_id' => $task->record_id
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Tarea completada exitosamente',
-                'task' => $task
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al completar la tarea: ' . $e->getMessage()
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'task' => $this->formato($t, $u, $nombres),
+            'historial' => $logs->map(fn ($l) => [
+                'id' => $l->id,
+                'accion' => $l->action,
+                'accion_label' => self::ACCIONES[$l->action] ?? ucfirst(str_replace('_', ' ', $l->action)),
+                'comentario' => $l->comments,
+                'usuario' => $l->user_id ? ($nombres[$l->user_id] ?? 'Usuario #' . $l->user_id) : 'Sistema',
+                'es_comentario' => $l->action === 'comentario',
+                'fecha' => optional($l->created_at)->toISOString(),
+            ]),
+        ]);
     }
 
-    /**
-     * Marca una tarea como "en progreso"
-     */
+    public function store(Request $request)
+    {
+        $u = Auth::user();
+        $data = $this->validar($request, true);
+        $asignado = $data['assigned_to'] ?? null;
+        $rol = $asignado ? null : ($data['assigned_role'] ?? null);
+        if (!$asignado && !$rol) $asignado = $u->id;
+
+        $t = WorkflowTask::create([
+            'module' => $data['module'] ?? 'general',
+            'record_id' => null,
+            'title' => $data['title'],
+            'description' => $data['description'] ?? null,
+            'created_by' => $u->id,
+            'assigned_to' => $asignado,
+            'assigned_role' => $rol,
+            'status' => 'pending',
+            'priority' => $data['priority'] ?? 'medium',
+            'due_date' => !empty($data['due_date']) ? Carbon::parse($data['due_date'])->endOfDay() : null,
+            'origen' => 'manual',
+            'url' => $data['url'] ?? null,
+            'tags' => $data['tags'] ?? [],
+        ]);
+        Tareas::registrar($t, 'creada', null);
+
+        return response()->json(['success' => true, 'message' => 'Tarea creada', 'task' => $this->formato($t, $u, $this->nombres(collect([$t])))]);
+    }
+
+    public function update(Request $request, $id)
+    {
+        $u = Auth::user();
+        $t = WorkflowTask::findOrFail($id);
+        if (!Tareas::puedeAdministrar($t, $u)) return $this->prohibido('Solo quien creó la tarea o un administrador puede editarla');
+        $data = $this->validar($request, false);
+
+        $cambios = array_filter([
+            'title' => $data['title'] ?? null,
+            'description' => array_key_exists('description', $data) ? ($data['description'] ?? '') : null,
+            'priority' => $data['priority'] ?? null,
+            'url' => array_key_exists('url', $data) ? ($data['url'] ?? '') : null,
+        ], fn ($v) => $v !== null);
+        if (array_key_exists('due_date', $data)) $cambios['due_date'] = $data['due_date'] ? Carbon::parse($data['due_date'])->endOfDay() : null;
+        if (array_key_exists('tags', $data)) $cambios['tags'] = $data['tags'] ?? [];
+        $t->update($cambios);
+        Tareas::registrar($t, 'editada', null);
+
+        return response()->json(['success' => true, 'message' => 'Tarea actualizada']);
+    }
+
     public function start($id)
     {
-        $task = WorkflowTask::findOrFail($id);
-        
-        if ($task->assigned_to !== Auth::id()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No tienes permiso para modificar esta tarea'
-            ], 403);
-        }
+        $u = Auth::user();
+        $t = WorkflowTask::findOrFail($id);
+        if (!Tareas::puedeTrabajar($t, $u)) return $this->prohibido('No tienes permiso para modificar esta tarea');
 
-        try {
-            $task->markAsInProgress();
+        $cambios = ['status' => 'in_progress'];
+        if (!$t->assigned_to) $cambios['assigned_to'] = $u->id; // al iniciar una tarea del rol, la toma
+        $t->update($cambios);
+        Tareas::registrar($t, 'in_progress');
 
-            // Registrar en logs de workflow
-            $this->createWorkflowLog($task, 'in_progress', 'Usuario comenzó a trabajar en la tarea');
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Tarea en progreso',
-                'task' => $task
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al iniciar la tarea: ' . $e->getMessage()
-            ], 500);
-        }
+        return response()->json(['success' => true, 'message' => 'Tarea en progreso']);
     }
 
-    /**
-     * Reasigna una tarea a otro usuario
-     */
+    public function complete(Request $request, $id)
+    {
+        $u = Auth::user();
+        $t = WorkflowTask::findOrFail($id);
+        if (!Tareas::puedeTrabajar($t, $u)) return $this->prohibido('No tienes permiso para completar esta tarea');
+
+        $t->update(['status' => 'completed', 'completed_at' => now(), 'completed_by' => $u->id,
+            'assigned_to' => $t->assigned_to ?: $u->id]);
+        Tareas::registrar($t, 'completed', trim((string) $request->get('comentario')) ?: null);
+
+        if ($t->origen !== 'auto' && $t->created_by && (int) $t->created_by !== $u->id) {
+            Notificador::disparar('tarea.completada', [
+                'vars' => ['titulo' => $t->title, 'usuario' => $u->name, 'comentario' => trim((string) $request->get('comentario'))],
+                'url' => '/tareas?ver=' . $t->id,
+                'solo_para' => [$t->created_by],
+                'clave' => 'tarea.completada:' . $t->id . ':' . now()->timestamp,
+            ]);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Tarea completada']);
+    }
+
+    public function reabrir($id)
+    {
+        $u = Auth::user();
+        $t = WorkflowTask::findOrFail($id);
+        if (!Tareas::puedeTrabajar($t, $u) && !Tareas::puedeAdministrar($t, $u)) return $this->prohibido('No tienes permiso para reabrir esta tarea');
+
+        $t->update(['status' => 'pending', 'completed_at' => null, 'completed_by' => null]);
+        Tareas::registrar($t, 'reabierta');
+
+        return response()->json(['success' => true, 'message' => 'Tarea reabierta']);
+    }
+
+    /** Una tarea del rol pasa a ser de quien la toma. */
+    public function tomar($id)
+    {
+        $u = Auth::user();
+        $t = WorkflowTask::findOrFail($id);
+        if (!Tareas::esDeMiRol($t, $u) && !Tareas::esAdmin($u)) return $this->prohibido('Esta tarea no es de tu rol');
+
+        $t->update(['assigned_to' => $u->id]);
+        Tareas::registrar($t, 'tomada');
+
+        return response()->json(['success' => true, 'message' => 'La tarea ahora es tuya']);
+    }
+
+    /** Reasigna a una persona (assigned_to) o a un rol (assigned_role). */
     public function reassign(Request $request, $id)
     {
-        $task = WorkflowTask::findOrFail($id);
-        
-        // Solo el creador o un admin pueden reasignar
-        if ($task->created_by !== Auth::id() && !Auth::user()->hasRole('admin')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No tienes permiso para reasignar esta tarea'
-            ], 403);
-        }
+        $u = Auth::user();
+        $t = WorkflowTask::findOrFail($id);
+        if (!Tareas::puedeTrabajar($t, $u) && !Tareas::puedeAdministrar($t, $u)) return $this->prohibido('No tienes permiso para reasignar esta tarea');
 
-        $request->validate([
-            'assigned_to' => 'required|exists:users,id'
+        $data = $request->validate([
+            'assigned_to' => 'nullable|integer|exists:users,id',
+            'assigned_role' => 'nullable|string|max:60',
+            'comentario' => 'nullable|string|max:1000',
         ]);
+        abort_if(empty($data['assigned_to']) && empty($data['assigned_role']), 422, 'Elige una persona o un rol');
 
-        try {
-            $oldUser = $task->assigned_to;
-            $task->update([
-                'assigned_to' => $request->assigned_to,
-                'status' => 'pending'
-            ]);
+        $antes = $this->responsable($t);
+        $t->update(!empty($data['assigned_to'])
+            ? ['assigned_to' => (int) $data['assigned_to'], 'assigned_role' => null]
+            : ['assigned_to' => null, 'assigned_role' => $data['assigned_role']]);
+        $t->refresh();
+        Tareas::registrar($t, 'reassigned', "De $antes a " . $this->responsable($t)
+            . (!empty($data['comentario']) ? ". {$data['comentario']}" : ''));
 
-            // Registrar en logs de workflow
-            $this->createWorkflowLog($task, 'reassigned', 
-                "Tarea reasignada de usuario ID {$oldUser} a usuario ID {$request->assigned_to}"
-            );
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Tarea reasignada exitosamente',
-                'task' => $task
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al reasignar la tarea: ' . $e->getMessage()
-            ], 500);
-        }
+        return response()->json(['success' => true, 'message' => 'Tarea reasignada a ' . $this->responsable($t)]);
     }
 
-    /**
-     * Obtiene estadísticas de tareas para un usuario
-     */
-    private function getTaskStats($userId)
+    public function updatePriority(Request $request, $id)
     {
-        $tasks = WorkflowTask::where('assigned_to', $userId);
+        $u = Auth::user();
+        $t = WorkflowTask::findOrFail($id);
+        if (!Tareas::puedeTrabajar($t, $u) && !Tareas::puedeAdministrar($t, $u)) return $this->prohibido('No tienes permiso para modificar esta tarea');
+        $request->validate(['priority' => 'required|in:low,medium,high']);
 
+        $t->update(['priority' => $request->priority]);
+        Tareas::registrar($t, 'priority_changed', 'Prioridad: ' . self::PRIORIDADES[$request->priority]);
+
+        return response()->json(['success' => true, 'message' => 'Prioridad actualizada']);
+    }
+
+    public function comentar(Request $request, $id)
+    {
+        $u = Auth::user();
+        $t = WorkflowTask::findOrFail($id);
+        if (!Tareas::puedeVer($t, $u)) return $this->prohibido('No tienes permiso para comentar esta tarea');
+        $data = $request->validate(['texto' => 'required|string|max:2000']);
+
+        Tareas::registrar($t, 'comentario', $data['texto']);
+
+        $para = collect([$t->assigned_to, $t->created_by])->filter();
+        if (!$t->assigned_to && $t->assigned_role) {
+            $para = $para->merge(User::where('rol', $t->assigned_role)->where('estatus', 'Activo')->whereNull('deleted_at')->pluck('id'));
+        }
+        $para = $para->map(fn ($i) => (int) $i)->unique()->reject(fn ($i) => $i === $u->id)->values();
+        if ($para->isNotEmpty()) {
+            Notificador::disparar('tarea.comentario', [
+                'vars' => ['titulo' => $t->title, 'usuario' => $u->name, 'comentario' => mb_strimwidth($data['texto'], 0, 200, '…')],
+                'url' => '/tareas?ver=' . $t->id,
+                'solo_para' => $para->all(),
+            ]);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Comentario agregado']);
+    }
+
+    public function destroy($id)
+    {
+        $u = Auth::user();
+        $t = WorkflowTask::findOrFail($id);
+        if ($t->origen === 'auto') {
+            return response()->json(['success' => false, 'message' => 'Las tareas automáticas se cierran solas al resolver el registro; si ya no aplica, márcala como completada.'], 422);
+        }
+        if (!Tareas::puedeAdministrar($t, $u)) return $this->prohibido('Solo quien creó la tarea o un administrador puede eliminarla');
+
+        $t->delete();
+        return response()->json(['success' => true, 'message' => 'Tarea eliminada']);
+    }
+
+    /** Compatibilidad: aprobar = completar. */
+    public function approve(Request $request, $id)
+    {
+        return $this->complete($request, $id);
+    }
+
+    public function reject(Request $request, $id)
+    {
+        $u = Auth::user();
+        $t = WorkflowTask::findOrFail($id);
+        if (!Tareas::puedeTrabajar($t, $u)) return $this->prohibido('No tienes permiso para rechazar esta tarea');
+        $request->validate(['reason' => 'required|string|min:5']);
+
+        $t->update(['status' => 'rejected', 'completed_at' => now(), 'completed_by' => $u->id]);
+        Tareas::registrar($t, 'rejected', 'Motivo: ' . $request->reason);
+
+        return response()->json(['success' => true, 'message' => 'Tarea rechazada']);
+    }
+
+    public function history($id)
+    {
+        return $this->show($id);
+    }
+
+    public function getPendingCount()
+    {
+        return response()->json(['count' => Tareas::pendientesDe(Auth::user())]);
+    }
+
+    public function getAvailableUsers(Request $request)
+    {
+        $t = '%' . str_replace(['%', '_'], ['\%', '\_'], (string) $request->get('search', '')) . '%';
+        $users = User::whereNull('deleted_at')->where('estatus', 'Activo')
+            ->where(fn ($q) => $q->where('name', 'ILIKE', $t)->orWhere('email', 'ILIKE', $t))
+            ->orderBy('name')->limit(20)->get(['id', 'name', 'email', 'rol']);
+
+        return response()->json(['success' => true, 'users' => $users]);
+    }
+
+    /** Compatibilidad con las rutas anteriores. */
+    public function getTasksJson(Request $request)
+    {
+        return $this->listado($request);
+    }
+
+    public function getFilteredTasks(Request $request)
+    {
+        return $this->listado($request);
+    }
+
+    // ------------------------------------------------------------------ apoyo
+
+    private function consultaVista(string $vista, User $u)
+    {
+        $q = WorkflowTask::query();
+        return match ($vista) {
+            'creadas' => $q->where('created_by', $u->id),
+            'todas' => $q,
+            default => Tareas::scopeMias($q, $u),
+        };
+    }
+
+    private function estadisticas(User $u): array
+    {
+        $abiertas = fn () => Tareas::scopeMias(WorkflowTask::query(), $u)->whereIn('status', Tareas::ABIERTAS);
         return [
-            'total' => $tasks->count(),
-            'pending' => (clone $tasks)->where('status', 'pending')->count(),
-            'in_progress' => (clone $tasks)->where('status', 'in_progress')->count(),
-            'completed' => (clone $tasks)->where('status', 'completed')->count(),
-            'by_module' => (clone $tasks)->selectRaw('module, count(*) as total')
-                ->groupBy('module')
-                ->pluck('total', 'module')
-                ->toArray(),
-            'by_priority' => (clone $tasks)->selectRaw('priority, count(*) as total')
-                ->groupBy('priority')
-                ->pluck('total', 'priority')
-                ->toArray(),
-            'overdue' => (clone $tasks)->where('status', '!=', 'completed')
-                ->where('due_date', '<', now())
-                ->count()
+            'pendientes' => $abiertas()->where('status', 'pending')->count(),
+            'en_progreso' => $abiertas()->where('status', 'in_progress')->count(),
+            'vencidas' => $abiertas()->where('due_date', '<', now())->count(),
+            'de_mi_rol' => $abiertas()->whereNull('assigned_to')->count(),
+            'completadas_7d' => WorkflowTask::where('completed_by', $u->id)->where('completed_at', '>=', now()->subDays(7))->count(),
+            'creadas_abiertas' => WorkflowTask::where('created_by', $u->id)->whereIn('status', Tareas::ABIERTAS)->count(),
+            'equipo_abiertas' => Tareas::veTodo($u) ? WorkflowTask::whereIn('status', Tareas::ABIERTAS)->count() : null,
+            'equipo_vencidas' => Tareas::veTodo($u) ? WorkflowTask::whereIn('status', Tareas::ABIERTAS)->where('due_date', '<', now())->count() : null,
         ];
     }
 
-    /**
-     * Obtiene el registro relacionado con la tarea
-     */
-    private function getRelatedRecord($task)
+    private function nombres($tareas, $extra = null): array
     {
-        try {
-            switch ($task->module) {
-                case 'requisiciones':
-                    return Requisicion::with(['proyecto', 'creador', 'articulos'])
-                        ->find($task->record_id);
-                
-                case 'cotizaciones':
-                    // Si tienes el modelo Cotizacion
-                    if (class_exists(\App\Models\Cotizacion::class)) {
-                        return \App\Models\Cotizacion::with(['proveedor', 'requisicion'])
-                            ->find($task->record_id);
-                    }
-                    return null;
-                
-                default:
-                    return null;
-            }
-        } catch (\Exception $e) {
-            Log::warning("Error al obtener registro relacionado: " . $e->getMessage());
-            return null;
-        }
+        $ids = $tareas->flatMap(fn ($t) => [$t->assigned_to, $t->created_by, $t->completed_by])
+            ->merge($extra ?? [])->filter()->unique()->values();
+        return $ids->isEmpty() ? [] : User::whereIn('id', $ids)->pluck('name', 'id')->all();
     }
 
-    /**
-     * Maneja la lógica cuando se completa una tarea de requisición
-     */
-    private function handleTaskCompletionForRequisicion($task)
+    private function responsable(WorkflowTask $t): string
     {
-        try {
-            $requisicion = Requisicion::find($task->record_id);
-            
-            if ($requisicion) {
-                // Verificar el tipo de tarea por metadata
-                $tipo = $task->getMetadataValue('tipo');
-                
-                if ($tipo === 'requisicion_creada') {
-                    // Si la tarea era de revisión, sugerir siguiente paso
-                    Log::info("Requisición revisada y completada", [
-                        'requisicion_id' => $requisicion->id,
-                        'folio' => $requisicion->folio
-                    ]);
-                } elseif ($tipo === 'orden_compra') {
-                    // Si la tarea era de orden de compra
-                    Log::info("Orden de Compra generada desde requisición", [
-                        'requisicion_id' => $requisicion->id,
-                        'folio' => $requisicion->folio
-                    ]);
-                }
-            }
-        } catch (\Exception $e) {
-            Log::error("Error al procesar completado de requisición: " . $e->getMessage());
-        }
+        if ($t->assigned_to) return User::where('id', $t->assigned_to)->value('name') ?? ('Usuario #' . $t->assigned_to);
+        return $t->assigned_role ? 'rol ' . $t->assigned_role : 'nadie';
     }
 
-    /**
-     * Crea un log para el workflow
-     */
-    private function createWorkflowLog($task, $action, $comments = null)
+    private function formato(WorkflowTask $t, User $u, array $nombres): array
     {
-        try {
-            // Verificar si el modelo WorkflowLog existe
-            if (class_exists(\App\Models\WorkflowLog::class)) {
-                WorkflowLog::create([
-                    'workflow_task_id' => $task->id,
-                    'user_id' => Auth::id(),
-                    'action' => $action,
-                    'comments' => $comments,
-                    'created_at' => now()
-                ]);
-            }
-        } catch (\Exception $e) {
-            Log::warning("Error al crear workflow log: " . $e->getMessage());
-        }
+        $abierta = in_array($t->status, Tareas::ABIERTAS, true);
+        $tipo = $t->metadata['tipo'] ?? null;
+        $vence = $t->due_date;
+        $dias = $vence ? (int) now()->startOfDay()->diffInDays($vence->copy()->startOfDay(), false) : null;
+
+        return [
+            'id' => $t->id,
+            'title' => $t->title,
+            'description' => $t->description,
+            'status' => $t->status,
+            'status_label' => self::ESTADOS[$t->status] ?? ucfirst($t->status),
+            'priority' => $t->priority,
+            'priority_label' => self::PRIORIDADES[$t->priority] ?? ucfirst((string) $t->priority),
+            'module' => $t->module,
+            'module_label' => TiposTarea::nombreModulo($t->module),
+            'origen' => $t->origen ?: 'manual',
+            'tipo_nombre' => $tipo ? (TiposTarea::tipo($tipo)['nombre'] ?? null) : null,
+            'assigned_to' => $t->assigned_to,
+            'assigned_name' => $t->assigned_to ? ($nombres[$t->assigned_to] ?? 'Usuario #' . $t->assigned_to) : null,
+            'assigned_role' => $t->assigned_role,
+            'created_name' => $t->created_by ? ($nombres[$t->created_by] ?? 'Usuario #' . $t->created_by) : 'Sistema',
+            'completed_name' => $t->completed_by ? ($nombres[$t->completed_by] ?? null) : ($t->completed_at && $t->origen === 'auto' ? 'Sistema' : null),
+            'due_date' => $vence?->toDateString(),
+            'dias_restantes' => $abierta ? $dias : null,
+            'vencida' => $abierta && $vence && $vence->isPast(),
+            'completed_at' => $t->completed_at?->toISOString(),
+            'created_at' => $t->created_at?->toISOString(),
+            'url' => $t->getActionUrl(),
+            'tags' => $t->tags ?? [],
+            'puede' => [
+                'trabajar' => Tareas::puedeTrabajar($t, $u),
+                'administrar' => Tareas::puedeAdministrar($t, $u),
+                'tomar' => !$t->assigned_to && (Tareas::esDeMiRol($t, $u) || Tareas::esAdmin($u)) && $abierta,
+                'eliminar' => $t->origen !== 'auto' && Tareas::puedeAdministrar($t, $u),
+            ],
+        ];
     }
 
-    /**
-     * Obtiene usuarios disponibles para asignar tareas
-     */
-    public function getAvailableUsers(Request $request)
+    private function validar(Request $request, bool $nueva): array
     {
-        $search = $request->get('search', '');
-        
-        $users = User::where('name', 'LIKE', "%{$search}%")
-            ->orWhere('email', 'LIKE', "%{$search}%")
-            ->limit(10)
-            ->get(['id', 'name', 'email']);
-
-        return response()->json([
-            'success' => true,
-            'users' => $users
+        return $request->validate([
+            'title' => ($nueva ? 'required' : 'sometimes') . '|string|max:250',
+            'description' => 'nullable|string|max:5000',
+            'priority' => 'nullable|in:low,medium,high',
+            'due_date' => 'nullable|date',
+            'assigned_to' => 'nullable|integer|exists:users,id',
+            'assigned_role' => 'nullable|string|max:60',
+            'module' => 'nullable|string|max:40',
+            'url' => ['nullable', 'string', 'max:500', 'regex:/^(\/|https?:\/\/)/'],
+            'tags' => 'nullable|array',
+            'tags.*' => 'string|max:40',
         ]);
     }
 
-    /**
-     * Obtiene el conteo de tareas pendientes (para el badge del menú)
-     */
-    public function getPendingCount()
+    private function prohibido(string $msg)
     {
-        $count = WorkflowTask::where('assigned_to', Auth::id())
-            ->whereIn('status', ['pending', 'in_progress'])
-            ->count();
-
-        return response()->json([
-            'count' => $count
-        ]);
-    }
-
-    /**
-     * Obtiene todas las tareas del usuario con filtros avanzados
-     */
-    public function getFilteredTasks(Request $request)
-    {
-        $userId = Auth::id();
-        $query = WorkflowTask::where('assigned_to', $userId);
-
-        // Filtros
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->filled('priority')) {
-            $query->where('priority', $request->priority);
-        }
-
-        if ($request->filled('module')) {
-            $query->where('module', $request->module);
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('title', 'LIKE', "%{$search}%")
-                  ->orWhere('description', 'LIKE', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('due_date_from')) {
-            $query->where('due_date', '>=', $request->due_date_from);
-        }
-
-        if ($request->filled('due_date_to')) {
-            $query->where('due_date', '<=', $request->due_date_to);
-        }
-
-        // Ordenamiento
-        $sortBy = $request->get('sort_by', 'created_at');
-        $sortOrder = $request->get('sort_order', 'desc');
-        $query->orderBy($sortBy, $sortOrder);
-
-        $tasks = $query->paginate($request->get('per_page', 15));
-
-        return response()->json([
-            'success' => true,
-            'tasks' => $tasks
-        ]);
-    }
-
-    /**
-     * Actualiza la prioridad de una tarea
-     */
-    public function updatePriority(Request $request, $id)
-    {
-        $task = WorkflowTask::findOrFail($id);
-        
-        if ($task->assigned_to !== Auth::id() && $task->created_by !== Auth::id()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No tienes permiso para modificar esta tarea'
-            ], 403);
-        }
-
-        $request->validate([
-            'priority' => 'required|in:low,medium,high'
-        ]);
-
-        try {
-            $task->update([
-                'priority' => $request->priority
-            ]);
-
-            $this->createWorkflowLog($task, 'priority_changed', 
-                "Prioridad cambiada a {$request->priority}"
-            );
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Prioridad actualizada',
-                'task' => $task
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al actualizar prioridad: ' . $e->getMessage()
-            ], 500);
-        }
-    }
-
-    /**
-     * Elimina una tarea (solo el creador puede eliminar)
-     */
-    public function destroy($id)
-    {
-        $task = WorkflowTask::findOrFail($id);
-        
-        if ($task->created_by !== Auth::id()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No tienes permiso para eliminar esta tarea'
-            ], 403);
-        }
-
-        try {
-            $task->delete();
-
-            Log::info("Tarea eliminada", [
-                'task_id' => $task->id,
-                'user_id' => Auth::id()
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Tarea eliminada exitosamente'
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al eliminar la tarea: ' . $e->getMessage()
-            ], 500);
-        }
-    }
-
-    public function approve($id)
-    {
-        $task = WorkflowTask::findOrFail($id);
-        
-        // Verificar permisos
-        if ($task->assigned_to !== Auth::id() && !Auth::user()->hasRole('admin')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No tienes permiso para aprobar esta tarea'
-            ], 403);
-        }
-
-        try {
-            // Marcar como completada o en progreso según el caso
-            if ($task->status === 'pending') {
-                $task->markAsInProgress();
-                $message = 'Tarea marcada como en progreso';
-            } else {
-                $task->markAsCompleted();
-                $message = 'Tarea aprobada y completada';
-            }
-
-            // Registrar en logs
-            $this->createWorkflowLog($task, 'approved', 'Tarea aprobada por el usuario');
-
-            // Si es una tarea de requisición, manejar lógica específica
-            if ($task->module === 'requisiciones' && $task->record_id) {
-                $this->handleTaskApprovalForRequisicion($task);
-            }
-
-            return response()->json([
-                'success' => true,
-                'message' => $message,
-                'task' => $task
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al aprobar la tarea: ' . $e->getMessage()
-            ], 500);
-        }
-    }
-
-    /**
-     * Rechaza una tarea
-     */
-    public function reject(Request $request, $id)
-    {
-        $task = WorkflowTask::findOrFail($id);
-        
-        if ($task->assigned_to !== Auth::id() && !Auth::user()->hasRole('admin')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No tienes permiso para rechazar esta tarea'
-            ], 403);
-        }
-
-        $request->validate([
-            'reason' => 'required|string|min:5'
-        ]);
-
-        try {
-            $task->update([
-                'status' => 'rejected'
-            ]);
-
-            // Registrar en logs
-            $this->createWorkflowLog($task, 'rejected', 
-                "Tarea rechazada. Motivo: {$request->reason}"
-            );
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Tarea rechazada',
-                'task' => $task
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al rechazar la tarea: ' . $e->getMessage()
-            ], 500);
-        }
-    }
-
-    /**
-     * Muestra el historial de una tarea
-     */
-    /**
- * Muestra el historial de una tarea
- */
-public function history($id)
-{
-    $task = WorkflowTask::findOrFail($id);
-    
-    // Verificar acceso
-    if ($task->assigned_to !== Auth::id() && $task->created_by !== Auth::id()) {
-        abort(403, 'No tienes permiso para ver el historial de esta tarea');
-    }
-
-    // Obtener logs
-    $logs = WorkflowLog::where('workflow_task_id', $task->id)
-        ->orderBy('created_at', 'desc')
-        ->get();
-
-    // 👇 CORREGIDO: Cambiar 'workflow.history' por 'tareas.history'
-    if (view()->exists('tareas.history')) {
-        return view('tareas.history', compact('task', 'logs'));
-    }
-
-    // Si no existe la vista, devolver JSON
-    return response()->json([
-        'success' => true,
-        'task' => $task,
-        'logs' => $logs
-    ]);
-}
-
-    /**
-     * Maneja la lógica cuando se aprueba una tarea de requisición
-     */
-    private function handleTaskApprovalForRequisicion($task)
-    {
-        try {
-            $requisicion = Requisicion::find($task->record_id);
-            
-            if ($requisicion) {
-                $tipo = $task->getMetadataValue('tipo');
-                
-                if ($tipo === 'requisicion_creada') {
-                    // Si la tarea era de revisión, actualizar estado de requisición
-                    $requisicion->update([
-                        'estatus' => 'revisada'
-                    ]);
-                    
-                    Log::info("Requisición revisada y aprobada", [
-                        'requisicion_id' => $requisicion->id,
-                        'folio' => $requisicion->folio,
-                        'usuario' => Auth::id()
-                    ]);
-                } elseif ($tipo === 'orden_compra') {
-                    // Si la tarea era de orden de compra
-                    Log::info("Orden de Compra aprobada desde requisición", [
-                        'requisicion_id' => $requisicion->id,
-                        'folio' => $requisicion->folio
-                    ]);
-                }
-            }
-        } catch (\Exception $e) {
-            Log::error("Error al procesar aprobación de requisición: " . $e->getMessage());
-        }
+        return response()->json(['success' => false, 'message' => $msg], 403);
     }
 }

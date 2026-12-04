@@ -879,6 +879,9 @@
             <a class="nav-item" href="{{ route('config.notificaciones') }}" style="text-decoration:none;">
                 <i class="fas fa-bell"></i> Notificaciones
             </a>
+            <a class="nav-item" href="{{ route('config.tareas') }}" style="text-decoration:none;">
+                <i class="fas fa-tasks"></i> Tareas automáticas
+            </a>
             <button class="nav-item" data-tab="audit" onclick="showTab('audit')">
                 <i class="fas fa-history"></i> Auditoría
             </button>

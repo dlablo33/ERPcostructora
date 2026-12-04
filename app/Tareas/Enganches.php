@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Tareas;
+
+use App\Models\ProgramacionPago;
+use App\Models\RequisicionActivo;
+use App\Models\RequisicionMaterial;
+use App\Services\Tareas\Tareas;
+
+/**
+ * Cuándo revisar las tareas automáticas:
+ *  - al guardar/borrar los modelos que las originan (Requisicion lo hace en su propio booted());
+ *  - al terminar cualquier petición que modifica datos en Compras, Almacén o Tesorería, porque
+ *    algunas pantallas actualizan con DB::table() y no disparan eventos de modelo;
+ *  - cada hora por el programador (tareas:sincronizar), para lo que depende de la fecha.
+ */
+class Enganches
+{
+    private const PREFIJOS = ['compras', 'almacen', 'admin', 'tesoreria', 'cuentas', 'proyectos'];
+
+    public static function registrar(): void
+    {
+        $material = fn () => Tareas::sincronizarLuego(['almacen.autorizar_material', 'almacen.surtir_material']);
+        RequisicionMaterial::saved($material);
+        RequisicionMaterial::deleted($material);
+
+        $equipo = fn () => Tareas::sincronizarLuego(['almacen.autorizar_equipo', 'almacen.entregar_equipo', 'almacen.recuperar_equipo']);
+        RequisicionActivo::saved($equipo);
+        RequisicionActivo::deleted($equipo);
+
+        $pagos = fn () => Tareas::sincronizarLuego('tesoreria.aplicar_pago');
+        ProgramacionPago::saved($pagos);
+        ProgramacionPago::deleted($pagos);
+
+        if (app()->runningInConsole()) return;
+        app()->booted(function () {
+            $req = request();
+            if (in_array($req->method(), ['GET', 'HEAD', 'OPTIONS'], true)) return;
+            if (in_array(explode('/', trim($req->path(), '/'))[0] ?? '', self::PREFIJOS, true)) {
+                Tareas::sincronizarLuego();
+            }
+        });
+    }
+}
