@@ -5354,5 +5354,10 @@ document.addEventListener('DOMContentLoaded', function() {
     <!-- ===== FIN SERVICE WORKER ===== -->
 
 
+@auth
+    @unless(config('control_center.tenant_login'))
+        @include('layouts.navigation-tour')
+    @endunless
+@endauth
 </body>
 </html>
