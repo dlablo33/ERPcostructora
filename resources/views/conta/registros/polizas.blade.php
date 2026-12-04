@@ -109,7 +109,7 @@
                             <option value="Ajustes">Ajustes</option>
                         </select>
                     </div>
-                    <div><label style="font-weight: 600; margin-bottom: 5px; display: block;">Folio Origen</label><input type="text" id="origen_id" name="origen_id" placeholder="Ej: FAC-001" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;"></div>
+                    <div><label style="font-weight: 600; margin-bottom: 5px; display: block;">Folio Origen</label><input type="number" min="1" step="1" id="origen_id" name="origen_id" placeholder="Ej: 1024 (número)" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;"></div>
                     <div><label style="font-weight: 600; margin-bottom: 5px; display: block;">Proyecto</label>
                         <select id="proyecto_id" name="proyecto_id" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
                             <option value="">Sin proyecto</option>
@@ -222,6 +222,8 @@
     
     function formatDate(dateString) {
         if (!dateString) return '-';
+        const m = String(dateString).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (m) return `${m[3]}/${m[2]}/${m[1]}`;
         const date = new Date(dateString);
         return date.toLocaleDateString('es-MX');
     }
@@ -316,16 +318,16 @@
         const newRow = document.createElement('tr');
         newRow.className = 'movimiento-fila';
         newRow.innerHTML = `
-            <td style="text-align: center;">${contadorMovimientos}<\/td>
-            <td><select class="cuenta-select form-control" style="width: 100%; padding: 6px;">${getCuentasSelectOptions(cuentaId)}</select><\/td>
-            <td><input type="number" step="0.01" class="debe-input form-control" value="${debe}" style="text-align: right; padding: 6px;"><\/td>
-            <td><input type="number" step="0.01" class="haber-input form-control" value="${haber}" style="text-align: right; padding: 6px;"><\/td>
-            <td><input type="text" class="descripcion-input form-control" value="${descripcion.replace(/"/g, '&quot;')}" placeholder="Descripción" style="width: 100%; padding: 6px;"><\/td>
+            <td style="text-align: center;">${contadorMovimientos}</td>
+            <td><select class="cuenta-select form-control" style="width: 100%; padding: 6px;">${getCuentasSelectOptions(cuentaId)}</select></td>
+            <td><input type="number" step="0.01" class="debe-input form-control" value="${debe}" style="text-align: right; padding: 6px;"></td>
+            <td><input type="number" step="0.01" class="haber-input form-control" value="${haber}" style="text-align: right; padding: 6px;"></td>
+            <td><input type="text" class="descripcion-input form-control" value="${descripcion.replace(/"/g, '&quot;')}" placeholder="Descripción" style="width: 100%; padding: 6px;"></td>
             <td style="text-align: center;">
                 <button type="button" class="btn-eliminar-movimiento" style="background: none; border: none; color: #dc3545; cursor: pointer;">
                     <i class="fas fa-trash-alt"></i>
                 </button>
-            <\/td>
+            </td>
         `;
         
         newRow.querySelector('.debe-input').addEventListener('input', calcularTotales);
@@ -393,7 +395,7 @@
             document.getElementById('poliza_id').value = data.poliza_contable_id;
             document.getElementById('fecha').value = data.fecha;
             document.getElementById('origen').value = data.origen;
-            document.getElementById('origen_id').value = data.folio_origen;
+            document.getElementById('origen_id').value = /^\d+$/.test(String(data.folio_origen ?? '')) ? data.folio_origen : '';
             document.getElementById('descripcion').value = data.descripcion;
             document.getElementById('proyecto_id').value = data.proyecto_id || '';
         } else {
@@ -445,7 +447,7 @@
         const data = {
             fecha: document.getElementById('fecha').value,
             origen: document.getElementById('origen').value,
-            origen_id: document.getElementById('origen_id').value,
+            origen_id: document.getElementById('origen_id').value || null,
             descripcion: document.getElementById('descripcion').value,
             proyecto_id: document.getElementById('proyecto_id').value || null,
             total_debe: totalDebe,
@@ -501,7 +503,7 @@
             }
         } catch (error) {
             console.error('Error cargando datos:', error);
-            document.getElementById('tablaBody').innerHTML = '<tr><td colspan="13" style="text-align: center; padding: 40px; color: red;">Error al cargar datos: ' + error.message + '<\/td><\/tr>';
+            document.getElementById('tablaBody').innerHTML = '<tr><td colspan="13" style="text-align: center; padding: 40px; color: red;">Error al cargar datos: ' + error.message + '</td></tr>';
         }
     }
     
@@ -515,7 +517,7 @@
         const totalPaginas = Math.ceil(datosOriginales.length / registrosPorPagina);
         
         if (datosOriginales.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="13" style="text-align: center; padding: 40px;">No hay datos disponibles<\/td><\/tr>';
+            tbody.innerHTML = '<tr><td colspan="13" style="text-align: center; padding: 40px;">No hay datos disponibles</td></tr>';
             document.getElementById('totalCargos').textContent = '$0.00';
             document.getElementById('totalAbonos').textContent = '$0.00';
             actualizarPaginacion(0, totalPaginas);
@@ -542,23 +544,23 @@
             const proyecto = poliza.proyecto_nombre || poliza.proyecto || '-';
             
             html += `<tr>
-                <td style="text-align: center;"><div class="verificado-cuadro ${verificadoClass}"></div><\/td>
-                <td><strong>${folio}<\/strong><\/td>
-                <td><span class="badge ${badgeClass}">${poliza.estatus || 'Registrado'}</span><\/td>
-                <td>${formatDate(poliza.fecha)}<\/td>
-                <td>${descripcion}<\/td>
-                <td>${origen}<\/td>
-                <td>${folioOrigen}<\/td>
-                <td>${tipo}<\/td>
-                <td>${cartaPorte}<\/td>
-                <td>${proyecto}<\/td>
-                <td style="text-align: right; font-weight: bold; color: #2e7d32;">${formatCurrency(cargo)}<\/td>
-                <td style="text-align: right; font-weight: bold; color: #c62828;">${formatCurrency(abono)}<\/td>
+                <td style="text-align: center;"><div class="verificado-cuadro ${verificadoClass}"></div></td>
+                <td><strong>${folio}</strong></td>
+                <td><span class="badge ${badgeClass}">${poliza.estatus || 'Registrado'}</span></td>
+                <td>${formatDate(poliza.fecha)}</td>
+                <td>${descripcion}</td>
+                <td>${origen}</td>
+                <td>${folioOrigen}</td>
+                <td>${tipo}</td>
+                <td>${cartaPorte}</td>
+                <td>${proyecto}</td>
+                <td style="text-align: right; font-weight: bold; color: #2e7d32;">${formatCurrency(cargo)}</td>
+                <td style="text-align: right; font-weight: bold; color: #c62828;">${formatCurrency(abono)}</td>
                 <td style="text-align: center;">
                     <i class="fas fa-edit" onclick="abrirModalEditar(${poliza.poliza_contable_id})" style="color: #083CAE; cursor: pointer; margin-right: 8px;" title="Editar"></i>
                     <i class="fas fa-trash-alt" onclick="mostrarModalEliminar(${poliza.poliza_contable_id})" style="color: #dc3545; cursor: pointer;" title="Eliminar"></i>
-                <\/td>
-            <\/tr>`;
+                </td>
+            </tr>`;
         });
         
         tbody.innerHTML = html;
@@ -679,7 +681,8 @@
                     const filtrados = datosOriginales.filter(item => 
                         (item.descripcion?.toLowerCase() || '').includes(busqueda) ||
                         (item.origen?.toLowerCase() || '').includes(busqueda) ||
-                        (item.folio_origen?.toLowerCase() || '').includes(busqueda) ||
+                        String(item.folio_origen ?? '').toLowerCase().includes(busqueda) ||
+                        String(item.folio ?? '').toLowerCase().includes(busqueda) ||
                         (item.estatus?.toLowerCase() || '').includes(busqueda)
                     );
                     datosOriginales = filtrados;
@@ -697,7 +700,11 @@
         await cargarDatos();
     }
     
-    inicializar();
+    inicializar().then(() => {
+        // Llegada desde Diario General (?editar=ID): abrir directamente la póliza en edición
+        const editar = new URLSearchParams(location.search).get('editar');
+        if (editar && /^\d+$/.test(editar)) abrirModalEditar(editar);
+    });
     
     window.abrirModalEditar = abrirModalEditar;
     window.mostrarModalEliminar = mostrarModalEliminar;

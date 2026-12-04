@@ -121,7 +121,7 @@
                         </thead>
                         <tbody>
                             @forelse($movimientos as $mov)
-                            <tr>
+                            <tr data-mov='@json($mov)'>
                                 <td>{{ $mov->fecha_formateada }}</td>
                                 <td>{{ $mov->poliza }}</td>
                                 <td>{{ $mov->cuenta }}</td>
@@ -133,9 +133,9 @@
                                 <td>{{ $mov->proyecto_nombre ?? '-' }}</td>
                                 <td style="background:white;position:sticky;right:0;">
                                     <div style="display:flex; gap:8px; justify-content:center;">
-                                        <i class="fas fa-eye" style="cursor:pointer;color:#083CAE;" title="Ver"></i>
-                                        <i class="fas fa-edit" style="cursor:pointer;color:#083CAE;" title="Editar"></i>
-                                        <i class="fas fa-trash-alt" style="cursor:pointer;color:#083CAE;" title="Eliminar"></i>
+                                        <i class="fas fa-eye" data-accion="ver" style="cursor:pointer;color:#083CAE;" title="Ver detalle"></i>
+                                        <i class="fas fa-edit" data-accion="editar" style="cursor:pointer;color:#083CAE;" title="Editar póliza"></i>
+                                        <i class="fas fa-trash-alt" data-accion="eliminar" style="cursor:pointer;color:#dc3545;" title="Eliminar póliza"></i>
                                     </div>
                                 </td>
                             </tr>
@@ -196,6 +196,72 @@ document.addEventListener('DOMContentLoaded', function() {
         btnAplicar.title = 'Hay cambios sin aplicar';
     }));
 });
+</script>
+<script src="{{ asset('js/erp-detail-modal.js') }}?v={{ filemtime(public_path('js/erp-detail-modal.js')) }}"></script>
+<script>
+// Acciones por movimiento. Cada renglón es un movimiento de una póliza contable:
+// Ver muestra el movimiento y la póliza completa; Editar y Eliminar operan sobre la póliza
+// (eliminar un solo movimiento la dejaría desbalanceada).
+(function () {
+    const dinero = (n) => '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const esc = (t) => { const d = document.createElement('div'); d.textContent = t ?? ''; return d.innerHTML; };
+
+    async function ver(mov) {
+        ErpDetalle.cargando('Detalle del Movimiento', 'fa-book');
+        let poliza = null, movimientos = [];
+        try {
+            const r = await fetch(`/conta/poliza/${mov.poliza_contable_id}`, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+            const d = await r.json();
+            if (d.success) { poliza = d.poliza; movimientos = d.movimientos || []; }
+        } catch (e) { console.error(e); }
+        const filas = movimientos.map(m => `<tr><td>${esc(m.cuenta_codigo || '')} ${esc(m.cuenta_nombre || '')}</td><td>${esc(m.descripcion || '')}</td>
+            <td style="text-align:right">${m.debe > 0 ? dinero(m.debe) : '-'}</td><td style="text-align:right">${m.haber > 0 ? dinero(m.haber) : '-'}</td></tr>`).join('');
+        ErpDetalle.abrir({
+            titulo: 'Detalle del Movimiento',
+            icono: 'fa-book',
+            campos: [
+                { label: 'Póliza', valor: mov.poliza },
+                { label: 'Fecha', valor: mov.fecha_formateada },
+                { label: 'Cuenta', valor: `${mov.cuenta} - ${mov.nombre_cuenta}` },
+                { label: 'Proyecto', valor: mov.proyecto_nombre },
+                { label: 'Cargo', valor: mov.cargo > 0 ? dinero(mov.cargo) : '-', destacado: mov.cargo > 0 },
+                { label: 'Abono', valor: mov.abono > 0 ? dinero(mov.abono) : '-', destacado: mov.abono > 0 },
+                { label: 'Tipo', html: `<span class="badge ${esc(mov.badge_class)}">${esc(mov.tipo)}</span>` },
+                { label: 'Tipo de póliza', valor: mov.tipo_poliza },
+                { label: 'Concepto del movimiento', valor: mov.concepto, completo: true },
+                { label: 'Descripción de la póliza', valor: poliza?.descripcion ?? mov.poliza_concepto, completo: true },
+            ],
+            secciones: movimientos.length ? [{ titulo: `Movimientos de la póliza ${mov.poliza}`, html:
+                `<table><thead><tr><th>Cuenta</th><th>Descripción</th><th style="text-align:right">Cargo</th><th style="text-align:right">Abono</th></tr></thead><tbody>${filas}</tbody></table>` }] : [],
+            acciones: [{ texto: 'Editar póliza', icono: 'fa-edit', color: '#083CAE', onClick: () => editar(mov) }],
+        });
+    }
+
+    function editar(mov) {
+        window.location.href = `/conta/poliza?editar=${encodeURIComponent(mov.poliza_contable_id)}`;
+    }
+
+    async function eliminar(mov) {
+        if (!confirm(`Este movimiento pertenece a la póliza ${mov.poliza}.\nSe eliminará la póliza completa con todos sus movimientos. ¿Continuar?`)) return;
+        try {
+            const r = await fetch(`/conta/poliza/${mov.poliza_contable_id}`, {
+                method: 'DELETE', credentials: 'same-origin',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+            });
+            const d = await r.json().catch(() => ({}));
+            if (r.ok && d.success) { alert(d.message || 'Póliza eliminada'); location.reload(); }
+            else alert('Error: ' + (d.message || 'No se pudo eliminar la póliza'));
+        } catch (e) { alert('Error al eliminar: ' + e.message); }
+    }
+
+    document.getElementById('tablaDiario').addEventListener('click', (e) => {
+        const icono = e.target.closest('[data-accion]');
+        const tr = icono?.closest('tr[data-mov]');
+        if (!tr) return;
+        const mov = JSON.parse(tr.dataset.mov);
+        ({ ver, editar, eliminar })[icono.dataset.accion]?.(mov);
+    });
+})();
 </script>
 <script src="{{ asset('js/erp-table-grouping.js') }}?v={{ filemtime(public_path('js/erp-table-grouping.js')) }}"></script>
 <script>

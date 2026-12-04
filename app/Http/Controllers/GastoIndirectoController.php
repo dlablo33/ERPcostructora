@@ -359,11 +359,21 @@ class GastoIndirectoController extends Controller
             $gasto = GastoIndirecto::findOrFail($id);
 
             $validated = $request->validate([
-                'fecha'        => 'sometimes|required|date',
-                'monto'        => 'sometimes|required|numeric|min:0.01',
-                'proveedor_id' => 'nullable|exists:proveedores,id', // 👈
-                'concepto'     => 'nullable|string',
+                'proyecto_id'    => 'sometimes|required|exists:proyectos,id',
+                'fecha'          => 'sometimes|required|date',
+                'monto'          => 'sometimes|required|numeric|min:0.01',
+                'tipo'           => 'sometimes|required|string',
+                'proveedor_id'   => 'nullable|exists:proveedores,id',
+                'tipo_documento' => 'nullable|string|max:50',
+                'forma_pago'     => 'nullable|string|max:50',
+                'concepto'       => 'nullable|string',
             ]);
+
+            // El tipo de gasto se guarda como partida (igual que al registrar); antes se ignoraba al editar.
+            if (array_key_exists('tipo', $validated)) {
+                $validated['partida'] = $this->getPartidaFromTipo($validated['tipo']);
+                unset($validated['tipo']);
+            }
 
             $gasto->update($validated);
             $gasto->load(['proyecto', 'proveedor']);

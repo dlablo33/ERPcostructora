@@ -832,7 +832,7 @@
                     <button type="button" class="btn-cancelar" onclick="togglePanelNuevoGasto()">
                         <i class="fas fa-times"></i> Cancelar
                     </button>
-                    <button type="button" class="btn-guardar" onclick="agregarGasto()">
+                    <button type="button" class="btn-guardar" id="btnGuardarGasto" onclick="agregarGasto()">
                         <i class="fas fa-save"></i> Guardar Gasto
                     </button>
                 </div>
@@ -1160,11 +1160,22 @@ function setTab(el, tab) {
     cargarDatos();
 }
 
+// Gasto en edición (null = alta). Antes "Editar" llenaba el formulario pero al guardar se creaba otro registro.
+let editingGastoId = null;
+function modoEdicion(gasto) {
+    editingGastoId = gasto ? gasto.id : null;
+    document.getElementById('btnGuardarGasto').innerHTML = gasto
+        ? '<i class="fas fa-save"></i> Actualizar Gasto'
+        : '<i class="fas fa-save"></i> Guardar Gasto';
+}
+
 // Panel nuevo gasto
 function togglePanelNuevoGasto() {
     const panel = document.getElementById('panelNuevoGasto');
     panel.classList.toggle('show');
+    if (!panel.classList.contains('show')) { modoEdicion(null); limpiarFormulario(); }
     if (panel.classList.contains('show')) {
+        modoEdicion(null);
         document.getElementById('fFecha').value = new Date().toISOString().split('T')[0];
         document.getElementById('fFolio').value = 'Generando...';
         document.getElementById('fAvance').value = '0';
@@ -1192,7 +1203,7 @@ async function agregarGasto() {
         proyecto_id: parseInt(proyectoId),
         fecha: fecha,
         monto: monto,
-        categoria: categoria,
+        categoria_id: parseInt(categoria),
         proveedor: document.getElementById('fProveedor').value,
         partida: document.getElementById('fPartida').value,
         tipo_documento: document.getElementById('fTipoDoc').value,
@@ -1202,16 +1213,18 @@ async function agregarGasto() {
     };
     
     try {
-        const response = await fetch(API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+        const editando = editingGastoId;
+        const response = await fetch(editando ? `${API_URL}/${editando}` : API_URL, {
+            method: editando ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
             body: JSON.stringify(data)
         });
         const result = await response.json();
         
         if (result.success) {
-            mostrarToast('✅ Gasto registrado correctamente', 'success');
+            mostrarToast(editando ? '✅ Gasto actualizado correctamente' : '✅ Gasto registrado correctamente', 'success');
             togglePanelNuevoGasto();
+            modoEdicion(null);
             limpiarFormulario();
             cargarDatos();
             cargarFiltros();
@@ -1268,8 +1281,9 @@ function editarGasto(id) {
     document.getElementById('fProyecto').value = gasto.proyecto_id;
     document.getElementById('fFecha').value = gasto.fecha;
     document.getElementById('fMonto').value = gasto.monto;
-    document.getElementById('fCategoria').value = gasto.categoria;
-    document.getElementById('fProveedor').value = gasto.proveedor;
+    document.getElementById('fCategoria').value = gasto.categoria_id || '';
+    document.getElementById('fProveedor').value = gasto.proveedor_id ? gasto.proveedor : '';
+    document.getElementById('fFolio').value = gasto.folio;
     document.getElementById('fPartida').value = gasto.partida !== '—' ? gasto.partida : '';
     document.getElementById('fTipoDoc').value = gasto.tipo_documento;
     document.getElementById('fEstatus').value = gasto.estatus;
@@ -1280,6 +1294,7 @@ function editarGasto(id) {
     if (!panel.classList.contains('show')) {
         panel.classList.add('show');
     }
+    modoEdicion(gasto);
     mostrarToast(`Editando: ${gasto.folio}`, 'info');
     window.scrollTo({ top: 200, behavior: 'smooth' });
 }

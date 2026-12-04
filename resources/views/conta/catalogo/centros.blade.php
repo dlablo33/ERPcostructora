@@ -155,7 +155,7 @@
                             </thead>
                             <tbody>
                                 @foreach($proyectos as $proyecto)
-                                <tr style="background-color: {{ $loop->iteration % 2 == 0 ? '#f8f9fa' : '#ffffff' }};">
+                                <tr data-centro='@json($proyecto)' style="background-color: {{ $loop->iteration % 2 == 0 ? '#f8f9fa' : '#ffffff' }};">
                                     <td style="padding: 10px;"><strong>{{ $proyecto->codigo }}</strong></td>
                                     <td style="padding: 10px;">{{ $proyecto->nombre }}</td>
                                     <td style="padding: 10px;">{{ $proyecto->tipo ?? '-' }}</td>
@@ -171,9 +171,9 @@
                                     </td>
                                     <td style="padding: 10px; text-align: center;"><span class="badge {{ $proyecto->badge_class }}">{{ ucfirst($proyecto->estado ?? 'Desconocido') }}</span></td>
                                     <td style="padding: 10px; text-align: center;">
-                                        <i class="fas fa-eye" data-id="{{ $proyecto->id }}" style="color: #083CAE; cursor: pointer; margin: 0 5px;" title="Ver"></i>
-                                        <i class="fas fa-edit" data-id="{{ $proyecto->id }}" style="color: #ffc107; cursor: pointer; margin: 0 5px;" title="Editar"></i>
-                                        <i class="fas fa-chart-line" data-id="{{ $proyecto->id }}" style="color: #17a2b8; cursor: pointer; margin: 0 5px;" title="Ver movimientos"></i>
+                                        <i class="fas fa-eye" data-accion="ver" data-id="{{ $proyecto->id }}" style="color: #083CAE; cursor: pointer; margin: 0 5px;" title="Ver detalle"></i>
+                                        <i class="fas fa-edit" data-accion="editar" data-id="{{ $proyecto->id }}" style="color: #ffc107; cursor: pointer; margin: 0 5px;" title="Editar"></i>
+                                        <i class="fas fa-chart-line" data-accion="movimientos" data-id="{{ $proyecto->id }}" style="color: #17a2b8; cursor: pointer; margin: 0 5px;" title="Ver movimientos"></i>
                                     </td>
                                 </tr>
                                 @endforeach
@@ -421,9 +421,9 @@
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
+<script src="{{ asset('js/erp-detail-modal.js') }}?v={{ filemtime(public_path('js/erp-detail-modal.js')) }}"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        console.log('DOM cargado - Centros de Costos');
         
         // Manejo de pestañas
         const tabButtons = document.querySelectorAll('.tab-button');
@@ -463,23 +463,85 @@
             });
         });
 
-        // Acciones de iconos
-        document.querySelectorAll('.fa-eye').forEach(icon => {
-            icon.addEventListener('click', function() {
-                alert('Ver detalle del centro');
+        // Acciones de iconos: cada centro de costos es un proyecto
+        const dinero = (n) => '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const esc = (t) => { const d = document.createElement('div'); d.textContent = t ?? ''; return d.innerHTML; };
+        const fecha = (f) => { const m = String(f || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : (f || ''); };
+        const cargarDetalle = async (id) => {
+            const r = await fetch(`/conta/centros/${id}/detalle`, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+            const d = await r.json();
+            if (!r.ok || !d.success) throw new Error(d.message || 'HTTP ' + r.status);
+            return d;
+        };
+        const tablaMovimientos = (movs) => `<table><thead><tr><th>Fecha</th><th>Póliza</th><th>Cuenta</th><th>Concepto</th>
+            <th style="text-align:right">Cargo</th><th style="text-align:right">Abono</th></tr></thead><tbody>${movs.map(m => `<tr>
+            <td>${fecha(m.fecha)}</td><td>${esc(m.poliza)}</td><td>${esc(m.cuenta_codigo || '')} ${esc(m.cuenta_nombre || '')}</td><td>${esc(m.concepto || '')}</td>
+            <td style="text-align:right">${Number(m.debe) > 0 ? dinero(m.debe) : '-'}</td><td style="text-align:right">${Number(m.haber) > 0 ? dinero(m.haber) : '-'}</td></tr>`).join('')}</tbody></table>`;
+
+        async function ver(c) {
+            ErpDetalle.cargando('Detalle del Centro de Costos', 'fa-sitemap');
+            let p = {};
+            try { p = (await cargarDetalle(c.id)).proyecto || {}; } catch (e) { console.error(e); }
+            ErpDetalle.abrir({
+                titulo: 'Detalle del Centro de Costos',
+                icono: 'fa-sitemap',
+                campos: [
+                    { label: 'Código', valor: c.codigo },
+                    { label: 'Nombre', valor: c.nombre },
+                    { label: 'Tipo', valor: c.tipo },
+                    { label: 'Categoría', valor: p.categoria },
+                    { label: 'Responsable', valor: c.responsable_nombre },
+                    { label: 'Cliente', valor: p.cliente_nombre },
+                    { label: 'Ubicación', valor: p.ubicacion },
+                    { label: 'Periodo', valor: [fecha(p.fecha_inicio), fecha(p.fecha_fin)].filter(Boolean).join(' al ') },
+                    { label: 'Presupuesto', valor: c.presupuesto_formateado },
+                    { label: 'Ejercido', valor: c.ejercido_formateado },
+                    { label: 'Disponible', valor: c.disponible_formateado, destacado: true },
+                    { label: 'Avance del presupuesto', valor: (c.porcentaje ?? 0) + '%' },
+                    { label: 'Estado', html: `<span class="badge ${esc(c.badge_class)}">${esc((c.estado || '').charAt(0).toUpperCase() + (c.estado || '').slice(1))}</span>` },
+                    { label: 'Descripción', valor: p.descripcion, completo: true },
+                ],
+                acciones: [
+                    { texto: 'Ver movimientos', icono: 'fa-chart-line', color: '#17a2b8', onClick: () => movimientos(c) },
+                    { texto: 'Editar', icono: 'fa-edit', color: '#083CAE', onClick: () => editar(c) },
+                ],
             });
-        });
-        
-        document.querySelectorAll('.fa-edit').forEach(icon => {
-            icon.addEventListener('click', function() {
-                alert('Editar centro');
-            });
-        });
-        
-        document.querySelectorAll('.fa-chart-line').forEach(icon => {
-            icon.addEventListener('click', function() {
-                alert('Ver movimientos del centro');
-            });
+        }
+
+        function editar(c) {
+            window.location.href = `/proyectos/${c.id}/edit`;
+        }
+
+        async function movimientos(c) {
+            ErpDetalle.cargando(`Movimientos de ${c.codigo}`, 'fa-chart-line');
+            try {
+                const d = await cargarDetalle(c.id);
+                ErpDetalle.abrir({
+                    titulo: `Movimientos de ${c.codigo} - ${c.nombre}`,
+                    icono: 'fa-chart-line',
+                    campos: [
+                        { label: 'Movimientos', valor: d.totales.cantidad },
+                        { label: 'Presupuesto', valor: c.presupuesto_formateado },
+                        { label: 'Total cargos (ejercido)', valor: dinero(d.totales.cargos), destacado: true },
+                        { label: 'Total abonos', valor: dinero(d.totales.abonos) },
+                    ],
+                    secciones: [{
+                        titulo: d.movimientos.length ? (d.totales.cantidad > d.movimientos.length ? `Últimos ${d.movimientos.length} movimientos` : 'Movimientos contables') : 'Movimientos contables',
+                        html: d.movimientos.length ? tablaMovimientos(d.movimientos) : '<p style="color:#6c757d;margin:0">Este centro de costos no tiene movimientos contables registrados.</p>',
+                    }],
+                });
+            } catch (e) {
+                console.error(e);
+                ErpDetalle.error('Movimientos del Centro de Costos', 'No se pudieron cargar los movimientos.');
+            }
+        }
+
+        document.getElementById('tab-lista').addEventListener('click', (e) => {
+            const icono = e.target.closest('[data-accion]');
+            const tr = icono?.closest('tr[data-centro]');
+            if (!tr) return;
+            const c = JSON.parse(tr.dataset.centro);
+            ({ ver, editar, movimientos })[icono.dataset.accion]?.(c);
         });
     });
 </script>

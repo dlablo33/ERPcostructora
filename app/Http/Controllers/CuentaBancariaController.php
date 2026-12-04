@@ -7,6 +7,7 @@ use App\Models\Banco;
 use App\Models\Moneda;
 use App\Models\Proyecto;
 use App\Models\CuentaContable;
+use App\Models\MovimientoBancario;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -227,11 +228,11 @@ public function actualizarSaldo($id)
         
         return response()->json([
             'success' => true,
-            'message' => 'Saldo actualizado correctamente',
+            'message' => 'Saldo actualizado correctamente: $' . number_format($nuevoSaldo, 2),
             'saldo_actual' => $nuevoSaldo,
             'saldo_formateado' => '$' . number_format($nuevoSaldo, 2)
         ]);
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
         Log::error('Error al actualizar saldo: ' . $e->getMessage());
         return response()->json([
             'success' => false,
@@ -270,7 +271,7 @@ public function actualizarTodosSaldos()
             'success' => true,
             'message' => "Se actualizaron {$actualizadas} cuentas correctamente"
         ]);
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
         Log::error('Error al actualizar todos los saldos: ' . $e->getMessage());
         return response()->json([
             'success' => false,

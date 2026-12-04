@@ -694,14 +694,8 @@
                     <select class="filter-select" id="filterProveedor" onchange="filtrar()">
                         <option value="">Todos los proveedores</option>
                     </select>
-                    <select class="filter-select" id="filterTipo" onchange="filtrar()">
-                        <option value="">Todos los tipos</option>
-                        <option value="ADMIN01">Administrativos</option>
-                        <option value="VIA01">Viáticos</option>
-                        <option value="SER01">Servicios</option>
-                        <option value="SEG01">Seguros</option>
-                        <option value="IMP01">Impuestos</option>
-                    </select>
+                    {{-- El tipo de gasto se elige con las pestañas superiores (ERP-459) --}}
+                    <input type="hidden" id="filterTipo" value="">
                     <span class="filter-badge" id="filterCount">0</span>
                 </div>
             </div>

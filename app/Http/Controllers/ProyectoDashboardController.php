@@ -277,6 +277,46 @@ class ProyectoDashboardController extends Controller
         ]);
     }
     
+    /**
+     * Detalle de un centro de costos (proyecto) y sus movimientos contables (pólizas del proyecto).
+     */
+    public function detalle(int $id)
+    {
+        $proyecto = DB::table('proyectos')->whereNull('deleted_at')->where('id', $id)
+            ->first(['id', 'codigo', 'nombre', 'tipo_proyecto', 'categoria', 'ubicacion', 'fecha_inicio', 'fecha_fin',
+                'cliente_nombre', 'presupuesto_total', 'status', 'descripcion', 'responsable_id']);
+        if (!$proyecto) {
+            return response()->json(['success' => false, 'message' => 'Centro de costos no encontrado'], 404);
+        }
+
+        $base = DB::table('polizas_contables as pc')
+            ->join('movimientos_poliza as mp', 'pc.poliza_contable_id', '=', 'mp.poliza_contable_id')
+            ->leftJoin('cuentas_contables as cc', 'mp.cuenta_contable_id', '=', 'cc.id')
+            ->where('pc.proyecto_id', $id)
+            ->whereNull('pc.deleted_at')
+            ->whereNull('mp.deleted_at');
+
+        $totales = (clone $base)->selectRaw('COALESCE(SUM(mp.debe),0) as cargos, COALESCE(SUM(mp.haber),0) as abonos, COUNT(*) as cantidad')->first();
+        $movimientos = (clone $base)
+            ->select('pc.poliza_contable_id', 'pc.fecha', 'pc.folio as poliza', 'cc.codigo as cuenta_codigo', 'cc.nombre as cuenta_nombre',
+                DB::raw('COALESCE(mp.descripcion, pc.descripcion) as concepto'), 'mp.debe', 'mp.haber')
+            ->orderByDesc('pc.fecha')->orderByDesc('pc.poliza_contable_id')->orderBy('mp.id')
+            ->limit(200)
+            ->get();
+
+        $responsable = $proyecto->responsable_id ? DB::table('users')->where('id', $proyecto->responsable_id)->value('name') : null;
+        $proyecto->responsable_nombre = $responsable;
+        $proyecto->ejercido = (float) $totales->cargos;
+        $proyecto->disponible = (float) $proyecto->presupuesto_total - (float) $totales->cargos;
+
+        return response()->json([
+            'success' => true,
+            'proyecto' => $proyecto,
+            'totales' => ['cargos' => (float) $totales->cargos, 'abonos' => (float) $totales->abonos, 'cantidad' => (int) $totales->cantidad],
+            'movimientos' => $movimientos,
+        ]);
+    }
+
     public function exportarExcel(Request $request)
     {
         $filtroTipo = $request->input('tipo', '');

@@ -255,6 +255,7 @@ function cargarCuentas() {
 
 // Función para actualizar saldo de una cuenta específica
 function actualizarSaldoCuenta(cuentaId) {
+    if (!confirm('Se recalculará el saldo actual de la cuenta: saldo inicial + ingresos aplicados − egresos aplicados. ¿Continuar?')) return;
     fetch(`/api/cuentas-bancarias/${cuentaId}/actualizar-saldo`, {
         method: 'POST',
         headers: {
@@ -264,7 +265,7 @@ function actualizarSaldoCuenta(cuentaId) {
         },
         credentials: 'same-origin'
     })
-    .then(response => response.json())
+    .then(response => response.json().catch(() => ({ success: false, message: 'Error del servidor (' + response.status + ')' })))
     .then(result => {
         if (result.success) {
             mostrarNotificacion(result.message, 'success');

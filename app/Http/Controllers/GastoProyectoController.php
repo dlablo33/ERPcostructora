@@ -202,8 +202,10 @@ class GastoProyectoController extends Controller
                 'proyecto_codigo' => $gasto->proyecto_codigo,
                 'proyecto_nombre' => $gasto->proyecto_nombre,
                 'proyecto_color' => $gasto->proyecto_color,
+                'categoria_id' => $gasto->categoria_id,
                 'categoria' => $gasto->categoria_nombre,
                 'categoria_grupo' => $gasto->categoria_grupo,
+                'proveedor_id' => $gasto->proveedor_id,
                 'proveedor' => $gasto->proveedor_nombre,
                 'monto' => $gasto->monto,
                 'monto_formateado' => $gasto->monto_formateado,
@@ -228,6 +230,7 @@ class GastoProyectoController extends Controller
             'proyecto_id' => 'required|exists:proyectos,id',
             'fecha' => 'required|date',
             'monto' => 'required|numeric|min:0.01',
+            'categoria_id' => 'nullable|integer|exists:categorias_gastos,id',
             'categoria' => 'nullable|string',
             'proveedor' => 'nullable|string|max:200',
             'partida' => 'nullable|string|max:50',
@@ -237,18 +240,8 @@ class GastoProyectoController extends Controller
             'notas' => 'nullable|string'
         ]);
         
-        // Buscar categoría existente por nombre (no crear nuevas)
-        $categoriaId = null;
-        if (!empty($validated['categoria'])) {
-            $categoria = DB::table('categorias_gastos')
-                ->where('nombre', $validated['categoria'])
-                ->first();
-            
-            if ($categoria) {
-                $categoriaId = $categoria->id;
-            }
-            // Si no existe, no crear una nueva - dejar como null
-        }
+        // Categoría del catálogo: por id (lo que envía la pantalla) o por nombre; no se crean nuevas
+        $categoriaId = $this->resolverCategoria($validated);
         
         // Buscar o crear proveedor (esto está bien)
         $proveedorId = null;
@@ -343,8 +336,10 @@ class GastoProyectoController extends Controller
             $gasto = GastoProyecto::findOrFail($id);
             
             $validated = $request->validate([
+                'proyecto_id' => 'sometimes|required|exists:proyectos,id',
                 'fecha' => 'sometimes|required|date',
                 'monto' => 'sometimes|required|numeric|min:0.01',
+                'categoria_id' => 'nullable|integer|exists:categorias_gastos,id',
                 'categoria' => 'nullable|string',
                 'proveedor' => 'nullable|string|max:200',
                 'partida' => 'nullable|string|max:50',
@@ -354,37 +349,61 @@ class GastoProyectoController extends Controller
                 'notas' => 'nullable|string'
             ]);
             
-            // Actualizar categoría si es necesario
-            if (isset($validated['categoria']) && !empty($validated['categoria'])) {
-                $categoria = CategoriaGasto::firstOrCreate(
-                    ['nombre' => $validated['categoria']],
-                    ['activo' => true]
-                );
-                $gasto->categoria_id = $categoria->id;
+            // Categoría del catálogo (por id o nombre). Antes se buscaba el id como nombre y se creaba
+            // una categoría nueva con ese número, por eso el grid mostraba "-" o un valor incorrecto.
+            if (array_key_exists('categoria_id', $validated) || array_key_exists('categoria', $validated)) {
+                $gasto->categoria_id = $this->resolverCategoria($validated);
             }
             
-            // Actualizar proveedor si es necesario
-            if (isset($validated['proveedor']) && !empty($validated['proveedor'])) {
+            // Proveedor (texto libre): se busca o se registra
+            if (!empty($validated['proveedor'])) {
                 $proveedor = Proveedor::firstOrCreate(
                     ['nombre' => $validated['proveedor']],
                     ['activo' => true]
                 );
                 $gasto->proveedor_id = $proveedor->id;
+            } elseif (array_key_exists('proveedor', $validated)) {
+                $gasto->proveedor_id = null;
             }
             
-            $gasto->update($validated);
+            $gasto->fill(collect($validated)->only(['proyecto_id', 'fecha', 'monto', 'partida', 'tipo_documento', 'estatus', 'avance', 'notas'])->all());
+            $gasto->save();
             
             return response()->json([
                 'success' => true,
                 'message' => 'Gasto actualizado correctamente'
             ]);
             
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first() ?? 'Datos inválidos',
+                'errors' => $e->errors(),
+            ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Error al actualizar: ' . $e->getMessage()
             ], 500);
         }
+    }
+    
+    /**
+     * Id de categoría a partir de categoria_id o del nombre (solo categorías existentes).
+     */
+    private function resolverCategoria(array $validated): ?int
+    {
+        if (!empty($validated['categoria_id'])) {
+            return (int) $validated['categoria_id'];
+        }
+        if (!empty($validated['categoria'])) {
+            $valor = $validated['categoria'];
+            $id = ctype_digit((string) $valor)
+                ? DB::table('categorias_gastos')->where('id', (int) $valor)->value('id')
+                : DB::table('categorias_gastos')->where('nombre', $valor)->value('id');
+            return $id ? (int) $id : null;
+        }
+        return null;
     }
     
     /**

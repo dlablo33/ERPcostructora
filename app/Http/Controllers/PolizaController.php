@@ -45,18 +45,18 @@ class PolizaController extends Controller
                 $data[] = [
                     'poliza_contable_id' => $poliza->poliza_contable_id,
                     'folio' => $poliza->folio,
-                    'estatus' => $poliza->estatus ?? 'Registrado',
-                    'fecha' => $poliza->fecha,
+                    'estatus' => 'Registrado',
+                    'fecha' => $poliza->fecha?->format('Y-m-d'),
                     'descripcion' => $poliza->descripcion ?? '-',
                     'origen' => $poliza->origen ?? '-',
                     'folio_origen' => $poliza->origen_id ?? '-',
-                    'tipo_poliza' => $poliza->tipo_poliza ?? 'diario',
-                    'carta_porte_id' => $poliza->carta_porte_id ?? '-',
+                    'tipo_poliza' => $poliza->tipo ?? 'diario',
+                    'carta_porte_id' => '-',
                     'proyecto_id' => $poliza->proyecto_id,
                     'proyecto_nombre' => $poliza->proyecto ? $poliza->proyecto->nombre : null,
-                    'monto_cargo' => floatval($poliza->monto_cargo ?? 0),
-                    'monto_abono' => floatval($poliza->monto_abono ?? 0),
-                    'verificado' => $poliza->verificado ?? false
+                    'monto_cargo' => floatval($poliza->total_debe ?? 0),
+                    'monto_abono' => floatval($poliza->total_haber ?? 0),
+                    'verificado' => false
                 ];
             }
 
@@ -102,8 +102,12 @@ class PolizaController extends Controller
                 ->where('poliza_contable_id', $id)
                 ->firstOrFail();
 
-            $movimientos = $poliza->movimientos->map(function($movimiento) {
+            $cuentas = CuentaContable::whereIn('id', $poliza->movimientos->pluck('cuenta_contable_id')->filter())
+                ->get(['id', 'codigo', 'nombre'])->keyBy('id');
+            $movimientos = $poliza->movimientos->map(function($movimiento) use ($cuentas) {
                 return [
+                    'cuenta_codigo' => $cuentas[$movimiento->cuenta_contable_id]->codigo ?? null,
+                    'cuenta_nombre' => $cuentas[$movimiento->cuenta_contable_id]->nombre ?? null,
                     'id' => $movimiento->id,
                     'cuenta_contable_id' => $movimiento->cuenta_contable_id,
                     'debe' => floatval($movimiento->debe),
@@ -117,13 +121,15 @@ class PolizaController extends Controller
                 'poliza' => [
                     'poliza_contable_id' => $poliza->poliza_contable_id,
                     'id' => $poliza->poliza_contable_id,
-                    'fecha' => $poliza->fecha,
+                    'folio' => $poliza->folio,
+                    'tipo' => $poliza->tipo,
+                    'fecha' => $poliza->fecha?->format('Y-m-d'),
                     'origen' => $poliza->origen,
                     'origen_id' => $poliza->origen_id,
                     'descripcion' => $poliza->descripcion,
                     'proyecto_id' => $poliza->proyecto_id,
-                    'total_debe' => floatval($poliza->monto_cargo ?? 0),
-                    'total_haber' => floatval($poliza->monto_abono ?? 0)
+                    'total_debe' => floatval($poliza->total_debe ?? 0),
+                    'total_haber' => floatval($poliza->total_haber ?? 0)
                 ],
                 'movimientos' => $movimientos
             ]);
@@ -148,7 +154,7 @@ class PolizaController extends Controller
             $validated = $request->validate([
                 'fecha' => 'required|date',
                 'origen' => 'required|string|max:100',
-                'origen_id' => 'nullable|string|max:50',
+                'origen_id' => 'nullable|integer',
                 'descripcion' => 'required|string',
                 'proyecto_id' => 'nullable|exists:proyectos,id',
                 'total_debe' => 'required|numeric',
@@ -190,11 +196,10 @@ class PolizaController extends Controller
                 'origen_id' => $validated['origen_id'] ?? null,
                 'descripcion' => $validated['descripcion'],
                 'proyecto_id' => !empty($validated['proyecto_id']) ? $validated['proyecto_id'] : null,
-                'monto_cargo' => $validated['total_debe'],
-                'monto_abono' => $validated['total_haber'],
-                'estatus' => 'Registrado',
-                'tipo_poliza' => 'diario',
-                'verificado' => false
+                'total_debe' => $validated['total_debe'],
+                'total_haber' => $validated['total_haber'],
+                'tipo' => 'diario',
+                'created_by' => auth()->id(),
             ]);
 
             foreach ($validated['movimientos'] as $movimiento) {
@@ -216,6 +221,13 @@ class PolizaController extends Controller
                 'message' => 'Póliza creada exitosamente'
             ]);
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first() ?? 'Datos inválidos',
+                'errors' => $e->errors(),
+            ], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('ERROR en store: ' . $e->getMessage());
@@ -239,7 +251,7 @@ class PolizaController extends Controller
             $validated = $request->validate([
                 'fecha' => 'required|date',
                 'origen' => 'required|string',
-                'origen_id' => 'nullable|string',
+                'origen_id' => 'nullable|integer',
                 'descripcion' => 'required|string',
                 'proyecto_id' => 'nullable|exists:proyectos,id',
                 'total_debe' => 'required|numeric',
@@ -264,8 +276,8 @@ class PolizaController extends Controller
                 'origen_id' => $validated['origen_id'] ?? null,
                 'descripcion' => $validated['descripcion'],
                 'proyecto_id' => !empty($validated['proyecto_id']) ? $validated['proyecto_id'] : null,
-                'monto_cargo' => $validated['total_debe'],
-                'monto_abono' => $validated['total_haber']
+                'total_debe' => $validated['total_debe'],
+                'total_haber' => $validated['total_haber'],
             ]);
 
             MovimientoPoliza::where('poliza_contable_id', $poliza->poliza_contable_id)->delete();
@@ -289,6 +301,13 @@ class PolizaController extends Controller
                 'message' => 'Póliza actualizada exitosamente'
             ]);
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first() ?? 'Datos inválidos',
+                'errors' => $e->errors(),
+            ], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('ERROR en update: ' . $e->getMessage());
@@ -392,11 +411,11 @@ class PolizaController extends Controller
                 $p->descripcion ?? '',
                 $p->origen ?? '',
                 $p->origen_id ?? '',
-                $p->tipo_poliza ?? 'diario',
+                $p->tipo ?? 'diario',
                 $p->carta_porte_id ?? '',
                 $p->proyecto?->nombre ?? '',
-                (float) ($p->monto_cargo ?? 0),
-                (float) ($p->monto_abono ?? 0),
+                (float) ($p->total_debe ?? 0),
+                (float) ($p->total_haber ?? 0),
             ])->all();
 
             $nombre = 'polizas_' . $request->get('fecha_inicio', 'inicio') . '_' . $request->get('fecha_fin', 'fin') . '.xlsx';

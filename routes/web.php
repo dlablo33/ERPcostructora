@@ -444,6 +444,7 @@ Route::prefix('conta')->group(function () {
     Route::get('/auxiliar/datos-cuenta', [App\Http\Controllers\AuxiliarContableController::class, 'getDatosCuenta'])->name('conta.auxiliar.datos-cuenta');
     Route::get('/centros', [App\Http\Controllers\ProyectoDashboardController::class, 'index'])->name('conta.centros');
     Route::get('/centros/exportar-excel', [App\Http\Controllers\ProyectoDashboardController::class, 'exportarExcel'])->name('conta.centros.exportar');
+    Route::get('/centros/{id}/detalle', [App\Http\Controllers\ProyectoDashboardController::class, 'detalle'])->where('id', '[0-9]+')->name('conta.centros.detalle');
     Route::get('/configuracion', function () { return view('conta.catalogo.configuracion'); })->name('conta.configuraciones');
     Route::get('/cuentas', function () { return view('conta.catalogo.cuentas'); })->name('conta.cuentas');
     Route::get('/amortizacion', function () { return view('conta.cierre.amortizacion'); })->name('conta.amortizacion');

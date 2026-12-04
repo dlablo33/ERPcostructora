@@ -21,30 +21,24 @@ class PolizaContable extends Model
     // Si la llave primaria no es integer, descomenta:
     // protected $keyType = 'int';
 
+    // Columnas reales de polizas_contables
     protected $fillable = [
         'folio',
         'fecha',
         'origen',
         'origen_id',
         'descripcion',
-        'tipo_poliza',
-        'estatus',
-        'carta_porte_id',
+        'tipo',
         'proyecto_id',
-        'monto_cargo',
-        'monto_abono',
-        'verificado',
-        'fecha_folio',
-        'concepto',
-        'origen_nombre'
+        'total_debe',
+        'total_haber',
+        'created_by',
     ];
 
     protected $casts = [
-        'fecha' => 'date',
-        'fecha_folio' => 'date',
-        'verificado' => 'boolean',
-        'monto_cargo' => 'decimal:2',
-        'monto_abono' => 'decimal:2'
+        'fecha' => 'date:Y-m-d',
+        'total_debe' => 'decimal:2',
+        'total_haber' => 'decimal:2',
     ];
 
     // Relación con movimientos - Actualizar la clave foránea

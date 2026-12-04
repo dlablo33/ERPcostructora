@@ -59,6 +59,7 @@ class DiarioGeneralController extends Controller
                 ->leftJoin('proyectos as p', 'pc.proyecto_id', '=', 'p.id')
                 ->select(
                     'mp.id as movimiento_id',
+                    'pc.poliza_contable_id',
                     'pc.fecha',
                     'pc.folio as poliza',
                     'pc.tipo as tipo_poliza',
@@ -130,6 +131,8 @@ class DiarioGeneralController extends Controller
                     'fecha_formateada' => $mov->fecha ? date('d/m/Y', strtotime($mov->fecha)) : '-',
                     'poliza' => $mov->poliza,
                     'poliza_id' => $mov->poliza,
+                    'poliza_contable_id' => $mov->poliza_contable_id,
+                    'poliza_concepto' => $mov->poliza_concepto,
                     'tipo_poliza' => $mov->tipo_poliza,
                     'cuenta' => $mov->cuenta_codigo ?? '-',
                     'nombre_cuenta' => $mov->cuenta_nombre ?? '-',
