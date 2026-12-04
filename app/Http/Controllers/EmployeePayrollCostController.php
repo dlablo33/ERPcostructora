@@ -22,10 +22,14 @@ final class EmployeePayrollCostController extends Controller
         'gross' => 'total_percepciones',
     ];
 
+    public static function canView($user): bool
+    {
+        return $user?->estatus === 'Activo' && in_array($user->rol, self::ROLES, true);
+    }
+
     public function __invoke(Request $request)
     {
-        abort_unless($request->user()?->estatus === 'Activo'
-            && in_array($request->user()->rol, self::ROLES, true), 403);
+        abort_unless(self::canView($request->user()), 403);
         $dates = $request->validate([
             'desde' => 'required_with:hasta|nullable|date_format:Y-m-d',
             'hasta' => 'required_with:desde|nullable|date_format:Y-m-d|after_or_equal:desde',
@@ -48,7 +52,8 @@ final class EmployeePayrollCostController extends Controller
         }
         $rows = DB::table('plantillas as employee')
             ->leftJoinSub($payroll, 'payroll', 'payroll.empleado_id', '=', 'employee.plantilla_id')
-            ->where(fn ($query) => $query->where(fn ($query) => $query->where('employee.estatus', 'Activo')->whereNull('employee.deleted_at'))
+            ->where(fn ($query) => $query->where(fn ($query) => $query->where('employee.estatus', 'Activo')
+                ->where('employee.borrado_logico', false)->whereNull('employee.deleted_at'))
                 ->orWhereNotNull('payroll.empleado_id'))
             ->selectRaw("concat_ws(' ',employee.nombre,employee.apellido_paterno,employee.apellido_materno) as employee_name")
             ->addSelect('employee.plantilla_id', 'payroll.payroll_count', ...array_map(fn ($key) => 'payroll.'.$key, array_keys(self::AMOUNTS)))

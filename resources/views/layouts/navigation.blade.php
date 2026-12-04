@@ -2661,13 +2661,6 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                         <i class="fas fa-chevron-right"></i>
                     </div>
                     <div id="proyectos-personal" class="sidebar-submenu">
-                        @if(in_array(auth()->user()?->rol, \App\Http\Controllers\EmployeePayrollCostController::ROLES, true))
-                            <div class="sidebar-submenu-item" data-payroll-cost-module="proyectos" onclick="navigateTo('Costo de personal', 'proyectos', '{{ route('rh.nomina.costo-personal') }}', 'fa-coins')">
-                                <div class="flex items-center flex-1"><i class="fas fa-coins"></i><span>Costo de personal</span></div>
-                                <button type="button" class="favorite-star" aria-label="Añadir o quitar Costo de personal de favoritos" onclick="event.stopPropagation(); toggleFavorite('Costo de personal', 'proyectos', 'fa-coins', this)"><i class="fas fa-star" aria-hidden="true"></i></button>
-                            </div>
-                        @endif
-
                         @php
                             $proyectosAsignada = ModuleConfig::where('name', 'proyectos_asignada')->where('is_enabled', true)->exists();
                             $proyectosFlotillas = ModuleConfig::where('name', 'proyectos_flotillas')->where('is_enabled', true)->exists();
@@ -2900,13 +2893,6 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                         <i class="fas fa-chevron-right"></i>
                     </div>
                     <div id="rrhh-nomina" class="sidebar-submenu">
-                        @if(in_array(auth()->user()?->rol, \App\Http\Controllers\EmployeePayrollCostController::ROLES, true))
-                            <div class="sidebar-submenu-item" data-payroll-cost-module="rrhh" onclick="navigateTo('Costo de personal', 'rrhh', '{{ route('rh.nomina.costo-personal') }}', 'fa-coins')">
-                                <div class="flex items-center flex-1"><i class="fas fa-coins"></i><span>Costo de personal</span></div>
-                                <button type="button" class="favorite-star" aria-label="Añadir o quitar Costo de personal de favoritos" onclick="event.stopPropagation(); toggleFavorite('Costo de personal', 'rrhh', 'fa-coins', this)"><i class="fas fa-star" aria-hidden="true"></i></button>
-                            </div>
-                        @endif
-
                         @php
                             $rrhhCalculo = ModuleConfig::where('name', 'rrhh_calculo')->where('is_enabled', true)->exists();
                             $rrhhPagos = ModuleConfig::where('name', 'rrhh_pagos')->where('is_enabled', true)->exists();
@@ -2929,6 +2915,12 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                             <div class="sidebar-submenu-item" onclick="navigateTo('Recibos de Nómina (Timbrado)', 'rrhh', '{{ route('rh.recibos') }}', 'fa-file-invoice-dollar')">
                                 <div class="flex items-center flex-1"><i class="fas fa-file-invoice-dollar"></i><span>Recibos de Nómina (Timbrado)</span></div>
                                 <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Recibos de Nómina (Timbrado)', 'rrhh', 'fa-file-invoice-dollar', this)"></i>
+                            </div>
+                        @endif
+                        @if(\App\Http\Controllers\EmployeePayrollCostController::canView(auth()->user()))
+                            <div class="sidebar-submenu-item" data-payroll-cost-entry onclick="navigateTo('Costo de personal', 'rrhh', '{{ route('rh.nomina.costo-personal') }}', 'fa-coins')">
+                                <div class="flex items-center flex-1"><i class="fas fa-coins"></i><span>Costo de personal</span></div>
+                                <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Costo de personal', 'rrhh', 'fa-coins', this)"></i>
                             </div>
                         @endif
                     </div>
@@ -3471,8 +3463,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
             const favorite = quickAccess.find(item => item.id === id);
             if (!favorite) return;
             if (favorite.title === 'Costo de personal') {
-                const entry = document.querySelector(`[data-payroll-cost-module="${favorite.module === 'proyectos' ? 'proyectos' : 'rrhh'}"]`);
-                entry?.click();
+                document.querySelector('[data-payroll-cost-entry]')?.click();
                 return;
             }
             navigateTo(favorite.title, favorite.module, '#', favorite.icon);
