@@ -4,22 +4,35 @@
 <style>
     .project-budget { color: #172943; }
     .project-budget [hidden] { display: none !important; }
-    .budget-header { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:16px; padding:22px; background:#edf4ff; border-bottom:2px solid #083CAE; }
-    .budget-header h1 { color:#083CAE; margin:0; font-size:clamp(1.35rem, 4vw, 1.8rem); font-weight:750; }
-    .budget-header label, .budget-toolbar label { display:block; font-weight:650; font-size:.85rem; margin-bottom:4px; }
-    .budget-header select, .budget-toolbar select, .budget-toolbar input { min-height:40px; width:100%; padding:8px 10px; border:1px solid #a7b9d1; border-radius:7px; color:#172943 !important; -webkit-text-fill-color:#172943 !important; background:white !important; }
-    .budget-project { flex:0 1 360px; min-width:min(100%, 240px); }
-    .budget-metrics, .budget-info-grid, .budget-chart-grid { display:grid; gap:12px; margin-bottom:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); }
-    .budget-metric { padding:14px; background:#fff; border:1px solid #d7e3f2; border-top:3px solid #083CAE; border-radius:8px; }
-    .budget-metric span { display:block; font-size:.8rem; color:#465b76; }
-    .budget-metric strong { display:block; margin-top:4px; font-size:clamp(1rem, 2vw, 1.5rem); color:#062D8A; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-    .budget-metric[data-kind="advance"] { border-top-color:#2CBF1F; }
-    .budget-metric[data-kind="pending"] { border-top-color:#C4540A; }
-    .budget-toolbar { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); align-items:end; gap:10px; margin-bottom:16px; padding:14px; background:#f4f7fc; border-radius:8px; }
-    .budget-actions, .budget-views { display:flex; flex-wrap:wrap; gap:7px; }
-    .budget-button, .budget-views button { border:1px solid #a7b9d1; border-radius:6px; color:#083CAE; background:white; min-height:38px; padding:7px 11px; font-weight:600; }
-    .budget-button.primary, .budget-views button.active { background:#083CAE; color:white; border-color:#083CAE; }
-    .budget-button:disabled, .budget-views button:disabled { opacity:.55; cursor:not-allowed; }
+    .budget-original-kpis {
+        display:grid;
+        grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));
+        gap:12px;
+        margin-bottom:20px;
+    }
+    .budget-original-kpi { min-width:0; }
+    .budget-original-kpi .custom-card { height:100%; box-shadow:0 2px 10px rgba(8,60,174,.08); }
+    .budget-original-kpi [id] { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .budget-info-grid, .budget-chart-grid {
+        display:grid;
+        gap:15px;
+        grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));
+        margin-bottom:16px;
+    }
+    .budget-original-toolbar select, .budget-original-toolbar input {
+        color:#172943 !important;
+        -webkit-text-fill-color:#172943 !important;
+        background:#fff !important;
+        max-width:100%;
+    }
+    .budget-original-toolbar .vista-btn.active { background:#083CAE !important; color:#fff !important; }
+    .budget-original-toolbar .vista-btn:not(.active) { background:transparent !important; color:#495057 !important; }
+    .budget-original-toolbar button:disabled { opacity:.55; cursor:not-allowed !important; }
+    .budget-filter-results { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:12px; font-size:.84rem; color:#465b76; }
+    .budget-filter-clear { border:0; background:transparent; color:#083CAE; text-decoration:underline; }
+    @media (max-width:640px) {
+        .budget-original-toolbar select, #buscador { min-width:0 !important; }
+    }
     .budget-status { margin:0 0 14px; padding:10px 13px; border-radius:6px; background:#edf4ff; color:#062D8A; }
     .budget-status.is-error { background:#fff0ec; color:#8a2f10; }
     .project-budget table { min-width:700px; }
@@ -31,47 +44,100 @@
     #modalPartida input, #modalPartida select { color:#172943 !important; -webkit-text-fill-color:#172943 !important; background:white !important; }
 </style>
 
-<div class="min-h-screen bg-gray-50 project-budget">
+<div class="min-h-screen bg-gray-50 text-gray-800 project-budget">
     <section class="content container-fluid py-3">
+        <!-- Presupuesto de Proyecto -->
         <div class="semaforo card mt-2">
-            <header class="budget-header">
-                <h1><i class="fas fa-chart-pie mr-2" aria-hidden="true"></i>Presupuesto de proyecto</h1>
-                <div class="budget-project">
-                    <label for="selectorProyecto">Proyecto</label>
-                    <select id="selectorProyecto" disabled>
-                        <option value="">Cargando proyectos…</option>
-                    </select>
-                </div>
-            </header>
+            <div class="semaforo card-header" style="background-color: #f4f6f9; border-bottom: 2px solid #083CAE; padding: 15px 20px;">
+                <h2 style="color: #083CAE; font-weight: bold; margin: 0; font-size: 24px; text-align: center;">
+                    Presupuesto de Proyecto
+                </h2>
+            </div>
+
             <div class="card-body p-3 p-md-4">
                 <p id="presupuestoEstado" class="budget-status" role="status">Cargando proyectos…</p>
-                <div class="budget-metrics">
-                    <div class="budget-metric"><span>Presupuesto de partidas</span><strong id="totalPresupuesto">—</strong></div>
-                    <div class="budget-metric" data-kind="advance"><span>Avance valorizado</span><strong id="ejecutado">—</strong></div>
-                    <div class="budget-metric" data-kind="pending"><span>Pendiente de ejecutar</span><strong id="porEjecutar">—</strong></div>
-                    <div class="budget-metric"><span>Avance ponderado por importe</span><strong id="avanceGlobal">—</strong></div>
-                    <div class="budget-metric"><span>Egresos aplicados a partidas</span><strong id="presupuestoEgresos">—</strong></div>
+                <!-- 4 CUADROS DE RESUMEN -->
+                <div class="budget-original-kpis">
+                    <div class="budget-original-kpi">
+                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; text-align: center;">
+                            <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase;">Presupuesto Total</div>
+                            <div style="color: #000000; font-size: 28px; font-weight: bold;" id="totalPresupuesto">—</div>
+                        </div>
+                    </div>
+
+                    <div class="budget-original-kpi">
+                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; text-align: center;">
+                            <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase;">Avance valorizado</div>
+                            <div style="color: #000000; font-size: 28px; font-weight: bold;" id="ejecutado">—</div>
+                        </div>
+                    </div>
+
+                    <div class="budget-original-kpi">
+                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; text-align: center;">
+                            <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase;">Por Ejecutar</div>
+                            <div style="color: #000000; font-size: 28px; font-weight: bold;" id="porEjecutar">—</div>
+                        </div>
+                    </div>
+
+                    <div class="budget-original-kpi">
+                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; text-align: center;">
+                            <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase;">Avance Global</div>
+                            <div style="color: #000000; font-size: 28px; font-weight: bold;" id="avanceGlobal">—</div>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="budget-toolbar" aria-label="Filtros y acciones de presupuesto">
-                    <div>
-                        <label for="selectorSeccion">Sección</label>
-                        <select id="selectorSeccion" disabled>
-                            <option value="">Todas las secciones</option>
+                <!-- Barra de herramientas -->
+                <div class="budget-original-toolbar" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <select id="selectorProyecto" aria-label="Proyecto" disabled style="padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; min-width: 350px;">
+                            <option value="">Cargando proyectos...</option>
                         </select>
+
+                        <div style="display: flex; align-items: center; gap: 8px;" id="grupoAgrupacion">
+                            <div id="grupoColumnas" style="display: flex; gap: 5px; flex-wrap: wrap;"></div>
+                        </div>
                     </div>
-                    <div>
-                        <label for="buscador">Buscar partida</label>
-                        <input type="search" id="buscador" placeholder="Código o nombre" disabled>
+
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <div>
+                            <select id="selectorSeccion" aria-label="Sección" disabled style="padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; min-width: 200px;">
+                                <option value="">Todas las secciones</option>
+                            </select>
+                        </div>
+
+                        <div style="display: flex; gap: 5px; background-color: #e9ecef; padding: 4px; border-radius: 8px;">
+                            <button type="button" class="vista-btn active" data-vista="proyecto" aria-pressed="true" disabled style="padding: 6px 12px; background-color: #083CAE; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 13px;">
+                                <i class="fas fa-building"></i> Por Proyecto
+                            </button>
+                            <button type="button" class="vista-btn" data-vista="partidas" aria-pressed="false" disabled style="padding: 6px 12px; background-color: transparent; color: #495057; border: none; border-radius: 6px; cursor: pointer; font-size: 13px;">
+                                <i class="fas fa-list"></i> Por Partidas
+                            </button>
+                        </div>
+
+                        <div>
+                            <button type="button" id="btnAgregar" aria-label="Agregar partida" disabled style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; width: 36px; height: 36px; cursor: pointer; color: #083CAE;" title="Agregar Partida">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+
+                        <div>
+                            <button type="button" id="btnExcel" disabled style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; cursor: pointer; display: flex; align-items: center; gap: 5px; color: #083CAE;" title="Exportar a Excel">
+                                <i class="fas fa-file-excel"></i> Excel
+                            </button>
+                        </div>
+
+                        <div style="position: relative;">
+                            <i class="fas fa-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #083CAE;"></i>
+                            <input type="search" id="buscador" aria-label="Buscar partida por código o nombre" disabled placeholder="Buscar partida..." style="padding: 8px 8px 8px 35px; border: 1px solid #083CAE; border-radius: 4px; font-size: 14px; width: 200px;">
+                        </div>
                     </div>
-                    <div class="budget-views" aria-label="Vista del presupuesto">
-                        <button type="button" class="vista-btn active" data-vista="proyecto" aria-pressed="true" disabled>Por sección</button>
-                        <button type="button" class="vista-btn" data-vista="partidas" aria-pressed="false" disabled>Partidas</button>
-                    </div>
-                    <div class="budget-actions">
-                        <button type="button" id="btnAgregar" class="budget-button primary" disabled><i class="fas fa-plus" aria-hidden="true"></i> Agregar partida</button>
-                        <button type="button" id="btnExcel" class="budget-button" disabled><i class="fas fa-file-excel" aria-hidden="true"></i> Excel</button>
-                    </div>
+                </div>
+
+                <div class="budget-filter-results">
+                    <span id="presupuestoResultados" role="status"></span>
+                    <button type="button" id="limpiarFiltrosPresupuesto" class="budget-filter-clear" hidden>Limpiar filtros</button>
+                    <button type="button" id="exportarPresupuestoFiltrado" class="budget-filter-clear" hidden>Exportar partidas filtradas</button>
                 </div>
 
                 <!-- Info Proyecto -->
@@ -397,7 +463,7 @@ document.addEventListener('DOMContentLoaded', function() {
         byId('vistaPartidas').style.display = 'none';
         byId('infoProyecto').hidden = true;
         byId('sinDatosMensaje').style.display = 'none';
-        ['totalPresupuesto', 'ejecutado', 'porEjecutar', 'avanceGlobal', 'presupuestoEgresos'].forEach(key => { byId(key).textContent = '—'; });
+        ['totalPresupuesto', 'ejecutado', 'porEjecutar', 'avanceGlobal'].forEach(key => { byId(key).textContent = '—'; });
         if (!id) {
             status('Selecciona un proyecto para consultar su presupuesto.');
             selector.disabled = false;
@@ -522,7 +588,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('ejecutado').textContent = formatCurrencyFull(p.ejecutado_total);
                 document.getElementById('porEjecutar').textContent = formatCurrencyFull(p.pendiente_total);
                 document.getElementById('avanceGlobal').textContent = p.avance_global + '%';
-                byId('presupuestoEgresos').textContent = formatCurrencyFull(p.costo_incurrido);
                 
                 document.getElementById('proyectoNombre').textContent = p.nombre;
                 document.getElementById('proyectoTipo').textContent = p.tipo_proyecto || '-';
@@ -548,7 +613,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('metricasClave').innerHTML = `
                     <div><div style="color:#6c757d; font-size:12px">Presupuesto Total</div><div style="font-size:22px; font-weight:700; color:#083CAE">${formatCurrencyFull(p.presupuesto_total)}</div></div>
                     <div style="margin-top:15px"><div style="color:#6c757d; font-size:12px">Partidas Activas</div><div style="font-size:22px; font-weight:700; color:#083CAE">${p.partidas_activas || 0}</div></div>
-                    <div style="margin-top:15px"><div style="color:#6c757d; font-size:12px">Ejecutado vs Presupuesto</div><div style="font-size:22px; font-weight:700; color:${p.avance_global >= 75 ? '#00A86B' : (p.avance_global >= 50 ? '#FF6B00' : '#dc3545')}">${p.avance_global}%</div></div>`;
+                    <div style="margin-top:15px"><div style="color:#6c757d; font-size:12px">Ejecutado vs Presupuesto</div><div style="font-size:22px; font-weight:700; color:${p.avance_global >= 75 ? '#00A86B' : (p.avance_global >= 50 ? '#FF6B00' : '#dc3545')}">${p.avance_global}%</div></div>
+                    <div style="margin-top:15px"><div style="color:#6c757d;font-size:12px">Egresos aplicados a partidas</div><div style="font-size:22px;font-weight:700;color:#083CAE">${formatCurrencyFull(p.costo_incurrido)}</div></div>`;
             }
         } catch (error) {
             throw error;
@@ -607,12 +673,22 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Aplicar filtros según la vista activa
     function aplicarFiltros() {
-        const vistaActiva = document.querySelector('.vista-btn.active')?.dataset.vista;
-        if (vistaActiva === 'partidas') {
-            filtrarTablaPartidas();
-        } else {
-            filtrarTablaSecciones();
-        }
+        const partidas = document.querySelector('.vista-btn.active')?.dataset.vista === 'partidas';
+        if (partidas) filtrarTablaPartidas();
+        else filtrarTablaSecciones();
+
+        const filtered = Boolean(filtroSeccion || filtroBusqueda);
+        byId('limpiarFiltrosPresupuesto').hidden = !filtered;
+        byId('exportarPresupuestoFiltrado').hidden = !filtered;
+        const rows = [...document.querySelectorAll('#tablaBodyPartidas tr')].filter(row => row.cells.length > 1);
+        const visible = rows.filter(row => {
+            const [section, code, name] = [...row.cells].map(cell => cell.textContent.trim());
+            return (!filtroSeccion || section === filtroSeccion)
+                && (!filtroBusqueda || [code, name].some(value => value.toLowerCase().includes(filtroBusqueda)));
+        }).length;
+        byId('presupuestoResultados').textContent = currentProjectId
+            ? `${visible} de ${rows.length} partidas`
+            : '';
     }
 
     // Filtrar la tabla de resumen por secciones
@@ -667,8 +743,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const pasaSeccion  = !filtroSeccion || seccion === filtroSeccion;
             const pasaBusqueda = !filtroBusqueda
                 || codigo.includes(filtroBusqueda)
-                || nombre.includes(filtroBusqueda)
-                || textoFila.includes(filtroBusqueda);
+                || nombre.includes(filtroBusqueda);
 
             const visible = pasaSeccion && pasaBusqueda;
             fila.classList.toggle('filtro-oculta', !visible);
@@ -1037,6 +1112,23 @@ document.addEventListener('DOMContentLoaded', function() {
         calcularImporteModal();
     });
     
+    byId('limpiarFiltrosPresupuesto').addEventListener('click', () => {
+        clearTimeout(debounceTimer);
+        filtroSeccion = '';
+        filtroBusqueda = '';
+        byId('selectorSeccion').value = '';
+        byId('buscador').value = '';
+        aplicarFiltros();
+    });
+
+    byId('exportarPresupuestoFiltrado').addEventListener('click', () => {
+        if (!currentProjectId) return;
+        const filters = new URLSearchParams();
+        if (filtroSeccion) filters.set('seccion', filtroSeccion);
+        if (filtroBusqueda) filters.set('search', filtroBusqueda);
+        window.open(`/api/proyectos/${currentProjectId}/exportar-excel?${filters}`, '_blank', 'noopener');
+    });
+
     document.getElementById('btnExcel').addEventListener('click', () => {
         if (currentProjectId) window.open(`/api/proyectos/${currentProjectId}/exportar-excel`, '_blank');
     });

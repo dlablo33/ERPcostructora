@@ -658,13 +658,24 @@ class PresupuestoProyectoController extends Controller
      */
    
 
-public function exportarExcel(Proyecto $proyecto)
+public function exportarExcel(Proyecto $proyecto, ?Request $request = null)
 {
+    $filters = $request?->validate([
+        'seccion' => 'nullable|string|max:100',
+        'search' => 'nullable|string|max:255',
+    ]) ?? [];
+
     try {
-        $partidas = $this->partidasDelProyecto($proyecto)
-            ->orderBy('seccion')
-            ->orderBy('orden')
-            ->get();
+        $query = $this->partidasDelProyecto($proyecto);
+        if (!empty($filters['seccion'])) {
+            $this->filterSection($query, $filters['seccion']);
+        }
+        if (isset($filters['search']) && $filters['search'] !== '') {
+            $term = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($filters['search']));
+            $query->where(fn ($part) => $part->whereRaw("LOWER(codigo) LIKE ? ESCAPE '!'", ["%{$term}%"])
+                ->orWhereRaw("LOWER(nombre) LIKE ? ESCAPE '!'", ["%{$term}%"]));
+        }
+        $partidas = $query->orderBy('seccion')->orderBy('orden')->orderBy('codigo')->get();
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
