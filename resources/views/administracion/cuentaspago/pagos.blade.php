@@ -341,20 +341,49 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
     
-    document.querySelectorAll('.parent-row').forEach(function(row) {
-        row.addEventListener('click', function(e) {
-            if (e.target.tagName === 'A' || e.target.tagName === 'I') return;
-            toggleProveedor(this);
+    function enlazarFilas() {
+        document.querySelectorAll('.parent-row').forEach(function(row) {
+            row.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A' || e.target.tagName === 'I') return;
+                toggleProveedor(this);
+            });
         });
-    });
+        
+        document.querySelectorAll('.toggle-icon').forEach(function(icon) {
+            icon.addEventListener('click', function(e) {
+                e.stopPropagation();
+                var parentRow = this.closest('.parent-row');
+                if (parentRow) toggleProveedor(parentRow);
+            });
+        });
+    }
+    enlazarFilas();
     
-    document.querySelectorAll('.toggle-icon').forEach(function(icon) {
-        icon.addEventListener('click', function(e) {
-            e.stopPropagation();
-            var parentRow = this.closest('.parent-row');
-            if (parentRow) toggleProveedor(parentRow);
-        });
-    });
+    // Recarga solo los indicadores y la tabla (sin recargar toda la página, que hacía
+    // parpadear por un momento los paneles del menú superior).
+    async function recargarDatos(url) {
+        var boton = document.getElementById('buttonRecargar');
+        var icono = boton ? boton.querySelector('i') : null;
+        if (boton) boton.disabled = true;
+        if (icono) icono.classList.add('fa-spin');
+        try {
+            var resp = await fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'text/html' } });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            var doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
+            var nuevo = doc.querySelector('.card-body.p-4');
+            var actual = document.querySelector('.card-body.p-4');
+            if (!nuevo || !actual) throw new Error('Respuesta inesperada');
+            actual.innerHTML = nuevo.innerHTML;
+            enlazarFilas();
+            if (url !== window.location.href) history.replaceState(null, '', url);
+        } catch (err) {
+            console.error(err);
+            Swal.fire({ icon: 'error', title: 'No se pudo actualizar', text: 'Intente de nuevo.' });
+        } finally {
+            if (boton) boton.disabled = false;
+            if (icono) icono.classList.remove('fa-spin');
+        }
+    }
     
     document.getElementById('proveedor_id')?.addEventListener('change', function() {
         var url = new URL(window.location.href);
@@ -363,11 +392,11 @@ document.addEventListener('DOMContentLoaded', function() {
         } else {
             url.searchParams.set('proveedor', this.value);
         }
-        window.location.href = url.toString();
+        recargarDatos(url.toString());
     });
     
     document.getElementById('buttonRecargar')?.addEventListener('click', function() {
-        location.reload();
+        recargarDatos(window.location.href);
     });
     
     document.getElementById('buttonExcel')?.addEventListener('click', function() {

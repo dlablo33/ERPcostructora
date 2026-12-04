@@ -25,7 +25,7 @@
                     
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <label for="semana" style="font-weight: 600; color: #083CAE;">Semana:</label>
-                        <select id="semana" style="padding: 8px 12px; border: 1px solid #083CAE; border-radius: 4px; font-size: 14px; width: 250px; background-color: white;">
+                        <select id="semana" style="padding: 8px 12px; border: 1px solid #083CAE; border-radius: 4px; font-size: 14px; min-width: 330px; background-color: white;">
                             <option value="1">Semana 1</option>
                             <option value="2">Semana 2</option>
                             <option value="3" selected>Semana 3</option>
@@ -122,7 +122,7 @@
                             </tr>
                         </thead>
                         <tbody id="tablaBody">
-                            <tr><td colspan="9" style="text-align: center; padding: 40px;">Cargando datos...</td</tr>
+                            <tr><td colspan="9" style="text-align: center; padding: 40px;">Cargando datos...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -257,7 +257,7 @@
 
         // Función para cargar datos desde el servidor
         function cargarDatos() {
-            tablaBody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 40px;"><i class="fas fa-spinner fa-spin"></i> Cargando datos...</td</tr>';
+            tablaBody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 40px;"><i class="fas fa-spinner fa-spin"></i> Cargando datos...</td></tr>';
             sinDatosMensaje.style.display = 'none';
             
             fetch(`/admin/api/flujo-dinero?semana=${semanaActual}&year=${yearActual}`, {
@@ -270,22 +270,15 @@
                     datosActuales = result.data;
                     cargarTabla();
                     
-                    // Actualizar el rango de fechas en el select
-                    if (result.rango) {
-                        const option = selectSemana.querySelector(`option[value="${semanaActual}"]`);
-                        if (option) {
-                            option.text = `Semana ${semanaActual} (${result.rango})`;
-                        }
-                    }
                 } else {
                     console.error('Error:', result.message);
-                    tablaBody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: red; padding: 40px;">Error al cargar datos</td</tr>';
+                    tablaBody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: red; padding: 40px;">Error al cargar datos</td></tr>';
                     sinDatosMensaje.style.display = 'block';
                 }
             })
             .catch(error => {
                 console.error('Error:', error);
-                tablaBody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: red; padding: 40px;">Error de conexión</td</tr>';
+                tablaBody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: red; padding: 40px;">Error de conexión</td></tr>';
                 sinDatosMensaje.style.display = 'block';
             });
         }
@@ -376,6 +369,25 @@
             });
         }
 
+        // Rango de fechas de cada semana ISO (lunes a domingo), igual que el servidor (setISODate),
+        // para que se vea en la lista sin tener que seleccionar cada semana.
+        function llenarSemanas(year) {
+            const dd = (d) => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+            const lunesSemana1 = (y) => { const d = new Date(y, 0, 4); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; };
+            const inicio = lunesSemana1(year);
+            const totalSemanas = Math.round((lunesSemana1(year + 1) - inicio) / (7 * 86400000)); // 52 o 53
+            const actual = Math.min(semanaActual, totalSemanas);
+            let html = '';
+            for (let w = 1; w <= totalSemanas; w++) {
+                const lunes = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + (w - 1) * 7);
+                const domingo = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() + 6);
+                html += `<option value="${w}"${w === actual ? ' selected' : ''}>Semana ${w} (${dd(lunes)} - ${dd(domingo)})</option>`;
+            }
+            selectSemana.innerHTML = html;
+            semanaActual = actual;
+        }
+        llenarSemanas(yearActual);
+
         // Event Listeners
         selectSemana.addEventListener('change', function() {
             semanaActual = parseInt(selectSemana.value);
@@ -384,6 +396,7 @@
 
         selectYear.addEventListener('change', function() {
             yearActual = parseInt(selectYear.value);
+            llenarSemanas(yearActual);
             cargarDatos();
         });
 

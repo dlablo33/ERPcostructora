@@ -77,13 +77,13 @@
                         </div>
 
                         <div>
-                            <button id="btnExcel" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #083CAE;" title="Exportar a Excel">
-                                <i class="fas fa-file-excel" style="color: #083CAE;"></i>
+                            <button id="btnExcel" style="background-color: white; border: 1px solid #28a745; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #28a745;" title="Exportar a Excel">
+                                <i class="fas fa-file-excel" style="color: #28a745;"></i>
                             </button>
                         </div>
 
                         <div>
-                            <button id="btnGaleria" style="background-color: white; border: 1px solid #28a745; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #28a745;" title="Ver galería de fotos">
+                            <button id="btnGaleria" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #083CAE;" title="Ver galería de fotos">
                                 <i class="fas fa-images"></i>
                             </button>
                         </div>

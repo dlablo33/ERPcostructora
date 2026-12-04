@@ -45,6 +45,7 @@ window.baseUrl = '{{ url('/') }}';
     <title>@yield('title', 'MejoraSoft')</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>[x-cloak] { display: none !important; }</style>
     <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
     <script>
         tailwind.config = {
@@ -1410,12 +1411,12 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                         <div x-data="chatWidget()" x-init="initChat()" class="chat-widget-container">
                             <button @click="toggleChat()" class="px-3 py-2 rounded-lg hover:bg-blue-800 transition relative">
                                 <i class="fas fa-comments text-xl" style="color: #eaf512;"></i>
-                                <span x-show="unreadMessagesCount > 0" 
+                                <span x-cloak x-show="unreadMessagesCount > 0" 
                                       x-text="unreadMessagesCount" 
                                       class="absolute -top-2 -right-2 min-w-[20px] h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center px-1 font-bold"></span>
                             </button>
 
-                            <div x-show="isOpen" @click.away="closeChat()" class="chat-panel">
+                            <div x-cloak x-show="isOpen" @click.away="closeChat()" class="chat-panel">
                                 <div class="chat-header">
                                     <div class="flex justify-between items-center">
                                         <div>
@@ -1516,13 +1517,13 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
     <!-- Botón campanita -->
     <button @click="toggleNotifications()" class="px-3 py-2 rounded-lg hover:bg-blue-800 transition relative">
         <i class="fas fa-bell text-xl" style="color: #eaf512;"></i>
-        <span x-show="unreadCount > 0" 
+        <span x-cloak x-show="unreadCount > 0" 
               x-text="unreadCount" 
               class="absolute -top-2 -right-2 min-w-[20px] h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center px-1 font-bold"></span>
     </button>
     
     <!-- Dropdown de notificaciones -->
-    <div x-show="isOpen" 
+    <div x-cloak x-show="isOpen" 
          @click.away="isOpen = false" 
          x-transition:enter="transition ease-out duration-200"
          x-transition:enter-start="opacity-0 transform scale-95"
@@ -1628,7 +1629,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                 <i class="fas fa-chevron-down text-xs text-white"></i>
                             </button>
                             
-                            <div x-show="open" @click.away="open = false" class="absolute right-0 mt-2 w-56 bg-white text-gray-800 rounded-lg shadow-xl z-[199999999] !important py-2 ">
+                            <div x-cloak x-show="open" @click.away="open = false" class="absolute right-0 mt-2 w-56 bg-white text-gray-800 rounded-lg shadow-xl z-[199999999] !important py-2 ">
                                 <div class="px-4 py-2 border-b border-gray-100">
                                     <div class="font-semibold text-sm">{{ Auth::user()->name ?? 'Usuario' }}</div>
                                     <div class="text-xs text-gray-500 truncate">{{ Auth::user()->email ?? 'usuario@sistema.com' }}</div>
