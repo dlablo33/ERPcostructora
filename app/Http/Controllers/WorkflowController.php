@@ -95,6 +95,96 @@ class WorkflowController extends Controller
         ]);
     }
 
+    public function productividad(Request $request)
+    {
+        $filters = $request->validate([
+            'desde' => 'required|date_format:Y-m-d',
+            'hasta' => 'required|date_format:Y-m-d|after_or_equal:desde',
+            'usuario' => 'nullable|integer|min:1',
+            'modulo' => 'nullable|string|max:60',
+            'origen' => 'nullable|in:manual,auto',
+            'indicador' => 'nullable|in:completadas,a_tiempo,tardias,sin_plazo,pendientes,vencidas,sistema,sin_atribucion,reabiertas',
+            'page' => 'nullable|integer|min:1',
+        ]);
+        $viewer = $request->user();
+        $person = (int) ($filters['usuario'] ?? $viewer->id);
+        abort_if($person !== (int) $viewer->id && !Tareas::veTodo($viewer), 403);
+        $owner = User::withTrashed()->findOrFail($person);
+        $start = Carbon::parse($filters['desde'], 'America/Mexico_City')->startOfDay();
+        $end = Carbon::parse($filters['hasta'], 'America/Mexico_City')->addDay()->startOfDay();
+        if ($start->diffInDays($end) > 366) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['hasta' => 'El periodo admite hasta 366 días.']);
+        }
+        $start = $start->utc();
+        $end = $end->utc();
+
+        $base = WorkflowTask::query();
+        if (!empty($filters['modulo'])) {
+            $module = $filters['modulo'];
+            $base->whereIn('module', $module === 'compras' ? ['compras', 'requisiciones', 'cotizaciones'] : [$module]);
+        }
+        if (!empty($filters['origen'])) {
+            $base->where('origen', $filters['origen']);
+        }
+
+        $closed = (clone $base)->whereIn('status', ['completed', 'approved'])
+            ->where('completed_at', '>=', $start)->where('completed_at', '<', $end);
+        $completed = (clone $closed)->where('completed_by', $person);
+        $open = (clone $base)->where('assigned_to', $person)->whereIn('status', Tareas::ABIERTAS);
+        $unattributed = (clone $closed)->where('assigned_to', $person)->whereNull('completed_by');
+        $systemLog = fn ($query) => $query->where('action', 'auto_cerrada')->whereNull('user_id');
+        $reopenLog = fn ($query) => $query->where('action', 'reabierta')->where('user_id', $person)
+            ->where('created_at', '>=', $start)->where('created_at', '<', $end);
+        $queries = [
+            'completadas' => $completed,
+            'a_tiempo' => (clone $completed)->whereColumn('completed_at', '<=', 'due_date'),
+            'tardias' => (clone $completed)->whereColumn('completed_at', '>', 'due_date'),
+            'sin_plazo' => (clone $completed)->whereNull('due_date'),
+            'pendientes' => $open,
+            'vencidas' => (clone $open)->where('due_date', '<', now()),
+            'sistema' => (clone $unattributed)->whereHas('logs', $systemLog),
+            'sin_atribucion' => (clone $unattributed)->whereDoesntHave('logs', $systemLog),
+            'reabiertas' => (clone $base)->whereHas('logs', $reopenLog),
+        ];
+        $counts = collect($queries)->map(fn ($query) => (clone $query)->count());
+        $denominator = $counts['a_tiempo'] + $counts['tardias'];
+        $moduleName = fn ($module) => TiposTarea::MODULOS[$module] ?? $module ?? 'Sin módulo';
+        $modules = (clone $completed)->selectRaw('module, count(*) as total')->groupBy('module')->get()
+            ->groupBy(fn ($row) => $moduleName($row->module))
+            ->map(fn ($rows, $name) => ['nombre' => $name, 'total' => $rows->sum('total')])
+            ->sortByDesc('total')->values();
+
+        $indicator = $filters['indicador'] ?? 'completadas';
+        $detail = clone $queries[$indicator];
+        if (in_array($indicator, ['pendientes', 'vencidas'], true)) {
+            $detail->orderByRaw('due_date asc nulls last');
+        } elseif ($indicator === 'reabiertas') {
+            $detail->withMax(['logs as ultimo_evento' => $reopenLog], 'created_at')->orderByDesc('ultimo_evento');
+        } else {
+            $detail->orderByDesc('completed_at');
+        }
+        $page = $detail->orderByDesc('id')->paginate(15);
+
+        return response()->json([
+            'usuario' => $owner->name,
+            'indicadores' => $counts,
+            'cumplimiento' => $denominator ? round(100 * $counts['a_tiempo'] / $denominator, 1) : null,
+            'modulos' => $modules,
+            'detalle' => $page->getCollection()->map(fn (WorkflowTask $task) => [
+                'id' => $task->id,
+                'titulo' => $task->title,
+                'modulo' => $moduleName($task->module),
+                'estado' => self::ESTADOS[$task->status] ?? $task->status,
+                'fecha' => $indicator === 'reabiertas' ? $task->ultimo_evento
+                    : ($task->completed_at ?? $task->due_date)?->toISOString(),
+                'puede_ver' => Tareas::puedeVer($task, $viewer),
+            ]),
+            'pagina' => $page->currentPage(),
+            'ultima' => $page->lastPage(),
+            'total' => $page->total(),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
     public function show($id)
     {
         $u = Auth::user();
@@ -375,7 +465,7 @@ class WorkflowController extends Controller
             'en_progreso' => $abiertas()->where('status', 'in_progress')->count(),
             'vencidas' => $abiertas()->where('due_date', '<', now())->count(),
             'de_mi_rol' => $abiertas()->whereNull('assigned_to')->count(),
-            'completadas_7d' => WorkflowTask::where('completed_by', $u->id)->where('completed_at', '>=', now()->subDays(7))->count(),
+            'completadas_7d' => WorkflowTask::where('completed_by', $u->id)->whereIn('status', ['completed', 'approved'])->where('completed_at', '>=', now()->subDays(7))->count(),
             'creadas_abiertas' => WorkflowTask::where('created_by', $u->id)->whereIn('status', Tareas::ABIERTAS)->count(),
             'equipo_abiertas' => Tareas::veTodo($u) ? WorkflowTask::whereIn('status', Tareas::ABIERTAS)->count() : null,
             'equipo_vencidas' => Tareas::veTodo($u) ? WorkflowTask::whereIn('status', Tareas::ABIERTAS)->where('due_date', '<', now())->count() : null,

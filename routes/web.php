@@ -200,6 +200,7 @@ Route::middleware('auth')->prefix('workflow')->name('workflow.')->group(function
     Route::post('/tareas/{id}/tomar', [WorkflowController::class, 'tomar'])->name('tareas.tomar')->where('id', '[0-9]+');
     Route::post('/tareas/{id}/comentarios', [WorkflowController::class, 'comentar'])->name('tareas.comentar')->where('id', '[0-9]+');
     Route::get('/api/tareas', [WorkflowController::class, 'listado'])->name('api.tareas');
+    Route::get('/api/tareas/productividad', [WorkflowController::class, 'productividad'])->name('api.tareas.productividad');
     Route::post('/{id}/approve', [WorkflowController::class, 'approve'])->name('approve');
     Route::post('/{id}/reject', [WorkflowController::class, 'reject'])->name('reject');
     Route::get('/{id}/history', [WorkflowController::class, 'history'])->name('history');

@@ -27,6 +27,16 @@
             </div>
         </div>
 
+        <nav aria-label="Secciones de Tareas" class="flex flex-wrap gap-2">
+            <button type="button" @click="seccionTareas = 'bandeja'" :aria-pressed="seccionTareas === 'bandeja'"
+                    :class="seccionTareas === 'bandeja' ? 'bg-[#083CAE] text-white' : 'bg-white text-[#083CAE]'"
+                    class="px-4 py-2 rounded-lg border border-blue-200 text-sm font-semibold">Bandeja</button>
+            <button type="button" @click="seccionTareas = 'productividad'; $dispatch('productividad-abrir')" :aria-pressed="seccionTareas === 'productividad'"
+                    :class="seccionTareas === 'productividad' ? 'bg-[#083CAE] text-white' : 'bg-white text-[#083CAE]'"
+                    class="px-4 py-2 rounded-lg border border-blue-200 text-sm font-semibold">Productividad</button>
+        </nav>
+
+        <div x-show="seccionTareas === 'bandeja'" class="space-y-5">
         {{-- Indicadores --}}
         <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
             <template x-for="c in tarjetas()" :key="c.clave">
@@ -135,6 +145,8 @@
                 <button @click="pagina++; cargar()" :disabled="pagina >= ultima" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white disabled:opacity-40">Siguiente <i class="fas fa-chevron-right ml-1"></i></button>
             </div>
         </div>
+        </div>
+        @include('tareas.productividad')
     </main>
 
     {{-- Panel de detalle --}}
@@ -328,6 +340,59 @@
 </div>
 
 <script>
+function panelProductividadTareas() {
+    const dateFormatter = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeZone: 'America/Mexico_City' });
+
+    return {
+        filtros: {
+            desde: @json(now('America/Mexico_City')->subDays(6)->toDateString()),
+            hasta: @json(now('America/Mexico_City')->toDateString()),
+            usuario: '', modulo: '', origen: '',
+        },
+        etiquetas: {
+            completadas: 'Completadas por el usuario', a_tiempo: 'A tiempo', tardias: 'Fuera de plazo',
+            sin_plazo: 'Cerradas sin plazo', pendientes: 'Abiertas asignadas', vencidas: 'Vencidas abiertas',
+            sistema: 'Cerradas por el sistema', sin_atribucion: 'Sin atribución', reabiertas: 'Reabiertas por el usuario',
+        },
+        indicador: 'completadas', pagina: 1, reporte: null, cargando: false, error: '', secuencia: 0,
+
+        abrir() {
+            if (!this.reporte && !this.cargando) this.cargar();
+        },
+        seleccionar(indicador) {
+            this.indicador = indicador;
+            this.pagina = 1;
+            this.cargar();
+        },
+        fechaProductividad(value) {
+            if (!value) return '—';
+            const parsed = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
+            return Number.isNaN(parsed.getTime()) ? '—' : dateFormatter.format(parsed);
+        },
+        async cargar() {
+            const id = ++this.secuencia;
+            this.cargando = true;
+            this.error = '';
+            this.reporte = null;
+            const params = new URLSearchParams({
+                ...this.filtros, indicador: this.indicador, page: this.pagina,
+            });
+            try {
+                const response = await fetch(@json(route('workflow.api.tareas.productividad')) + '?' + params, {
+                    headers: { Accept: 'application/json' }, credentials: 'same-origin',
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(Object.values(data.errors || {}).flat()[0] || 'No se pudo consultar la productividad.');
+                if (id === this.secuencia) this.reporte = data;
+            } catch (error) {
+                if (id === this.secuencia) this.error = error.message;
+            } finally {
+                if (id === this.secuencia) this.cargando = false;
+            }
+        },
+    };
+}
+
 function bandejaTareas() {
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
     const pedir = (url, metodo = 'GET', cuerpo) => fetch(url, {
@@ -338,6 +403,7 @@ function bandejaTareas() {
     const VE_TODO = @json($veTodo);
 
     return {
+        seccionTareas: 'bandeja',
         usuarios: @json($usuarios),
         roles: @json($roles),
         tareas: [], stats: {}, total: 0, pagina: 1, ultima: 1, cargando: true,
