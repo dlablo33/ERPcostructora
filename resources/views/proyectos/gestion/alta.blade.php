@@ -7,7 +7,7 @@
         <div class="card mt-2" style="border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.1);">
             <div class="card-header" style="background-color: #f4f6f9; border-bottom: 2px solid #083CAE; padding: 15px 20px; border-radius: 10px 10px 0 0;">
                 <h2 style="color: #083CAE; font-weight: bold; margin: 0; font-size: 24px; text-align: center;">
-                    <i class="fas fa-project-diagram"></i> Alta de Nuevo Proyecto
+                    <i class="fas fa-project-diagram"></i> {{ isset($datosEdicion) ? 'Editar Proyecto' : 'Alta de Nuevo Proyecto' }}
                 </h2>
             </div>
 
@@ -578,6 +578,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const totalTabs = 5;
     let equipoMiembros = [];
     let documentosCargados = [];
+    // Modo edición (/proyectos/{id}/edit): datos del proyecto a precargar; null en el alta.
+    const EDICION = @json($datosEdicion ?? null);
     
     const tabs = document.querySelectorAll('.tab-content');
     const tabButtons = document.querySelectorAll('.tab-btn');
@@ -640,7 +642,7 @@ document.addEventListener('DOMContentLoaded', function() {
             btnGuardar.style.display = 'inline-block';
         } else {
             btnSiguiente.style.display = 'inline-block';
-            btnGuardar.style.display = 'none';
+            btnGuardar.style.display = EDICION ? 'inline-block' : 'none';
         }
         
         currentTab = tabIndex;
@@ -909,7 +911,8 @@ document.addEventListener('DOMContentLoaded', function() {
             formData.append(`documentos[${doc.tipo}][]`, doc.archivo);
         });
         
-        formData.append('status', status);
+        formData.append('status', EDICION ? (EDICION.status || status) : status);
+        if (EDICION) formData.append('_method', 'PUT');
         
         const btn = status === 'activo' ? btnGuardar : btnGuardarBorrador;
         const originalText = btn.innerHTML;
@@ -917,7 +920,7 @@ document.addEventListener('DOMContentLoaded', function() {
         btn.disabled = true;
         
         try {
-            const response = await fetch('{{ route("proyectos.store") }}', {
+            const response = await fetch(EDICION ? `/proyectos/${EDICION.id}` : '{{ route("proyectos.store") }}', {
                 method: 'POST',
                 headers: {
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
@@ -930,7 +933,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 mostrarNotificacion(data.message, 'success');
                 setTimeout(() => { window.location.href = '/proyectos/cartera'; }, 1500);
             } else {
-                mostrarNotificacion(data.message || 'Error al guardar', 'error');
+                const errores = data.errors ? Object.values(data.errors).flat().join(' ') : '';
+                mostrarNotificacion(errores || data.message || 'Error al guardar', 'error');
                 btn.innerHTML = originalText;
                 btn.disabled = false;
             }
@@ -972,12 +976,15 @@ document.addEventListener('DOMContentLoaded', function() {
     btnGuardar?.addEventListener('click', () => guardarProyecto('activo'));
     btnGuardarBorrador?.addEventListener('click', () => guardarProyecto('borrador'));
     btnCancelar?.addEventListener('click', () => {
-        if (confirm('¿Cancelar el alta del proyecto?')) window.location.href = '/proyectos';
+        if (confirm(EDICION ? '¿Descartar los cambios del proyecto?' : '¿Cancelar el alta del proyecto?')) {
+            if (EDICION && document.referrer && new URL(document.referrer).origin === location.origin) history.back();
+            else window.location.href = '/proyectos';
+        }
     });
     
     // Autocompletar responsable
     document.getElementById('responsable')?.addEventListener('change', function() {
-        const data = responsableData[this.value];
+        const data = typeof responsableData !== 'undefined' ? responsableData[this.value] : null;
         document.getElementById('cargo_responsable').value = data ? data.cargo : '';
         document.getElementById('email_responsable').value = data ? data.email : '';
     });
@@ -1004,7 +1011,33 @@ document.addEventListener('DOMContentLoaded', function() {
         return parseFloat((bytes / Math.pow(k, sizes.length - 1)).toFixed(2)) + ' ' + sizes[sizes.length - 1];
     }
     
+    // Precarga en modo edición
+    function precargarEdicion() {
+        Object.entries(EDICION.campos).forEach(([id, valor]) => {
+            const el = document.getElementById(id);
+            if (!el || valor === null || valor === undefined || valor === '') return;
+            valor = String(valor);
+            if (el.tagName === 'SELECT') {
+                const op = [...el.options].find(o => o.value.toLowerCase() === valor.toLowerCase() || o.text.trim().toLowerCase() === valor.toLowerCase());
+                if (op) el.value = op.value;
+                else el.add(new Option(valor, valor, true, true)); // valor guardado que no está en el catálogo: se conserva
+            } else {
+                el.value = valor;
+            }
+        });
+        Object.entries(EDICION.costos || {}).forEach(([k, v]) => {
+            const el = document.querySelector(`.costo-input[data-costo="${k}"]`);
+            if (el && v !== null) el.value = v;
+        });
+        equipoMiembros = (EDICION.equipo || []).map(m => ({ ...m }));
+        actualizarTablaEquipo();
+        ['presupuesto_total', 'anticipo', 'margen'].forEach(id => document.getElementById(id)?.dispatchEvent(new Event('input')));
+        btnGuardar.innerHTML = '<i class="fas fa-check"></i> Guardar Cambios';
+        if (btnGuardarBorrador) btnGuardarBorrador.style.display = 'none';
+    }
+
     // Iniciar
+    if (EDICION) precargarEdicion();
     cambiarTab(1);
 });
 </script>

@@ -750,7 +750,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
         position: fixed !important;
         top: 80px !important;
         right: 20px !important;
-        width: 380px;
+        width: min(440px, calc(100vw - 40px));
         background: white;
         border-radius: 16px;
         box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.2);
@@ -905,6 +905,15 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
         flex-direction: column;
         gap: 0.75rem;
     }
+
+    .chat-user-item { width: 100%; text-align: left; }
+    .chat-contact-search { padding: 12px 16px; border-bottom: 1px solid #e5e7eb; }
+    .chat-contact-search input { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; }
+    .chat-history-control { align-self: center; padding: 6px 12px; border-radius: 8px; background: #e8efff; color: #083CAE; font-size: 13px; }
+    .chat-history-control:disabled { opacity: .6; }
+    .chat-messages-area { overflow-anchor: none; }
+    .message-bubble > span:first-child { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .chat-send-btn:disabled { opacity: .5; cursor: not-allowed; }
 
     .message-bubble {
         max-width: 80%;
@@ -1409,14 +1418,14 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                     <div class="flex items-center space-x-2 ml-auto">
                         <!-- CHAT WIDGET -->
                         <div x-data="chatWidget()" x-init="initChat()" class="chat-widget-container">
-                            <button @click="toggleChat()" class="px-3 py-2 rounded-lg hover:bg-blue-800 transition relative">
+                            <button type="button" aria-label="Chat" :aria-expanded="isOpen" @click="toggleChat()" class="px-3 py-2 rounded-lg hover:bg-blue-800 transition relative">
                                 <i class="fas fa-comments text-xl" style="color: #eaf512;"></i>
                                 <span x-cloak x-show="unreadMessagesCount > 0" 
                                       x-text="unreadMessagesCount" 
                                       class="absolute -top-2 -right-2 min-w-[20px] h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center px-1 font-bold"></span>
                             </button>
 
-                            <div x-cloak x-show="isOpen" @click.away="closeChat()" class="chat-panel">
+                            <div x-cloak x-show="isOpen" @click.away="closeChat()" @keydown.escape.stop="closeChat()" class="chat-panel">
                                 <div class="chat-header">
                                     <div class="flex justify-between items-center">
                                         <div>
@@ -1429,9 +1438,12 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                     </div>
                                 </div>
 
+                                <div x-show="!selectedUser" class="chat-contact-search">
+                                    <input type="search" x-model="contactSearch" aria-label="Buscar contacto" placeholder="Buscar por nombre o correo">
+                                </div>
                                 <div x-show="!selectedUser" class="chat-users-list">
-                                    <template x-for="user in users" :key="user.id">
-                                        <div @click="selectUser(user)" 
+                                    <template x-for="user in filteredUsers" :key="user.id">
+                                        <button type="button" @click="selectUser(user)"
                                              :class="{'active': selectedUser && selectedUser.id === user.id}"
                                              class="chat-user-item">
                                             <div class="chat-user-avatar">
@@ -1444,11 +1456,11 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                             <div x-show="user.unread > 0" 
                                                  x-text="user.unread" 
                                                  class="chat-user-badge"></div>
-                                        </div>
+                                        </button>
                                     </template>
-                                    <div x-show="users.length === 0" class="chat-empty">
+                                    <div x-show="filteredUsers.length === 0" class="chat-empty">
                                         <i class="fas fa-users-slash"></i>
-                                        <p>No hay otros usuarios</p>
+                                        <p x-text="contactSearch ? 'No hay coincidencias' : 'No hay contactos disponibles'"></p>
                                     </div>
                                 </div>
 
@@ -1469,14 +1481,18 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                     </div>
                                     
 
-                                    <div class="chat-messages-area" x-ref="messagesContainer">
+                                    <div class="chat-messages-area" x-ref="messagesContainer" aria-label="Historial de mensajes">
+                                        <button type="button" class="chat-history-control" x-show="hasOlder" :disabled="loadingMessages"
+                                                @click="loadConversation(selectedUser.id, 'older')" x-text="loadingMessages ? 'Cargando…' : 'Cargar mensajes anteriores'"></button>
+                                        <p x-show="loadingMessages && !loadedMessages" role="status" class="text-center text-sm text-gray-600">Cargando conversación…</p>
+                                        <button type="button" class="chat-history-control" x-show="messageError" @click="loadConversation(selectedUser.id, failedMode)">No se pudo cargar. Reintentar</button>
                                         <template x-for="msg in messages" :key="msg.id">
                                             <div :class="msg.isOwn ? 'message-own' : 'message-other'" class="message-bubble">
                                                 <span x-text="msg.text"></span>
                                                 <span class="message-time" x-text="formatTime(msg.created_at)"></span>
                                             </div>
                                         </template>
-                                        <div x-show="messages.length === 0" class="chat-empty">
+                                        <div x-show="loadedMessages && !messageError && messages.length === 0" class="chat-empty">
                                             <i class="fas fa-comment-dots"></i>
                                             <p>No hay mensajes aún</p>
                                             <p class="text-xs mt-1">Escribe el primer mensaje</p>
@@ -1486,7 +1502,9 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                     <div class="chat-input-area">
     <input type="text" 
            x-model="newMessage" 
-           @keyup.enter="sendMessage" 
+           @keydown.enter.prevent="sendMessage()"
+           maxlength="5000"
+           aria-label="Mensaje"
            placeholder="Escribe un mensaje..." 
            class="chat-input"
            id="chat-input-message">
@@ -1501,7 +1519,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
     </button>
     
     <!-- Botón de enviar (el que ya tenías) -->
-    <button @click="sendMessage" class="chat-send-btn">
+    <button type="button" aria-label="Enviar mensaje" @click="sendMessage()" :disabled="isSending || !newMessage.trim()" class="chat-send-btn">
         <i class="fas fa-paper-plane"></i>
     </button>
 </div>
@@ -3326,18 +3344,41 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
             init() {
                 this.render();
                 this.setupEventListeners();
-                if (this.activeTabId && !this.isNavigating) {
-                    const activeTab = this.tabs.find(t => t.id === this.activeTabId);
-                    if (activeTab) {
-                        const currentUrl = window.location.href;
-                        const tabUrl = activeTab.url || '{{ route('home') }}';
-                        const currentPath = currentUrl.split('?')[0].split('#')[0];
-                        const tabPath = tabUrl.split('?')[0].split('#')[0];
-                        if (tabPath !== currentPath && tabUrl !== '#' && tabUrl !== '{{ route('home') }}') {
-                            this.navigateToUrl(tabUrl);
-                        }
-                    }
+                this.sincronizarConPaginaActual();
+            }
+
+            // La página que se está viendo manda: antes se redirigía a la pestaña activa cuando la URL
+            // no coincidía, y eso regresaba al grid al abrir "Editar" u otro enlace a otra página.
+            sincronizarConPaginaActual() {
+                if (this.isNavigating) return;
+                const ruta = (u) => { try { return new URL(u, window.location.origin).pathname.replace(/\/+$/, '') || '/'; } catch (e) { return ''; } };
+                const actual = ruta(window.location.href);
+                const home = ruta('{{ route('home') }}');
+                const activa = this.tabs.find(t => t.id === this.activeTabId);
+
+                // En el inicio (p. ej. tras iniciar sesión) se restaura la última pestaña activa.
+                if (actual === home || actual === '/') {
+                    if (activa && activa.url && activa.url !== '#' && ruta(activa.url) !== home) this.navigateToUrl(activa.url);
+                    return;
                 }
+                if (activa && activa.url && ruta(activa.url) === actual) return;
+
+                const existente = this.tabs.find(t => t.url && t.url !== '#' && ruta(t.url) === actual);
+                if (existente) { this.activateTab(existente.id); return; }
+                if (this.tabs.length >= this.maxTabs) return;
+
+                const encabezado = document.querySelector('#mainContent h1, #mainContent h2, #mainContent h3');
+                const titulo = ((encabezado && encabezado.textContent) || document.title || 'Página').replace(/\s+/g, ' ').trim().slice(0, 60);
+                const seccion = activa ? activa.section : 'home';
+                const tab = {
+                    id: 'tab_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                    title: titulo, section: seccion, icon: 'fa-file', url: window.location.href,
+                    timestamp: new Date().toISOString(),
+                    favicon: this.getFaviconForSection(seccion, 'fa-file')
+                };
+                this.tabs.push(tab);
+                this.activateTab(tab.id);
+                this.saveTabs();
             }
 
             setupEventListeners() {
@@ -3500,39 +3541,51 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                 unreadMessagesCount: 0, 
                 pollingInterval: null,
                 
-                initChat() { 
-    this.fetchUsers(); 
-    
-    // Intentar suscribirse a Echo cuando esté disponible
-    let intentosEcho = 0;
-    const esperarEcho = setInterval(() => {
-        intentosEcho++;
-        if (window.Echo) {
-            clearInterval(esperarEcho);
-            console.log('✅ Echo disponible, suscribiendo chat');
-            window.Echo.private(`user.${window.userId}`)
-                .listen('MessageSent', (e) => {
-                    console.log('📩 Mensaje recibido por Echo:', e);
-                    this.handleIncomingMessage(e.message, e);
-                });
-        } else if (intentosEcho >= 20) {
-            clearInterval(esperarEcho);
-            console.warn('⚠️ Echo no disponible en 10s, usando solo polling');
-        }
-    }, 500);
-    
-    // Polling cada 3 segundos para refrescar mensajes
-    this.pollingInterval = setInterval(() => { 
-        if (this.isSending) return;
-        
-        if (this.selectedUser && this.isOpen) {
-            this.loadConversation(this.selectedUser.id); 
-        }
-        this.fetchUsers(); 
-        this.updateGlobalUnreadCount();
-    }, 3000);
-},
-                
+                contactSearch: '',
+                oldestId: null,
+                newestId: null,
+                hasOlder: false,
+                loadedMessages: false,
+                loadingMessages: false,
+                messageError: false,
+                failedMode: 'initial',
+                messageRequest: null,
+                isSending: false,
+
+                get filteredUsers() {
+                    const search = this.contactSearch.trim().toLocaleLowerCase();
+                    return this.users.filter(user =>
+                        !search || [user.name, user.email].some(value => (value || '').toLocaleLowerCase().includes(search))
+                    );
+                },
+
+                initChat() {
+                    this.updateGlobalUnreadCount();
+                    let attempts = 0;
+                    const waitForEcho = setInterval(() => {
+                        if (window.Echo) {
+                            clearInterval(waitForEcho);
+                            window.Echo.private(`user.${window.userId}`).listen('.MessageSent', event => {
+                                if (Number(event.recipient_id) !== Number(window.userId)) return;
+                                if (this.isOpen && Number(this.selectedUser?.id) === Number(event.user_id)) {
+                                    this.refreshMessages();
+                                } else {
+                                    this.updateGlobalUnreadCount();
+                                }
+                            });
+                        } else if (++attempts >= 20) {
+                            clearInterval(waitForEcho);
+                        }
+                    }, 500);
+
+                    this.pollingInterval = setInterval(() => {
+                        if (document.hidden || this.isSending) return;
+                        if (this.isOpen && this.selectedUser) this.refreshMessages();
+                        else if (this.isOpen) this.fetchUsers();
+                        else this.updateGlobalUnreadCount();
+                    }, 10000);
+                },
+
                 /**
                  * Enviar notificación push nativa
                  */
@@ -3658,8 +3711,8 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                         <div class="flex items-start gap-3">
                             <i class="fas ${icon} mt-1 text-xl"></i>
                             <div class="flex-1">
-                                <div class="font-bold text-sm">${title}</div>
-                                <div class="text-xs opacity-90 mt-1">${message}</div>
+                                <div class="font-bold text-sm"></div>
+                                <div class="text-xs opacity-90 mt-1"></div>
                             </div>
                             <button onclick="this.parentElement.parentElement.remove()" class="opacity-50 hover:opacity-100">
                                 <i class="fas fa-times text-xs"></i>
@@ -3667,6 +3720,8 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                         </div>
                     `;
                     
+                    toast.querySelector('.font-bold').textContent = title;
+                    toast.querySelector('.opacity-90').textContent = message;
                     document.body.appendChild(toast);
                     
                     // Auto-cerrar después de 8 segundos
@@ -3727,80 +3782,106 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                 
                 toggleChat() { 
                     this.isOpen = !this.isOpen; 
-                    if(this.isOpen && this.selectedUser) {
-                        this.markMessagesAsRead(this.selectedUser.id); 
-                    }
-                    if(this.isOpen) {
-                        this.fetchUsers();
-                    }
+                    if (this.isOpen && this.selectedUser) this.refreshMessages();
+                    else if (this.isOpen) this.fetchUsers();
                 },
                 
                 closeChat() { 
                     this.isOpen = false; 
                 },
                 
-                selectUser(user) { 
-    console.log('👤 Usuario seleccionado:', user);
-    this.selectedUser = user; 
-    this.messages = [];  // Limpiar mensajes previos
-    this.loadConversation(user.id); 
-    this.markMessagesAsRead(user.id); 
-},
-                
-                backToList() { 
-                    this.selectedUser = null; 
-                    this.messages = []; 
+                selectUser(user) {
+                    this.backToList();
+                    this.selectedUser = user;
+                    this.loadConversation(user.id);
                 },
-                
-                closeConversation() { 
-                    this.selectedUser = null; 
-                    this.messages = []; 
-                    this.newMessage = ''; 
+
+                backToList() {
+                    this.messageRequest?.abort();
+                    this.messageRequest = null;
+                    this.selectedUser = null;
+                    this.messages = [];
+                    this.newMessage = '';
+                    this.oldestId = null;
+                    this.newestId = null;
+                    this.hasOlder = false;
+                    this.loadedMessages = false;
+                    this.loadingMessages = false;
+                    this.messageError = false;
                 },
-                
-               loadConversation(userId) { 
-    fetch(`/chat/messages/${userId}`, {
-        headers: {
-            'Accept': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest'
-        }
-    })
-    .then(response => {
-        console.log('📡 Respuesta HTTP de /chat/messages/' + userId + ':', response.status);
-        if(!response.ok) throw new Error(`HTTP error! status: ${response.status}`); 
-        return response.json();
-    })
-    .then(data => { 
-        console.log('📩 Datos RAW del servidor:', data);
-        
-        let messagesArray = Array.isArray(data) ? data : (data.messages || data.data || []); 
-        console.log('📩 Cantidad de mensajes:', messagesArray.length);
-        
-        const mappedMessages = messagesArray.map(msg => ({
-            id: msg.id,
-            text: msg.message || msg.text,
-            user_id: msg.user_id,
-            recipient_id: msg.recipient_id,
-            isOwn: msg.user_id === window.userId,
-            created_at: msg.created_at
-        })); 
-        
-        this.messages = [...mappedMessages];
-        console.log('📩 Mensajes mapeados:', this.messages);
-        
-        this.$nextTick(() => {
-            const container = this.$refs.messagesContainer; 
-            if(container) container.scrollTop = container.scrollHeight;
-        });
-    })
-    .catch(error => { 
-        console.error('❌ Error loading conversation:', error); 
-        this.messages = [];
-    }); 
-},
-                
+
+                closeConversation() {
+                    this.backToList();
+                },
+
+                refreshMessages() {
+                    if (this.selectedUser && !this.messageError) {
+                        this.loadConversation(this.selectedUser.id, this.newestId ? 'newer' : 'initial');
+                    }
+                },
+
+                async loadConversation(userId, mode = 'initial') {
+                    if (this.loadingMessages || Number(this.selectedUser?.id) !== Number(userId)) return;
+                    const search = new URLSearchParams();
+                    if (mode === 'older' && this.oldestId) search.set('before', this.oldestId);
+                    if (mode === 'newer' && this.newestId) search.set('after', this.newestId);
+                    const request = new AbortController();
+                    this.messageRequest = request;
+                    this.loadingMessages = true;
+                    this.messageError = false;
+                    try {
+                        const response = await fetch(`/chat/messages/${userId}?${search}`, {
+                            headers: { Accept: 'application/json' },
+                            signal: request.signal,
+                        });
+                        if (!response.ok) throw new Error('No se pudo cargar la conversación');
+                        const data = await response.json();
+                        if (this.messageRequest !== request) return;
+                        const container = this.$refs.messagesContainer;
+                        const previousHeight = container?.scrollHeight ?? 0;
+                        const previousTop = container?.scrollTop ?? 0;
+                        const atBottom = !container || previousHeight - previousTop - container.clientHeight < 80;
+                        const combined = new Map(this.messages.map(message => [Number(message.id) || message.id, message]));
+                        for (const message of data.messages) {
+                            combined.set(Number(message.id), {
+                                ...message,
+                                text: message.message,
+                                isOwn: Number(message.user_id) === Number(window.userId),
+                            });
+                        }
+                        this.messages = [...combined.values()].sort((a, b) =>
+                            (Number(a.id) || Infinity) - (Number(b.id) || Infinity));
+                        if (mode !== 'newer') {
+                            this.oldestId = data.oldest_id || this.oldestId;
+                            this.hasOlder = data.has_more;
+                        }
+                        if (mode !== 'older') {
+                            this.newestId = data.newest_id || this.newestId;
+                            if (data.messages.some(message => !message.is_read && Number(message.recipient_id) === Number(window.userId))) {
+                                this.markMessagesAsRead(userId, this.newestId);
+                            }
+                        }
+                        this.loadedMessages = true;
+                        this.$nextTick(() => {
+                            if (!container || Number(this.selectedUser?.id) !== Number(userId)) return;
+                            if (mode === 'older') container.scrollTop = previousTop + container.scrollHeight - previousHeight;
+                            else if (atBottom || mode === 'initial') container.scrollTop = container.scrollHeight;
+                        });
+                    } catch (error) {
+                        if (error.name !== 'AbortError' && this.messageRequest === request) {
+                            this.messageError = true;
+                            this.failedMode = mode;
+                        }
+                    } finally {
+                        if (this.messageRequest === request) {
+                            this.messageRequest = null;
+                            this.loadingMessages = false;
+                        }
+                    }
+                },
+
                 sendMessage() { 
-    if (!this.newMessage || !this.newMessage.trim() || !this.selectedUser) return;
+    if (this.isSending || !this.newMessage.trim() || !this.selectedUser) return;
     
     const messageText = this.newMessage.trim();
     const messageData = {
@@ -3844,6 +3925,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
         return response.json();
     })
     .then(data => {
+        if (Number(this.selectedUser?.id) !== Number(recipientId)) return;
         if (data.success) {
             // Reemplazar el tempMsg con el mensaje real del servidor
             const realMsg = data.user_message || {
@@ -3855,6 +3937,8 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
             };
             
             // Buscar el tempMsg y reemplazarlo
+            const existing = this.messages.some(m => Number(m.id) === Number(realMsg.id));
+            if (existing) this.messages = this.messages.filter(m => m.id !== tempMsg.id);
             const index = this.messages.findIndex(m => m.id === tempMsg.id);
             if (index !== -1) {
                 this.messages[index] = {
@@ -3868,7 +3952,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
             }
             
             // Si es respuesta de IA, agregar el mensaje de la IA
-            if (data.is_ai_response && data.ai_response) {
+            if (data.is_ai_response && data.ai_response && !this.messages.some(m => Number(m.id) === Number(data.ai_response.id))) {
                 this.messages.push({
                     id: data.ai_response.id,
                     text: data.ai_response.message,
@@ -3893,6 +3977,9 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
         }
     })
     .catch(error => {
+        if (Number(this.selectedUser?.id) === Number(recipientId) && !this.newMessage) {
+            this.newMessage = messageText;
+        }
         console.error('Error al enviar mensaje:', error);
         this.messages = this.messages.filter(m => m.id !== tempMsg.id);
         this.showTemporaryError('Error al enviar mensaje: ' + error.message);
@@ -3905,35 +3992,14 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                 showTemporaryError(message) {
                     const errorDiv = document.createElement('div');
                     errorDiv.className = 'fixed bottom-20 right-4 bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg z-[9999] text-sm';
-                    errorDiv.innerHTML = '<i class="fas fa-exclamation-circle mr-2"></i>' + message;
+                    errorDiv.textContent = message;
                     document.body.appendChild(errorDiv);
                     setTimeout(() => errorDiv.remove(), 4000);
                 },
                 
-                handleIncomingMessage(message, fromUser) { 
-                    this.updateGlobalUnreadCount();
-                    this.fetchUsers();
-                    
-                    if(this.isOpen && this.selectedUser && this.selectedUser.id === fromUser.id) { 
-                        const newMsg = {
-                            id: message.id,
-                            text: message.message,
-                            user_id: fromUser.id,
-                            recipient_id: window.userId,
-                            isOwn: false,
-                            created_at: message.created_at
-                        }; 
-                        this.messages.push(newMsg); 
-                        this.$nextTick(() => {
-                            const container = this.$refs.messagesContainer; 
-                            if(container) container.scrollTop = container.scrollHeight;
-                        });
-                        this.markMessagesAsRead(fromUser.id);
-                    }
-                },
-                
-                markMessagesAsRead(userId) { 
-    fetch(`/chat/mark-read/${userId}`, {
+                markMessagesAsRead(userId, through = this.newestId) {
+    if (!through) return;
+    fetch(`/chat/mark-read/${userId}?through=${through}`, {
         method: 'POST',
         headers: {
             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
@@ -3950,8 +4016,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
     .then(data => {
         const userInList = this.users.find(u => u.id === userId);
         if (userInList) userInList.unread = 0;
-        this.updateGlobalUnreadCount();
-        this.fetchUsers();
+        if (Number.isInteger(data.total_unread)) this.unreadMessagesCount = data.total_unread;
     })
     .catch(error => {
         console.error('Error marking messages as read:', error);

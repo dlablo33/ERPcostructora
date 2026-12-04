@@ -144,8 +144,39 @@ class ProyectoController extends Controller
         $usuarios = User::orderBy('name')->get();
         $codigo = $proyecto->codigo;
         
-        // Reutilizar la misma vista de alta con los datos del proyecto
-        return view('proyectos.gestion.alta', compact('proyecto', 'usuarios', 'codigo'));
+        // Reutiliza la vista de alta en modo edición: los campos se precargan con estos datos
+        // (claves = id de cada campo del formulario) y se guarda con PUT /proyectos/{id}.
+        $fecha = fn ($v) => $v ? substr((string) $v, 0, 10) : null;
+        $datosEdicion = [
+            'id' => $proyecto->id,
+            'campos' => [
+                'codigo' => $proyecto->codigo, 'nombre_proyecto' => $proyecto->nombre,
+                'tipo_proyecto' => $proyecto->tipo_proyecto, 'categoria' => $proyecto->categoria,
+                'prioridad' => $proyecto->prioridad, 'ubicacion' => $proyecto->ubicacion,
+                'direccion' => $proyecto->direccion, 'fecha_inicio' => $fecha($proyecto->fecha_inicio),
+                'fecha_fin' => $fecha($proyecto->fecha_fin), 'descripcion' => $proyecto->descripcion,
+                'estado_inicial' => $proyecto->estado, 'moneda' => $proyecto->moneda,
+                'tipo_cambio' => $proyecto->tipo_cambio, 'cliente_nombre' => $proyecto->cliente_nombre,
+                'cliente_rfc' => $proyecto->cliente_rfc, 'cliente_email' => $proyecto->cliente_email,
+                'cliente_telefono' => $proyecto->cliente_telefono, 'cliente_contacto' => $proyecto->cliente_contacto,
+                'cliente_cargo' => $proyecto->cliente_cargo, 'numero_contrato' => $proyecto->numero_contrato,
+                'fecha_firma' => $fecha($proyecto->fecha_firma), 'tipo_contrato' => $proyecto->tipo_contrato,
+                'forma_pago' => $proyecto->forma_pago, 'plazo_pago' => $proyecto->plazo_pago,
+                'responsable' => $proyecto->responsable_id, 'cargo_responsable' => $proyecto->cargo_responsable,
+                'email_responsable' => $proyecto->email_responsable, 'presupuesto_total' => $proyecto->presupuesto_total,
+                'anticipo' => $proyecto->anticipo, 'margen' => $proyecto->margen, 'fondo_reserva' => $proyecto->fondo_reserva,
+            ],
+            'status' => $proyecto->status,
+            'equipo' => $proyecto->equipo->map(fn ($m) => [
+                'nombre' => $m->nombre, 'rol' => $m->rol, 'departamento' => $m->departamento, 'dedicacion' => $m->dedicacion,
+            ])->values(),
+            'costos' => [
+                'materiales' => $proyecto->costos->materiales ?? null, 'mano_obra' => $proyecto->costos->mano_obra ?? null,
+                'maquinaria' => $proyecto->costos->maquinaria ?? null, 'gastos_indirectos' => $proyecto->costos->gastos_indirectos ?? null,
+            ],
+        ];
+
+        return view('proyectos.gestion.alta', compact('proyecto', 'usuarios', 'codigo', 'datosEdicion'));
     }
 
     /**
@@ -161,8 +192,10 @@ class ProyectoController extends Controller
             // Validar datos
             $validated = $this->validarProyecto($request, $id);
             
-            // Actualizar proyecto
-            $proyecto->update($this->prepararDatosProyecto($request));
+            // Actualizar proyecto (sin cambiar quién lo creó)
+            $datos = $this->prepararDatosProyecto($request);
+            unset($datos['created_by']);
+            $proyecto->update($datos);
             
             // Actualizar equipo (eliminar y recrear)
             ProyectoEquipo::where('proyecto_id', $id)->delete();
