@@ -1,7 +1,8 @@
 @extends('layouts.navigation')
 
 @section('content')
-<div class="min-h-screen bg-gray-50 text-gray-800">
+<link rel="stylesheet" href="{{ asset('css/erp-reporte-impresion.css') }}?v={{ filemtime(public_path('css/erp-reporte-impresion.css')) }}">
+<div class="min-h-screen bg-gray-50 text-gray-800 erp-reporte">
     <section class="content container-fluid py-3">
         <div class="semaforo card mt-2">
             <div class="card-header" style="background:#f4f6f9;border-bottom:2px solid #083CAE;padding:15px 20px;">
@@ -38,7 +39,7 @@
                 </div>
 
                 {{-- ============ FILTROS ============ --}}
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
+                <div class="erp-no-print" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
                     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                         <select id="selectorEstado" style="padding:8px 12px;border:1px solid #ced4da;border-radius:4px;font-size:14px;min-width:170px;">
                             <option value="">Todos los estados</option>

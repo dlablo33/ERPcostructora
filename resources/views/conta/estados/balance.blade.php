@@ -591,8 +591,14 @@
     const btnExportarExcel = document.getElementById('btnExportarExcel');
     if (btnExportarExcel) {
         btnExportarExcel.addEventListener('click', function() {
-            const params = new URLSearchParams(window.location.search);
-            window.location.href = '/conta/balance/excel?' + params.toString();
+            // Exporta con los filtros que están en pantalla (aunque aún no se haya pulsado "Filtrar")
+            const params = new URLSearchParams({
+                anio: document.getElementById('anioSelector').value,
+                mes: document.getElementById('mesSelector').value,
+            });
+            const proyectos = Array.from(document.querySelectorAll('.proyecto-checkbox:checked')).map(cb => cb.value).join(',');
+            if (proyectos) params.set('proyectos', proyectos);
+            window.location.href = '{{ route('conta.balance.excel') }}?' + params.toString();
         });
     }
     

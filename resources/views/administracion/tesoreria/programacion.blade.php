@@ -404,6 +404,14 @@ $(document).ready(function() {
     $('#btnSiguiente').on('click', () => cambiarPagina(paginaActual + 1));
     $('#btnUltima').on('click', () => cambiarPagina(Math.ceil(datosProgramaciones.length / registrosPorPagina)));
     $('#btnRecargar').on('click', cargarDatos);
+    $('#btnExcel').on('click', function () {
+        const params = new URLSearchParams({
+            fecha_inicio: fechaInicio.val() || '{{ date("Y-m-01") }}',
+            fecha_fin: fechaFin.val() || '{{ date("Y-m-d") }}',
+        });
+        if (buscador.val()) params.set('buscar', buscador.val());
+        window.location.href = '{{ route('tesoreria.programacion.excel') }}?' + params.toString();
+    });
     $('#fechaInicio, #fechaFin').on('change', cargarDatos);
     
     let timeoutBuscador;

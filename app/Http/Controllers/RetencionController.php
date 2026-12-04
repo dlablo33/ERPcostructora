@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class RetencionController extends Controller
 {
@@ -69,6 +70,52 @@ class RetencionController extends Controller
     /**
      * Obtener retenciones de ISR (10% sobre honorarios, arrendamiento, servicios profesionales)
      */
+    /**
+     * PDF de la retención (ISR o IVA) de un proveedor en el mes/año consultado.
+     */
+    public function pdf(Request $request)
+    {
+        $mes = (int) $request->get('mes', date('n'));
+        $anio = (int) $request->get('anio', date('Y'));
+        $rfc = (string) $request->get('rfc', '');
+        $tipo = $request->get('tipo') === 'iva' ? 'iva' : 'isr';
+
+        $lista = $tipo === 'iva' ? $this->getIvaRetenciones($mes, $anio) : $this->getIsrRetenciones($mes, $anio);
+        $ret = $lista->firstWhere('rfc', $rfc);
+        abort_if(!$ret, 404, 'No hay retenciones para ese RFC en el período seleccionado.');
+
+        $m = fn ($v) => '$' . number_format((float) $v, 2);
+        $periodo = $this->getMesNombre($mes) . ' ' . $anio;
+        $columnas = [
+            ['label' => 'Proveedor'],
+            ['label' => 'RFC', 'width' => '16%'],
+            ['label' => 'Período', 'width' => '14%'],
+            ['label' => 'Subtotal', 'align' => 'right', 'width' => '15%'],
+        ];
+        $fila = [$ret->razon_social ?? $ret->nombre, $ret->rfc, $periodo, $m($ret->subtotal)];
+        if ($tipo === 'iva') {
+            $columnas[] = ['label' => 'IVA (16%)', 'align' => 'right', 'width' => '13%'];
+            $fila[] = $m($ret->iva_calculado);
+        } else {
+            $columnas[] = ['label' => 'Tasa', 'align' => 'right', 'width' => '8%'];
+            $fila[] = '10%';
+        }
+        $columnas[] = ['label' => 'Retenido', 'align' => 'right', 'width' => '15%'];
+        $fila[] = $m($tipo === 'iva' ? $ret->iva_retenido : $ret->isr_retenido);
+
+        $pdf = Pdf::loadView('pdfs.reporte-tabla', [
+            'titulo' => 'Constancia de retención de ' . strtoupper($tipo),
+            'subtitulo' => "Proveedor: " . ($ret->razon_social ?? $ret->nombre) . " · RFC: {$ret->rfc} · Período: {$periodo}",
+            'columnas' => $columnas,
+            'filas' => [$fila],
+            'nota' => $tipo === 'iva'
+                ? 'Retención de IVA: 2/3 del IVA trasladado (16%) sobre pagos completados del período.'
+                : 'Retención de ISR: 10% sobre pagos completados del período.',
+        ])->setPaper('letter', 'portrait');
+
+        return $pdf->stream("retencion_{$tipo}_{$ret->rfc}_{$anio}_" . str_pad($mes, 2, '0', STR_PAD_LEFT) . '.pdf');
+    }
+
     private function getIsrRetenciones($mes, $anio)
     {
         // Tipos de egreso que aplican para retención de ISR

@@ -52,9 +52,9 @@
                                 <a href="{{ route('conta.costo.exportar', request()->all()) }}" id="btnExcel" style="background-color: #2CBF1F; color: white; border: none; border-radius: 4px; width: 36px; height: 36px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; text-decoration: none;" title="Exportar a Excel">
                                     <i class="fas fa-file-excel"></i>
                                 </a>
-                                <button id="btnPDF" type="button" style="background-color: #2CBF1F; color: white; border: none; border-radius: 4px; width: 36px; height: 36px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="Exportar a PDF">
+                                <a href="{{ route('conta.costo.pdf', request()->all()) }}" target="_blank" id="btnPDF" style="background-color: #dc3545; color: white; border: none; border-radius: 4px; width: 36px; height: 36px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; text-decoration: none;" title="Exportar a PDF">
                                     <i class="fas fa-file-pdf"></i>
-                                </button>
+                                </a>
                             </div>
                         </div>
                     </form>
@@ -313,10 +313,16 @@
         box-shadow: 0 4px 8px rgba(44, 191, 31, 0.3);
     }
     
-    #btnExcel:hover, #btnPDF:hover {
+    #btnExcel:hover {
         background-color: #249e1a !important;
         transform: translateY(-2px);
         box-shadow: 0 4px 8px rgba(44, 191, 31, 0.3);
+    }
+
+    #btnPDF:hover {
+        background-color: #b02a37 !important;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(220, 53, 69, 0.3);
     }
     
     table {
@@ -490,12 +496,6 @@
         // Mostrar APU por defecto
         showTab('apu');
 
-        // Botón PDF (simulación)
-        document.getElementById('btnPDF')?.addEventListener('click', function() {
-            alert('Exportando costos de obra a PDF...');
-            this.style.transform = 'scale(0.95)';
-            setTimeout(() => this.style.transform = 'scale(1)', 200);
-        });
     });
 </script>
 @endsection

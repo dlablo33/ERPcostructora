@@ -301,7 +301,7 @@
         const checkboxes = document.querySelectorAll('.proyecto-checkbox:checked');
         const proyectos = Array.from(checkboxes).map(cb => cb.value).join(',');
         
-        let url = `/conta/flujo-efectivo/excel?anio=${anio}&mes=${mes}`;
+        let url = `{{ route('conta.flujo.excel') }}?anio=${anio}&mes=${mes}`;
         if (proyectos) {
             url += `&proyectos=${proyectos}`;
         }

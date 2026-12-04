@@ -583,7 +583,8 @@ document.addEventListener('DOMContentLoaded', function() {
         } else if (e.target.classList.contains('fa-file-pdf')) {
             const rfc = e.target.dataset.rfc;
             const tipo = e.target.dataset.tipo;
-            mostrarToast(`Descargando PDF de retención ${tipo.toUpperCase()} para RFC: ${rfc}`, 'success');
+            const params = new URLSearchParams({ mes: mesSelect.value, anio: anioSelect.value, rfc, tipo });
+            window.open('{{ route('api.retenciones.pdf') }}?' + params.toString(), '_blank');
         }
     });
 });

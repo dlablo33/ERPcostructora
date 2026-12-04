@@ -66,7 +66,7 @@
                         <div><button id="btnAplicarFiltros" style="background-color: #083CAE; border: none; border-radius: 4px; padding: 6px 16px; color: white; cursor: pointer;"><i class="fas fa-search"></i> Aplicar</button></div>
                         <div><a href="{{ route('conta.complementos') }}" style="background-color: #6c757d; border: none; border-radius: 4px; padding: 6px 16px; color: white; text-decoration: none; display: inline-block;"><i class="fas fa-undo"></i> Limpiar</a></div>
                         <div><button id="btnNuevo" style="background-color: #2CBF1F; border: none; border-radius: 4px; padding: 8px 16px; color: white; cursor: pointer;"><i class="fas fa-plus"></i> Nuevo</button></div>
-                        <div><a href="{{ route('conta.complementos.exportar', request()->all()) }}" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; color: #083CAE; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;"><i class="fas fa-file-excel"></i> Excel</a></div>
+                        <div><a href="{{ route('conta.complementos.exportar', request()->all()) }}" id="btnExportarExcel" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; color: #083CAE; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;"><i class="fas fa-file-excel"></i> Excel</a></div>
                         <div style="position: relative;">
                             <i class="fas fa-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #083CAE;"></i>
                             <input type="text" id="buscador" placeholder="Buscar..." style="padding: 8px 8px 8px 35px; border: 1px solid #083CAE; border-radius: 4px; width: 200px;">
@@ -521,6 +521,18 @@ if ($('btnSiguiente')) $('btnSiguiente').addEventListener('click', function() { 
 if ($('btnPrimera'))   $('btnPrimera').addEventListener('click',   function() { currentPage = 1; cargarDatos(); });
 if ($('btnUltima'))    $('btnUltima').addEventListener('click',    function() { currentPage = totalPages; cargarDatos(); });
 if ($('btnAplicarFiltros')) $('btnAplicarFiltros').addEventListener('click', function() { currentPage = 1; cargarDatos(); });
+// Exportar a Excel con los mismos filtros y orden que el grid
+if ($('btnExportarExcel')) $('btnExportarExcel').addEventListener('click', function(e) {
+    e.preventDefault();
+    var params = new URLSearchParams({
+        search: $('buscador') ? $('buscador').value : '',
+        fecha_inicio: $('fechaInicio') ? $('fechaInicio').value : '',
+        fecha_fin: $('fechaFin') ? $('fechaFin').value : '',
+        estatus: $('filtroEstatus') ? $('filtroEstatus').value : '',
+        sort_key: sortKey, sort_dir: sortDir
+    });
+    window.location.href = '{{ route('conta.complementos.exportar') }}?' + params.toString();
+});
 if ($('fechaInicio'))  $('fechaInicio').addEventListener('change',  function() { currentPage = 1; cargarDatos(); });
 if ($('fechaFin'))     $('fechaFin').addEventListener('change',     function() { currentPage = 1; cargarDatos(); });
 if ($('filtroEstatus'))$('filtroEstatus').addEventListener('change',function() { currentPage = 1; cargarDatos(); });

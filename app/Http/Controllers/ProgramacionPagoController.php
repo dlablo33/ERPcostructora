@@ -166,6 +166,29 @@ class ProgramacionPagoController extends Controller
     }
 
     /**
+     * Exporta a Excel las programaciones con los mismos filtros del grid (fechas y búsqueda).
+     */
+    public function exportarExcel(Request $request)
+    {
+        $respuesta = $this->getData($request)->getData(true);
+        if (empty($respuesta['success'])) {
+            abort(500, $respuesta['message'] ?? 'No se pudieron obtener los datos.');
+        }
+
+        $fecha = fn ($f) => $f ? \Carbon\Carbon::parse($f)->format('d/m/Y') : '';
+        $filas = array_map(fn ($r) => [
+            $r['id'], $r['folio'], $r['estatus'], $fecha($r['fecha']), $r['proveedor'],
+            $r['descripcion'], $r['proyecto'], $r['monto'], $r['saldo'], $fecha($r['fecha_estimada']),
+        ], $respuesta['data']);
+
+        $nombre = 'programacion_pagos_' . ($request->get('fecha_inicio') ?: 'todo') . '_' . ($request->get('fecha_fin') ?: date('Y-m-d')) . '.xlsx';
+        return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\TablaExport(
+            ['ID', 'Folio', 'Estatus', 'Fecha', 'Proveedor', 'Descripción', 'Proyecto', 'Monto', 'Saldo', 'Fecha estimada de pago'],
+            $filas, 'Programación de pagos', monedas: [7, 8], totales: [7, 8]
+        ), $nombre);
+    }
+
+    /**
      * Registra una nueva programación de pago
      */
     public function store(Request $request)

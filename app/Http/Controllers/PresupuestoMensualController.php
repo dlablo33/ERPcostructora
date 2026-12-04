@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Log;
 
 class PresupuestoMensualController extends Controller
@@ -345,16 +346,33 @@ class PresupuestoMensualController extends Controller
                 ], 404);
             }
 
-            // Si tienes barryvdh/laravel-dompdf instalado:
-            // $pdf = \PDF::loadView('presupuesto-mensual.pdf', compact('presupuesto'));
-            // return $pdf->download("presupuesto_{$id}.pdf");
+            $meses = [
+                1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril',
+                5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto',
+                9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre'
+            ];
+            $periodo = ($meses[$presupuesto->mes] ?? $presupuesto->mes) . ' ' . $presupuesto->anio;
 
-            // Alternativa sin dependencias: devolver JSON para debug
-            return response()->json([
-                'success' => true,
-                'message' => 'Para generar PDF instala barryvdh/laravel-dompdf',
-                'data' => $presupuesto
-            ]);
+            $pdf = Pdf::loadView('pdfs.reporte-tabla', [
+                'titulo' => 'Presupuesto mensual #' . $presupuesto->presupuesto_mensual_id,
+                'subtitulo' => 'Periodo: ' . $periodo,
+                'columnas' => [
+                    ['label' => 'Folio', 'width' => '10%'],
+                    ['label' => 'Periodo', 'width' => '18%'],
+                    ['label' => 'Monto', 'align' => 'right', 'width' => '17%'],
+                    ['label' => 'Observaciones'],
+                    ['label' => 'Registrado', 'width' => '15%'],
+                ],
+                'filas' => [[
+                    $presupuesto->presupuesto_mensual_id,
+                    $periodo,
+                    '$' . number_format((float) $presupuesto->monto, 2),
+                    $presupuesto->observaciones ?: '—',
+                    optional($presupuesto->created_at)->format('d/m/Y'),
+                ]],
+            ])->setPaper('letter', 'portrait');
+
+            return $pdf->stream("presupuesto_mensual_{$presupuesto->presupuesto_mensual_id}.pdf");
         } catch (\Exception $e) {
             Log::error('Error PDF presupuesto: ' . $e->getMessage());
             return response()->json([

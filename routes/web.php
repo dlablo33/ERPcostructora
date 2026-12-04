@@ -350,6 +350,7 @@ Route::prefix('admin')->middleware('auth')->group(function () {
 
     Route::get('/programacion', [App\Http\Controllers\ProgramacionPagoController::class, 'index'])->name('tesoreria.programacion');
     Route::get('/programacion/data', [App\Http\Controllers\ProgramacionPagoController::class, 'getData']);
+    Route::get('/programacion/excel', [App\Http\Controllers\ProgramacionPagoController::class, 'exportarExcel'])->name('tesoreria.programacion.excel');
     Route::post('/programacion', [App\Http\Controllers\ProgramacionPagoController::class, 'store']);
     Route::get('/programacion/{id}', [App\Http\Controllers\ProgramacionPagoController::class, 'show']);
     Route::put('/programacion/{id}', [App\Http\Controllers\ProgramacionPagoController::class, 'update']);
@@ -424,11 +425,11 @@ Route::prefix('conta')->group(function () {
     Route::post('/unidad/concepto/guardar', [EstadoResultadosUnidadController::class, 'guardarConcepto'])->name('conta.unidad.concepto.guardar');
     Route::delete('/unidad/concepto/{id}', [EstadoResultadosUnidadController::class, 'eliminarConcepto'])->name('conta.unidad.concepto.eliminar');
     Route::get('/poliza/data', [PolizaController::class, 'getData']);
-    Route::get('/poliza/{id}', [PolizaController::class, 'show']);
+    Route::get('/poliza/excel', [PolizaController::class, 'exportExcel']); // antes de /poliza/{id}
+    Route::get('/poliza/{id}', [PolizaController::class, 'show'])->where('id', '[0-9]+');
     Route::post('/poliza', [PolizaController::class, 'store']);
     Route::put('/poliza/{id}', [PolizaController::class, 'update']);
     Route::delete('/poliza/{id}', [PolizaController::class, 'destroy']);
-    Route::get('/poliza/excel', [PolizaController::class, 'exportExcel']);
     Route::get('/diariogeneral/data', [App\Http\Controllers\DiarioGeneralController::class, 'index'])->name('conta.diario.data');
     Route::get('/diariogeneral/exportar-excel', [App\Http\Controllers\DiarioGeneralController::class, 'exportarExcel'])->name('conta.diario.exportar');
     Route::get('/diariogeneral/movimiento/{id}', [App\Http\Controllers\DiarioGeneralController::class, 'show'])->name('conta.diario.show');
@@ -469,6 +470,7 @@ Route::prefix('conta')->group(function () {
     Route::get('/costo', [App\Http\Controllers\CostoObraController::class, 'index'])->name('conta.costo');
     Route::get('/costoobras', [App\Http\Controllers\CostoObraController::class, 'index'])->name('conta.costoobras');
     Route::get('/costo/exportar-excel', [App\Http\Controllers\CostoObraController::class, 'exportarExcel'])->name('conta.costo.exportar');
+    Route::get('/costo/exportar-pdf', [App\Http\Controllers\CostoObraController::class, 'exportarPdf'])->name('conta.costo.pdf');
     Route::get('/costo/programa-suministros', [App\Http\Controllers\CostoObraController::class, 'programaSuministros'])->name('conta.costo.programa');
     Route::get('/gastos', [App\Http\Controllers\GastoIndirectoController::class, 'vista'])->name('conta.gastos');
     Route::get('/gastos/exportar-excel', [App\Http\Controllers\GastoIndirectoController::class, 'exportarExcel'])->name('conta.gastos.exportar');
@@ -1772,6 +1774,7 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/api/retenciones/data', [App\Http\Controllers\RetencionController::class, 'getData'])->name('api.retenciones.data');
         Route::get('/api/retenciones/exportar', [App\Http\Controllers\RetencionController::class, 'exportarExcel'])->name('api.retenciones.exportar');
+        Route::get('/api/retenciones/pdf', [App\Http\Controllers\RetencionController::class, 'pdf'])->name('api.retenciones.pdf');
         Route::get('/api/retenciones/test', [App\Http\Controllers\RetencionController::class, 'test'])->name('api.retenciones.test');
     });
 });
@@ -2050,6 +2053,7 @@ Route::prefix('presupuesto-mensual')->group(function () {
 Route::middleware(['auth'])->group(function () {
     Route::get('/facturacion', [FacturaController::class, 'indexView'])->name('facturacion.index');
     Route::get('/facturacion/data', [FacturaController::class, 'getData'])->name('facturacion.data');
+    Route::get('/facturacion/excel', [FacturaController::class, 'exportarExcel'])->name('facturacion.excel');
     Route::get('/facturacion/{id}/pdf', [FacturaController::class, 'pdf'])->where('id', '[0-9]+')->name('facturacion.pdf');
     Route::get('/facturacion/{id}/xml', [FacturaController::class, 'downloadXml'])->where('id', '[0-9]+')->name('facturacion.xml');
     Route::get('/facturacion/{id}/edit', [FacturaController::class, 'edit'])->where('id', '[0-9]+');

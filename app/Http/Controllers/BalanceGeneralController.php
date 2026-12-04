@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Exports\TablaExport;
+use Maatwebsite\Excel\Facades\Excel;
 
 class BalanceGeneralController extends Controller
 {
@@ -261,5 +263,71 @@ class BalanceGeneralController extends Controller
             'aniosDisponibles',
             'meses'
         ));
+    }
+
+    /**
+     * Exporta a Excel el balance general con los mismos filtros (año, mes, proyectos)
+     * y la misma agregación que muestra la vista.
+     */
+    public function exportarExcel(Request $request)
+    {
+        $datos = $this->index($request)->getData();
+        $b = $datos['datosBalance'];
+        $seleccion = $datos['proyectosSeleccionados'];
+        $ids = collect($datos['proyectos'])->pluck('id')
+            ->filter(fn ($id) => empty($seleccion) || in_array((int) $id, $seleccion, true));
+
+        $sumar = function (string $clave, ?string $campo) use ($b, $ids) {
+            $total = 0.0;
+            foreach ($ids as $id) {
+                $valor = $b[$clave][$id] ?? null;
+                if ($valor === null) continue;
+                $total += $campo === null
+                    ? (float) $valor
+                    : collect($valor)->sum(fn ($item) => (float) data_get($item, $campo, 0));
+            }
+            return $total;
+        };
+
+        $bancos = (float) $b['saldoBancos'];
+        $clientes = $sumar('clientesPorProyecto', 'saldo');
+        $inventario = $sumar('inventarioPorProyecto', 'valor');
+        $activosFijos = $sumar('activosFijosPorProyecto', 'valor');
+        $proveedores = (float) $b['totalProveedores'];
+        $impuestos = $sumar('impuestosPorProyecto', null);
+        $prestamos = (float) $b['prestamos'];
+        $utilidad = $sumar('ingresosPorProyecto', null) - $sumar('gastosPorProyecto', null);
+
+        $totalActivo = $bancos + $clientes + $inventario + $activosFijos;
+        $totalPasivo = $proveedores + $impuestos + $prestamos;
+        $capitalSocial = $totalActivo - $totalPasivo - $utilidad;
+        $pct = fn ($v) => $totalActivo > 0 ? round($v / $totalActivo * 100, 2) : 0;
+
+        $cuentas = [
+            ['ACTIVO', '100', $totalActivo],
+            ['   Activo a corto plazo', '100.01', $bancos + $clientes + $inventario],
+            ['      Efectivo y equivalentes', '101', $bancos],
+            ['      Cuentas por cobrar', '102', $clientes],
+            ['      Inventarios', '103', $inventario],
+            ['   Activo a largo plazo', '100.02', $activosFijos],
+            ['      Activos fijos', '104', $activosFijos],
+            ['PASIVO', '200', $totalPasivo],
+            ['   Pasivo a corto plazo', '200.01', $proveedores + $impuestos],
+            ['      Proveedores', '201', $proveedores],
+            ['      Impuestos por pagar', '202', $impuestos],
+            ['   Pasivo a largo plazo', '200.02', $prestamos],
+            ['      Préstamos bancarios', '203', $prestamos],
+            ['CAPITAL CONTABLE', '300', $capitalSocial + $utilidad],
+            ['   Capital social', '301', $capitalSocial],
+            ['   Resultado del ejercicio', '302', $utilidad],
+            ['PASIVO + CAPITAL', '', $totalPasivo + $capitalSocial + $utilidad],
+        ];
+        $filas = array_map(fn ($c) => [$c[0], $c[1], round($c[2], 2), $pct($c[2])], $cuentas);
+
+        $periodo = sprintf('%04d-%02d', $datos['anio'], $datos['mes']);
+        return Excel::download(
+            new TablaExport(['Cuenta', 'Código', 'Saldo', '% del activo'], $filas, 'Balance general ' . $periodo, monedas: [2]),
+            "balance_general_{$periodo}.xlsx"
+        );
     }
 }

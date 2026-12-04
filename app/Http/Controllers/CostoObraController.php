@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class CostoObraController extends Controller
 {
@@ -238,6 +239,45 @@ class CostoObraController extends Controller
             ->header('Content-Disposition', 'attachment; filename="costos_obra_' . ($obra->codigo ?? 'reporte') . '_' . date('Y-m-d') . '.xls"');
     }
     
+    /**
+     * Exportar a PDF (mismos filtros e indicadores que la vista).
+     */
+    public function exportarPdf(Request $request)
+    {
+        $d = $this->index($request)->getData();
+        $obra = $d['obraSeleccionada'];
+        $m = fn ($v) => '$' . number_format((float) $v, 2);
+
+        $filas = collect($d['conceptos'])->map(fn ($c) => [
+            $c->codigo, $c->concepto, $c->unidad,
+            number_format((float) $c->cantidad, 2), $m($c->pu), $m($c->importe),
+        ])->all();
+
+        $pdf = Pdf::loadView('pdfs.reporte-tabla', [
+            'titulo' => 'Costos por obra',
+            'subtitulo' => ($obra ? "Obra: {$obra->codigo} - {$obra->nombre}" : 'Sin obra seleccionada')
+                . ' · Período: ' . date('d/m/Y', strtotime($d['fechaInicio'])) . ' al ' . date('d/m/Y', strtotime($d['fechaFin'])),
+            'columnas' => [
+                ['label' => 'Código', 'width' => '11%'],
+                ['label' => 'Concepto'],
+                ['label' => 'Unidad', 'align' => 'center', 'width' => '8%'],
+                ['label' => 'Cantidad', 'align' => 'right', 'width' => '11%'],
+                ['label' => 'Precio unitario', 'align' => 'right', 'width' => '14%'],
+                ['label' => 'Importe', 'align' => 'right', 'width' => '15%'],
+            ],
+            'filas' => $filas,
+            'totales' => ['TOTAL', '', '', '', '', $m($d['totalCostoDirecto'])],
+            'nota' => 'Presupuesto original: ' . $m($d['presupuestoOriginal'])
+                . ' · Avance físico: ' . number_format((float) $d['avanceFisico'], 2) . '%'
+                . ' · Costo directo: ' . $m($d['costoDirecto'])
+                . ' · Indirectos: ' . $m($d['indirectos'])
+                . ' · Costo real: ' . $m($d['costoReal'])
+                . ' · Variación: ' . $d['variacionPrefijo'] . $m(abs((float) $d['variacion'])),
+        ])->setPaper('letter', 'portrait');
+
+        return $pdf->stream('costos_obra_' . ($obra->codigo ?? 'reporte') . '_' . date('Y-m-d') . '.pdf');
+    }
+
     private function generarExcel($obra, $conceptos, $fechaInicio, $fechaFin)
     {
         $total = $conceptos->sum('importe');

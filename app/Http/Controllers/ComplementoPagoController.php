@@ -728,56 +728,33 @@ class ComplementoPagoController extends Controller
                 $query->porEstatus($estatus);
             }
 
-            $complementos = $query->orderBy('fecha_pago', 'desc')->get();
-            $html = $this->generarExcel($complementos);
+            $sortKey = $request->input('sort_key', 'fecha_pago');
+            $sortDir = $request->input('sort_dir') === 'asc' ? 'asc' : 'desc';
+            in_array($sortKey, ['monto', 'fecha_pago', 'folio'], true)
+                ? $query->orderBy($sortKey, $sortDir)
+                : $query->orderBy('fecha_pago', 'desc');
 
-            return response($html)
-                ->header('Content-Type', 'application/vnd.ms-excel')
-                ->header('Content-Disposition', 'attachment; filename="complementos_pago_' . date('Y-m-d') . '.xls"');
+            $filas = $query->get()->map(fn ($c) => [
+                $c->folio,
+                $c->cliente ? $c->cliente->razon_social : '-',
+                $c->rfc ?? '-',
+                $c->fecha_pago ? $c->fecha_pago->format('d/m/Y') : '-',
+                $c->documento_relacionado ?? '-',
+                $c->forma_pago ?? '-',
+                $c->cuenta_banco ?? '-',
+                (float) $c->monto,
+                $c->estatus,
+                $c->uuid ?? '-',
+            ])->all();
+
+            return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\TablaExport(
+                ['Folio', 'Cliente', 'RFC', 'Fecha pago', 'Documento relacionado', 'Forma de pago', 'Cuenta banco', 'Monto', 'Estado', 'UUID'],
+                $filas, 'Complementos de pago', monedas: [7], totales: [7]
+            ), 'complementos_pago_' . ($fechaInicio ?: 'todo') . '_' . ($fechaFin ?: date('Y-m-d')) . '.xlsx');
 
         } catch (\Exception $e) {
             return back()->withErrors(['error' => 'Error al exportar: ' . $e->getMessage()]);
         }
-    }
-
-    private function generarExcel($complementos)
-    {
-        $total = $complementos->sum('monto');
-
-        $html = '<html><head><meta charset="UTF-8"><title>Complementos de Pago</title>
-        <style>th{background:#083CAE;color:white;padding:8px;}td{padding:6px;border:1px solid #ddd;}</style>
-        </head><body>
-        <h2>Complementos de Pago</h2>
-        <p>Generado: ' . date('d/m/Y H:i:s') . '</p>
-        <table border="1"><thead><tr>
-            <th>Folio</th><th>Cliente</th><th>RFC</th><th>Fecha Pago</th>
-            <th>Documento Relacionado</th><th>Forma Pago</th><th>Cuenta Banco</th>
-            <th>Monto</th><th>Estado</th><th>UUID</th>
-        </tr></thead><tbody>';
-
-        foreach ($complementos as $c) {
-            $clienteNombre = $c->cliente ? $c->cliente->razon_social : '-';
-            $html .= '<tr>
-                <td>' . e($c->folio) . '</td>
-                <td>' . e($clienteNombre) . '</td>
-                <td>' . e($c->rfc ?? '-') . '</td>
-                <td>' . ($c->fecha_pago ? $c->fecha_pago->format('d/m/Y') : '-') . '</td>
-                <td>' . e($c->documento_relacionado ?? '-') . '</td>
-                <td>' . e($c->forma_pago ?? '-') . '</td>
-                <td>' . e($c->cuenta_banco ?? '-') . '</td>
-                <td class="text-right">$' . number_format($c->monto, 2) . '</td>
-                <td>' . e($c->estatus) . '</td>
-                <td>' . e($c->uuid ?? '-') . '</td>
-            </tr>';
-        }
-
-        $html .= '</tbody><tfoot><tr>
-            <td colspan="7"><strong>TOTAL</strong></td>
-            <td class="text-right"><strong>$' . number_format($total, 2) . '</strong></td>
-            <td colspan="2"></td>
-        </tr></tfoot></table></body></html>';
-
-        return $html;
     }
 
     /**

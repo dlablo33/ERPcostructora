@@ -1,0 +1,44 @@
+/*
+ * Impresión / "Guardar como PDF" de los tableros (BI) que usan window.print().
+ * Uso: agregar la clase .erp-reporte al contenedor principal de la vista y
+ * .erp-no-print a lo que no debe salir en el PDF (filtros, botones...).
+ * Oculta el menú, las pestañas y el botón flotante, compacta tarjetas y gráficas
+ * y quita la altura máxima de la tabla para que salgan todas las filas.
+ */
+@media print {
+    @page { size: letter landscape; margin: 10mm; }
+
+    html, body { background: #fff !important; }
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+    nav, #tabNavigationBar, .tab-navigation-bar, #sidebar-toggle-btn, #quick-sidebar,
+    .mobile-menu-sidebar, .erp-no-print, [id^="modal"] { display: none !important; }
+
+    .main-content-container { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+    .erp-reporte { min-height: 0 !important; font-size: 10px !important; }
+    .erp-reporte .container-fluid, .erp-reporte .card-body { padding: 0 !important; margin: 0 !important; }
+    .erp-reporte .card { border: none !important; box-shadow: none !important; }
+    .erp-reporte .card-header { padding: 4px 0 !important; }
+    .erp-reporte h2 { font-size: 16px !important; }
+    .erp-reporte h4 { font-size: 11px !important; margin-bottom: 6px !important; }
+
+    /* Tarjetas KPI: las cuatro en una fila y con números de tamaño legible */
+    .erp-reporte .custom-card { min-height: 0 !important; padding: 6px 8px !important; border-width: 1px !important; }
+    .erp-reporte .custom-card > div:first-child { font-size: 9px !important; }
+    .erp-reporte .custom-card > div:last-child { font-size: 16px !important; }
+    .erp-reporte [style*="calc(25% - 15px)"] { min-width: 0 !important; }
+
+    /* Gráficas y paneles */
+    .erp-reporte [style*="grid-template-columns"] { gap: 8px !important; margin-bottom: 8px !important; }
+    .erp-reporte [style*="border-radius:12px"] { padding: 8px !important; break-inside: avoid; }
+    .erp-reporte [style*="height:220px"] { height: 130px !important; }
+    .erp-reporte [style*="margin-top:20px"] { margin-top: 4px !important; }
+
+    /* Tabla completa, sin scroll ni columna de acciones */
+    .erp-reporte .table-responsive { max-height: none !important; overflow: visible !important; }
+    .erp-reporte table { font-size: 9px !important; }
+    .erp-reporte thead { position: static !important; display: table-header-group; }
+    .erp-reporte th, .erp-reporte td { padding: 3px 5px !important; }
+    .erp-reporte tr { break-inside: avoid; }
+    .erp-reporte th:last-child, .erp-reporte td:last-child { display: none !important; }
+}

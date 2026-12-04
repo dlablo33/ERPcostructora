@@ -6,6 +6,8 @@ use App\Models\PolizaContable;
 use App\Models\Proyecto;
 use App\Models\CuentaContable;
 use App\Models\MovimientoPoliza;
+use App\Exports\TablaExport;
+use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -35,21 +37,7 @@ class PolizaController extends Controller
     public function getData(Request $request)
     {
         try {
-            $fechaInicio = $request->get('fecha_inicio', '2026-01-01');
-            $fechaFin = $request->get('fecha_fin', '2026-01-31');
-            $proyectoId = $request->get('proyecto_id');
-
-            // Construir la consulta
-            $query = PolizaContable::with('proyecto')
-                ->whereBetween('fecha', [$fechaInicio, $fechaFin]);
-            
-            if ($proyectoId && $proyectoId !== '' && $proyectoId !== 'null') {
-                $query->where('proyecto_id', $proyectoId);
-            }
-            
-            $polizas = $query->orderBy('fecha', 'desc')
-                ->orderBy('poliza_contable_id', 'desc')
-                ->get();
+            $polizas = $this->consultarPolizas($request);
             
             // Formatear datos - USANDO LOS MONTOS DE LA TABLA polizas_contables
             $data = [];
@@ -85,6 +73,23 @@ class PolizaController extends Controller
                 'data' => []
             ], 500);
         }
+    }
+
+    /**
+     * Pólizas con los filtros de la pantalla (fechas y proyecto); la usan la tabla y el Excel.
+     */
+    private function consultarPolizas(Request $request)
+    {
+        $fechaInicio = $request->get('fecha_inicio', '2026-01-01');
+        $fechaFin = $request->get('fecha_fin', '2026-01-31');
+        $proyectoId = $request->get('proyecto_id');
+
+        $query = PolizaContable::with('proyecto')->whereBetween('fecha', [$fechaInicio, $fechaFin]);
+        if ($proyectoId && $proyectoId !== 'null') {
+            $query->where('proyecto_id', $proyectoId);
+        }
+
+        return $query->orderBy('fecha', 'desc')->orderBy('poliza_contable_id', 'desc')->get();
     }
 
     /**
@@ -380,11 +385,25 @@ class PolizaController extends Controller
     public function exportExcel(Request $request)
     {
         try {
-            return response()->json([
-                'success' => true,
-                'message' => 'Exportación en desarrollo'
-            ]);
+            $filas = $this->consultarPolizas($request)->map(fn ($p) => [
+                $p->folio,
+                $p->estatus ?? 'Registrado',
+                $p->fecha ? \Carbon\Carbon::parse($p->fecha)->format('d/m/Y') : '',
+                $p->descripcion ?? '',
+                $p->origen ?? '',
+                $p->origen_id ?? '',
+                $p->tipo_poliza ?? 'diario',
+                $p->carta_porte_id ?? '',
+                $p->proyecto?->nombre ?? '',
+                (float) ($p->monto_cargo ?? 0),
+                (float) ($p->monto_abono ?? 0),
+            ])->all();
 
+            $nombre = 'polizas_' . $request->get('fecha_inicio', 'inicio') . '_' . $request->get('fecha_fin', 'fin') . '.xlsx';
+            return Excel::download(new TablaExport(
+                ['Folio', 'Estatus', 'Fecha', 'Descripción', 'Origen', 'Folio Origen', 'Tipo', 'Carta Porte', 'Proyecto', 'Cargos', 'Abonos'],
+                $filas, 'Pólizas', monedas: [9, 10], totales: [9, 10]
+            ), $nombre);
         } catch (\Exception $e) {
             Log::error('ERROR en exportExcel: ' . $e->getMessage());
             return response()->json([

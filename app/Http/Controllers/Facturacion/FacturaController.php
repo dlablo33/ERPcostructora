@@ -54,6 +54,41 @@ class FacturaController extends Controller
     /**
      * Obtener datos para la tabla de facturación
      */
+    /**
+     * Exporta a Excel las facturas del grid (mismos filtros que getData).
+     */
+    public function exportarExcel(Request $request)
+    {
+        $respuesta = $this->getData($request)->getData();
+        abort_if(empty($respuesta->success), 500, $respuesta->message ?? 'No se pudieron obtener las facturas.');
+
+        $hoy = Carbon::today();
+        $filas = collect($respuesta->data)->map(function ($f) use ($hoy) {
+            $vence = $f->fecha_vencimiento ? Carbon::parse($f->fecha_vencimiento) : null;
+            return [
+                ($f->serie ?? '') . ($f->folio ?? $f->factura_id),
+                $f->fecha ? Carbon::parse($f->fecha)->format('d/m/Y') : '',
+                $f->cliente_nombre ?? '—',
+                $f->cliente_rfc ?? '',
+                $f->projeto_nombre ?? '—',
+                ucfirst($f->tipo_texto ?? ''),
+                $f->moneda ?? 'MXN',
+                (float) $f->subtotal,
+                (float) $f->iva,
+                (float) $f->total,
+                $vence ? $vence->format('d/m/Y') : '—',
+                $vence ? $hoy->diffInDays($vence, false) : '—',
+                ucfirst($f->estatus_texto ?? ''),
+                $f->uuid ?? '',
+            ];
+        })->all();
+
+        return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\TablaExport(
+            ['Folio', 'Fecha', 'Cliente', 'RFC', 'Proyecto', 'Tipo', 'Moneda', 'Subtotal', 'IVA', 'Total', 'Vencimiento', 'Días', 'Estado', 'UUID'],
+            $filas, 'Facturado', monedas: [7, 8, 9], totales: [7, 8, 9]
+        ), 'facturado_' . date('Y-m-d') . '.xlsx');
+    }
+
     public function getData(Request $request)
     {
         try {
