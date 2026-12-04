@@ -48,7 +48,14 @@ class Proyecto extends Model
         'margen',
         'fondo_reserva',
         'status',
-        'created_by'
+        'created_by',
+        'contacto_id',
+        'unidad_negocio_id',
+        'cliente_regimen_fiscal',
+        'cliente_uso_cfdi',
+        'cliente_forma_pago',
+        'cliente_metodo_pago',
+        'cliente_direccion',
     ];
 
     protected $casts = [
@@ -89,6 +96,16 @@ class Proyecto extends Model
     public function responsable()
     {
         return $this->belongsTo(User::class, 'responsable_id');
+    }
+
+    public function contacto()
+    {
+        return $this->belongsTo(\App\Models\Facturacion\Contacto::class, 'contacto_id', 'contacto_id');
+    }
+
+    public function unidadNegocio()
+    {
+        return $this->belongsTo(CatUnidadNegocio::class, 'unidad_negocio_id', 'cat_unidad_negocio_id');
     }
 
     public function creador()

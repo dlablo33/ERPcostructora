@@ -177,6 +177,14 @@ class Catalogo
                 'variables' => ['cantidad', 'proyecto', 'articulos'],
                 'regla' => ['roles' => $adminPm],
             ],
+            'proyecto.creado' => [
+                'nombre' => 'Proyecto nuevo', 'modulo' => 'obra', 'tipo' => 'inmediato', 'nivel' => 'info',
+                'descripcion' => 'Se da de alta (o se activa un borrador de) un proyecto. Avisa también al responsable y al equipo.',
+                'titulo' => 'Nuevo proyecto {codigo}: {proyecto}',
+                'cuerpo' => 'Cliente {cliente} · responsable {responsable} · del {inicio} al {fin} · presupuesto {presupuesto}',
+                'variables' => ['codigo', 'proyecto', 'cliente', 'responsable', 'inicio', 'fin', 'presupuesto'],
+                'regla' => ['roles' => $adminPm, 'push' => true],
+            ],
             'proyecto.atrasado' => [
                 'nombre' => 'Proyecto atrasado', 'modulo' => 'obra', 'tipo' => 'diario', 'nivel' => 'danger',
                 'descripcion' => 'Proyecto activo cuya fecha de fin ya pasó (aviso semanal). Incluye al responsable del proyecto.',

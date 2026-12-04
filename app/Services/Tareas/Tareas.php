@@ -90,6 +90,13 @@ class Tareas
         }
     }
 
+    private static array $activos = [];
+
+    private static function activo(int $id): bool
+    {
+        return self::$activos[$id] ??= User::where('id', $id)->whereNull('deleted_at')->where('estatus', 'Activo')->exists();
+    }
+
     // ------------------------------------------------------------------ sincronización
 
     /**
@@ -156,14 +163,16 @@ class Tareas
                 $ultimaCerrada = WorkflowTask::where('clave', $clave)->max('completed_at');
                 if ($ultimaCerrada && (!$f['cambio'] || Carbon::parse($ultimaCerrada)->gte(Carbon::parse($f['cambio'])))) continue;
 
+                // Responsable: la persona fija de la regla; si no, el responsable del propio registro (si está activo); si no, el rol
+                $asignado = $regla->usuario_id ?: (!empty($f['asignar']) && self::activo((int) $f['asignar']) ? (int) $f['asignar'] : null);
                 $t = WorkflowTask::create([
                     'module' => $def['modulo'],
                     'record_id' => (int) $id,
                     'title' => mb_substr($f['titulo'], 0, 250),
                     'description' => $f['descripcion'] ?? null,
                     'created_by' => null,
-                    'assigned_to' => $regla->usuario_id ?: null,
-                    'assigned_role' => $regla->usuario_id ? null : ($regla->rol ?: 'Administrador'),
+                    'assigned_to' => $asignado,
+                    'assigned_role' => $asignado ? null : ($regla->rol ?: 'Administrador'),
                     'status' => 'pending',
                     'priority' => $f['prioridad'] ?? $regla->prioridad,
                     'due_date' => !empty($f['vence']) ? Carbon::parse($f['vence'])->endOfDay() : now()->addDays(max(1, $regla->dias)),

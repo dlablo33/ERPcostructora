@@ -568,8 +568,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 select.add(new Option(p.codigo + ' - ' + p.nombre, p.id));
             });
             if (proyectosList.length > 0) {
-                select.value = proyectosList[0].id;
-                await loadProject(String(proyectosList[0].id));
+                // ?proyecto=ID (p. ej. desde el alta de proyecto o una tarea) abre ese proyecto
+                const pedido = new URLSearchParams(location.search).get('proyecto');
+                const inicial = proyectosList.find(p => String(p.id) === pedido) || proyectosList[0];
+                select.value = inicial.id;
+                await loadProject(String(inicial.id));
             } else {
                 status('No hay proyectos activos disponibles.');
             }

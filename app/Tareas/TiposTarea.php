@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
  * activo se configuran en Configuración › Tareas (tabla tarea_reglas).
  *
  * pendientes(): filas con id, titulo, descripcion, cambio (updated_at del registro) y opcionalmente
- * url, vence (fecha límite propia del registro), prioridad e involucrados (ids de usuario).
+ * url, vence (fecha límite propia del registro), prioridad, involucrados (ids de usuario) y asignar (usuario
+ * responsable del propio registro: recibe la tarea salvo que la regla fije una persona).
  */
 class TiposTarea
 {
@@ -117,6 +118,35 @@ class TiposTarea
                         'involucrados' => [$p->created_by],
                     ]),
             ],
+            'proyectos.completar_borrador' => [
+                'nombre' => 'Completar alta de proyecto', 'modulo' => 'proyectos',
+                'descripcion' => 'Proyecto guardado como borrador: hay que completar sus datos y activarlo. Se asigna a quien lo capturó.',
+                'url' => '/proyectos/cartera', 'rol' => 'Administrador', 'dias' => 3, 'prioridad' => 'medium',
+                'pendientes' => fn () => self::proyectos()->where('p.status', 'borrador')->get()
+                    ->map(fn ($p) => self::filaProyecto($p, "Completar alta del proyecto " . ($p->nombre ?: $p->codigo),
+                        'El proyecto está en borrador. Completa cliente, contrato, responsable y presupuesto, y actívalo.',
+                        "/proyectos/{$p->id}/edit", $p->created_by)),
+            ],
+            'proyectos.cargar_presupuesto' => [
+                'nombre' => 'Capturar presupuesto del proyecto', 'modulo' => 'proyectos',
+                'descripcion' => 'Proyecto activo sin partidas de presupuesto. Se asigna al responsable del proyecto.',
+                'url' => '/proyectos/presupuesto', 'rol' => 'Administrador', 'dias' => 5, 'prioridad' => 'medium',
+                'pendientes' => fn () => self::proyectos()->where('p.status', 'activo')
+                    ->whereNotExists(fn ($q) => $q->from('proyecto_partidas as pp')->whereColumn('pp.proyecto_id', 'p.id')->whereNull('pp.deleted_at'))
+                    ->get()->map(fn ($p) => self::filaProyecto($p, "Capturar presupuesto de {$p->codigo} " . $p->nombre,
+                        'El proyecto no tiene partidas de presupuesto. Captúralas para controlar costos, compras y avance.',
+                        "/proyectos/presupuesto?proyecto={$p->id}", $p->responsable_id)),
+            ],
+            'proyectos.subir_contrato' => [
+                'nombre' => 'Subir contrato del proyecto', 'modulo' => 'proyectos',
+                'descripcion' => 'Proyecto activo sin el documento del contrato. Se asigna al responsable del proyecto.',
+                'url' => '/proyectos/cartera', 'rol' => 'Administrador', 'dias' => 5, 'prioridad' => 'low',
+                'pendientes' => fn () => self::proyectos()->where('p.status', 'activo')
+                    ->whereNotExists(fn ($q) => $q->from('proyecto_documentos as d')->whereColumn('d.proyecto_id', 'p.id')->where('d.tipo', 'contrato'))
+                    ->get()->map(fn ($p) => self::filaProyecto($p, "Subir contrato de {$p->codigo} " . $p->nombre,
+                        'Sube el contrato firmado' . ($p->numero_contrato ? " ({$p->numero_contrato})" : '') . ' en la sección Documentos del proyecto.',
+                        "/proyectos/{$p->id}/edit#documentos", $p->responsable_id)),
+            ],
         ];
     }
 
@@ -131,6 +161,27 @@ class TiposTarea
     }
 
     // ------------------------------------------------------------------ consultas
+
+    /** Proyectos vigentes (no eliminados, no terminados ni cancelados). */
+    private static function proyectos()
+    {
+        return DB::table('proyectos as p')->whereNull('p.deleted_at')
+            ->whereRaw("lower(coalesce(p.estado, '')) not in ('terminado', 'finalizado', 'cancelado', 'cerrado', 'concluido')")
+            ->select('p.id', 'p.codigo', 'p.nombre', 'p.numero_contrato', 'p.responsable_id', 'p.created_by', 'p.updated_at');
+    }
+
+    private static function filaProyecto($p, string $titulo, string $descripcion, string $url, $asignar): array
+    {
+        return [
+            'id' => $p->id,
+            'titulo' => $titulo,
+            'descripcion' => $descripcion,
+            'url' => $url,
+            'cambio' => $p->updated_at,
+            'asignar' => $asignar,
+            'involucrados' => [$p->responsable_id, $p->created_by],
+        ];
+    }
 
     private static function requisiciones()
     {

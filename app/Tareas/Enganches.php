@@ -3,6 +3,9 @@
 namespace App\Tareas;
 
 use App\Models\ProgramacionPago;
+use App\Models\Proyecto;
+use App\Models\ProyectoDocumento;
+use App\Models\ProyectoPartida;
 use App\Models\RequisicionActivo;
 use App\Models\RequisicionMaterial;
 use App\Services\Tareas\Tareas;
@@ -31,6 +34,15 @@ class Enganches
         $pagos = fn () => Tareas::sincronizarLuego('tesoreria.aplicar_pago');
         ProgramacionPago::saved($pagos);
         ProgramacionPago::deleted($pagos);
+
+        // Proyectos: el presupuesto se captura por /api/proyectos/… (fuera de los prefijos de abajo)
+        $proyectos = fn () => Tareas::sincronizarLuego('proyectos.*');
+        Proyecto::saved($proyectos);
+        Proyecto::deleted($proyectos);
+        ProyectoPartida::saved($proyectos);
+        ProyectoPartida::deleted($proyectos);
+        ProyectoDocumento::saved($proyectos);
+        ProyectoDocumento::deleted($proyectos);
 
         if (app()->runningInConsole()) return;
         app()->booted(function () {
