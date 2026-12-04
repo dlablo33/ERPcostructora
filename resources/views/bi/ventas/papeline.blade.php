@@ -3,597 +3,122 @@
 @section('content')
 <div class="min-h-screen bg-gray-50 text-gray-800">
     <section class="content container-fluid py-3">
-        <!-- Pipeline de Ventas -->
         <div class="semaforo card mt-2">
             <div class="semaforo card-header" style="background-color: #f4f6f9; border-bottom: 2px solid #083CAE; padding: 15px 20px;">
                 <h2 style="color: #083CAE; font-weight: bold; margin: 0; font-size: 24px; text-align: center;">
-                    <i class="fas fa-funnel-dollar" style="margin-right: 10px;"></i>
                     Pipeline de Ventas
                 </h2>
+                <div style="text-align:center;color:#6c757d;font-size:13px;margin-top:4px">Oportunidades tomadas de Licitaciones</div>
             </div>
 
             <div class="card-body p-4">
-                <!-- 4 CUADROS DE KPI's PRINCIPALES -->
-                <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; justify-content: center;">
-                    <!-- Cuadro 1: Oportunidades Activas -->
-                    <div style="flex: 0 1 calc(25% - 15px); min-width: 150px;">
-                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%; min-height: 90px; text-align: center; display: flex; flex-direction: column; justify-content: center;">
-                            <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase; margin-bottom: 5px;">Oportunidades Activas</div>
-                            <div style="color: #000000; font-size: 36px; font-weight: bold; line-height: 1.2;">86</div>
-                            <div style="font-size: 12px; color: #28a745; margin-top: 2px;"><i class="fas fa-arrow-up"></i> +12 vs mes ant</div>
-                        </div>
-                    </div>
-                    
-                    <!-- Cuadro 2: Valor Total Pipeline -->
-                    <div style="flex: 0 1 calc(25% - 15px); min-width: 150px;">
-                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%; min-height: 90px; text-align: center; display: flex; flex-direction: column; justify-content: center;">
-                            <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase; margin-bottom: 5px;">Valor Total Pipeline</div>
-                            <div style="color: #000000; font-size: 36px; font-weight: bold; line-height: 1.2;">$245.8M</div>
-                            <div style="font-size: 12px; color: #28a745; margin-top: 2px;"><i class="fas fa-arrow-up"></i> +18.3% vs mes ant</div>
-                        </div>
-                    </div>
-                    
-                    <!-- Cuadro 3: Ponderado -->
-                    <div style="flex: 0 1 calc(25% - 15px); min-width: 150px;">
-                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%; min-height: 90px; text-align: center; display: flex; flex-direction: column; justify-content: center;">
-                            <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase; margin-bottom: 5px;">Pipeline Ponderado</div>
-                            <div style="color: #000000; font-size: 36px; font-weight: bold; line-height: 1.2;">$98.3M</div>
-                            <div style="font-size: 12px; color: #28a745; margin-top: 2px;">40% probabilidad</div>
-                        </div>
-                    </div>
-                    
-                    <!-- Cuadro 4: Ciclo Promedio -->
-                    <div style="flex: 0 1 calc(25% - 15px); min-width: 150px;">
-                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%; min-height: 90px; text-align: center; display: flex; flex-direction: column; justify-content: center;">
-                            <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase; margin-bottom: 5px;">Ciclo Promedio</div>
-                            <div style="color: #000000; font-size: 36px; font-weight: bold; line-height: 1.2;">45 días</div>
-                            <div style="font-size: 12px; color: #28a745; margin-top: 2px;"><i class="fas fa-arrow-down"></i> -5 días vs mes ant</div>
-                        </div>
-                    </div>
+                <!-- KPIs -->
+                <div class="pl-kpis">
+                    <div class="pl-kpi"><div class="custom-card pl-card">
+                        <div class="pl-kpi-label">Oportunidades Activas</div>
+                        <div class="pl-kpi-valor" id="kpiActivas">—</div>
+                        <div class="pl-kpi-sub" id="kpiActivasSub"></div>
+                    </div></div>
+                    <div class="pl-kpi"><div class="custom-card pl-card">
+                        <div class="pl-kpi-label">Valor Total Pipeline</div>
+                        <div class="pl-kpi-valor" id="kpiValor">—</div>
+                        <div class="pl-kpi-sub" id="kpiValorSub"></div>
+                    </div></div>
+                    <div class="pl-kpi"><div class="custom-card pl-card">
+                        <div class="pl-kpi-label">Pipeline Ponderado</div>
+                        <div class="pl-kpi-valor" id="kpiPonderado">—</div>
+                        <div class="pl-kpi-sub" id="kpiPonderadoSub"></div>
+                    </div></div>
+                    <div class="pl-kpi"><div class="custom-card pl-card">
+                        <div class="pl-kpi-label">Ciclo Promedio</div>
+                        <div class="pl-kpi-valor" id="kpiCiclo">—</div>
+                        <div class="pl-kpi-sub" id="kpiCicloSub"></div>
+                    </div></div>
                 </div>
 
                 <!-- Barra de herramientas -->
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;">
-                    <!-- Selectores -->
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <div>
-                            <select id="selectorEtapa" style="padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; min-width: 180px;">
-                                <option value="">Todas las etapas</option>
-                                <option value="prospeccion">🔍 Prospección</option>
-                                <option value="contacto" selected>📞 Primer Contacto</option>
-                                <option value="calificacion">📋 Calificación</option>
-                                <option value="propuesta">📄 Propuesta</option>
-                                <option value="negociacion">🤝 Negociación</option>
-                                <option value="cierre">✅ Cierre</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <select id="selectorVendedor" style="padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; min-width: 180px;">
-                                <option value="">Todos los vendedores</option>
-                                <option value="juan" selected>👤 Juan Pérez</option>
-                                <option value="maria">👩 María García</option>
-                                <option value="carlos">👨 Carlos López</option>
-                                <option value="ana">👩 Ana Martínez</option>
-                                <option value="roberto">👨 Roberto Sánchez</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <select id="selectorProbabilidad" style="padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; min-width: 150px;">
-                                <option value="">Probabilidad</option>
-                                <option value="25">25% - Baja</option>
-                                <option value="50">50% - Media</option>
-                                <option value="75">75% - Alta</option>
-                                <option value="90">90% - Muy Alta</option>
-                            </select>
-                        </div>
+                        <select id="selectorEtapa" class="pl-input" style="min-width: 180px;">
+                            <option value="">Todas las etapas</option>
+                            @foreach($etapas as $clave => $e)
+                                <option value="{{ $clave }}">{{ $e[0] }} ({{ $e[1] }}%)</option>
+                            @endforeach
+                        </select>
+                        <select id="selectorVendedor" class="pl-input" style="min-width: 180px;">
+                            <option value="">Todos los responsables</option>
+                        </select>
+                        <select id="selectorProbabilidad" class="pl-input" style="min-width: 150px;">
+                            <option value="">Probabilidad</option>
+                            <option value="25">25% o más</option>
+                            <option value="50">50% o más</option>
+                            <option value="75">75% o más</option>
+                            <option value="90">90% o más</option>
+                        </select>
+                        <label style="font-size:13px;display:flex;align-items:center;gap:5px;color:#495057">
+                            <input type="checkbox" id="soloActivas" checked> Solo activas
+                        </label>
                     </div>
-
-                    <!-- Botones de acción -->
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                        <!-- Botón Nueva Oportunidad -->
-                        <div>
-                            <button id="btnNueva" 
-                                    style="background-color: #083CAE; border: none; border-radius: 4px; padding: 8px 16px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: white;">
-                                <i class="fas fa-plus"></i> Nueva Oportunidad
-                            </button>
-                        </div>
-
-                        <!-- Botón Vista Kanban -->
-                        <div>
-                            <button id="btnKanban" 
-                                    style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #083CAE;">
-                                <i class="fas fa-columns"></i> Vista Kanban
-                            </button>
-                        </div>
-
-                        <!-- Botón Exportar -->
-                        <div>
-                            <button id="btnExcel" 
-                                    style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; color: #083CAE;"
-                                    title="Exportar a Excel">
-                                <i class="fas fa-file-excel" style="color: #083CAE;"></i>
-                            </button>
-                        </div>
-
-                        <!-- Buscador -->
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <a id="btnNueva" href="{{ route('proyectos.activas') }}?nueva=1" class="pl-btn pl-btn-primario">
+                            <i class="fas fa-plus"></i> Nueva Oportunidad
+                        </a>
+                        <button id="btnKanban" type="button" class="pl-btn">
+                            <i class="fas fa-columns"></i> <span>Vista Tabla</span>
+                        </button>
+                        <button id="btnExcel" type="button" class="pl-btn" title="Exportar a Excel">
+                            <i class="fas fa-file-excel" style="color: #083CAE;"></i>
+                        </button>
                         <div style="position: relative;">
                             <i class="fas fa-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #083CAE;"></i>
-                            <input type="text" id="buscador" placeholder="Buscar oportunidad, cliente..." style="padding: 8px 8px 8px 35px; border: 1px solid #083CAE; border-radius: 4px; font-size: 14px; width: 200px;">
+                            <input type="text" id="buscador" placeholder="Buscar oportunidad, cliente..." class="pl-input" style="padding-left: 35px; border-color: #083CAE; width: 220px;">
                         </div>
                     </div>
                 </div>
 
-                <!-- VISUALIZACIÓN DEL PIPELINE (KANBAN) -->
-                <div style="margin-bottom: 20px;">
-                    <h4 style="color: #083CAE; margin: 0 0 15px 0; font-size: 16px;">
-                        <i class="fas fa-funnel-dollar"></i> Pipeline por Etapa
-                    </h4>
-                    
-                    <div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 10px;">
-                        <!-- Etapa 1: Prospección -->
-                        <div style="min-width: 180px; background-color: #f8f9fa; border-radius: 8px; border: 1px solid #dee2e6;">
-                            <div style="background-color: #6c757d; color: white; padding: 10px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between;">
-                                <span style="font-weight: 600;">🔍 Prospección</span>
-                                <span style="background-color: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 12px;">12</span>
-                            </div>
-                            <div style="padding: 10px; min-height: 300px;">
-                                <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                    <div style="font-weight: 600; font-size: 13px;">Constructora ABC</div>
-                                    <div style="font-size: 11px; color: #6c757d; margin: 5px 0;">Parque Industrial</div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 12px; font-weight: 600;">$2.8M</span>
-                                        <span style="background-color: #ffc107; color: #856404; padding: 2px 6px; border-radius: 12px; font-size: 10px;">20%</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #6c757d;">
-                                        <span><i class="far fa-calendar"></i> 15/03</span>
-                                        <span><i class="far fa-user"></i> Juan P.</span>
-                                    </div>
-                                </div>
-                                <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                    <div style="font-weight: 600; font-size: 13px;">Gobierno Regional</div>
-                                    <div style="font-size: 11px; color: #6c757d; margin: 5px 0;">Hospital</div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 12px; font-weight: 600;">$4.5M</span>
-                                        <span style="background-color: #ffc107; color: #856404; padding: 2px 6px; border-radius: 12px; font-size: 10px;">20%</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #6c757d;">
-                                        <span><i class="far fa-calendar"></i> 14/03</span>
-                                        <span><i class="far fa-user"></i> María G.</span>
-                                    </div>
-                                </div>
-                                <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                    <div style="font-weight: 600; font-size: 13px;">Inmobiliaria Norte</div>
-                                    <div style="font-size: 11px; color: #6c757d; margin: 5px 0;">Torre Norte</div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 12px; font-weight: 600;">$1.2M</span>
-                                        <span style="background-color: #ffc107; color: #856404; padding: 2px 6px; border-radius: 12px; font-size: 10px;">15%</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #6c757d;">
-                                        <span><i class="far fa-calendar"></i> 13/03</span>
-                                        <span><i class="far fa-user"></i> Carlos L.</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div style="padding: 10px; border-top: 1px solid #dee2e6; text-align: center;">
-                                <span style="color: #083CAE; font-size: 12px; cursor: pointer;"><i class="fas fa-plus"></i> Agregar</span>
-                            </div>
-                        </div>
+                <!-- Kanban -->
+                <div id="vistaKanban" style="margin-bottom: 20px;">
+                    <h4 class="pl-titulo"><i class="fas fa-funnel-dollar"></i> Pipeline por Etapa</h4>
+                    <div id="kanban" class="pl-kanban"></div>
+                </div>
 
-                        <!-- Etapa 2: Primer Contacto -->
-                        <div style="min-width: 180px; background-color: #f8f9fa; border-radius: 8px; border: 1px solid #dee2e6;">
-                            <div style="background-color: #17a2b8; color: white; padding: 10px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between;">
-                                <span style="font-weight: 600;">📞 Primer Contacto</span>
-                                <span style="background-color: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 12px;">18</span>
-                            </div>
-                            <div style="padding: 10px; min-height: 300px;">
-                                <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                    <div style="font-weight: 600; font-size: 13px;">Desarrollos del Sur</div>
-                                    <div style="font-size: 11px; color: #6c757d; margin: 5px 0;">Puente Sur</div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 12px; font-weight: 600;">$3.2M</span>
-                                        <span style="background-color: #fd7e14; color: white; padding: 2px 6px; border-radius: 12px; font-size: 10px;">30%</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #6c757d;">
-                                        <span><i class="far fa-calendar"></i> 12/03</span>
-                                        <span><i class="far fa-user"></i> Ana M.</span>
-                                    </div>
-                                </div>
-                                <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                    <div style="font-weight: 600; font-size: 13px;">Grupo Industrial</div>
-                                    <div style="font-size: 11px; color: #6c757d; margin: 5px 0;">Parque Industrial</div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 12px; font-weight: 600;">$5.1M</span>
-                                        <span style="background-color: #fd7e14; color: white; padding: 2px 6px; border-radius: 12px; font-size: 10px;">35%</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #6c757d;">
-                                        <span><i class="far fa-calendar"></i> 11/03</span>
-                                        <span><i class="far fa-user"></i> Juan P.</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div style="padding: 10px; border-top: 1px solid #dee2e6; text-align: center;">
-                                <span style="color: #083CAE; font-size: 12px; cursor: pointer;"><i class="fas fa-plus"></i> Agregar</span>
-                            </div>
-                        </div>
-
-                        <!-- Etapa 3: Calificación -->
-                        <div style="min-width: 180px; background-color: #f8f9fa; border-radius: 8px; border: 1px solid #dee2e6;">
-                            <div style="background-color: #ffc107; color: #856404; padding: 10px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between;">
-                                <span style="font-weight: 600;">📋 Calificación</span>
-                                <span style="background-color: rgba(0,0,0,0.1); padding: 2px 8px; border-radius: 12px;">15</span>
-                            </div>
-                            <div style="padding: 10px; min-height: 300px;">
-                                <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                    <div style="font-weight: 600; font-size: 13px;">Empresas López</div>
-                                    <div style="font-size: 11px; color: #6c757d; margin: 5px 0;">Torre Norte</div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 12px; font-weight: 600;">$2.1M</span>
-                                        <span style="background-color: #17a2b8; color: white; padding: 2px 6px; border-radius: 12px; font-size: 10px;">45%</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #6c757d;">
-                                        <span><i class="far fa-calendar"></i> 10/03</span>
-                                        <span><i class="far fa-user"></i> María G.</span>
-                                    </div>
-                                </div>
-                                <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                    <div style="font-weight: 600; font-size: 13px;">Constructora del Valle</div>
-                                    <div style="font-size: 11px; color: #6c757d; margin: 5px 0;">Planta Tratamiento</div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 12px; font-weight: 600;">$3.8M</span>
-                                        <span style="background-color: #17a2b8; color: white; padding: 2px 6px; border-radius: 12px; font-size: 10px;">50%</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #6c757d;">
-                                        <span><i class="far fa-calendar"></i> 09/03</span>
-                                        <span><i class="far fa-user"></i> Roberto S.</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div style="padding: 10px; border-top: 1px solid #dee2e6; text-align: center;">
-                                <span style="color: #083CAE; font-size: 12px; cursor: pointer;"><i class="fas fa-plus"></i> Agregar</span>
-                            </div>
-                        </div>
-
-                        <!-- Etapa 4: Propuesta -->
-                        <div style="min-width: 180px; background-color: #f8f9fa; border-radius: 8px; border: 1px solid #dee2e6;">
-                            <div style="background-color: #fd7e14; color: white; padding: 10px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between;">
-                                <span style="font-weight: 600;">📄 Propuesta</span>
-                                <span style="background-color: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 12px;">14</span>
-                            </div>
-                            <div style="padding: 10px; min-height: 300px;">
-                                <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                    <div style="font-weight: 600; font-size: 13px;">Hospital Regional</div>
-                                    <div style="font-size: 11px; color: #6c757d; margin: 5px 0;">Equipamiento</div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 12px; font-weight: 600;">$6.2M</span>
-                                        <span style="background-color: #28a745; color: white; padding: 2px 6px; border-radius: 12px; font-size: 10px;">65%</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #6c757d;">
-                                        <span><i class="far fa-calendar"></i> 08/03</span>
-                                        <span><i class="far fa-user"></i> Ana M.</span>
-                                    </div>
-                                </div>
-                                <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                    <div style="font-weight: 600; font-size: 13px;">Urbanizadora Los Álamos</div>
-                                    <div style="font-size: 11px; color: #6c757d; margin: 5px 0;">Viviendas</div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 12px; font-weight: 600;">$4.5M</span>
-                                        <span style="background-color: #28a745; color: white; padding: 2px 6px; border-radius: 12px; font-size: 10px;">70%</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #6c757d;">
-                                        <span><i class="far fa-calendar"></i> 07/03</span>
-                                        <span><i class="far fa-user"></i> Carlos L.</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div style="padding: 10px; border-top: 1px solid #dee2e6; text-align: center;">
-                                <span style="color: #083CAE; font-size: 12px; cursor: pointer;"><i class="fas fa-plus"></i> Agregar</span>
-                            </div>
-                        </div>
-
-                        <!-- Etapa 5: Negociación -->
-                        <div style="min-width: 180px; background-color: #f8f9fa; border-radius: 8px; border: 1px solid #dee2e6;">
-                            <div style="background-color: #28a745; color: white; padding: 10px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between;">
-                                <span style="font-weight: 600;">🤝 Negociación</span>
-                                <span style="background-color: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 12px;">11</span>
-                            </div>
-                            <div style="padding: 10px; min-height: 300px;">
-                                <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                    <div style="font-weight: 600; font-size: 13px;">Gobierno Estatal</div>
-                                    <div style="font-size: 11px; color: #6c757d; margin: 5px 0;">Hospital Regional</div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 12px; font-weight: 600;">$8.5M</span>
-                                        <span style="background-color: #28a745; color: white; padding: 2px 6px; border-radius: 12px; font-size: 10px;">85%</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #6c757d;">
-                                        <span><i class="far fa-calendar"></i> 06/03</span>
-                                        <span><i class="far fa-user"></i> Juan P.</span>
-                                    </div>
-                                </div>
-                                <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                    <div style="font-weight: 600; font-size: 13px;">Inmobiliaria Centro</div>
-                                    <div style="font-size: 11px; color: #6c757d; margin: 5px 0;">Torre Norte</div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 12px; font-weight: 600;">$3.2M</span>
-                                        <span style="background-color: #28a745; color: white; padding: 2px 6px; border-radius: 12px; font-size: 10px;">80%</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #6c757d;">
-                                        <span><i class="far fa-calendar"></i> 05/03</span>
-                                        <span><i class="far fa-user"></i> María G.</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div style="padding: 10px; border-top: 1px solid #dee2e6; text-align: center;">
-                                <span style="color: #083CAE; font-size: 12px; cursor: pointer;"><i class="fas fa-plus"></i> Agregar</span>
-                            </div>
-                        </div>
-
-                        <!-- Etapa 6: Cierre -->
-                        <div style="min-width: 180px; background-color: #f8f9fa; border-radius: 8px; border: 1px solid #dee2e6;">
-                            <div style="background-color: #083CAE; color: white; padding: 10px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between;">
-                                <span style="font-weight: 600;">✅ Cierre</span>
-                                <span style="background-color: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 12px;">8</span>
-                            </div>
-                            <div style="padding: 10px; min-height: 300px;">
-                                <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                    <div style="font-weight: 600; font-size: 13px;">Constructora Moderna</div>
-                                    <div style="font-size: 11px; color: #6c757d; margin: 5px 0;">Parque Industrial</div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 12px; font-weight: 600;">$2.9M</span>
-                                        <span style="background-color: #28a745; color: white; padding: 2px 6px; border-radius: 12px; font-size: 10px;">95%</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #6c757d;">
-                                        <span><i class="far fa-calendar"></i> 04/03</span>
-                                        <span><i class="far fa-user"></i> Ana M.</span>
-                                    </div>
-                                </div>
-                                <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                    <div style="font-weight: 600; font-size: 13px;">Empresas del Sur</div>
-                                    <div style="font-size: 11px; color: #6c757d; margin: 5px 0;">Puente Sur</div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 12px; font-weight: 600;">$4.1M</span>
-                                        <span style="background-color: #28a745; color: white; padding: 2px 6px; border-radius: 12px; font-size: 10px;">90%</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #6c757d;">
-                                        <span><i class="far fa-calendar"></i> 03/03</span>
-                                        <span><i class="far fa-user"></i> Roberto S.</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div style="padding: 10px; border-top: 1px solid #dee2e6; text-align: center;">
-                                <span style="color: #083CAE; font-size: 12px; cursor: pointer;"><i class="fas fa-plus"></i> Agregar</span>
-                            </div>
-                        </div>
+                <!-- Gráficas -->
+                <div class="pl-grid" style="margin-bottom: 20px;">
+                    <div class="pl-panel">
+                        <h4 class="pl-titulo"><i class="fas fa-chart-bar"></i> Valor del Pipeline por Etapa</h4>
+                        <div id="graficaEtapas" style="height: 220px; display: flex; align-items: flex-end; gap: 15px; justify-content: center;"></div>
+                    </div>
+                    <div class="pl-panel">
+                        <h4 class="pl-titulo"><i class="fas fa-user-tie"></i> Pipeline por Responsable</h4>
+                        <div id="porResponsable"></div>
                     </div>
                 </div>
 
-                <!-- GRÁFICO DE PIPELINE -->
-                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 20px;">
-                    <!-- Valor por Etapa -->
-                    <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 12px; padding: 20px;">
-                        <h4 style="color: #083CAE; margin: 0 0 15px 0; font-size: 16px;">
-                            <i class="fas fa-chart-bar"></i> Valor del Pipeline por Etapa
-                        </h4>
-                        <div style="height: 200px; display: flex; align-items: flex-end; gap: 15px; justify-content: center;">
-                            <div style="text-align: center; width: 70px;">
-                                <div style="height: 60px; background-color: #6c757d; width: 40px; margin: 0 auto; border-radius: 4px 4px 0 0;"></div>
-                                <div style="margin-top: 5px; font-size: 11px;">Prospec.</div>
-                                <div style="font-size: 10px;">$8.5M</div>
-                            </div>
-                            <div style="text-align: center; width: 70px;">
-                                <div style="height: 80px; background-color: #17a2b8; width: 40px; margin: 0 auto; border-radius: 4px 4px 0 0;"></div>
-                                <div style="margin-top: 5px; font-size: 11px;">Contacto</div>
-                                <div style="font-size: 10px;">$12.3M</div>
-                            </div>
-                            <div style="text-align: center; width: 70px;">
-                                <div style="height: 100px; background-color: #ffc107; width: 40px; margin: 0 auto; border-radius: 4px 4px 0 0;"></div>
-                                <div style="margin-top: 5px; font-size: 11px;">Calif.</div>
-                                <div style="font-size: 10px;">$18.5M</div>
-                            </div>
-                            <div style="text-align: center; width: 70px;">
-                                <div style="height: 130px; background-color: #fd7e14; width: 40px; margin: 0 auto; border-radius: 4px 4px 0 0;"></div>
-                                <div style="margin-top: 5px; font-size: 11px;">Propuesta</div>
-                                <div style="font-size: 10px;">$24.2M</div>
-                            </div>
-                            <div style="text-align: center; width: 70px;">
-                                <div style="height: 110px; background-color: #28a745; width: 40px; margin: 0 auto; border-radius: 4px 4px 0 0;"></div>
-                                <div style="margin-top: 5px; font-size: 11px;">Negoc.</div>
-                                <div style="font-size: 10px;">$20.8M</div>
-                            </div>
-                            <div style="text-align: center; width: 70px;">
-                                <div style="height: 70px; background-color: #083CAE; width: 40px; margin: 0 auto; border-radius: 4px 4px 0 0;"></div>
-                                <div style="margin-top: 5px; font-size: 11px;">Cierre</div>
-                                <div style="font-size: 10px;">$15.2M</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Distribución por Vendedor -->
-                    <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 12px; padding: 20px;">
-                        <h4 style="color: #083CAE; margin: 0 0 15px 0; font-size: 16px;">
-                            <i class="fas fa-user-tie"></i> Pipeline por Vendedor
-                        </h4>
-                        <div style="margin-top: 15px;">
-                            <div style="display: flex; align-items: center; margin-bottom: 10px;">
-                                <div style="width: 100px; font-size: 13px;">Juan Pérez</div>
-                                <div style="flex: 1; height: 8px; background-color: #e9ecef; border-radius: 4px; margin: 0 10px;">
-                                    <div style="width: 85%; height: 8px; background-color: #083CAE; border-radius: 4px;"></div>
-                                </div>
-                                <div style="font-weight: 600; font-size: 13px;">$42.5M</div>
-                            </div>
-                            <div style="display: flex; align-items: center; margin-bottom: 10px;">
-                                <div style="width: 100px; font-size: 13px;">María García</div>
-                                <div style="flex: 1; height: 8px; background-color: #e9ecef; border-radius: 4px; margin: 0 10px;">
-                                    <div style="width: 72%; height: 8px; background-color: #28a745; border-radius: 4px;"></div>
-                                </div>
-                                <div style="font-weight: 600; font-size: 13px;">$36.2M</div>
-                            </div>
-                            <div style="display: flex; align-items: center; margin-bottom: 10px;">
-                                <div style="width: 100px; font-size: 13px;">Carlos López</div>
-                                <div style="flex: 1; height: 8px; background-color: #e9ecef; border-radius: 4px; margin: 0 10px;">
-                                    <div style="width: 68%; height: 8px; background-color: #ffc107; border-radius: 4px;"></div>
-                                </div>
-                                <div style="font-weight: 600; font-size: 13px;">$34.1M</div>
-                            </div>
-                            <div style="display: flex; align-items: center; margin-bottom: 10px;">
-                                <div style="width: 100px; font-size: 13px;">Ana Martínez</div>
-                                <div style="flex: 1; height: 8px; background-color: #e9ecef; border-radius: 4px; margin: 0 10px;">
-                                    <div style="width: 62%; height: 8px; background-color: #fd7e14; border-radius: 4px;"></div>
-                                </div>
-                                <div style="font-weight: 600; font-size: 13px;">$31.8M</div>
-                            </div>
-                            <div style="display: flex; align-items: center;">
-                                <div style="width: 100px; font-size: 13px;">Roberto Sánchez</div>
-                                <div style="flex: 1; height: 8px; background-color: #e9ecef; border-radius: 4px; margin: 0 10px;">
-                                    <div style="width: 55%; height: 8px; background-color: #dc3545; border-radius: 4px;"></div>
-                                </div>
-                                <div style="font-weight: 600; font-size: 13px;">$27.4M</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- TABLA DE OPORTUNIDADES -->
-                <div class="table-responsive" style="border: 1px solid #dee2e6; border-radius: 12px; max-height: 400px; overflow-y: auto; margin-top: 20px;">
-                    <table class="table" style="width: 100%; font-size: 13px; border-collapse: collapse;">
-                        <thead style="position: sticky; top: 0; background-color: #2378e1; color: white;">
-                            <tr>
-                                <th style="padding: 12px 8px; text-align: left;">Oportunidad</th>
-                                <th style="padding: 12px 8px; text-align: left;">Cliente</th>
-                                <th style="padding: 12px 8px; text-align: left;">Proyecto</th>
-                                <th style="padding: 12px 8px; text-align: center;">Etapa</th>
-                                <th style="padding: 12px 8px; text-align: center;">Prob.</th>
-                                <th style="padding: 12px 8px; text-align: right;">Valor</th>
-                                <th style="padding: 12px 8px; text-align: right;">Ponderado</th>
-                                <th style="padding: 12px 8px; text-align: center;">Vendedor</th>
-                                <th style="padding: 12px 8px; text-align: center;">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td style="padding: 10px 8px; font-weight: 600;">OP-2026-045</td>
-                                <td style="padding: 10px 8px;">Gobierno Estatal</td>
-                                <td style="padding: 10px 8px;">Hospital Regional</td>
-                                <td style="padding: 10px 8px; text-align: center;"><span style="background-color: #28a745; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Negociación</span></td>
-                                <td style="padding: 10px 8px; text-align: center;">85%</td>
-                                <td style="padding: 10px 8px; text-align: right;">$8,500,000</td>
-                                <td style="padding: 10px 8px; text-align: right; font-weight: 600;">$7,225,000</td>
-                                <td style="padding: 10px 8px; text-align: center;">Juan P.</td>
-                                <td style="padding: 10px 8px; text-align: center;">
-                                    <i class="fas fa-eye" style="color: #083CAE; cursor: pointer; margin: 0 3px;"></i>
-                                    <i class="fas fa-edit" style="color: #ffc107; cursor: pointer; margin: 0 3px;"></i>
-                                    <i class="fas fa-arrow-right" style="color: #28a745; cursor: pointer; margin: 0 3px;"></i>
-                                </td>
-                            </tr>
-                            <tr style="background-color: #f8f9fa;">
-                                <td style="padding: 10px 8px; font-weight: 600;">OP-2026-042</td>
-                                <td style="padding: 10px 8px;">Constructora Moderna</td>
-                                <td style="padding: 10px 8px;">Parque Industrial</td>
-                                <td style="padding: 10px 8px; text-align: center;"><span style="background-color: #083CAE; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Cierre</span></td>
-                                <td style="padding: 10px 8px; text-align: center;">95%</td>
-                                <td style="padding: 10px 8px; text-align: right;">$2,900,000</td>
-                                <td style="padding: 10px 8px; text-align: right; font-weight: 600;">$2,755,000</td>
-                                <td style="padding: 10px 8px; text-align: center;">Ana M.</td>
-                                <td style="padding: 10px 8px; text-align: center;">
-                                    <i class="fas fa-eye" style="color: #083CAE; cursor: pointer; margin: 0 3px;"></i>
-                                    <i class="fas fa-edit" style="color: #ffc107; cursor: pointer; margin: 0 3px;"></i>
-                                    <i class="fas fa-arrow-right" style="color: #28a745; cursor: pointer; margin: 0 3px;"></i>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 10px 8px; font-weight: 600;">OP-2026-038</td>
-                                <td style="padding: 10px 8px;">Hospital Regional</td>
-                                <td style="padding: 10px 8px;">Equipamiento</td>
-                                <td style="padding: 10px 8px; text-align: center;"><span style="background-color: #fd7e14; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Propuesta</span></td>
-                                <td style="padding: 10px 8px; text-align: center;">65%</td>
-                                <td style="padding: 10px 8px; text-align: right;">$6,200,000</td>
-                                <td style="padding: 10px 8px; text-align: right; font-weight: 600;">$4,030,000</td>
-                                <td style="padding: 10px 8px; text-align: center;">Ana M.</td>
-                                <td style="padding: 10px 8px; text-align: center;">
-                                    <i class="fas fa-eye" style="color: #083CAE; cursor: pointer; margin: 0 3px;"></i>
-                                    <i class="fas fa-edit" style="color: #ffc107; cursor: pointer; margin: 0 3px;"></i>
-                                    <i class="fas fa-arrow-right" style="color: #28a745; cursor: pointer; margin: 0 3px;"></i>
-                                </td>
-                            </tr>
-                            <tr style="background-color: #f8f9fa;">
-                                <td style="padding: 10px 8px; font-weight: 600;">OP-2026-035</td>
-                                <td style="padding: 10px 8px;">Empresas López</td>
-                                <td style="padding: 10px 8px;">Torre Norte</td>
-                                <td style="padding: 10px 8px; text-align: center;"><span style="background-color: #17a2b8; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Calificación</span></td>
-                                <td style="padding: 10px 8px; text-align: center;">45%</td>
-                                <td style="padding: 10px 8px; text-align: right;">$2,100,000</td>
-                                <td style="padding: 10px 8px; text-align: right; font-weight: 600;">$945,000</td>
-                                <td style="padding: 10px 8px; text-align: center;">María G.</td>
-                                <td style="padding: 10px 8px; text-align: center;">
-                                    <i class="fas fa-eye" style="color: #083CAE; cursor: pointer; margin: 0 3px;"></i>
-                                    <i class="fas fa-edit" style="color: #ffc107; cursor: pointer; margin: 0 3px;"></i>
-                                    <i class="fas fa-arrow-right" style="color: #28a745; cursor: pointer; margin: 0 3px;"></i>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 10px 8px; font-weight: 600;">OP-2026-032</td>
-                                <td style="padding: 10px 8px;">Desarrollos del Sur</td>
-                                <td style="padding: 10px 8px;">Puente Sur</td>
-                                <td style="padding: 10px 8px; text-align: center;"><span style="background-color: #17a2b8; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Primer Contacto</span></td>
-                                <td style="padding: 10px 8px; text-align: center;">30%</td>
-                                <td style="padding: 10px 8px; text-align: right;">$3,200,000</td>
-                                <td style="padding: 10px 8px; text-align: right; font-weight: 600;">$960,000</td>
-                                <td style="padding: 10px 8px; text-align: center;">Ana M.</td>
-                                <td style="padding: 10px 8px; text-align: center;">
-                                    <i class="fas fa-eye" style="color: #083CAE; cursor: pointer; margin: 0 3px;"></i>
-                                    <i class="fas fa-edit" style="color: #ffc107; cursor: pointer; margin: 0 3px;"></i>
-                                    <i class="fas fa-arrow-right" style="color: #28a745; cursor: pointer; margin: 0 3px;"></i>
-                                </td>
-                            </tr>
-                            <tr style="background-color: #f8f9fa;">
-                                <td style="padding: 10px 8px; font-weight: 600;">OP-2026-028</td>
-                                <td style="padding: 10px 8px;">Constructora ABC</td>
-                                <td style="padding: 10px 8px;">Parque Industrial</td>
-                                <td style="padding: 10px 8px; text-align: center;"><span style="background-color: #6c757d; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Prospección</span></td>
-                                <td style="padding: 10px 8px; text-align: center;">20%</td>
-                                <td style="padding: 10px 8px; text-align: right;">$2,800,000</td>
-                                <td style="padding: 10px 8px; text-align: right; font-weight: 600;">$560,000</td>
-                                <td style="padding: 10px 8px; text-align: center;">Juan P.</td>
-                                <td style="padding: 10px 8px; text-align: center;">
-                                    <i class="fas fa-eye" style="color: #083CAE; cursor: pointer; margin: 0 3px;"></i>
-                                    <i class="fas fa-edit" style="color: #ffc107; cursor: pointer; margin: 0 3px;"></i>
-                                    <i class="fas fa-arrow-right" style="color: #28a745; cursor: pointer; margin: 0 3px;"></i>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <!-- Totales del Pipeline -->
-                <div style="display: flex; justify-content: flex-end; gap: 30px; margin-top: 15px; padding: 10px; background-color: #f8f9fa; border-radius: 8px;">
-                    <div>
-                        <span style="color: #6c757d; font-size: 13px;">Total Pipeline:</span>
-                        <span style="font-weight: 600; font-size: 16px; margin-left: 10px;">$245.8M</span>
-                    </div>
-                    <div>
-                        <span style="color: #6c757d; font-size: 13px;">Pipeline Ponderado:</span>
-                        <span style="font-weight: 600; font-size: 16px; margin-left: 10px; color: #28a745;">$98.3M</span>
-                    </div>
-                    <div>
-                        <span style="color: #6c757d; font-size: 13px;">Oportunidades:</span>
-                        <span style="font-weight: 600; font-size: 16px; margin-left: 10px;">86</span>
-                    </div>
-                </div>
-
-                <!-- Paginación -->
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px;">
-                    <div style="color: #6c757d; font-size: 13px;">
-                        Mostrando 1-6 de 86 oportunidades
-                    </div>
-                    <div style="display: flex; gap: 5px;">
-                        <button style="padding: 5px 10px; border: 1px solid #dee2e6; background-color: white; border-radius: 4px; cursor: pointer;">Anterior</button>
-                        <button style="padding: 5px 10px; border: 1px solid #083CAE; background-color: #083CAE; color: white; border-radius: 4px; cursor: pointer;">1</button>
-                        <button style="padding: 5px 10px; border: 1px solid #dee2e6; background-color: white; border-radius: 4px; cursor: pointer;">2</button>
-                        <button style="padding: 5px 10px; border: 1px solid #dee2e6; background-color: white; border-radius: 4px; cursor: pointer;">3</button>
-                        <button style="padding: 5px 10px; border: 1px solid #dee2e6; background-color: white; border-radius: 4px; cursor: pointer;">4</button>
-                        <button style="padding: 5px 10px; border: 1px solid #dee2e6; background-color: white; border-radius: 4px; cursor: pointer;">5</button>
-                        <button style="padding: 5px 10px; border: 1px solid #dee2e6; background-color: white; border-radius: 4px; cursor: pointer;">Siguiente</button>
+                <!-- Tabla -->
+                <div id="vistaTabla" class="pl-panel" style="padding: 0; overflow: hidden;">
+                    <div style="max-height: 520px; overflow: auto;">
+                        <table class="table" style="width: 100%; font-size: 13px; border-collapse: collapse; margin: 0;">
+                            <thead style="position: sticky; top: 0; z-index: 1;">
+                                <tr>
+                                    <th style="padding: 12px 8px; text-align: left;">Oportunidad</th>
+                                    <th style="padding: 12px 8px; text-align: left;">Cliente</th>
+                                    <th style="padding: 12px 8px; text-align: left;">Proyecto</th>
+                                    <th style="padding: 12px 8px; text-align: center;">Etapa</th>
+                                    <th style="padding: 12px 8px; text-align: center;">Prob.</th>
+                                    <th style="padding: 12px 8px; text-align: right;">Valor</th>
+                                    <th style="padding: 12px 8px; text-align: right;">Ponderado</th>
+                                    <th style="padding: 12px 8px; text-align: center;">Cierre</th>
+                                    <th style="padding: 12px 8px; text-align: center;">Responsable</th>
+                                    <th style="padding: 12px 8px; text-align: center;">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaOportunidades">
+                                <tr><td colspan="10" style="text-align:center;padding:24px;color:#6c757d">
+                                    <i class="fas fa-spinner fa-spin"></i> Cargando pipeline...
+                                </td></tr>
+                            </tbody>
+                            <tfoot id="pieTabla"></tfoot>
+                        </table>
                     </div>
                 </div>
             </div>
@@ -602,169 +127,224 @@
 </div>
 
 <style>
-    .custom-card {
-        transition: transform 0.2s, box-shadow 0.2s;
-        height: 100%;
-    }
-    
-    .custom-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 8px 16px rgba(8, 60, 174, 0.15) !important;
-        border-color: #083CAE !important;
-    }
-    
-    .table th {
-        white-space: nowrap;
-        font-size: 12px;
-        background-color: #2378e1 !important;
-        color: white;
-        font-weight: 600;
-    }
-    
-    .table td {
-        white-space: nowrap;
-        font-size: 12px;
-        color: #000000 !important;
-    }
-    
-    /* Estilo para las filas alternadas */
-    tbody tr:nth-child(odd) {
-        background-color: #ffffff;
-    }
-    
-    tbody tr:nth-child(even) {
-        background-color: #f2f2f2;
-    }
-    
-    tbody tr:hover {
-        background-color: #e0e0e0;
-    }
-    
-    /* Estilo para los iconos de acción */
-    td i {
-        transition: transform 0.2s;
-        cursor: pointer;
-    }
-    
-    td i:hover {
-        transform: scale(1.2);
-    }
-    
-    /* Estilo para las tarjetas Kanban */
-    #etapasContainer {
-        scrollbar-width: thin;
-        scrollbar-color: #083CAE #f1f1f1;
-    }
-    
-    #etapasContainer::-webkit-scrollbar {
-        height: 8px;
-    }
-    
-    #etapasContainer::-webkit-scrollbar-track {
-        background: #f1f1f1;
-        border-radius: 4px;
-    }
-    
-    #etapasContainer::-webkit-scrollbar-thumb {
-        background: #083CAE;
-        border-radius: 4px;
-    }
-    
-    #etapasContainer::-webkit-scrollbar-thumb:hover {
-        background: #052a6b;
-    }
-    
-    /* Responsive */
-    @media (max-width: 768px) {
-        div[style*="grid-template-columns: 2fr 1fr"] {
-            grid-template-columns: 1fr !important;
-        }
-        
-        .custom-card {
-            min-width: 100% !important;
-        }
-    }
+    .pl-kpis { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; justify-content: center; }
+    .pl-kpi { flex: 0 1 calc(25% - 15px); min-width: 180px; }
+    .pl-card { border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); min-height: 90px; text-align: center; }
+    .pl-kpi-label { color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase; margin-bottom: 5px; }
+    .pl-kpi-valor { color: #000; font-size: 32px; font-weight: bold; line-height: 1.2; }
+    .pl-kpi-sub { font-size: 12px; color: #6c757d; margin-top: 2px; }
+    .pl-input { padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; background: white; }
+    .pl-btn { background: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 14px; display: inline-flex; align-items: center; gap: 5px; color: #083CAE; text-decoration: none; }
+    .pl-btn-primario { background: #083CAE; color: white; }
+    .pl-btn-primario:hover { color: white; background: #052a6b; }
+    .pl-titulo { color: #083CAE; margin: 0 0 15px 0; font-size: 16px; font-weight: 600; }
+    .pl-panel { background: white; border: 1px solid #dee2e6; border-radius: 12px; padding: 20px; }
+    .pl-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+    .pl-kanban { display: grid; grid-template-columns: repeat(var(--cols, 6), minmax(190px, 1fr)); gap: 10px; overflow-x: auto; padding-bottom: 10px; }
+    .pl-col { background: #f8f9fa; border-radius: 8px; border: 1px solid #dee2e6; min-width: 190px; }
+    .pl-col-head { color: white; padding: 10px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .pl-col-head small { display: block; font-size: 11px; opacity: .85; font-weight: 400; }
+    .pl-col-body { padding: 10px; min-height: 160px; max-height: 420px; overflow-y: auto; }
+    .pl-tarjeta { background: white; border: 1px solid #dee2e6; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); cursor: pointer; transition: box-shadow .15s; }
+    .pl-tarjeta:hover { box-shadow: 0 4px 10px rgba(8,60,174,.18); }
+    .pl-prob { padding: 2px 6px; border-radius: 12px; font-size: 10px; font-weight: 600; }
+    .pl-etapa { padding: 3px 8px; border-radius: 12px; font-size: 11px; color: white; white-space: nowrap; }
+    .pl-vacio { color: #6c757d; font-size: 12px; text-align: center; padding: 12px; }
+    .custom-card { transition: transform 0.2s, box-shadow 0.2s; height: 100%; }
+    .custom-card:hover { transform: translateY(-3px); box-shadow: 0 8px 16px rgba(8, 60, 174, 0.15) !important; }
+    .table th { white-space: nowrap; font-size: 12px; background-color: #2378e1 !important; color: white; font-weight: 600; }
+    .table td { white-space: nowrap; font-size: 12px; color: #000000 !important; padding: 8px; }
+    .table tfoot td { font-weight: 700; background: #eef3fb; }
+    #tablaOportunidades tr:nth-child(odd) { background-color: #ffffff; }
+    #tablaOportunidades tr:nth-child(even) { background-color: #f2f2f2; }
+    #tablaOportunidades tr:hover { background-color: #e0e0e0; }
+    .pl-accion { color: #083CAE; margin: 0 4px; }
+    .pl-accion:hover { transform: scale(1.2); }
+    @media (max-width: 992px) { .pl-grid { grid-template-columns: 1fr; } .pl-kpi { flex-basis: 100%; } }
 </style>
 
-<!-- Font Awesome -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        console.log('Pipeline de Ventas cargado');
-        
-        // Botones principales
-        document.getElementById('btnNueva')?.addEventListener('click', function() {
-            alert('Crear nueva oportunidad');
-        });
-        
-        document.getElementById('btnKanban')?.addEventListener('click', function() {
-            alert('Cambiando a vista Kanban');
-        });
-        
-        document.getElementById('btnExcel')?.addEventListener('click', function() {
-            alert('Exportando pipeline a Excel...');
-        });
-        
-        // Acciones de tabla
-        document.querySelectorAll('.fa-eye').forEach(icon => {
-            icon.addEventListener('click', function() {
-                alert('Ver detalle de oportunidad');
-            });
-        });
-        
-        document.querySelectorAll('.fa-edit').forEach(icon => {
-            icon.addEventListener('click', function() {
-                alert('Editar oportunidad');
-            });
-        });
-        
-        document.querySelectorAll('.fa-arrow-right').forEach(icon => {
-            icon.addEventListener('click', function() {
-                alert('Avanzar oportunidad a siguiente etapa');
-            });
-        });
-        
-        // Agregar oportunidad en Kanban
-        document.querySelectorAll('div[style*="text-align: center;"] span').forEach(span => {
-            if (span.textContent.includes('Agregar')) {
-                span.addEventListener('click', function() {
-                    alert('Agregar nueva oportunidad a esta etapa');
-                });
-            }
-        });
-        
-        // Filtros
-        const etapaSelect = document.getElementById('selectorEtapa');
-        if (etapaSelect) {
-            etapaSelect.addEventListener('change', function() {
-                console.log('Filtrando por etapa:', this.value);
-            });
+document.addEventListener('DOMContentLoaded', function () {
+    const URL_DATA = @json(route('ventas.papeline.data'));
+    const URL_EXCEL = @json(route('ventas.papeline.excel'));
+    const URL_LICITACIONES = @json(route('proyectos.activas'));
+    const URL_PDF = @json(url('/proyectos/licitaciones')) + '/';
+    const $ = (id) => document.getElementById(id);
+    const fmt = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
+    const corto = (v) => {
+        const a = Math.abs(v || 0);
+        if (a >= 1e6) return '$' + (a / 1e6).toFixed(1) + 'M';
+        if (a >= 1e3) return '$' + (a / 1e3).toFixed(1) + 'K';
+        return '$' + a.toFixed(0);
+    };
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fecha = (v) => v ? v.slice(0, 10).split('-').reverse().join('/') : '—';
+    const probEstilo = (p) => p >= 75 ? 'background:#d4edda;color:#155724' : p >= 40 ? 'background:#fff3cd;color:#856404' : 'background:#f8d7da;color:#721c24';
+    let datos = null;
+    let vista = 'kanban';
+
+    function visibles() {
+        if (!datos) return [];
+        const etapa = $('selectorEtapa').value, resp = $('selectorVendedor').value;
+        const prob = Number($('selectorProbabilidad').value || 0), soloActivas = $('soloActivas').checked && !etapa;
+        const q = $('buscador').value.trim().toLowerCase();
+        return datos.oportunidades.filter((o) => (!etapa || o.etapa === etapa) && (!resp || o.responsable === resp) &&
+            o.probabilidad >= prob && (!soloActivas || o.activa) &&
+            (!q || [o.no_licitacion, o.nombre, o.cliente, o.proyecto, o.responsable].join(' ').toLowerCase().includes(q)));
+    }
+
+    function pintarKpis(k) {
+        $('kpiActivas').textContent = k.activas;
+        const dif = k.nuevas_mes - k.nuevas_mes_ant;
+        $('kpiActivasSub').innerHTML = `${k.nuevas_mes} nuevas este mes <span style="color:${dif >= 0 ? '#28a745' : '#dc3545'}">(${dif >= 0 ? '+' : ''}${dif} vs mes ant.)</span>`;
+        $('kpiValor').textContent = corto(k.valor_pipeline);
+        $('kpiValor').title = fmt.format(k.valor_pipeline);
+        $('kpiValorSub').textContent = `${k.cierran_30d} cierran en los próximos 30 días`;
+        $('kpiPonderado').textContent = corto(k.ponderado);
+        $('kpiPonderado').title = fmt.format(k.ponderado);
+        $('kpiPonderadoSub').textContent = `${k.probabilidad_media}% probabilidad media`;
+        $('kpiCiclo').textContent = k.ciclo_promedio === null ? '—' : `${k.ciclo_promedio} días`;
+        $('kpiCicloSub').textContent = `Publicación → adjudicación · ${k.ganadas} ganadas (${corto(k.monto_ganado)})` +
+            (k.tasa_exito === null ? '' : ` · éxito ${k.tasa_exito}%`);
+    }
+
+    function tarjeta(o) {
+        const dias = o.dias_cierre;
+        const aviso = o.activa && dias !== null ? (dias < 0 ? `<span style="color:#dc3545">Venció hace ${-dias} d</span>` : dias <= 7 ? `<span style="color:#fd7e14">Cierra en ${dias} d</span>` : '') : '';
+        return `<div class="pl-tarjeta" data-id="${o.id}" title="${esc(o.nombre)}">
+            <div style="font-weight:600;font-size:13px">${esc(o.cliente)}</div>
+            <div style="font-size:11px;color:#6c757d;margin:5px 0">${esc(o.no_licitacion)} · ${esc(o.nombre)}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:12px;font-weight:600">${corto(o.monto)}</span>
+                <span class="pl-prob" style="${probEstilo(o.probabilidad)}">${o.probabilidad}%</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:10px;color:#6c757d;gap:6px">
+                <span><i class="far fa-calendar"></i> ${fecha(o.fecha_cierre)}</span>
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><i class="far fa-user"></i> ${esc(o.responsable)}</span>
+            </div>
+            ${aviso ? `<div style="font-size:10px;margin-top:4px">${aviso}</div>` : ''}
+        </div>`;
+    }
+
+    function pintarKanban(lista) {
+        const etapas = datos.por_etapa.filter((e) => !$('soloActivas').checked || e.activa || $('selectorEtapa').value === e.clave);
+        $('kanban').style.setProperty('--cols', etapas.length);
+        $('kanban').innerHTML = etapas.map((e) => {
+            const items = lista.filter((o) => o.etapa === e.clave);
+            const total = items.reduce((s, o) => s + o.monto, 0);
+            return `<div class="pl-col">
+                <div class="pl-col-head" style="background:${e.color}">
+                    <span style="font-weight:600">${esc(e.etiqueta)}<small>${e.probabilidad}% · ${corto(total)}</small></span>
+                    <span style="background:rgba(255,255,255,0.25);padding:2px 8px;border-radius:12px">${items.length}</span>
+                </div>
+                <div class="pl-col-body">${items.map(tarjeta).join('') || '<div class="pl-vacio">Sin oportunidades</div>'}</div>
+            </div>`;
+        }).join('');
+    }
+
+    function pintarGraficas(lista) {
+        const etapas = datos.por_etapa.map((e) => {
+            const items = lista.filter((o) => o.etapa === e.clave);
+            return { ...e, monto: items.reduce((s, o) => s + o.monto, 0), cantidad: items.length };
+        }).filter((e) => e.cantidad);
+        const max = Math.max(1, ...etapas.map((e) => e.monto));
+        $('graficaEtapas').innerHTML = etapas.length ? etapas.map((e) => `
+            <div style="text-align:center;width:80px;cursor:pointer" data-etapa="${e.clave}" title="${esc(e.etiqueta)}: ${fmt.format(e.monto)} (${e.cantidad})">
+                <div style="font-size:10px;margin-bottom:4px">${corto(e.monto)}</div>
+                <div style="height:${Math.max(4, Math.round(e.monto / max * 160))}px;background:${e.color};width:40px;margin:0 auto;border-radius:4px 4px 0 0"></div>
+                <div style="margin-top:5px;font-size:11px">${esc(e.etiqueta)}</div>
+                <div style="font-size:10px;color:#6c757d">${e.cantidad} op.</div>
+            </div>`).join('') : '<div class="pl-vacio" style="align-self:center">Sin oportunidades para los filtros.</div>';
+
+        const porResp = {};
+        lista.forEach((o) => { (porResp[o.responsable] ||= { monto: 0, n: 0 }); porResp[o.responsable].monto += o.monto; porResp[o.responsable].n++; });
+        const resp = Object.entries(porResp).sort((a, b) => b[1].monto - a[1].monto);
+        const maxR = Math.max(1, ...resp.map((r) => r[1].monto));
+        const colores = ['#083CAE', '#28a745', '#ffc107', '#17a2b8', '#fd7e14', '#6f42c1'];
+        $('porResponsable').innerHTML = resp.length ? resp.slice(0, 8).map(([n, r], i) => `
+            <div style="display:flex;align-items:center;margin-bottom:10px;cursor:pointer" data-responsable="${esc(n)}" title="${r.n} oportunidades">
+                <div style="width:120px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n)}</div>
+                <div style="flex:1;height:8px;background:#e9ecef;border-radius:4px;margin:0 10px">
+                    <div style="width:${(r.monto / maxR * 100).toFixed(1)}%;height:8px;background:${colores[i % colores.length]};border-radius:4px"></div>
+                </div>
+                <div style="font-weight:600;font-size:13px">${corto(r.monto)}</div>
+            </div>`).join('') : '<div class="pl-vacio">Sin datos</div>';
+    }
+
+    function pintarTabla(lista) {
+        const tbody = $('tablaOportunidades');
+        if (!lista.length) {
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:24px;color:#6c757d">No hay oportunidades para los filtros seleccionados.</td></tr>';
+            $('pieTabla').innerHTML = '';
+            return;
         }
-        
-        const vendedorSelect = document.getElementById('selectorVendedor');
-        if (vendedorSelect) {
-            vendedorSelect.addEventListener('change', function() {
-                console.log('Filtrando por vendedor:', this.value);
-            });
+        tbody.innerHTML = lista.map((o) => `<tr>
+            <td><strong>${esc(o.no_licitacion)}</strong> · ${esc(o.nombre)}</td>
+            <td>${esc(o.cliente)}</td>
+            <td>${esc(o.proyecto || '—')}</td>
+            <td style="text-align:center"><span class="pl-etapa" style="background:${o.color}">${esc(o.etapa_label)}</span></td>
+            <td style="text-align:center"><span class="pl-prob" style="${probEstilo(o.probabilidad)}">${o.probabilidad}%</span></td>
+            <td style="text-align:right">${fmt.format(o.monto)}</td>
+            <td style="text-align:right">${fmt.format(o.ponderado)}</td>
+            <td style="text-align:center">${fecha(o.fecha_cierre)}</td>
+            <td style="text-align:center">${esc(o.responsable)}</td>
+            <td style="text-align:center">
+                <a class="pl-accion" href="${URL_LICITACIONES}?ver=${o.id}" title="Ver en Licitaciones"><i class="fas fa-eye"></i></a>
+                <a class="pl-accion" href="${URL_PDF}${o.id}/pdf" target="_blank" title="Ficha PDF"><i class="fas fa-file-pdf"></i></a>
+            </td>
+        </tr>`).join('');
+        const tot = lista.reduce((s, o) => s + o.monto, 0), pond = lista.reduce((s, o) => s + o.ponderado, 0);
+        $('pieTabla').innerHTML = `<tr><td colspan="5">Total (${lista.length} oportunidades)</td>
+            <td style="text-align:right">${fmt.format(tot)}</td><td style="text-align:right">${fmt.format(pond)}</td><td colspan="3"></td></tr>`;
+    }
+
+    function pintar() {
+        const lista = visibles();
+        pintarKanban(lista);
+        pintarGraficas(lista);
+        pintarTabla(lista);
+        $('vistaKanban').style.display = vista === 'kanban' ? '' : 'none';
+        $('btnKanban').querySelector('span').textContent = vista === 'kanban' ? 'Vista Tabla' : 'Vista Kanban';
+    }
+
+    async function cargar() {
+        try {
+            const res = await fetch(URL_DATA, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.message || 'No se pudo cargar el pipeline');
+            datos = json;
+            const sel = $('selectorVendedor');
+            [...new Set(json.oportunidades.map((o) => o.responsable))].sort().forEach((r) => sel.add(new Option(r, r)));
+            pintarKpis(json.kpis);
+            pintar();
+        } catch (e) {
+            $('tablaOportunidades').innerHTML = `<tr><td colspan="10" style="text-align:center;padding:24px;color:#dc3545 !important">${esc(e.message)}</td></tr>`;
         }
-        
-        const probSelect = document.getElementById('selectorProbabilidad');
-        if (probSelect) {
-            probSelect.addEventListener('change', function() {
-                console.log('Filtrando por probabilidad:', this.value);
-            });
-        }
-        
-        // Buscador
-        const buscador = document.getElementById('buscador');
-        if (buscador) {
-            buscador.addEventListener('keyup', function(e) {
-                if (e.key === 'Enter') {
-                    alert('Buscando: ' + this.value);
-                }
-            });
-        }
+    }
+
+    ['selectorEtapa', 'selectorVendedor', 'selectorProbabilidad', 'soloActivas'].forEach((id) => $(id).addEventListener('change', pintar));
+    $('buscador').addEventListener('input', pintar);
+    $('btnKanban').addEventListener('click', () => {
+        vista = vista === 'kanban' ? 'tabla' : 'kanban';
+        pintar();
+        if (vista === 'tabla') $('vistaTabla').scrollIntoView({ behavior: 'smooth' });
     });
+    $('btnExcel').addEventListener('click', () => {
+        const p = new URLSearchParams();
+        if ($('selectorEtapa').value) p.set('etapa', $('selectorEtapa').value);
+        if ($('selectorVendedor').value) p.set('responsable', $('selectorVendedor').value);
+        window.location.href = URL_EXCEL + (p.toString() ? '?' + p : '');
+    });
+    document.addEventListener('click', (e) => {
+        const t = e.target.closest('.pl-tarjeta');
+        if (t) { window.location.href = `${URL_LICITACIONES}?ver=${t.dataset.id}`; return; }
+        const et = e.target.closest('[data-etapa]');
+        if (et) { $('selectorEtapa').value = et.dataset.etapa; pintar(); return; }
+        const r = e.target.closest('[data-responsable]');
+        if (r) { $('selectorVendedor').value = r.dataset.responsable; pintar(); }
+    });
+
+    cargar();
+});
 </script>
 @endsection

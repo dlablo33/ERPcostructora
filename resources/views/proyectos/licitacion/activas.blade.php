@@ -1284,6 +1284,11 @@
         cargarProyectos();
         cargarLicitaciones();
         inicializarEventos();
+
+        // Enlaces desde otras vistas (p. ej. BI › Pipeline): ?ver=ID abre el detalle, ?nueva=1 el alta.
+        const params = new URLSearchParams(window.location.search);
+        if (/^\d+$/.test(params.get('ver') || '')) verDetalle(Number(params.get('ver')));
+        else if (params.get('nueva') === '1') abrirModalAgregar();
     });
 </script>
 @endsection

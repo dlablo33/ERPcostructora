@@ -114,6 +114,10 @@
         transition: all 0.3s ease;
     }
     
+    select.date-input {
+        max-width: 220px;
+    }
+
     .date-input:focus {
         outline: none;
         border-color: var(--primary-blue);
@@ -495,6 +499,16 @@
         color: #ef6c00;
     }
     
+    .badge-danger {
+        background-color: #ffebee;
+        color: #c62828;
+    }
+
+    .badge-pedido {
+        background-color: #ede7f6;
+        color: #5e35b1;
+    }
+
     .badge-info {
         background-color: #e1f5fe;
         color: #0288d1;
@@ -678,11 +692,40 @@
                 <div class="date-range">
                     <div class="date-item">
                         <span class="date-label">Fecha inicio:</span>
-                        <input type="date" class="date-input" id="fecha-inicio" value="2026-02-01">
+                        <input type="date" class="date-input" id="fecha-inicio" value="{{ now()->startOfYear()->toDateString() }}">
                     </div>
                     <div class="date-item">
                         <span class="date-label">Fecha fin:</span>
-                        <input type="date" class="date-input" id="fecha-fin" value="2026-02-11">
+                        <input type="date" class="date-input" id="fecha-fin" value="{{ now()->endOfYear()->toDateString() }}">
+                    </div>
+                    <div class="date-item">
+                        <span class="date-label">Proyecto:</span>
+                        <select class="date-input" id="filtro-proyecto">
+                            <option value="">Todos</option>
+                            @foreach($proyectos as $p)
+                                <option value="{{ $p->id }}">{{ $p->nombre }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="date-item">
+                        <span class="date-label">Cliente:</span>
+                        <select class="date-input" id="filtro-cliente">
+                            <option value="">Todos</option>
+                            @foreach($clientes as $c)
+                                <option value="{{ $c->contacto_id }}">{{ $c->razon_social }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="date-item">
+                        <span class="date-label">Estatus:</span>
+                        <select class="date-input" id="filtro-estatus">
+                            <option value="">Todos</option>
+                            <option>Por facturar</option>
+                            <option>Por cobrar</option>
+                            <option>Cobro parcial</option>
+                            <option>Vencida</option>
+                            <option>Cobrada</option>
+                        </select>
                     </div>
                     <button class="btn btn-filter" id="apply-filter">
                         <i class="fas fa-filter"></i>
@@ -691,15 +734,15 @@
                 </div>
             </div>
             <div class="header-actions">
-                <button class="btn btn-excel" id="export-excel">
+                <button class="btn btn-excel" id="export-excel" title="Exportar a Excel">
                     <i class="fas fa-file-excel"></i>
                     Excel
                 </button>
-                <button class="btn btn-pdf" id="export-pdf">
+                <button class="btn btn-pdf" id="export-pdf" title="Exportar a PDF">
                     <i class="fas fa-file-pdf"></i>
                     PDF
                 </button>
-                <button class="btn btn-refresh" id="refresh-data">
+                <button class="btn btn-refresh" id="refresh-data" title="Actualizar">
                     <i class="fas fa-sync-alt"></i>
                 </button>
             </div>
@@ -709,46 +752,35 @@
     <!-- KPIs Grid - Montos -->
     <div class="kpi-grid">
         <div class="kpi-card remisionado-monto">
-            <div class="kpi-icon-box blue">
-                <i class="fas fa-truck"></i>
-            </div>
-            <div class="kpi-info">
-                <div class="kpi-label">Remisionado</div>
-                <div class="kpi-value">$ 208,677.00</div>
-                <div class="kpi-subtext">Total remisionado</div>
-            </div>
-        </div>
-        
-        <div class="kpi-card facturado-monto">
-            <div class="kpi-icon-box green">
-                <i class="fas fa-file-invoice"></i>
-            </div>
-            <div class="kpi-info">
-                <div class="kpi-label">Facturado</div>
-                <div class="kpi-value">$ 109,000.00</div>
-                <div class="kpi-subtext">Total facturado</div>
-            </div>
-        </div>
-        
-        <div class="kpi-card por-facturar-monto">
-            <div class="kpi-icon-box orange">
-                <i class="fas fa-clock"></i>
-            </div>
+            <div class="kpi-icon-box blue"><i class="fas fa-hard-hat"></i></div>
             <div class="kpi-info">
                 <div class="kpi-label">Por Facturar</div>
-                <div class="kpi-value">$ 99,677.00</div>
-                <div class="kpi-subtext">Pendiente de factura</div>
+                <div class="kpi-value" data-kpi="por_facturar">—</div>
+                <div class="kpi-subtext">Estimaciones y notas de venta sin factura</div>
             </div>
         </div>
-        
-        <div class="kpi-card cobrado-monto">
-            <div class="kpi-icon-box dark-green">
-                <i class="fas fa-hand-holding-usd"></i>
+        <div class="kpi-card facturado-monto">
+            <div class="kpi-icon-box green"><i class="fas fa-file-invoice"></i></div>
+            <div class="kpi-info">
+                <div class="kpi-label">Facturado</div>
+                <div class="kpi-value" data-kpi="facturado">—</div>
+                <div class="kpi-subtext">Facturas de cliente vigentes</div>
             </div>
+        </div>
+        <div class="kpi-card por-facturar-monto">
+            <div class="kpi-icon-box orange"><i class="fas fa-clock"></i></div>
+            <div class="kpi-info">
+                <div class="kpi-label">Saldo por Cobrar</div>
+                <div class="kpi-value" data-kpi="saldo">—</div>
+                <div class="kpi-subtext">Vencido: <span data-kpi="vencido">—</span></div>
+            </div>
+        </div>
+        <div class="kpi-card cobrado-monto">
+            <div class="kpi-icon-box dark-green"><i class="fas fa-hand-holding-usd"></i></div>
             <div class="kpi-info">
                 <div class="kpi-label">Cobrado</div>
-                <div class="kpi-value">$ 24,640.00</div>
-                <div class="kpi-subtext">Total cobrado</div>
+                <div class="kpi-value" data-kpi="cobrado">—</div>
+                <div class="kpi-subtext">Aplicado a facturas del periodo</div>
             </div>
         </div>
     </div>
@@ -756,46 +788,35 @@
     <!-- KPIs Grid - Cantidades -->
     <div class="kpi-grid">
         <div class="kpi-card remisionado-count">
-            <div class="kpi-icon-box purple">
-                <i class="fas fa-boxes"></i>
-            </div>
+            <div class="kpi-icon-box purple"><i class="fas fa-boxes"></i></div>
             <div class="kpi-info">
-                <div class="kpi-label">Remisionado</div>
-                <div class="kpi-value">7</div>
-                <div class="kpi-subtext">Viajes remisionados</div>
+                <div class="kpi-label">Por Facturar</div>
+                <div class="kpi-value" data-kpi="n_por_facturar">—</div>
+                <div class="kpi-subtext">Conceptos pendientes</div>
             </div>
         </div>
-        
         <div class="kpi-card facturado-count">
-            <div class="kpi-icon-box teal">
-                <i class="fas fa-file-invoice"></i>
-            </div>
+            <div class="kpi-icon-box teal"><i class="fas fa-file-invoice"></i></div>
             <div class="kpi-info">
                 <div class="kpi-label">Total Facturado</div>
-                <div class="kpi-value">4</div>
+                <div class="kpi-value" data-kpi="n_facturas">—</div>
                 <div class="kpi-subtext">Facturas emitidas</div>
             </div>
         </div>
-        
         <div class="kpi-card por-facturar-count">
-            <div class="kpi-icon-box dark-orange">
-                <i class="fas fa-hourglass-half"></i>
-            </div>
+            <div class="kpi-icon-box dark-orange"><i class="fas fa-hourglass-half"></i></div>
             <div class="kpi-info">
-                <div class="kpi-label">Por Facturar</div>
-                <div class="kpi-value">3</div>
-                <div class="kpi-subtext">Viajes pendientes</div>
+                <div class="kpi-label">Vencidas</div>
+                <div class="kpi-value" data-kpi="n_vencidas">—</div>
+                <div class="kpi-subtext">Facturas con saldo vencido</div>
             </div>
         </div>
-        
         <div class="kpi-card cobrado-count">
-            <div class="kpi-icon-box green">
-                <i class="fas fa-check-circle"></i>
-            </div>
+            <div class="kpi-icon-box green"><i class="fas fa-check-circle"></i></div>
             <div class="kpi-info">
-                <div class="kpi-label">Cobrado</div>
-                <div class="kpi-value">1</div>
-                <div class="kpi-subtext">Facturas cobradas</div>
+                <div class="kpi-label">Cobradas</div>
+                <div class="kpi-value" data-kpi="n_cobradas">—</div>
+                <div class="kpi-subtext">Parciales: <span data-kpi="n_parciales">—</span></div>
             </div>
         </div>
     </div>
@@ -807,196 +828,55 @@
                 <thead>
                     <tr>
                         <th rowspan="2" class="col-cliente">Cliente</th>
-                        <th colspan="3" class="header-pedidos">Programación de Pedidos</th>
-                        <th colspan="7" class="header-viajes">Viajes</th>
-                        <th colspan="3" class="header-facturacion">Facturación</th>
+                        <th colspan="3" class="header-pedidos">Origen</th>
+                        <th colspan="4" class="header-facturacion">Facturación</th>
                         <th colspan="3" class="header-cobranza">Cobranza</th>
+                        <th rowspan="2" class="header-viajes">Estatus</th>
                     </tr>
                     <tr>
-                        <!-- Programación de Pedidos -->
-                        <th>Pedido</th>
+                        <th>Proyecto</th>
+                        <th>Concepto</th>
                         <th>Fecha</th>
-                        <th>Viaje</th>
-                        <th>Fecha</th>
-                        <th>Venta MXN</th>
-                        <th>Venta USD</th>
-                        <th>Folios Carga</th>
-                        <th>Operador</th>
-                        <th>Tractor</th>
-                        <th>Remolque</th>
-                        <!-- Facturación -->
                         <th>Factura</th>
                         <th>Fecha</th>
+                        <th>Vence</th>
                         <th>Monto</th>
-                        <!-- Cobranza -->
-                        <th>Depósito</th>
-                        <th>Fecha</th>
-                        <th>Monto</th>
+                        <th>Recibos</th>
+                        <th>Cobrado</th>
+                        <th>Saldo</th>
                     </tr>
                 </thead>
-                <tbody>
-                    <tr>
-                        <td class="col-cliente"><strong>TRANSPORTE DEL NORTE</strong></td>
-                        <td>549</td>
-                        <td>2026-02-11</td>
-                        <td>540</td>
-                        <td>2026-02-11</td>
-                        <td class="amount">15,375.00</td>
-                        <td class="empty-cell">0.00</td>
-                        <td>EW-85000</td>
-                        <td>EUGENIO PEREZ RAMIREZ</td>
-                        <td>T27</td>
-                        <td>CST68</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">0.00</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">0.00</td>
-                    </tr>
-                    <tr>
-                        <td class="col-cliente"><strong>Cliente Mty Demo</strong></td>
-                        <td>546</td>
-                        <td>2026-02-10</td>
-                        <td>539</td>
-                        <td>2026-02-10</td>
-                        <td class="amount">23,200.00</td>
-                        <td class="empty-cell">0.00</td>
-                        <td>OC-2931381</td>
-                        <td>EUGENIO PEREZ RAMIREZ</td>
-                        <td>T18</td>
-                        <td>CST04</td>
-                        <td>CCP21</td>
-                        <td>2026-02-10</td>
-                        <td class="amount">22,000.00</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">0.00</td>
-                    </tr>
-                    <tr>
-                        <td class="col-cliente"><strong>Cliente Mty Demo</strong></td>
-                        <td>545</td>
-                        <td>2026-02-10</td>
-                        <td>538</td>
-                        <td>2026-02-10</td>
-                        <td class="amount">22,000.00</td>
-                        <td class="empty-cell">0.00</td>
-                        <td>OC-39191</td>
-                        <td>CARLOS RAMIREZ GONZALEZ</td>
-                        <td>T16</td>
-                        <td class="empty-cell">-</td>
-                        <td>A79</td>
-                        <td>2026-02-10</td>
-                        <td class="amount">22,000.00</td>
-                        <td class="amount">80</td>
-                        <td>2026-02-10</td>
-                        <td class="amount positive">24,640.00</td>
-                    </tr>
-                    <tr>
-                        <td class="col-cliente"><strong>Cartones del Norte Demo</strong></td>
-                        <td>544</td>
-                        <td>2026-02-09</td>
-                        <td>537</td>
-                        <td>2026-02-09</td>
-                        <td class="amount">45,000.00</td>
-                        <td class="empty-cell">0.00</td>
-                        <td>S-84728381129</td>
-                        <td>ERICK MARTINEZ HERNANDEZ</td>
-                        <td>T50</td>
-                        <td>CST59</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">0.00</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">0.00</td>
-                    </tr>
-                    <tr>
-                        <td class="col-cliente"><strong>Cartones del Norte Demo</strong></td>
-                        <td>543</td>
-                        <td>2026-02-06</td>
-                        <td>536</td>
-                        <td>2026-02-06</td>
-                        <td class="amount">49,000.00</td>
-                        <td class="empty-cell">0.00</td>
-                        <td>S-84381282879</td>
-                        <td>EUGENIO PEREZ RAMIREZ</td>
-                        <td>T50</td>
-                        <td>CST73</td>
-                        <td>EKT21</td>
-                        <td>2026-02-06</td>
-                        <td class="amount">45,000.00</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">0.00</td>
-                    </tr>
-                    <tr>
-                        <td class="col-cliente"><strong>Cartones del Norte Demo</strong></td>
-                        <td>542</td>
-                        <td>2026-02-05</td>
-                        <td>535</td>
-                        <td>2026-02-05</td>
-                        <td class="amount">31,800.00</td>
-                        <td class="empty-cell">0.00</td>
-                        <td>S-8342479</td>
-                        <td>GERARDO JAVIER SILVA OLVERA</td>
-                        <td>T47</td>
-                        <td>CST04</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">0.00</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">0.00</td>
-                    </tr>
-                    <tr>
-                        <td class="col-cliente"><strong>Cartones del Norte Demo</strong></td>
-                        <td>541</td>
-                        <td>2026-02-04</td>
-                        <td>534</td>
-                        <td>2026-02-04</td>
-                        <td class="amount">22,302.00</td>
-                        <td class="empty-cell">0.00</td>
-                        <td>S-847902381029</td>
-                        <td>JOSE PEREZ ACUÑA</td>
-                        <td>T16</td>
-                        <td>RM-CS-001</td>
-                        <td>CCP20</td>
-                        <td>2026-02-04</td>
-                        <td class="amount">20,000.00</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">-</td>
-                        <td class="empty-cell">0.00</td>
-                    </tr>
+                <tbody id="seguimiento-body">
+                    <tr><td colspan="12" class="empty-cell" style="text-align:center;padding:2rem">
+                        <i class="fas fa-spinner fa-spin"></i> Cargando seguimiento...
+                    </td></tr>
                 </tbody>
             </table>
         </div>
     </div>
 
-    <!-- Resumen de Programación -->
+    <!-- Resumen -->
     <div class="summary-cards">
         <div class="summary-card pedidos">
             <div class="summary-card-header">
-                <span class="summary-card-title">Programación de Pedidos</span>
+                <span class="summary-card-title">Clientes</span>
                 <span class="summary-card-icon" style="background: linear-gradient(135deg, #5e35b1, #7e57c2);">
-                    <i class="fas fa-clipboard-list"></i>
+                    <i class="fas fa-users"></i>
                 </span>
             </div>
-            <div class="summary-card-value">7</div>
-            <div class="summary-card-sub">Pedidos programados</div>
+            <div class="summary-card-value" data-kpi="n_clientes">—</div>
+            <div class="summary-card-sub">Con movimientos en el periodo</div>
         </div>
-        
         <div class="summary-card viajes">
             <div class="summary-card-header">
-                <span class="summary-card-title">Viajes</span>
+                <span class="summary-card-title">Proyectos</span>
                 <span class="summary-card-icon" style="background: linear-gradient(135deg, #ef6c00, #fb8c00);">
-                    <i class="fas fa-truck"></i>
+                    <i class="fas fa-building"></i>
                 </span>
             </div>
-            <div class="summary-card-value">7</div>
-            <div class="summary-card-sub">Viajes realizados</div>
+            <div class="summary-card-value" data-kpi="n_proyectos">—</div>
+            <div class="summary-card-sub">Con facturación o pendientes</div>
         </div>
-        
         <div class="summary-card facturas">
             <div class="summary-card-header">
                 <span class="summary-card-title">Facturación</span>
@@ -1004,10 +884,9 @@
                     <i class="fas fa-file-invoice"></i>
                 </span>
             </div>
-            <div class="summary-card-value">4</div>
+            <div class="summary-card-value" data-kpi="n_facturas">—</div>
             <div class="summary-card-sub">Facturas emitidas</div>
         </div>
-        
         <div class="summary-card cobranza">
             <div class="summary-card-header">
                 <span class="summary-card-title">Cobranza</span>
@@ -1015,107 +894,108 @@
                     <i class="fas fa-hand-holding-usd"></i>
                 </span>
             </div>
-            <div class="summary-card-value">1</div>
-            <div class="summary-card-sub">Facturas cobradas</div>
+            <div class="summary-card-value" data-kpi="n_cobros">—</div>
+            <div class="summary-card-sub">Recibos de cobro aplicados</div>
         </div>
     </div>
 </div>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Aplicar filtro de fechas
-        const applyFilter = document.getElementById('apply-filter');
-        if (applyFilter) {
-            applyFilter.addEventListener('click', function() {
-                const fechaInicio = document.getElementById('fecha-inicio').value;
-                const fechaFin = document.getElementById('fecha-fin').value;
-                
-                this.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Aplicando...';
-                this.disabled = true;
-                
-                setTimeout(() => {
-                    showNotification(`Filtro aplicado: ${fechaInicio} al ${fechaFin}`, 'success');
-                    this.innerHTML = '<i class="fas fa-filter"></i> Aplicar Filtro';
-                    this.disabled = false;
-                }, 800);
-            });
-        }
-        
-        // Exportar a Excel
-        const exportExcel = document.getElementById('export-excel');
-        if (exportExcel) {
-            exportExcel.addEventListener('click', function() {
-                const originalHTML = this.innerHTML;
-                this.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generando...';
-                this.disabled = true;
-                
-                setTimeout(() => {
-                    showNotification('✅ Excel generado - Seguimiento de Facturación', 'success');
-                    this.innerHTML = originalHTML;
-                    this.disabled = false;
-                }, 1200);
-            });
-        }
-        
-        // Exportar a PDF
-        const exportPdf = document.getElementById('export-pdf');
-        if (exportPdf) {
-            exportPdf.addEventListener('click', function() {
-                const originalHTML = this.innerHTML;
-                this.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generando...';
-                this.disabled = true;
-                
-                setTimeout(() => {
-                    showNotification('✅ PDF generado - Seguimiento de Facturación', 'success');
-                    this.innerHTML = originalHTML;
-                    this.disabled = false;
-                }, 1200);
-            });
-        }
-        
-        // Refrescar datos
-        const refreshBtn = document.getElementById('refresh-data');
-        if (refreshBtn) {
-            refreshBtn.addEventListener('click', function() {
-                const icon = this.querySelector('i');
-                icon.classList.add('fa-spin');
-                this.disabled = true;
-                
-                setTimeout(() => {
-                    icon.classList.remove('fa-spin');
-                    this.disabled = false;
-                    showNotification('✅ Datos actualizados correctamente', 'success');
-                }, 800);
-            });
-        }
-        
-        // Función de notificaciones
-        function showNotification(message, type = 'success') {
-            if (typeof Alpine !== 'undefined') {
-                const event = new CustomEvent('new-notification', {
-                    detail: {
-                        title: type === 'success' ? 'Éxito' : 'Información',
-                        message: message,
-                        type: type
-                    }
-                });
-                window.dispatchEvent(event);
-            } else {
-                console.log(`🔔 ${message}`);
-            }
-        }
-        
-        // Animación de entrada para KPI cards
-        const kpiCards = document.querySelectorAll('.kpi-card');
-        kpiCards.forEach((card, index) => {
-            card.style.opacity = '0';
-            card.style.transform = 'translateY(15px)';
-            setTimeout(() => {
-                card.style.transition = 'all 0.4s ease';
-                card.style.opacity = '1';
-                card.style.transform = 'translateY(0)';
-            }, index * 80);
+document.addEventListener('DOMContentLoaded', function () {
+    const URL_DATA = @json(route('facturacion.seguimiento.data'));
+    const URL_EXCEL = @json(route('facturacion.seguimiento.excel'));
+    const URL_PDF = @json(route('facturacion.seguimiento.pdf'));
+    const $ = (id) => document.getElementById(id);
+    const tbody = $('seguimiento-body');
+    const fmt = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fecha = (v) => v ? v.slice(0, 10).split('-').reverse().join('/') : '—';
+    const ESTATUS_CLASE = { 'Cobrada': 'badge-success', 'Cobro parcial': 'badge-info', 'Por cobrar': 'badge-warning',
+        'Vencida': 'badge-danger', 'Por facturar': 'badge-pedido' };
+    let registros = [];
+
+    function filtros() {
+        const p = new URLSearchParams();
+        const add = (k, id) => { const v = $(id).value; if (v) p.set(k, v); };
+        add('fecha_inicio', 'fecha-inicio'); add('fecha_fin', 'fecha-fin');
+        add('proyecto_id', 'filtro-proyecto'); add('cliente_id', 'filtro-cliente');
+        return p;
+    }
+
+    function notificar(message, type = 'success') {
+        window.dispatchEvent(new CustomEvent('new-notification', {
+            detail: { title: type === 'success' ? 'Éxito' : 'Aviso', message, type }
+        }));
+    }
+
+    function pintarKpis(k) {
+        document.querySelectorAll('[data-kpi]').forEach((el) => {
+            const v = k[el.dataset.kpi];
+            el.textContent = el.dataset.kpi.startsWith('n_') ? (v ?? 0).toLocaleString('es-MX') : fmt.format(v || 0);
         });
+    }
+
+    function pintarTabla() {
+        const estatus = $('filtro-estatus').value;
+        const filas = estatus ? registros.filter((r) => r.estatus === estatus) : registros;
+        if (!filas.length) {
+            tbody.innerHTML = '<tr><td colspan="12" class="empty-cell" style="text-align:center;padding:2rem">No hay movimientos para los filtros seleccionados.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = filas.map((r) => {
+            const recibos = r.cobros.length
+                ? r.cobros.map((c) => `<div title="${esc(c.forma_pago || '')}">${esc(c.folio)} · ${fecha(c.fecha)} · ${fmt.format(c.monto)}</div>`).join('')
+                : `<span class="empty-cell">${r.cobrado > 0 ? 'Saldada sin recibo' : '—'}</span>`;
+            const porFacturar = r.etapa === 'Por facturar';
+            return `<tr>
+                <td class="col-cliente"><strong>${esc(r.cliente)}</strong></td>
+                <td>${esc(r.proyecto)}</td>
+                <td>${esc(r.concepto)}</td>
+                <td>${fecha(r.fecha_origen)}</td>
+                <td>${porFacturar ? '<span class="empty-cell">Sin factura</span>' : esc(r.factura)}</td>
+                <td>${porFacturar ? '—' : fecha(r.fecha_factura)}</td>
+                <td>${fecha(r.vencimiento)}</td>
+                <td class="amount ${porFacturar ? 'warning' : ''}">${fmt.format(r.facturado)}</td>
+                <td style="font-size:.7rem">${recibos}</td>
+                <td class="amount positive">${porFacturar ? '—' : fmt.format(r.cobrado)}</td>
+                <td class="amount ${r.saldo > 0 ? 'danger' : ''}">${porFacturar ? '—' : fmt.format(r.saldo)}</td>
+                <td><span class="badge ${ESTATUS_CLASE[r.estatus] || 'badge-info'}">${esc(r.estatus)}</span></td>
+            </tr>`;
+        }).join('');
+    }
+
+    async function cargar(boton) {
+        const original = boton ? boton.innerHTML : null;
+        if (boton) { boton.disabled = true; boton.innerHTML = '<i class="fas fa-spinner fa-spin"></i>' + (boton.id === 'refresh-data' ? '' : ' Cargando...'); }
+        try {
+            const res = await fetch(URL_DATA + '?' + filtros(), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.message || 'No se pudo cargar el seguimiento');
+            registros = json.registros || [];
+            pintarKpis(json.kpis || {});
+            pintarTabla();
+            if (boton) notificar('Seguimiento actualizado');
+        } catch (e) {
+            tbody.innerHTML = `<tr><td colspan="12" class="empty-cell" style="text-align:center;padding:2rem;color:#c62828">${esc(e.message)}</td></tr>`;
+            notificar(e.message, 'error');
+        } finally {
+            if (boton) { boton.disabled = false; boton.innerHTML = original; }
+        }
+    }
+
+    $('apply-filter').addEventListener('click', function () {
+        if ($('fecha-inicio').value && $('fecha-fin').value && $('fecha-inicio').value > $('fecha-fin').value) {
+            notificar('La fecha inicio no puede ser mayor que la fecha fin', 'error');
+            return;
+        }
+        cargar(this);
     });
+    $('refresh-data').addEventListener('click', function () { cargar(this); });
+    $('filtro-estatus').addEventListener('change', pintarTabla);
+    $('export-excel').addEventListener('click', () => { window.location.href = URL_EXCEL + '?' + filtros(); });
+    $('export-pdf').addEventListener('click', () => { window.open(URL_PDF + '?' + filtros(), '_blank'); });
+
+    cargar();
+});
 </script>
 @endsection

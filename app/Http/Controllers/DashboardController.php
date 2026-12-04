@@ -127,7 +127,7 @@ class DashboardController extends Controller
                 'estado_resultados' => $this->getEstadoResultadosData($proyectoIds, $periodo, $incluirPresupuesto, $rango),
                 'flujo_efectivo' => $this->getFlujoEfectivoData($proyectoIds, $periodo, $rango),
                 'nomina'    => $this->getNominaResumen($proyectoIds, $periodo),
-                'maquinaria' => $this->getMaquinariaEstado($proyectoIds),
+                'maquinaria' => $this->getMaquinariaEstado($proyectoIds) + ['costos' => $this->getMaquinariaCostosData($proyectoIds, $rango)],
                 'inventario' => $this->getResumenInventario($proyectoIds),
                 'bitacora'  => $this->getResumenBitacora($proyectoIds, $periodo, $rango),
                 'ventas'    => $this->getVentasTendenciaData($proyectoIds, $periodo, $rango),
@@ -727,9 +727,13 @@ class DashboardController extends Controller
             $enProyectos = $sinDatos ? 0 : Activo::where('tipo_activo', 'maquinaria')
                 ->whereIn('proyecto_asignado_id', $proyectoIds)->count();
 
-            $operativos = Activo::where('tipo_activo', 'maquinaria')->where('estatus', 'operativo')->count();
-            $mantencion = Activo::where('tipo_activo', 'maquinaria')->where('estatus', 'mantenimiento')->count();
-            $inactivos = Activo::where('tipo_activo', 'maquinaria')->where('estatus', 'inactivo')->count();
+            // Estatus reales del catálogo de activos: Disponible / Asignado / En mantenimiento / Baja...
+            $porEstatus = Activo::where('tipo_activo', 'maquinaria')
+                ->selectRaw('LOWER(TRIM(estatus)) as e, COUNT(*) as n')->groupBy('e')->pluck('n', 'e');
+            $contar = fn (array $claves) => (int) $porEstatus->filter(fn ($n, $e) => in_array($e, $claves, true))->sum();
+            $operativos = $contar(['operativo', 'disponible', 'asignado', 'activo', 'en uso', 'en_uso']);
+            $mantencion = $contar(['mantenimiento', 'en mantenimiento', 'en_mantenimiento', 'reparacion', 'en reparación', 'en reparacion']);
+            $inactivos = $total - $operativos - $mantencion;
 
             return [
                 'total'=>$total,'en_proyectos'=>$enProyectos,'operativos'=>$operativos,
@@ -1209,29 +1213,69 @@ class DashboardController extends Controller
     public function getMaquinariaCostos(Request $request)
     {
         try {
-            $proyectoIds = $request->get('proyecto_ids', []);
-            $sinDatos = empty($proyectoIds) && !$request->has('proyecto_ids');
-            if ($sinDatos) $proyectoIds = Proyecto::pluck('id')->toArray();
+            $proyectoIds = (array) $request->get('proyecto_ids', []);
+            $rango = $request->filled('fecha_inicio') && $request->filled('fecha_fin')
+                ? ['inicio' => $request->fecha_inicio, 'fin' => $request->fecha_fin]
+                : $this->rangoPorPeriodo($request->get('periodo', 'año'));
 
-            $costoOperacion = 0; $combustible = 0;
-            try {
-                if (!empty($proyectoIds)) {
-                    $costoOperacion = (float) DB::table('costos_maquinaria')->whereIn('proyecto_id',$proyectoIds)->where('tipo_costo','operacion')->sum('monto');
-                    $combustible = (float) DB::table('costos_maquinaria')->whereIn('proyecto_id',$proyectoIds)->where('tipo_costo','combustible')->sum('monto');
-                }
-            } catch (\Exception $e) {}
-
-            $costoMantenimiento = 0;
-            if (!empty($proyectoIds)) {
-                $costoMantenimiento = (float) DB::table('mantenimientos_activos')
-                    ->whereIn('activo_id', function($q) use ($proyectoIds) {
-                        $q->select('id')->from('activos')->where('tipo_activo','maquinaria')->whereIn('proyecto_asignado_id', $proyectoIds);
-                    })->sum('costo');
-            }
-
-            return response()->json(['success'=>true,'data'=>['operacion'=>$costoOperacion,'mantenimiento'=>$costoMantenimiento,'combustible'=>$combustible]]);
+            return response()->json(['success' => true, 'data' => $this->getMaquinariaCostosData($proyectoIds, $rango)]);
         } catch (\Exception $e) {
-            return response()->json(['success'=>false,'message'=>$e->getMessage()], 500);
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Costos de maquinaria del periodo:
+     * - Operación: costo de las asignaciones a obra (real, o estimado si aún no se cierra) + reparaciones.
+     * - Mantenimiento: mantenimientos completados o en proceso (los pendientes aún no son gasto).
+     * - Combustible: cargas registradas.
+     */
+    private function getMaquinariaCostosData($proyectoIds, $rango): array
+    {
+        $vacio = ['operacion' => 0, 'mantenimiento' => 0, 'combustible' => 0, 'total' => 0,
+            'mantenimientos' => 0, 'mantenimientos_pendientes' => 0, 'cargas_combustible' => 0, 'litros' => 0, 'rango' => $rango];
+        try {
+            $ids = array_values(array_filter((array) $proyectoIds, 'is_numeric'));
+            [$ini, $fin] = [$rango['inicio'], $rango['fin']];
+
+            $asig = DB::table('asignaciones_activos as aa')
+                ->join('activos as a', 'a.id', '=', 'aa.activo_id')
+                ->where('a.tipo_activo', 'maquinaria')
+                ->whereBetween('aa.fecha_salida', [$ini, $fin]);
+            if ($ids) $asig->whereIn('aa.proyecto_id', $ids);
+            $operacion = (float) $asig->sum(DB::raw('COALESCE(aa.costo_real, aa.costo_estimado, 0) + COALESCE(aa.costo_reparacion, 0)'));
+
+            $mant = DB::table('mantenimientos_activos as m')
+                ->join('activos as a', 'a.id', '=', 'm.activo_id')
+                ->whereNull('m.deleted_at')
+                ->where('a.tipo_activo', 'maquinaria')
+                ->whereBetween(DB::raw('COALESCE(m.fecha_inicio, m.created_at::date)'), [$ini, $fin]);
+            if ($ids) $mant->where(fn ($q) => $q->whereIn('m.proyecto_id', $ids)->orWhereIn('a.proyecto_asignado_id', $ids));
+            $realizados = (clone $mant)->whereIn('m.estatus', ['completado', 'en_proceso']);
+            $mantenimiento = (float) $realizados->sum('m.costo');
+
+            $comb = DB::table('combustible_activos as c')
+                ->join('activos as a', 'a.id', '=', 'c.activo_id')
+                ->whereNull('c.deleted_at')
+                ->where('a.tipo_activo', 'maquinaria')
+                ->whereBetween('c.fecha', [$ini, $fin]);
+            if ($ids) $comb->whereIn('c.proyecto_id', $ids);
+            $combustible = (float) (clone $comb)->sum('c.costo');
+
+            return [
+                'operacion' => round($operacion, 2),
+                'mantenimiento' => round($mantenimiento, 2),
+                'combustible' => round($combustible, 2),
+                'total' => round($operacion + $mantenimiento + $combustible, 2),
+                'mantenimientos' => $realizados->count(),
+                'mantenimientos_pendientes' => (clone $mant)->where('m.estatus', 'pendiente')->count(),
+                'cargas_combustible' => (clone $comb)->count(),
+                'litros' => round((float) (clone $comb)->sum('c.litros'), 2),
+                'rango' => $rango,
+            ];
+        } catch (\Throwable $e) {
+            \Log::error('Error en getMaquinariaCostosData: ' . $e->getMessage());
+            return $vacio;
         }
     }
 

@@ -716,7 +716,9 @@ function renderPieChart(items) {
         const y2 = cy + r * Math.sin(anguloFin);
         const largeArc = pct > 0.5 ? 1 : 0;
         const color = item.color || colores[idx % colores.length];
-        if (pct > 0.001) {
+        if (pct > 0.999) {
+            paths += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" />`;
+        } else if (pct > 0.001) {
             paths += `<path d="M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z" fill="${color}" />`;
         }
         acumulado += pct;
@@ -1291,17 +1293,24 @@ function renderMaquinariaEstado(tipo = 'kpi') {
 }
 
 function renderMaquinariaCostos(tipo = 'kpi') {
+    const d = dashboardData && dashboardData.maquinaria ? dashboardData.maquinaria.costos : null;
+    if (!d) return '<div style="text-align:center;padding:20px;color:var(--gray-500);">No hay datos disponibles</div>';
     const items = [
-        { label: 'Operación', value: 0, color: 'var(--primary)' },
-        { label: 'Mantención', value: 0, color: 'var(--warning)' },
-        { label: 'Combustible', value: 0, color: 'var(--danger)' },
+        { label: 'Operación', value: d.operacion || 0, color: 'var(--primary)' },
+        { label: 'Mantención', value: d.mantenimiento || 0, color: 'var(--warning)' },
+        { label: 'Combustible', value: d.combustible || 0, color: 'var(--danger)' },
     ];
-    if (tipo === 'pastel') return renderPieChart(items);
+    if (tipo === 'pastel') {
+        if (!d.total) return '<div style="text-align:center;padding:20px;color:var(--gray-500);">Sin costos de maquinaria en el periodo</div>';
+        return renderPieChart(items);
+    }
+    const sub = (t) => `<div style="font-size:11px;color:var(--gray-500);margin-top:2px">${t}</div>`;
     return `<div class="kpi-grid">
-        <div class="kpi-card"><div class="label">Operación</div><div class="value primary">$0</div></div>
-        <div class="kpi-card"><div class="label">Mantención</div><div class="value warning">$0</div></div>
-        <div class="kpi-card"><div class="label">Combustible</div><div class="value danger">$0</div></div>
-    </div>`;
+        <div class="kpi-card"><div class="label">Operación</div><div class="value primary">${fmtMoney(d.operacion)}</div>${sub('Asignaciones a obra')}</div>
+        <div class="kpi-card"><div class="label">Mantención</div><div class="value warning">${fmtMoney(d.mantenimiento)}</div>${sub(`${d.mantenimientos} realizados · ${d.mantenimientos_pendientes} pendientes`)}</div>
+        <div class="kpi-card"><div class="label">Combustible</div><div class="value danger">${fmtMoney(d.combustible)}</div>${sub(`${d.cargas_combustible} cargas · ${Number(d.litros || 0).toLocaleString('es-MX')} L`)}</div>
+    </div>
+    <div style="text-align:right;font-size:12px;color:var(--gray-500);margin-top:6px">Total del periodo: <strong>${fmtMoney(d.total)}</strong></div>`;
 }
 
 function renderInventarioResumen(tipo = 'kpi') {

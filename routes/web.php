@@ -212,15 +212,21 @@ Route::prefix('bi')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('bi.dashboard');
     Route::get('/licitaciones', function () { return view('bi.dashboard.licitaciones'); })->name('bi.licitaciones');
     Route::get('/finanzas', function () { return view('bi.dashboard.finanzas'); })->name('bi.finanzas');
-    Route::get('/papeline', function () { return view('bi.ventas.papeline'); })->name('ventas.papeline');
+    Route::get('/papeline', [App\Http\Controllers\PipelineVentasController::class, 'index'])->middleware('auth')->name('ventas.papeline');
+    Route::get('/papeline/data', [App\Http\Controllers\PipelineVentasController::class, 'data'])->middleware('auth')->name('ventas.papeline.data');
+    Route::get('/papeline/excel', [App\Http\Controllers\PipelineVentasController::class, 'excel'])->middleware('auth')->name('ventas.papeline.excel');
     Route::get('/propuestas', function () { return view('bi.ventas.propuestas'); })->name('ventas.propuestas');
     Route::get('/analisis', function () { return view('bi.ventas.analisis'); })->name('ventas.analisis');
-    Route::get('/seguimientofacturacion', function () { return view('bi.facturacion.seguimiento'); })->name('facturacion.seguimiento');
+    Route::get('/seguimientofacturacion', [App\Http\Controllers\SeguimientoFacturacionController::class, 'index'])->middleware('auth')->name('facturacion.seguimiento');
+    Route::get('/seguimientofacturacion/data', [App\Http\Controllers\SeguimientoFacturacionController::class, 'data'])->middleware('auth')->name('facturacion.seguimiento.data');
+    Route::get('/seguimientofacturacion/excel', [App\Http\Controllers\SeguimientoFacturacionController::class, 'excel'])->middleware('auth')->name('facturacion.seguimiento.excel');
+    Route::get('/seguimientofacturacion/pdf', [App\Http\Controllers\SeguimientoFacturacionController::class, 'pdf'])->middleware('auth')->name('facturacion.seguimiento.pdf');
     Route::get('/pendientefacturacion', function () { return view('bi.facturacion.pendiente'); })->name('facturacion.pendiente');
     Route::get('/facturacion', function () { return view('bi.facturacion.facturacion'); })->name('facturacion.facturacion');
     Route::get('/historial', [App\Http\Controllers\HistorialPagosController::class, 'index'])->middleware('auth')->name('cobranza.historial');
     Route::get('/historial/data', [App\Http\Controllers\HistorialPagosController::class, 'data'])->middleware('auth')->name('cobranza.historial.data');
-    Route::get('/proyecciones', function () { return view('bi.cobranza.proyecciones'); })->name('cobranza.proyecciones');
+    Route::get('/proyecciones', [App\Http\Controllers\ProyeccionFlujoController::class, 'index'])->middleware('auth')->name('cobranza.proyecciones');
+    Route::get('/proyecciones/data', [App\Http\Controllers\ProyeccionFlujoController::class, 'data'])->middleware('auth')->name('cobranza.proyecciones.data');
 });
 
 Route::middleware(['auth'])->prefix('api/ventas')->group(function () {
