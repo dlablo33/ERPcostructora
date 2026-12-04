@@ -67,6 +67,12 @@ class ProyectoPartida extends Model
         return $this->hasMany(EstimacionesPartida::class, 'partida_id');
     }
     
+    public function ultimaEstimacion()
+    {
+        return $this->hasOne(EstimacionesPartida::class, 'partida_id')
+            ->ofMany(['fecha' => 'max', 'id' => 'max']);
+    }
+
     // ==========================================
     // ATTRIBUTOS (Calculados desde partida)
     // ==========================================
@@ -74,9 +80,11 @@ class ProyectoPartida extends Model
     /**
      * Obtener el importe total (cantidad * precio_unitario)
      */
-    public function getImporteAttribute()
+    public function getImporteAttribute($value = null)
     {
-        return $this->cantidad * $this->precio_unitario;
+        return $value === null
+            ? round($this->cantidad * $this->precio_unitario, 2)
+            : (float) $value;
     }
     
     /**

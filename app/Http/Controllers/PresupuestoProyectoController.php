@@ -50,6 +50,35 @@ class PresupuestoProyectoController extends Controller
         $this->middleware('auth');
     }
 
+    private function partidasDelProyecto(Proyecto $proyecto)
+    {
+        return ProyectoPartida::where('proyecto_id', $proyecto->id)
+            ->where('activa', true)
+            ->with('ultimaEstimacion')
+            ->withSum('estimaciones as total_cantidad_ejecutada', 'cantidad_ejecutada')
+            ->withSum(['movimientos as total_egresos' => fn ($query) => $query
+                ->where('tipo', 'egreso')->where('status', 'aplicado')], 'monto');
+    }
+
+    private function filterSection($query, string $section)
+    {
+        if ($section === 'Sin sección') {
+            return $query->where(fn ($group) => $group->whereNull('seccion')->orWhereIn('seccion', ['', $section]));
+        }
+
+        return $query->where('seccion', $section);
+    }
+
+    private function avanceDe(ProyectoPartida $partida): float
+    {
+        return max(0, min((float) $partida->ultimaEstimacion?->avance_porcentaje, 100));
+    }
+
+    private function devengadoDe(ProyectoPartida $partida, float $avance): float
+    {
+        return round($partida->importe * $avance / 100, 2);
+    }
+
     /**
      * Muestra la vista principal del presupuesto
      */
@@ -72,8 +101,7 @@ class PresupuestoProyectoController extends Controller
     public function getPresupuesto(Proyecto $proyecto)
     {
         try {
-            $partidas = ProyectoPartida::where('proyecto_id', $proyecto->id)
-                ->where('activa', true)
+            $partidas = $this->partidasDelProyecto($proyecto)
                 ->get();
 
             $presupuestoTotal = $partidas->sum('importe');
@@ -81,22 +109,21 @@ class PresupuestoProyectoController extends Controller
             $ejecutadoTotal = 0;
             $ejecutadoPorCategoria = [];
             $cantidadEjecutadaGlobal = 0;
-            $cantidadPresupuestadaGlobal = 0;
+            $cantidadPresupuestadaGlobal = $partidas->sum('cantidad');
+            $partidasConAvance = 0;
 
             foreach ($partidas as $partida) {
-                $ultimaEstimacion = EstimacionesPartida::where('partida_id', $partida->id)
-                    ->orderBy('fecha', 'desc')
-                    ->first();
+                $ultimaEstimacion = $partida->ultimaEstimacion;
 
                 if ($ultimaEstimacion) {
-                    $avanceAcumulado = min($ultimaEstimacion->avance_porcentaje, 100);
-                    $montoDevengado = ($avanceAcumulado / 100) * $partida->importe;
+                    $avanceAcumulado = $this->avanceDe($partida);
+                    $montoDevengado = $this->devengadoDe($partida, $avanceAcumulado);
 
                     $ejecutadoTotal += $montoDevengado;
 
-                    $cantidadEjecutada = min($partida->estimaciones()->sum('cantidad_ejecutada'), $partida->cantidad);
+                    $cantidadEjecutada = min($partida->total_cantidad_ejecutada ?? 0, $partida->cantidad);
                     $cantidadEjecutadaGlobal += $cantidadEjecutada;
-                    $cantidadPresupuestadaGlobal += $partida->cantidad;
+                    $partidasConAvance += (int) ($avanceAcumulado > 0);
 
                     $categoria = $partida->categoria;
                     if (!isset($ejecutadoPorCategoria[$categoria])) {
@@ -111,9 +138,9 @@ class PresupuestoProyectoController extends Controller
 
             $avanceGlobal = $presupuestoTotal > 0 ? min(round(($ejecutadoTotal / $presupuestoTotal) * 100, 1), 100) : 0;
 
-            $avanceGlobalCantidad = $cantidadPresupuestadaGlobal > 0
+            $avanceGlobalCantidad = $partidas->pluck('unidad')->unique()->count() === 1 && $cantidadPresupuestadaGlobal > 0
                 ? min(round(($cantidadEjecutadaGlobal / $cantidadPresupuestadaGlobal) * 100, 1), 100)
-                : 0;
+                : null;
 
             $categorias = [
                 'materiales'   => ['nombre' => 'Materiales',         'color' => '#2378e1', 'presupuesto' => 0, 'ejecutado' => 0],
@@ -139,10 +166,6 @@ class PresupuestoProyectoController extends Controller
             }
 
             $partidasActivas = $partidas->count();
-            $partidasConAvance = $partidas->filter(function ($p) {
-                $ultima = EstimacionesPartida::where('partida_id', $p->id)->orderBy('fecha', 'desc')->first();
-                return $ultima && $ultima->avance_porcentaje > 0;
-            })->count();
 
             return response()->json([
                 'success' => true,
@@ -150,14 +173,16 @@ class PresupuestoProyectoController extends Controller
                     'id' => $proyecto->id,
                     'codigo' => $proyecto->codigo,
                     'nombre' => $proyecto->nombre,
-                    'tipo_proyecto' => $proyecto->tipo_proyecto ?? 'Construcción',
+                    'tipo_proyecto' => $proyecto->tipo_proyecto,
                     'cliente_nombre' => $proyecto->cliente_nombre ?? '-',
                     'cliente_rfc' => $proyecto->cliente_rfc ?? '-',
                     'ubicacion' => $proyecto->ubicacion ?? '-',
                     'fecha_inicio' => $proyecto->fecha_inicio ? $proyecto->fecha_inicio->format('d/m/Y') : '-',
                     'fecha_fin' => $proyecto->fecha_fin ? $proyecto->fecha_fin->format('d/m/Y') : '-',
-                    'presupuesto_total' => $presupuestoTotal,
+                    'presupuesto_total' => round($presupuestoTotal, 2),
                     'ejecutado_total' => round($ejecutadoTotal, 2),
+                    'costo_incurrido' => $partidas->contains(fn ($partida) => $partida->total_egresos !== null)
+                        ? round($partidas->sum('total_egresos'), 2) : null,
                     'pendiente_total' => round($pendienteTotal, 2),
                     'avance_global' => $avanceGlobal,
                     'avance_global_cantidad' => $avanceGlobalCantidad,
@@ -182,11 +207,10 @@ class PresupuestoProyectoController extends Controller
     public function getPartidas(Proyecto $proyecto, Request $request)
     {
         try {
-            $query = ProyectoPartida::where('proyecto_id', $proyecto->id)
-                ->where('activa', true);
+            $query = $this->partidasDelProyecto($proyecto);
 
             if ($request->has('seccion') && $request->seccion && $request->seccion !== '') {
-                $query->where('seccion', $request->seccion);
+                $this->filterSection($query, $request->seccion);
             }
 
             if ($request->has('search') && $request->search) {
@@ -206,29 +230,21 @@ class PresupuestoProyectoController extends Controller
                 $cantidadEjecutada = 0;
                 $costoIncurrido = 0;
 
-                $ultimaEstimacion = EstimacionesPartida::where('partida_id', $partida->id)
-                    ->orderBy('fecha', 'desc')
-                    ->first();
+                $ultimaEstimacion = $partida->ultimaEstimacion;
 
                 if ($ultimaEstimacion) {
-                    $avance = min($ultimaEstimacion->avance_porcentaje, 100);
-                    $cantidadEjecutada = DB::table('estimaciones_partidas')
-                        ->where('partida_id', $partida->id)
-                        ->sum('cantidad_ejecutada');
+                    $avance = $this->avanceDe($partida);
+                    $cantidadEjecutada = $partida->total_cantidad_ejecutada ?? 0;
                     $cantidadEjecutada = min($cantidadEjecutada, $partida->cantidad);
                 }
 
-                $costoIncurrido = DB::table('movimientos_bancarios')
-                    ->where('partida_id', $partida->id)
-                    ->where('tipo', 'egreso')
-                    ->where('status', 'aplicado')
-                    ->sum('monto');
+                $costoIncurrido = $partida->total_egresos;
 
-                $ejecutado = ($avance / 100) * $partida->importe;
+                $ejecutado = $this->devengadoDe($partida, $avance);
                 $pendiente = max($partida->importe - $ejecutado, 0);
 
                 $indiceRendimiento = 0;
-                if ($avance > 0 && $costoIncurrido > 0) {
+                if ($avance > 0 && $costoIncurrido > 0 && $partida->importe > 0) {
                     $avanceFinanciero = ($costoIncurrido / $partida->importe) * 100;
                     $indiceRendimiento = $avanceFinanciero > 0 ? round($avance / $avanceFinanciero, 2) : 0;
                 }
@@ -238,7 +254,7 @@ class PresupuestoProyectoController extends Controller
                     'codigo' => $partida->codigo,
                     'nombre' => $partida->nombre,
                     'descripcion' => $partida->descripcion,
-                    'seccion' => $partida->seccion ?? 'Sin sección',
+                    'seccion' => $partida->seccion ?: 'Sin sección',
                     'categoria' => $partida->categoria,                      // ✅ FIX Ticket #1
                     'categoria_nombre' => $partida->categoria_nombre,        // ✅ FIX Ticket #1
                     'unidad' => $partida->unidad,
@@ -250,7 +266,7 @@ class PresupuestoProyectoController extends Controller
                     'ejecutado' => round($ejecutado, 2),
                     'pendiente' => round($pendiente, 2),
                     'avance' => $avance,
-                    'costo_incurrido' => round($costoIncurrido, 2),
+                    'costo_incurrido' => $costoIncurrido === null ? null : round((float) $costoIncurrido, 2),
                     'indice_rendimiento' => $indiceRendimiento,
                 ];
             }
@@ -280,22 +296,18 @@ class PresupuestoProyectoController extends Controller
     public function getPartidasPorSeccion(Proyecto $proyecto, $seccion)
     {
         try {
-            $partidas = ProyectoPartida::where('proyecto_id', $proyecto->id)
-                ->where('activa', true)
-                ->where('seccion', $seccion)
+            $partidas = $this->filterSection($this->partidasDelProyecto($proyecto), $seccion)
                 ->orderBy('orden', 'asc')
                 ->orderBy('codigo', 'asc')
                 ->get();
 
             $partidasArray = [];
             foreach ($partidas as $partida) {
-                $ultimaEstimacion = EstimacionesPartida::where('partida_id', $partida->id)
-                    ->orderBy('fecha', 'desc')
-                    ->first();
+                $ultimaEstimacion = $partida->ultimaEstimacion;
 
-                $avance = $ultimaEstimacion ? min($ultimaEstimacion->avance_porcentaje, 100) : 0;
-                $ejecutado = ($avance / 100) * $partida->importe;
-                $cantidadEjecutada = min($partida->estimaciones()->sum('cantidad_ejecutada'), $partida->cantidad);
+                $avance = $ultimaEstimacion ? $this->avanceDe($partida) : 0;
+                $ejecutado = $this->devengadoDe($partida, $avance);
+                $cantidadEjecutada = min($partida->total_cantidad_ejecutada ?? 0, $partida->cantidad);
 
                 $partidasArray[] = [
                     'id' => $partida->id,
@@ -344,20 +356,17 @@ class PresupuestoProyectoController extends Controller
     public function getResumenPorSeccion(Proyecto $proyecto, Request $request)
     {
         try {
-            $partidas = ProyectoPartida::where('proyecto_id', $proyecto->id)
-                ->where('activa', true)
+            $partidas = $this->partidasDelProyecto($proyecto)
                 ->get();
 
             $resumen = [];
 
             foreach ($partidas as $partida) {
-                $seccion = $partida->seccion ?? 'Otras';
-                $ultimaEstimacion = EstimacionesPartida::where('partida_id', $partida->id)
-                    ->orderBy('fecha', 'desc')
-                    ->first();
+                $seccion = $partida->seccion ?: 'Sin sección';
+                $ultimaEstimacion = $partida->ultimaEstimacion;
 
-                $avance = $ultimaEstimacion ? min($ultimaEstimacion->avance_porcentaje, 100) : 0;
-                $ejecutado = ($avance / 100) * $partida->importe;
+                $avance = $ultimaEstimacion ? $this->avanceDe($partida) : 0;
+                $ejecutado = $this->devengadoDe($partida, $avance);
 
                 if (!isset($resumen[$seccion])) {
                     $resumen[$seccion] = [
@@ -450,6 +459,8 @@ class PresupuestoProyectoController extends Controller
                 'data' => $partida
             ]);
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error en storePartida: ' . $e->getMessage());
@@ -492,6 +503,8 @@ class PresupuestoProyectoController extends Controller
                 'data' => $partida
             ]);
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error en updatePartida: ' . $e->getMessage());
@@ -511,8 +524,6 @@ class PresupuestoProyectoController extends Controller
             $partida = ProyectoPartida::where('proyecto_id', $proyecto->id)
                 ->findOrFail($partidaId);
 
-            DB::beginTransaction();
-
             if ($partida->movimientos()->count() > 0) {
                 return response()->json([
                     'success' => false,
@@ -527,6 +538,7 @@ class PresupuestoProyectoController extends Controller
                 ], 422);
             }
 
+            DB::beginTransaction();
             $partida->delete();
             DB::commit();
 
@@ -649,8 +661,7 @@ class PresupuestoProyectoController extends Controller
 public function exportarExcel(Proyecto $proyecto)
 {
     try {
-        $partidas = ProyectoPartida::where('proyecto_id', $proyecto->id)
-            ->where('activa', true)
+        $partidas = $this->partidasDelProyecto($proyecto)
             ->orderBy('seccion')
             ->orderBy('orden')
             ->get();
@@ -673,13 +684,14 @@ public function exportarExcel(Proyecto $proyecto)
             'J1' => 'Avance %',
             'K1' => 'Devengado',
             'L1' => 'Pendiente',
+            'M1' => 'Egresos aplicados',
         ];
         foreach ($headers as $cell => $label) {
             $sheet->setCellValueExplicit($cell, $label, DataType::TYPE_STRING);
         }
 
         // Estilo del encabezado
-        $sheet->getStyle('A1:L1')->applyFromArray([
+        $sheet->getStyle('A1:M1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => [
                 'fillType' => Fill::FILL_SOLID,
@@ -693,13 +705,11 @@ public function exportarExcel(Proyecto $proyecto)
         // --- Datos ---
         $row = 2;
         foreach ($partidas as $partida) {
-            $ultimaEstimacion = EstimacionesPartida::where('partida_id', $partida->id)
-                ->orderBy('fecha', 'desc')
-                ->first();
+            $ultimaEstimacion = $partida->ultimaEstimacion;
 
-            $avance = $ultimaEstimacion ? min($ultimaEstimacion->avance_porcentaje, 100) : 0;
-            $ejecutado = ($avance / 100) * $partida->importe;
-            $cantidadEjecutada = min($partida->estimaciones()->sum('cantidad_ejecutada'), $partida->cantidad);
+            $avance = $ultimaEstimacion ? $this->avanceDe($partida) : 0;
+            $ejecutado = $this->devengadoDe($partida, $avance);
+            $cantidadEjecutada = min($partida->total_cantidad_ejecutada ?? 0, $partida->cantidad);
 
             // Sanitizar textos que empiezan por = + - @ (inyección de fórmulas)
             $safe = function ($txt) {
@@ -720,6 +730,9 @@ public function exportarExcel(Proyecto $proyecto)
             $sheet->setCellValue("K{$row}", (float) $ejecutado);
             $sheet->setCellValue("L{$row}", (float) ($partida->importe - $ejecutado));
 
+            if ($partida->total_egresos !== null) {
+                $sheet->setCellValue("M{$row}", (float) $partida->total_egresos);
+            }
             $row++;
         }
 
@@ -728,12 +741,12 @@ public function exportarExcel(Proyecto $proyecto)
         if ($lastRow >= 2) {
             $sheet->getStyle("F2:G{$lastRow}")->getNumberFormat()->setFormatCode('#,##0.00');
             $sheet->getStyle("H2:I{$lastRow}")->getNumberFormat()->setFormatCode('$#,##0.00');
-            $sheet->getStyle("K2:L{$lastRow}")->getNumberFormat()->setFormatCode('$#,##0.00');
+            $sheet->getStyle("K2:M{$lastRow}")->getNumberFormat()->setFormatCode('$#,##0.00');
             $sheet->getStyle("J2:J{$lastRow}")->getNumberFormat()->setFormatCode('0.0"%"');
         }
 
         // Anchos de columna automáticos
-        foreach (range('A', 'L') as $col) {
+        foreach (range('A', 'M') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 

@@ -158,7 +158,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/api/categorias', [PresupuestoProyectoController::class, 'getCategorias']);
 
     Route::get('/api/proyectos/{proyecto}/presupuesto', [PresupuestoProyectoController::class, 'getPresupuesto']);
-    Route::get('/api/proyectos/{proyecto}/partidas', [PresupuestoProyectoController::class, 'getPatidas']);
+    Route::get('/api/proyectos/{proyecto}/partidas', [PresupuestoProyectoController::class, 'getPartidas']);
     Route::get('/api/proyectos/{proyecto}/partidas/{partida}', [PresupuestoProyectoController::class, 'getPartida']);
     Route::post('/api/proyectos/{proyecto}/partidas', [PresupuestoProyectoController::class, 'storePartida']);
     Route::put('/api/proyectos/{proyecto}/partidas/{partida}', [PresupuestoProyectoController::class, 'updatePartida']);

@@ -1,98 +1,82 @@
 @extends('layouts.navigation')
 
 @section('content')
-<div class="min-h-screen bg-gray-50 text-gray-800">
-    <section class="content container-fluid py-3">
-        <!-- Presupuesto de Proyecto -->
-        <div class="semaforo card mt-2">
-            <div class="semaforo card-header" style="background-color: #f4f6f9; border-bottom: 2px solid #083CAE; padding: 15px 20px;">
-                <h2 style="color: #083CAE; font-weight: bold; margin: 0; font-size: 24px; text-align: center;">
-                    Presupuesto de Proyecto
-                </h2>
-            </div>
+<style>
+    .project-budget { color: #172943; }
+    .project-budget [hidden] { display: none !important; }
+    .budget-header { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:16px; padding:22px; background:#edf4ff; border-bottom:2px solid #083CAE; }
+    .budget-header h1 { color:#083CAE; margin:0; font-size:clamp(1.35rem, 4vw, 1.8rem); font-weight:750; }
+    .budget-header label, .budget-toolbar label { display:block; font-weight:650; font-size:.85rem; margin-bottom:4px; }
+    .budget-header select, .budget-toolbar select, .budget-toolbar input { min-height:40px; width:100%; padding:8px 10px; border:1px solid #a7b9d1; border-radius:7px; color:#172943 !important; -webkit-text-fill-color:#172943 !important; background:white !important; }
+    .budget-project { flex:0 1 360px; min-width:min(100%, 240px); }
+    .budget-metrics, .budget-info-grid, .budget-chart-grid { display:grid; gap:12px; margin-bottom:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); }
+    .budget-metric { padding:14px; background:#fff; border:1px solid #d7e3f2; border-top:3px solid #083CAE; border-radius:8px; }
+    .budget-metric span { display:block; font-size:.8rem; color:#465b76; }
+    .budget-metric strong { display:block; margin-top:4px; font-size:clamp(1rem, 2vw, 1.5rem); color:#062D8A; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .budget-metric[data-kind="advance"] { border-top-color:#2CBF1F; }
+    .budget-metric[data-kind="pending"] { border-top-color:#C4540A; }
+    .budget-toolbar { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); align-items:end; gap:10px; margin-bottom:16px; padding:14px; background:#f4f7fc; border-radius:8px; }
+    .budget-actions, .budget-views { display:flex; flex-wrap:wrap; gap:7px; }
+    .budget-button, .budget-views button { border:1px solid #a7b9d1; border-radius:6px; color:#083CAE; background:white; min-height:38px; padding:7px 11px; font-weight:600; }
+    .budget-button.primary, .budget-views button.active { background:#083CAE; color:white; border-color:#083CAE; }
+    .budget-button:disabled, .budget-views button:disabled { opacity:.55; cursor:not-allowed; }
+    .budget-status { margin:0 0 14px; padding:10px 13px; border-radius:6px; background:#edf4ff; color:#062D8A; }
+    .budget-status.is-error { background:#fff0ec; color:#8a2f10; }
+    .project-budget table { min-width:700px; }
+    #vistaPartidas table { min-width:1120px; }
+    .project-budget td { vertical-align:middle; }
+    .project-budget tbody tr:hover { background:#f5f8ff; }
+    .budget-icon { border:0; background:transparent; color:#083CAE; min-width:30px; min-height:30px; border-radius:5px; }
+    .budget-icon:hover, .budget-icon:focus-visible { background:#e5eeff; }
+    #modalPartida input, #modalPartida select { color:#172943 !important; -webkit-text-fill-color:#172943 !important; background:white !important; }
+</style>
 
-            <div class="card-body p-4">
-                <!-- 4 CUADROS DE RESUMEN -->
-                <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; justify-content: center;">
-                    <div style="flex: 0 1 calc(25% - 15px); min-width: 150px;">
-                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; text-align: center;">
-                            <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase;">Presupuesto Total</div>
-                            <div style="color: #000000; font-size: 28px; font-weight: bold;" id="totalPresupuesto">$0.00</div>
-                        </div>
-                    </div>
-                    
-                    <div style="flex: 0 1 calc(25% - 15px); min-width: 150px;">
-                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; text-align: center;">
-                            <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase;">Ejecutado</div>
-                            <div style="color: #000000; font-size: 28px; font-weight: bold;" id="ejecutado">$0.00</div>
-                        </div>
-                    </div>
-                    
-                    <div style="flex: 0 1 calc(25% - 15px); min-width: 150px;">
-                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; text-align: center;">
-                            <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase;">Por Ejecutar</div>
-                            <div style="color: #000000; font-size: 28px; font-weight: bold;" id="porEjecutar">$0.00</div>
-                        </div>
-                    </div>
-                    
-                    <div style="flex: 0 1 calc(25% - 15px); min-width: 150px;">
-                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px 20px; background-color: white; text-align: center;">
-                            <div style="color: #6c757d; font-size: 14px; font-weight: 600; text-transform: uppercase;">Avance Global</div>
-                            <div style="color: #000000; font-size: 28px; font-weight: bold;" id="avanceGlobal">0%</div>
-                        </div>
-                    </div>
+<div class="min-h-screen bg-gray-50 project-budget">
+    <section class="content container-fluid py-3">
+        <div class="semaforo card mt-2">
+            <header class="budget-header">
+                <h1><i class="fas fa-chart-pie mr-2" aria-hidden="true"></i>Presupuesto de proyecto</h1>
+                <div class="budget-project">
+                    <label for="selectorProyecto">Proyecto</label>
+                    <select id="selectorProyecto" disabled>
+                        <option value="">Cargando proyectos…</option>
+                    </select>
+                </div>
+            </header>
+            <div class="card-body p-3 p-md-4">
+                <p id="presupuestoEstado" class="budget-status" role="status">Cargando proyectos…</p>
+                <div class="budget-metrics">
+                    <div class="budget-metric"><span>Presupuesto de partidas</span><strong id="totalPresupuesto">—</strong></div>
+                    <div class="budget-metric" data-kind="advance"><span>Avance valorizado</span><strong id="ejecutado">—</strong></div>
+                    <div class="budget-metric" data-kind="pending"><span>Pendiente de ejecutar</span><strong id="porEjecutar">—</strong></div>
+                    <div class="budget-metric"><span>Avance ponderado por importe</span><strong id="avanceGlobal">—</strong></div>
+                    <div class="budget-metric"><span>Egresos aplicados a partidas</span><strong id="presupuestoEgresos">—</strong></div>
                 </div>
 
-                <!-- Barra de herramientas -->
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <select id="selectorProyecto" style="padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; min-width: 350px;">
-                            <option value="">Cargando proyectos...</option>
+                <div class="budget-toolbar" aria-label="Filtros y acciones de presupuesto">
+                    <div>
+                        <label for="selectorSeccion">Sección</label>
+                        <select id="selectorSeccion" disabled>
+                            <option value="">Todas las secciones</option>
                         </select>
-                        
-                        <div style="display: flex; align-items: center; gap: 8px;" id="grupoAgrupacion">
-                            <div id="grupoColumnas" style="display: flex; gap: 5px; flex-wrap: wrap;"></div>
-                        </div>
                     </div>
-                    
-                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <div>
-                            <select id="selectorSeccion" style="padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; min-width: 200px;">
-                                <option value="">Todas las secciones</option>
-                            </select>
-                        </div>
-
-                        <div style="display: flex; gap: 5px; background-color: #e9ecef; padding: 4px; border-radius: 8px;">
-                            <button class="vista-btn active" data-vista="proyecto" style="padding: 6px 12px; background-color: #083CAE; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 13px;">
-                                <i class="fas fa-building"></i> Por Proyecto
-                            </button>
-                            <button class="vista-btn" data-vista="partidas" style="padding: 6px 12px; background-color: transparent; color: #495057; border: none; border-radius: 6px; cursor: pointer; font-size: 13px;">
-                                <i class="fas fa-list"></i> Por Partidas
-                            </button>
-                        </div>
-
-                        <div>
-                            <button id="btnAgregar" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; width: 36px; height: 36px; cursor: pointer; color: #083CAE;" title="Agregar Partida">
-                                <i class="fas fa-plus"></i>
-                            </button>
-                        </div>
-
-                        <div>
-                            <button id="btnExcel" style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; cursor: pointer; display: flex; align-items: center; gap: 5px; color: #083CAE;" title="Exportar a Excel">
-                                <i class="fas fa-file-excel"></i> Excel
-                            </button>
-                        </div>
-
-                        <div style="position: relative;">
-                            <i class="fas fa-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #083CAE;"></i>
-                            <input type="text" id="buscador" placeholder="Buscar partida..." style="padding: 8px 8px 8px 35px; border: 1px solid #083CAE; border-radius: 4px; font-size: 14px; width: 200px;">
-                        </div>
+                    <div>
+                        <label for="buscador">Buscar partida</label>
+                        <input type="search" id="buscador" placeholder="Código o nombre" disabled>
+                    </div>
+                    <div class="budget-views" aria-label="Vista del presupuesto">
+                        <button type="button" class="vista-btn active" data-vista="proyecto" aria-pressed="true" disabled>Por sección</button>
+                        <button type="button" class="vista-btn" data-vista="partidas" aria-pressed="false" disabled>Partidas</button>
+                    </div>
+                    <div class="budget-actions">
+                        <button type="button" id="btnAgregar" class="budget-button primary" disabled><i class="fas fa-plus" aria-hidden="true"></i> Agregar partida</button>
+                        <button type="button" id="btnExcel" class="budget-button" disabled><i class="fas fa-file-excel" aria-hidden="true"></i> Excel</button>
                     </div>
                 </div>
 
                 <!-- Info Proyecto -->
                 <div id="infoProyecto" style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); border: 1px solid #dee2e6; border-radius: 12px; padding: 20px; margin-bottom: 20px;">
-                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px;">
+                    <div class="budget-info-grid">
                         <div>
                             <div style="color: #6c757d; font-size: 12px;">Proyecto</div>
                             <div style="font-weight: 600; color: #083CAE; font-size: 18px;" id="proyectoNombre">-</div>
@@ -106,7 +90,7 @@
                         <div>
                             <div style="color: #6c757d; font-size: 12px;">Fechas</div>
                             <div style="font-weight: 500;" id="proyectoFechas">-</div>
-                            <div style="font-size: 12px; color: #6c757d;" id="proyectoDuracion">-</div>
+                            <div style="font-size: 12px; color: #6c757d;" id="proyectoDuracion"></div>
                         </div>
                         <div>
                             <div style="color: #6c757d; font-size: 12px;">Ubicación</div>
@@ -129,8 +113,8 @@
                 </div>
 
                 <!-- VISTA POR PROYECTO -->
-                <div id="vistaProyecto" class="vista-content active">
-                    <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                <div id="vistaProyecto" class="vista-content active" style="display:none;">
+                    <div class="budget-chart-grid">
                         <div style="background-color: white; border: 1px solid #dee2e6; border-radius: 12px; padding: 20px;">
                             <h4 style="color: #083CAE; margin-bottom: 15px;"><i class="fas fa-chart-pie"></i> Distribución por Categoría</h4>
                             <div id="distribucionCategorias"></div>
@@ -197,7 +181,8 @@
                                     <th>Cantidad Ejecutada</th>
                                     <th>P.U.</th>
                                     <th>Importe</th>
-                                    <th>Ejecutado</th>
+                                    <th>Avance valorizado</th>
+                                    <th>Egresos aplicados</th>
                                     <th>Pendiente</th>
                                     <th>% Avance</th>
                                     <th>Acciones</th>
@@ -218,6 +203,7 @@
     <div style="background: white; border-radius: 8px; width: 90%; max-width: 800px; max-height: 90vh; overflow-y: auto;">
         <div style="padding: 20px; border-bottom: 1px solid #dee2e6;">
             <h3 style="margin: 0; color: #083CAE;"><span id="modalTitulo">Agregar Partida</span></h3>
+            <p id="presupuestoModalEstado" class="budget-status is-error" role="alert" hidden></p>
         </div>
         <div style="padding: 20px;">
             <input type="hidden" id="modalPartidaId">
@@ -353,17 +339,84 @@ document.addEventListener('DOMContentLoaded', function() {
     let currentProjectId = null;
     let seccionesExpandidas = new Set();
     let proyectosList = [];
-    let partidasPorSeccion = {};
-    let unidadesCatalogo = {}; // ✅ TICKET #3: cache del catálogo de unidades
+    let partidasPorSeccion = Object.create(null);
+    let unidadesCatalogo = Object.create(null); // ✅ TICKET #3: cache del catálogo de unidades
     
     // ✅ NUEVO: estado de los filtros
     let filtroSeccion = '';
     let filtroBusqueda = '';
 
+    const money = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const byId = id => document.getElementById(id);
+    const escapeText = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+
     function formatCurrencyFull(amount) {
-        return '$' + parseFloat(amount).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return amount === null || amount === undefined || !Number.isFinite(Number(amount)) ? '—' : '$' + money.format(Number(amount));
     }
-    
+
+    function status(message, error = false) {
+        const inModal = error && byId('modalPartida').style.display === 'flex';
+        const element = byId(inModal ? 'presupuestoModalEstado' : 'presupuestoEstado');
+        element.hidden = !message;
+        element.textContent = message;
+        element.classList.toggle('is-error', error);
+    }
+
+    async function json(url, options = {}) {
+        const response = await fetch(url, { ...options, headers: { Accept: 'application/json', ...options.headers } });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            const fields = Object.values(data.errors || {}).flat();
+            throw new Error(fields[0] || 'No se pudo completar la consulta.');
+        }
+        return data;
+    }
+
+    function selectView(view) {
+        document.querySelectorAll('.vista-btn').forEach(button => {
+            const selected = button.dataset.vista === view;
+            button.classList.toggle('active', selected);
+            button.setAttribute('aria-pressed', selected);
+        });
+        byId('vistaProyecto').style.display = view === 'proyecto' ? 'block' : 'none';
+        byId('vistaPartidas').style.display = view === 'partidas' ? 'block' : 'none';
+        aplicarFiltros();
+    }
+
+    async function loadProject(id) {
+        currentProjectId = id;
+        partidasPorSeccion = Object.create(null);
+        seccionesExpandidas.clear();
+        const selector = byId('selectorProyecto');
+        selector.disabled = true;
+        const controls = [byId('selectorSeccion'), byId('buscador'), byId('btnAgregar'), byId('btnExcel'), ...document.querySelectorAll('.vista-btn')];
+        controls.forEach(control => { control.disabled = true; });
+        byId('vistaProyecto').style.display = 'none';
+        byId('vistaPartidas').style.display = 'none';
+        byId('infoProyecto').hidden = true;
+        byId('sinDatosMensaje').style.display = 'none';
+        ['totalPresupuesto', 'ejecutado', 'porEjecutar', 'avanceGlobal', 'presupuestoEgresos'].forEach(key => { byId(key).textContent = '—'; });
+        if (!id) {
+            status('Selecciona un proyecto para consultar su presupuesto.');
+            selector.disabled = false;
+            return;
+        }
+        status('Cargando presupuesto…');
+        try {
+            await Promise.all([cargarPresupuesto(id), renderResumenSecciones(), cargarPartidas(id)]);
+            controls.forEach(control => { control.disabled = false; });
+            byId('infoProyecto').hidden = false;
+            status('');
+            selectView(document.querySelector('.vista-btn.active')?.dataset.vista || 'proyecto');
+        } catch (error) {
+            status(error.message || 'No se pudo cargar el presupuesto.', true);
+        } finally {
+            selector.disabled = false;
+        }
+    }
+
     // ✅ TICKET #1: fallback seguro por si el backend no envía 'categoria' raw
     function getCategoriaBadge(categoria, categoriaNombre) {
         const classes = { 
@@ -397,7 +450,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!key) {
             return `<span class="badge-categoria badge-indirectos">-</span>`;
         }
-        return `<span class="badge-categoria ${classes[key] || ''}">${labels[key] || key}</span>`;
+        return `<span class="badge-categoria ${classes[key] || ''}">${escapeText(labels[key] || categoriaNombre || key)}</span>`;
     }
     
     function getProgressClass(avance) {
@@ -422,11 +475,11 @@ document.addEventListener('DOMContentLoaded', function() {
             const result = await response.json();
             const select = document.getElementById('modalUnidad');
             if (result.success && Array.isArray(result.data)) {
-                unidadesCatalogo = {};
+                unidadesCatalogo = Object.create(null);
                 let options = '<option value="">Seleccione...</option>';
                 result.data.forEach(u => {
                     unidadesCatalogo[u.value] = u.label;
-                    options += `<option value="${u.value}">${u.label}</option>`;
+                    options += `<option value="${escapeText(u.value)}">${escapeText(u.label)}</option>`;
                 });
                 select.innerHTML = options;
             } else {
@@ -441,37 +494,35 @@ document.addEventListener('DOMContentLoaded', function() {
     // Cargar proyectos
     async function cargarProyectos() {
         try {
-            const response = await fetch('/api/proyectos');
-            const data = await response.json();
+            const data = await json('/api/proyectos');
             proyectosList = data.data || [];
             const select = document.getElementById('selectorProyecto');
             select.innerHTML = '<option value="">Seleccionar proyecto...</option>';
             proyectosList.forEach(p => {
-                select.innerHTML += `<option value="${p.id}">${p.codigo} - ${p.nombre}</option>`;
+                select.add(new Option(p.codigo + ' - ' + p.nombre, p.id));
             });
             if (proyectosList.length > 0) {
                 select.value = proyectosList[0].id;
-                currentProjectId = proyectosList[0].id;
-                await cargarPresupuesto(currentProjectId);
-                await cargarResumenSecciones(currentProjectId);
-                await cargarPartidas(currentProjectId);
+                await loadProject(String(proyectosList[0].id));
+            } else {
+                status('No hay proyectos activos disponibles.');
             }
         } catch (error) {
-            console.error('Error cargando proyectos:', error);
+            status('No se pudieron cargar los proyectos.', true);
         }
     }
 
     // Cargar presupuesto
     async function cargarPresupuesto(proyectoId) {
         try {
-            const response = await fetch(`/api/proyectos/${proyectoId}/presupuesto`);
-            const result = await response.json();
+            const result = await json(`/api/proyectos/${proyectoId}/presupuesto`);
             if (result.success) {
                 const p = result.proyecto;
                 document.getElementById('totalPresupuesto').textContent = formatCurrencyFull(p.presupuesto_total);
                 document.getElementById('ejecutado').textContent = formatCurrencyFull(p.ejecutado_total);
                 document.getElementById('porEjecutar').textContent = formatCurrencyFull(p.pendiente_total);
                 document.getElementById('avanceGlobal').textContent = p.avance_global + '%';
+                byId('presupuestoEgresos').textContent = formatCurrencyFull(p.costo_incurrido);
                 
                 document.getElementById('proyectoNombre').textContent = p.nombre;
                 document.getElementById('proyectoTipo').textContent = p.tipo_proyecto || '-';
@@ -486,9 +537,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 let colores = { materiales:'#2378e1', mano_obra:'#28a745', maquinaria:'#ff8c00', subcontratos:'#17a2b8', indirectos:'#6c757d' };
                 for (let [key, data] of Object.entries(cats)) {
                     let pct = data.presupuesto > 0 ? (data.presupuesto / p.presupuesto_total * 100).toFixed(1) : 0;
-                    distHtml += `<div style="margin-bottom:10px"><div style="display:flex; justify-content:space-between"><span>${data.nombre}</span><span>${formatCurrencyFull(data.presupuesto)} (${pct}%)</span></div>
+                    distHtml += `<div style="margin-bottom:10px"><div style="display:flex; justify-content:space-between"><span>${escapeText(data.nombre)}</span><span>${formatCurrencyFull(data.presupuesto)} (${pct}%)</span></div>
                         <div style="width:100%; height:8px; background:#e9ecef; border-radius:4px"><div style="width:${pct}%; height:8px; background:${colores[key]}; border-radius:4px"></div></div></div>`;
-                    avanceHtml += `<div style="margin-bottom:10px"><div style="display:flex; justify-content:space-between"><span>${data.nombre}</span><span>${data.avance}%</span></div>
+                    avanceHtml += `<div style="margin-bottom:10px"><div style="display:flex; justify-content:space-between"><span>${escapeText(data.nombre)}</span><span>${data.avance}%</span></div>
                         <div style="width:100%; height:8px; background:#e9ecef; border-radius:4px"><div style="width:${data.avance}%; height:8px; background:${data.avance>=75?'#28a745':'#ff8c00'}; border-radius:4px"></div></div></div>`;
                 }
                 document.getElementById('distribucionCategorias').innerHTML = distHtml;
@@ -500,7 +551,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div style="margin-top:15px"><div style="color:#6c757d; font-size:12px">Ejecutado vs Presupuesto</div><div style="font-size:22px; font-weight:700; color:${p.avance_global >= 75 ? '#00A86B' : (p.avance_global >= 50 ? '#FF6B00' : '#dc3545')}">${p.avance_global}%</div></div>`;
             }
         } catch (error) {
-            console.error('Error cargando presupuesto:', error);
+            throw error;
         }
     }
 
@@ -519,7 +570,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             return [];
         } catch (error) {
-            console.error(`Error cargando partidas de sección ${seccion}:`, error);
+            console.error(`Error cargando partidas de sección ${escapeText(seccion)}:`, error);
             return [];
         }
     }
@@ -543,11 +594,8 @@ document.addEventListener('DOMContentLoaded', function() {
     function poblarSelectorSecciones(secciones) {
         const select = document.getElementById('selectorSeccion');
         const valorPrevio = select.value;
-        let html = '<option value="">Todas las secciones</option>';
-        secciones.sort().forEach(s => {
-            html += `<option value="${s}">${s}</option>`;
-        });
-        select.innerHTML = html;
+        select.replaceChildren(new Option('Todas las secciones', ''));
+        secciones.sort().forEach(section => select.add(new Option(section, section)));
         // Conservar la selección previa si aún existe
         if (Array.from(select.options).some(o => o.value === valorPrevio)) {
             select.value = valorPrevio;
@@ -644,8 +692,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // ============================================================
     async function renderResumenSecciones() {
         try {
-            const response = await fetch(`/api/proyectos/${currentProjectId}/resumen-seccion`);
-            const result = await response.json();
+            const result = await json(`/api/proyectos/${currentProjectId}/resumen-seccion`);
             
             if (result.success) {
                 let html = '';
@@ -660,9 +707,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     const estaExpandida = seccionesExpandidas.has(seccion);
                     
                     html += `
-                        <tr class="fila-seccion ${estaExpandida ? 'expandida' : ''}" data-seccion="${seccion.replace(/"/g, '&quot;')}" onclick="toggleSeccion('${seccion.replace(/'/g, "\\'")}')">
-                            <td style="text-align: center;"><i class="fas fa-chevron-right icono-expandir ${estaExpandida ? 'rotado' : ''}"></i></td>
-                            <td style="font-weight: 600; color: #2c3e50;">${seccion}</td>
+                        <tr class="fila-seccion ${estaExpandida ? 'expandida' : ''}" data-seccion="${escapeText(seccion)}">
+                            <td style="text-align:center;"><button type="button" class="budget-icon" data-budget-section aria-expanded="${estaExpandida}" aria-label="Ver partidas de ${escapeText(seccion)}"><i class="fas fa-chevron-right icono-expandir ${estaExpandida ? 'rotado' : ''}" aria-hidden="true"></i></button></td>
+                            <td style="font-weight: 600; color: #2c3e50;">${escapeText(seccion)}</td>
                             <td style="text-align: right; font-weight: 500;">${formatCurrencyFull(data.presupuesto)}</td>
                             <td style="text-align: right; color: #00A86B; font-weight: 600;">${formatCurrencyFull(data.ejecutado)}</td>
                             <td style="text-align: right; color: #FF6B00; font-weight: 600;">${formatCurrencyFull(data.pendiente)}</td>
@@ -679,7 +726,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (estaExpandida && partidasPorSeccion[seccion] && partidasPorSeccion[seccion].length > 0) {
                         // Mini-header con 7 columnas + atributo data-seccion-padre
                         html += `
-                            <tr class="fila-mini-header" data-seccion-padre="${seccion.replace(/"/g, '&quot;')}">
+                            <tr class="fila-mini-header" data-seccion-padre="${escapeText(seccion)}">
                                 <td colspan="2" class="col-izq">Código / Partida</td>
                                 <td>Categoría</td>
                                 <td>Unidad</td>
@@ -696,14 +743,14 @@ document.addEventListener('DOMContentLoaded', function() {
                             const categoriaBadge = getCategoriaBadge(partida.categoria, partida.categoria_nombre);
                             
                             html += `
-                                <tr class="fila-partida-expandida" data-seccion-padre="${seccion.replace(/"/g, '&quot;')}">
+                                <tr class="fila-partida-expandida" data-seccion-padre="${escapeText(seccion)}">
                                     <td colspan="2" class="col-izq">
                                         <div class="cell-wrap">
-                                            <span><code style="background: #f5f5f5; padding: 2px 6px; border-radius: 4px;">${partida.codigo}</code> <strong>${partida.nombre}</strong></span>
+                                            <span><code style="background: #f5f5f5; padding: 2px 6px; border-radius: 4px;">${escapeText(partida.codigo)}</code> <strong>${escapeText(partida.nombre)}</strong></span>
                                         </div>
                                     </td>
                                     <td style="text-align: center;">${categoriaBadge}</td>
-                                    <td style="text-align: center;">${unidadLabel}</td>
+                                    <td style="text-align: center;">${escapeText(unidadLabel)}</td>
                                     <td style="text-align: right;">
                                         <div class="cell-wrap">
                                             <span>${parseFloat(partida.cantidad).toFixed(2)}</span>
@@ -723,8 +770,8 @@ document.addEventListener('DOMContentLoaded', function() {
                                                 <span style="font-size: 11px;">${partida.avance}%</span>
                                             </div>
                                             <div>
-                                                <i class="fas fa-edit" onclick="event.stopPropagation(); editarPartida(${partida.id})" style="cursor:pointer; margin:0 5px; color:#083CAE;"></i>
-                                                <i class="fas fa-trash" onclick="event.stopPropagation(); eliminarPartida(${partida.id})" style="cursor:pointer; margin:0 5px; color:#dc3545;"></i>
+                                                <i class="fas fa-edit" onclick="event.stopPropagation(); editarPartida(${Number(partida.id)})" style="cursor:pointer; margin:0 5px; color:#083CAE;"></i>
+                                                <i class="fas fa-trash" onclick="event.stopPropagation(); eliminarPartida(${Number(partida.id)})" style="cursor:pointer; margin:0 5px; color:#dc3545;"></i>
                                             </div>
                                         </div>
                                     </td>
@@ -753,24 +800,16 @@ document.addEventListener('DOMContentLoaded', function() {
                 filtrarTablaSecciones();
             }
         } catch (error) {
-            console.error('Error renderizando resumen:', error);
+            throw error;
         }
     }
     
-    async function cargarResumenSecciones(proyectoId) {
-        currentProjectId = proyectoId;
-        partidasPorSeccion = {};
-        seccionesExpandidas.clear();
-        await renderResumenSecciones();
-    }
-
     // Cargar partidas (vista detalle)
     async function cargarPartidas(proyectoId) {
         if (!proyectoId) return;
         
         try {
-            const response = await fetch(`/api/proyectos/${proyectoId}/partidas`);
-            const result = await response.json();
+            const result = await json(`/api/proyectos/${proyectoId}/partidas`);
             
             if (result.success && result.data) {
                 renderTablaPartidas(result.data);
@@ -783,8 +822,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('sinDatosMensaje').style.display = 'block';
             }
         } catch (error) {
-            console.error('Error cargando partidas:', error);
-            document.getElementById('sinDatosMensaje').style.display = 'block';
+            throw error;
         }
     }
     
@@ -793,7 +831,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const tfoot = document.getElementById('tablaFootPartidas');
         
         if (!partidas || partidas.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="13" style="text-align: center;">No hay partidas para mostrar</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="14" style="text-align: center;">No hay partidas para mostrar</td></tr>';
             tfoot.innerHTML = '';
             return;
         }
@@ -804,16 +842,17 @@ document.addEventListener('DOMContentLoaded', function() {
             const categoriaBadge = getCategoriaBadge(item.categoria, item.categoria_nombre);
             return `
                 <tr>
-                    <td>${item.seccion || '-'}</td>
-                    <td><code style="background:#f5f5f5; padding:2px 6px; border-radius:4px;">${item.codigo}</code></td>
-                    <td><strong>${item.nombre}</strong></td>
+                    <td>${escapeText(item.seccion || '-')}</td>
+                    <td><code style="background:#f5f5f5; padding:2px 6px; border-radius:4px;">${escapeText(item.codigo)}</code></td>
+                    <td><strong>${escapeText(item.nombre)}</strong></td>
                     <td style="text-align: center;">${categoriaBadge}</td>
-                    <td style="text-align: center;">${unidadLabel}</td>
+                    <td style="text-align: center;">${escapeText(unidadLabel)}</td>
                     <td style="text-align: right;">${parseFloat(item.cantidad).toFixed(2)}</td>
                     <td style="text-align: right; font-weight: 600;">${parseFloat(item.cantidad_ejecutada || 0).toFixed(2)}</td>
                     <td style="text-align: right;">${formatCurrencyFull(item.precio_unitario)}</td>
                     <td style="text-align: right; font-weight: 600; color: #083CAE;">${formatCurrencyFull(item.importe)}</td>
                     <td style="text-align: right; color: #00A86B; font-weight: 600;">${formatCurrencyFull(item.ejecutado)}</td>
+                    <td style="text-align:right;">${formatCurrencyFull(item.costo_incurrido)}</td>
                     <td style="text-align: right; color: #FF6B00; font-weight: 600;">${formatCurrencyFull(item.pendiente)}</td>
                     <td style="text-align: center;">
                         <div style="display: flex; align-items: center; gap: 8px;">
@@ -822,24 +861,29 @@ document.addEventListener('DOMContentLoaded', function() {
                         </div>
                     </td>
                     <td style="text-align: center;">
-                        <i class="fas fa-edit" onclick="editarPartida(${item.id})" style="cursor:pointer; margin:0 5px; color:#083CAE;"></i>
-                        <i class="fas fa-trash" onclick="eliminarPartida(${item.id})" style="cursor:pointer; margin:0 5px; color:#dc3545;"></i>
+                        <i class="fas fa-edit" onclick="editarPartida(${Number(item.id)})" style="cursor:pointer; margin:0 5px; color:#083CAE;"></i>
+                        <i class="fas fa-trash" onclick="eliminarPartida(${Number(item.id)})" style="cursor:pointer; margin:0 5px; color:#dc3545;"></i>
                     </td>
                 </tr>
             `;
         }).join('');
         
-        let totalImporte = partidas.reduce((s,i)=>s+i.importe,0);
-        let totalEjecutado = partidas.reduce((s,i)=>s+i.ejecutado,0);
+        let totalImporte = partidas.reduce((s,i)=>s+Number(i.importe),0);
+        let totalEjecutado = partidas.reduce((s,i)=>s+Number(i.ejecutado),0);
         let totalCantidadPresupuestada = partidas.reduce((s,i)=>s+parseFloat(i.cantidad),0);
         let totalCantidadEjecutada = partidas.reduce((s,i)=>s+parseFloat(i.cantidad_ejecutada || 0),0);
         
+        const sameUnit = new Set(partidas.map(partida => partida.unidad)).size === 1;
+        const recordedExpenses = partidas.filter(partida => partida.costo_incurrido !== null && partida.costo_incurrido !== undefined);
+        const totalExpenses = recordedExpenses.length
+            ? recordedExpenses.reduce((sum, partida) => sum + Number(partida.costo_incurrido), 0) : null;
         tfoot.innerHTML = `<tr>
             <td colspan="5" style="text-align: center;"><strong>TOTALES</strong></td>
-            <td style="text-align: right;"><strong>${totalCantidadPresupuestada.toFixed(2)}</strong></td>
-            <td style="text-align: right;"><strong>${totalCantidadEjecutada.toFixed(2)}</strong></td>
-            <td colspan="2"></td>
+            <td style="text-align: right;"><strong>${sameUnit ? totalCantidadPresupuestada.toFixed(2) : '—'}</strong></td>
+            <td style="text-align: right;"><strong>${sameUnit ? totalCantidadEjecutada.toFixed(2) : '—'}</strong></td>
+            <td></td><td style="text-align:right;"><strong>${formatCurrencyFull(totalImporte)}</strong></td>
             <td style="text-align: right;"><strong>${formatCurrencyFull(totalEjecutado)}</strong></td>
+            <td style="text-align:right;"><strong>${formatCurrencyFull(totalExpenses)}</strong></td>
             <td style="text-align: right;"><strong>${formatCurrencyFull(totalImporte - totalEjecutado)}</strong></td>
             <td style="text-align: center;"><strong>${totalImporte>0 ? Math.round(totalEjecutado/totalImporte*100) : 0}%</strong></td>
             <td></td>
@@ -874,6 +918,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('modalCantidad').value = p.cantidad;
                 document.getElementById('modalPrecioUnitario').value = p.precio_unitario;
                 document.getElementById('modalTitulo').textContent = 'Editar Partida';
+                byId('presupuestoModalEstado').hidden = true;
                 document.getElementById('modalPartida').style.display = 'flex';
                 calcularImporteModal();
             }
@@ -890,14 +935,14 @@ document.addEventListener('DOMContentLoaded', function() {
             const result = await response.json();
             if (result.success) {
                 // Invalidar cache de esa sección para que se recargue
-                partidasPorSeccion = {};
-                await cargarPresupuesto(currentProjectId);
-                await cargarResumenSecciones(currentProjectId);
-                await cargarPartidas(currentProjectId);
+                partidasPorSeccion = Object.create(null);
+                await loadProject(currentProjectId);
             } else {
-                alert(result.message);
+                status(Object.values(result.errors || {}).flat()[0] || result.message || 'No se pudo guardar la partida.', true);
             }
-        } catch (error) { console.error(error); }
+        } catch (error) {
+            status('No se pudo guardar la partida.', true);
+        }
     };
     
     function calcularImporteModal() {
@@ -917,47 +962,49 @@ document.addEventListener('DOMContentLoaded', function() {
             cantidad: parseFloat(document.getElementById('modalCantidad').value) || 0,
             precio_unitario: parseFloat(document.getElementById('modalPrecioUnitario').value) || 0
         };
-        if (!data.codigo || !data.nombre) { alert('Complete código y nombre'); return; }
-        if (!data.unidad) { alert('Seleccione una unidad'); return; }
+        if (!data.codigo.trim() || !data.nombre.trim() || !data.unidad) {
+            status('Completa código, nombre y unidad.', true);
+            return;
+        }
         
+        const button = byId('btnGuardarModal');
+        if (button.disabled) return;
+        button.disabled = true;
+        byId('presupuestoModalEstado').hidden = true;
         try {
             const url = id ? `/api/proyectos/${currentProjectId}/partidas/${id}` : `/api/proyectos/${currentProjectId}/partidas`;
             const method = id ? 'PUT' : 'POST';
             const response = await fetch(url, {
                 method, 
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
                 body: JSON.stringify(data)
             });
             const result = await response.json();
             if (result.success) {
                 document.getElementById('modalPartida').style.display = 'none';
-                partidasPorSeccion = {}; // invalidar cache
-                await cargarPresupuesto(currentProjectId);
-                await cargarResumenSecciones(currentProjectId);
-                await cargarPartidas(currentProjectId);
+                partidasPorSeccion = Object.create(null); // invalidar cache
+                await loadProject(currentProjectId);
             } else {
-                alert(result.message);
+                status(result.message || 'No se pudo completar la operación.', true);
             }
         } catch (error) { console.error(error); }
     }
 
     // Eventos
-    document.getElementById('selectorProyecto').addEventListener('change', async (e) => {
-        if (e.target.value) {
-            currentProjectId = e.target.value;
-            partidasPorSeccion = {};
-            seccionesExpandidas.clear();
-            // ✅ Resetear filtros al cambiar de proyecto
-            filtroSeccion = '';
-            filtroBusqueda = '';
-            document.getElementById('selectorSeccion').value = '';
-            document.getElementById('buscador').value = '';
-            await cargarPresupuesto(currentProjectId);
-            await cargarResumenSecciones(currentProjectId);
-            await cargarPartidas(currentProjectId);
-        }
+    byId('resumenSeccionesBody').addEventListener('click', event => {
+        const button = event.target.closest('[data-budget-section]');
+        if (!button) return;
+        toggleSeccion(button.closest('tr').dataset.seccion).catch(error => status(error.message, true));
     });
-    
+
+    byId('selectorProyecto').addEventListener('change', event => {
+        filtroSeccion = '';
+        filtroBusqueda = '';
+        byId('selectorSeccion').value = '';
+        byId('buscador').value = '';
+        loadProject(event.target.value);
+    });
+
     // ✅ NUEVO: listener del selector de sección
     document.getElementById('selectorSeccion').addEventListener('change', function() {
         filtroSeccion = this.value;
@@ -970,7 +1017,8 @@ document.addEventListener('DOMContentLoaded', function() {
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => {
             filtroBusqueda = this.value.toLowerCase().trim();
-            aplicarFiltros();
+            if (filtroBusqueda) selectView('partidas');
+            else aplicarFiltros();
         }, 200);
     });
     
@@ -984,7 +1032,8 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('modalCantidad').value = '';
         document.getElementById('modalPrecioUnitario').value = '';
         document.getElementById('modalTitulo').textContent = 'Agregar Partida';
-        document.getElementById('modalPartida').style.display = 'flex';
+        byId('presupuestoModalEstado').hidden = true;
+                document.getElementById('modalPartida').style.display = 'flex';
         calcularImporteModal();
     });
     
@@ -997,28 +1046,10 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('modalCantidad').addEventListener('input', calcularImporteModal);
     document.getElementById('modalPrecioUnitario').addEventListener('input', calcularImporteModal);
     
-    // Vistas
-    document.querySelectorAll('.vista-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
-            document.querySelectorAll('.vista-btn').forEach(b => { 
-                b.classList.remove('active'); 
-                b.style.backgroundColor = 'transparent'; 
-                b.style.color = '#495057'; 
-            });
-            this.classList.add('active'); 
-            this.style.backgroundColor = '#083CAE'; 
-            this.style.color = 'white';
-            document.getElementById('vistaProyecto').style.display = this.dataset.vista === 'proyecto' ? 'block' : 'none';
-            document.getElementById('vistaPartidas').style.display = this.dataset.vista === 'partidas' ? 'block' : 'none';
-            
-            if (this.dataset.vista === 'proyecto') {
-                renderResumenSecciones().then(() => aplicarFiltros());
-            } else {
-                cargarPartidas(currentProjectId).then(() => aplicarFiltros());
-            }
-        });
+    document.querySelectorAll('.vista-btn').forEach(button => {
+        button.addEventListener('click', () => selectView(button.dataset.vista));
     });
-    
+
     // Inicializar
     (async function init() {
         await cargarUnidades();
