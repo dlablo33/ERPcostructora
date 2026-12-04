@@ -211,9 +211,6 @@ Route::middleware('auth')->prefix('workflow')->name('workflow.')->group(function
 });
 
 Route::middleware('auth')->get('/tareas', [WorkflowController::class, 'index'])->name('tareas.index');
-Route::post('/ayuda/navegacion', [\App\Http\Controllers\NavigationTourController::class, 'showOnce'])
-    ->middleware('auth')->name('navigation.tour');
-
 
 // ============================================
 // GRUPO BI
