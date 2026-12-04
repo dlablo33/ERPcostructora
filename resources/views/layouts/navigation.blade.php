@@ -922,6 +922,18 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
     .chat-assistant-state { color: #52627a; font-size: 12px; text-align: center; }
     .chat-contact-search { padding: 12px 16px; border-bottom: 1px solid #e5e7eb; }
     .chat-contact-search input { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; }
+    #chat-contact-search,
+    #chat-contact-search:focus,
+    #chat-contact-search:-webkit-autofill {
+        background: #fff !important;
+        color: #111827 !important;
+        -webkit-text-fill-color: #111827 !important;
+        caret-color: #111827 !important;
+    }
+    #chat-contact-search::placeholder {
+        color: #64748b !important;
+        -webkit-text-fill-color: #64748b !important;
+    }
     .chat-history-control { align-self: center; padding: 6px 12px; border-radius: 8px; background: #e8efff; color: #083CAE; font-size: 13px; }
     .chat-history-control:disabled { opacity: .6; }
     .chat-messages-area { overflow-anchor: none; }
@@ -1496,7 +1508,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                     <p x-text="assistantAvailable ? 'Cargando el asistente…' : 'El asistente no está disponible en esta instalación.'"></p>
                                 </div>
                                 <div x-show="mode === 'people' && !selectedUser" class="chat-contact-search">
-                                    <input type="search" x-model="contactSearch" aria-label="Buscar contacto" placeholder="Buscar por nombre o correo">
+                                    <input type="search" id="chat-contact-search" x-model="contactSearch" aria-label="Buscar contacto" placeholder="Buscar por nombre o correo">
                                 </div>
                                 <div x-show="mode === 'people' && !selectedUser" class="chat-users-list">
                                     <template x-for="user in filteredUsers" :key="user.id">
