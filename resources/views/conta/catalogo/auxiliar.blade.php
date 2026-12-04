@@ -119,7 +119,7 @@
                         </div>
                         <div style="display: flex; align-items: center; gap: 10px;">
                             <i class="fas fa-hashtag" style="color: #083CAE;"></i>
-                            <span style="font-weight: 600;">{{ $codigoCuenta }} - {{ $nombreCuenta }}</span>
+                            <span style="font-weight: 600;">{{ $codigoCuenta !== '' ? $codigoCuenta . ' - ' . $nombreCuenta : 'Sin cuenta seleccionada' }}</span>
                         </div>
                         <div style="display: flex; align-items: center; gap: 10px;">
                             <i class="fas fa-calendar-alt" style="color: #083CAE;"></i>
@@ -163,8 +163,13 @@
                                 <tr>
                                     <td colspan="9" style="text-align: center; padding: 40px;">
                                         <i class="fas fa-chart-line" style="font-size: 48px; color: #ced4da; margin-bottom: 15px; display: block;"></i>
+                                        @if(empty($cuentaId))
+                                        <h3 style="color: #6c757d; margin: 0;">Seleccione una cuenta</h3>
+                                        <p style="color: #adb5bd; margin-top: 5px;">Elija una cuenta contable para ver su auxiliar.</p>
+                                        @else
                                         <h3 style="color: #6c757d; margin: 0;">Sin movimientos</h3>
                                         <p style="color: #adb5bd; margin-top: 5px;">No hay movimientos en el período seleccionado para esta cuenta.</p>
+                                        @endif
                                     </td>
                                 </tr>
                             @endif

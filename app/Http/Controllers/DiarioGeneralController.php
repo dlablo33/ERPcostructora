@@ -45,8 +45,10 @@ class DiarioGeneralController extends Controller
             // ============================================
             // FECHAS
             // ============================================
-            $fechaInicio = $request->get('fecha_inicio', date('Y-01-01'));
-            $fechaFin = $request->get('fecha_fin', date('Y-m-t'));
+            // Fechas inválidas o incompletas se reemplazan por el periodo por defecto.
+            $fechaValida = fn ($f) => is_string($f) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) && strtotime($f) !== false;
+            $fechaInicio = $fechaValida($request->get('fecha_inicio')) ? $request->get('fecha_inicio') : date('Y-01-01');
+            $fechaFin = $fechaValida($request->get('fecha_fin')) ? $request->get('fecha_fin') : date('Y-m-t');
             
             // ============================================
             // CONSULTA PRINCIPAL DEL DIARIO GENERAL
@@ -59,8 +61,8 @@ class DiarioGeneralController extends Controller
                     'mp.id as movimiento_id',
                     'pc.fecha',
                     'pc.folio as poliza',
-                    'pc.tipo_poliza',
-                    'pc.concepto as poliza_concepto',
+                    'pc.tipo as tipo_poliza',
+                    'pc.descripcion as poliza_concepto',
                     'pc.proyecto_id',
                     'mp.debe',
                     'mp.haber',
@@ -92,18 +94,19 @@ class DiarioGeneralController extends Controller
             if ($request->filled('search')) {
                 $search = '%' . $request->search . '%';
                 $query->where(function($q) use ($search) {
-                    $q->where('pc.folio', 'LIKE', $search)
-                      ->orWhere('pc.concepto', 'LIKE', $search)
-                      ->orWhere('mp.descripcion', 'LIKE', $search)
-                      ->orWhere('cc.codigo', 'LIKE', $search)
-                      ->orWhere('cc.nombre', 'LIKE', $search)
-                      ->orWhere('p.nombre', 'LIKE', $search);
+                    $q->where('pc.folio', 'ILIKE', $search)
+                      ->orWhere('pc.descripcion', 'ILIKE', $search)
+                      ->orWhere('mp.descripcion', 'ILIKE', $search)
+                      ->orWhere('cc.codigo', 'ILIKE', $search)
+                      ->orWhere('cc.nombre', 'ILIKE', $search)
+                      ->orWhere('p.nombre', 'ILIKE', $search);
                 });
             }
             
             // Ejecutar consulta y ordenar
             $movimientosRaw = $query->orderBy('pc.fecha', 'desc')
-                                   ->orderBy('pc.id', 'desc')
+                                   ->orderBy('pc.poliza_contable_id', 'desc')
+                                   ->orderBy('mp.id')
                                    ->get();
             
             // Transformar datos al formato que espera la vista
@@ -324,8 +327,8 @@ class DiarioGeneralController extends Controller
                     'mp.id',
                     'pc.folio',
                     'pc.fecha',
-                    'pc.tipo_poliza',
-                    'pc.concepto',
+                    'pc.tipo as tipo_poliza',
+                    'pc.descripcion as concepto',
                     'mp.debe',
                     'mp.haber',
                     'mp.descripcion',

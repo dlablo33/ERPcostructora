@@ -440,7 +440,7 @@
     
     // Sincronizar checkboxes con la selección inicial
     function sincronizarCheckboxesIniciales() {
-        const proyectosSeleccionadosIds = @json($proyectosSeleccionadosIds ?? []);
+        const proyectosSeleccionadosIds = @json(array_values($proyectosSeleccionados ?? []));
         if (proyectosSeleccionadosIds && proyectosSeleccionadosIds.length > 0) {
             document.querySelectorAll('.proyecto-checkbox').forEach(cb => {
                 if (proyectosSeleccionadosIds.includes(parseInt(cb.value))) {
@@ -467,8 +467,13 @@
     const btnExportarExcel = document.getElementById('btnExportarExcel');
     if (btnExportarExcel) {
         btnExportarExcel.addEventListener('click', function() {
-            const params = new URLSearchParams(window.location.search);
-            window.location.href = '/conta/estados/excel?' + params.toString();
+            // Exporta lo que está seleccionado en pantalla
+            const params = new URLSearchParams({
+                anio: document.getElementById('anioSelector').value,
+                mes: document.getElementById('mesSelector').value,
+                proyectos: Array.from(document.querySelectorAll('.proyecto-checkbox:checked')).map(cb => cb.value).join(','),
+            });
+            window.location.href = '{{ route('conta.estados.excel') }}?' + params.toString();
         });
     }
     

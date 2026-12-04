@@ -477,7 +477,7 @@ Route::prefix('conta')->group(function () {
     Route::get('/rentabilidad', function () { return view('conta.porproyecto.rentabilidad'); })->name('conta.rentabilidad');
     Route::get('/ajustes', function () { return view('conta.registros.ajustes'); })->name('conta.ajustes');
     Route::get('/auxliar', function () { return view('conta.registros.auxiliar'); })->name('conta.regaux');
-    Route::get('/diario', function () { return view('conta.registros.diario'); })->name('conta.diario');
+    Route::get('/diario', [App\Http\Controllers\DiarioGeneralController::class, 'index'])->name('conta.diario');
     Route::get('/libro', function () { return view('conta.registros.libro'); })->name('conta.libro');
     Route::get('/poliza', function () { return view('conta.registros.polizas'); })->name('conta.polizas');
     Route::get('/centro', [App\Http\Controllers\ProyectoDashboardController::class, 'index'])->name('conta.centro');
@@ -486,7 +486,7 @@ Route::prefix('conta')->group(function () {
     Route::get('/cobranza', [App\Http\Controllers\CobranzaController::class, 'index'])->name('conta.cobranza');
     Route::get('/cobranza/exportar-excel', [App\Http\Controllers\CobranzaController::class, 'exportarExcel'])->name('conta.cobranza.exportar');
     Route::get('/cobranza/detalle-dia', [App\Http\Controllers\CobranzaController::class, 'getDetalleDia'])->name('conta.cobranza.detalle');
-    Route::get('/diariogeneral', function () { return view('conta.registros.diario'); })->name('conta.diario');
+    Route::get('/diariogeneral', [App\Http\Controllers\DiarioGeneralController::class, 'index'])->name('conta.diario');
     Route::get('/mensuales', function () { return view('conta.fiscal.declaraciones'); })->name('conta.declaraciones');
     Route::get('/complemento', function () { return view('conta.fiscal.complementos'); })->name('conta.complemento');
 });

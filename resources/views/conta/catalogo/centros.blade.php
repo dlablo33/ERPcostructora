@@ -98,7 +98,7 @@
                         </div>
                         
                         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                            <button type="submit" style="background-color: #083CAE; color: white; border: none; border-radius: 4px; padding: 8px 16px; cursor: pointer;">
+                            <button type="submit" id="btnFiltrar" style="background-color: #083CAE; color: white; border: none; border-radius: 4px; padding: 8px 16px; cursor: pointer;">
                                 <i class="fas fa-search"></i> Filtrar
                             </button>
                             <a href="{{ route('conta.centros') }}" style="background-color: #6c757d; color: white; border-radius: 4px; padding: 8px 16px; text-decoration: none; display: inline-block;">
@@ -452,22 +452,17 @@
             });
         });
 
-        // Auto-submit cuando cambian los filtros
-        const selects = document.querySelectorAll('select');
-        selects.forEach(select => {
-            select.addEventListener('change', () => document.getElementById('filtrosForm').submit());
-        });
-        
-        // Buscador con debounce
-        const buscador = document.querySelector('input[name="search"]');
-        if (buscador) {
-            let timeout;
-            buscador.addEventListener('input', () => {
-                clearTimeout(timeout);
-                timeout = setTimeout(() => document.getElementById('filtrosForm').submit(), 500);
+        // Los filtros se aplican con el botón "Filtrar" (o Enter en el buscador), no al cambiar cada lista.
+        // Mientras haya cambios sin aplicar, el botón se resalta.
+        const filtrosForm = document.getElementById('filtrosForm');
+        const btnFiltrar = document.getElementById('btnFiltrar');
+        filtrosForm.querySelectorAll('select, input[name="search"]').forEach(el => {
+            el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+                btnFiltrar.style.boxShadow = '0 0 0 3px rgba(255, 193, 7, .8)';
+                btnFiltrar.title = 'Hay cambios sin aplicar';
             });
-        }
-        
+        });
+
         // Acciones de iconos
         document.querySelectorAll('.fa-eye').forEach(icon => {
             icon.addEventListener('click', function() {

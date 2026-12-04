@@ -12,54 +12,15 @@
 
             <div class="card-body p-4">
                 @php
-                    // Consultas directas para obtener datos
-                    $proyectos = DB::table('proyectos')
-                        ->select('id', 'nombre', 'codigo')
-                        ->whereNull('deleted_at')
-                        ->orderBy('nombre')
-                        ->get();
-                    
-                    $cuentasBancarias = DB::table('cuentas_bancarias as cb')
-                        ->leftJoin('bancos as b', 'cb.banco_id', '=', 'b.id')
-                        ->select('cb.id', 'cb.numero_cuenta', 'b.nombre as banco_nombre')
-                        ->whereNull('cb.deleted_at')
-                        ->where('cb.activa', true)
-                        ->get()
-                        ->map(function($cuenta) {
-                            $cuenta->nombre_display = ($cuenta->banco_nombre ?? 'Banco') . ' - ' . $cuenta->numero_cuenta;
-                            return $cuenta;
-                        });
-                    
-                    $fechaInicio = request('fecha_inicio', date('Y-01-01'));
-                    $fechaFin = request('fecha_fin', date('Y-m-t'));
-                    
-                    $query = DB::table('polizas_contables as pc')
-                        ->join('movimientos_poliza as mp', 'pc.poliza_contable_id', '=', 'mp.poliza_contable_id')
-                        ->leftJoin('cuentas_contables as cc', 'mp.cuenta_contable_id', '=', 'cc.id')
-                        ->leftJoin('proyectos as p', 'pc.proyecto_id', '=', 'p.id')
-                        ->select(
-                            'mp.id',
-                            'pc.fecha',
-                            'pc.folio as poliza',
-                            'mp.debe',
-                            'mp.haber',
-                            'mp.descripcion',
-                            'cc.codigo as cuenta_codigo',
-                            'cc.nombre as cuenta_nombre',
-                            'p.nombre as proyecto_nombre'
-                        )
-                        ->whereNull('pc.deleted_at')
-                        ->whereBetween('pc.fecha', [$fechaInicio, $fechaFin]);
-                    
-                    if (request('proyecto_id')) {
-                        $query->where('pc.proyecto_id', request('proyecto_id'));
-                    }
-                    
-                    $movimientos = $query->orderBy('pc.fecha', 'desc')->get();
-                    
+                    // Los datos vienen de DiarioGeneralController@index (fechas, proyecto, cuenta bancaria y búsqueda).
+                    $movimientos = $movimientos ?? collect();
+                    $proyectos = $proyectos ?? collect();
+                    $cuentasBancarias = $cuentasBancarias ?? collect();
+                    $fechaInicio = $fechaInicio ?? date('Y-01-01');
+                    $fechaFin = $fechaFin ?? date('Y-m-t');
                     $totalPolizas = $movimientos->unique('poliza')->count();
-                    $totalCargos = $movimientos->sum('debe');
-                    $totalAbonos = $movimientos->sum('haber');
+                    $totalCargos = $movimientos->sum('cargo');
+                    $totalAbonos = $movimientos->sum('abono');
                 @endphp
 
                 <!-- 4 CUADROS ESTADÍSTICOS -->
@@ -91,7 +52,7 @@
                 </div>
 
                 <!-- FILTROS -->
-                <form method="GET" action="{{ route('conta.diario.data') }}" id="filtrosForm">
+                <form method="GET" action="{{ route('conta.diario') }}" id="filtrosForm">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
                         <div style="display: flex; align-items: center; gap: 8px;" id="grupoAgrupacion">
                             <i class="fas fa-layer-group" style="color: #2378e1; font-size: 14px; cursor: pointer;"></i>
@@ -125,7 +86,7 @@
                                 <i class="fas fa-search"></i> Aplicar
                             </button>
                             
-                            <a href="{{ route('conta.diario.data') }}" style="background: #6c757d; border-radius: 4px; padding: 6px 16px; color: white; text-decoration: none;">
+                            <a href="{{ route('conta.diario') }}" style="background: #6c757d; border-radius: 4px; padding: 6px 16px; color: white; text-decoration: none;">
                                 <i class="fas fa-undo"></i> Limpiar
                             </a>
                             
@@ -160,19 +121,15 @@
                         </thead>
                         <tbody>
                             @forelse($movimientos as $mov)
-                            @php
-                                $tipo = $mov->debe > 0 ? 'Ingreso' : ($mov->haber > 0 ? 'Egreso' : 'Diario');
-                                $badgeClass = $tipo == 'Ingreso' ? 'badge-ingreso' : ($tipo == 'Egreso' ? 'badge-egreso' : 'badge-diario');
-                            @endphp
                             <tr>
-                                <td>{{ date('d/m/Y', strtotime($mov->fecha)) }}</td>
+                                <td>{{ $mov->fecha_formateada }}</td>
                                 <td>{{ $mov->poliza }}</td>
-                                <td>{{ $mov->cuenta_codigo ?? '-' }}</td>
-                                <td>{{ $mov->cuenta_nombre ?? '-' }}</td>
-                                <td>{{ $mov->descripcion ?? '-' }}</td>
-                                <td style="text-align:right;">{{ $mov->debe > 0 ? '$'.number_format($mov->debe, 2) : '-' }}</td>
-                                <td style="text-align:right;">{{ $mov->haber > 0 ? '$'.number_format($mov->haber, 2) : '-' }}</td>
-                                <td><span class="badge {{ $badgeClass }}">{{ $tipo }}</span></td>
+                                <td>{{ $mov->cuenta }}</td>
+                                <td>{{ $mov->nombre_cuenta }}</td>
+                                <td>{{ $mov->concepto }}</td>
+                                <td style="text-align:right;">{{ $mov->cargo > 0 ? '$'.number_format($mov->cargo, 2) : '-' }}</td>
+                                <td style="text-align:right;">{{ $mov->abono > 0 ? '$'.number_format($mov->abono, 2) : '-' }}</td>
+                                <td><span class="badge {{ $mov->badge_class }}">{{ $mov->tipo }}</span></td>
                                 <td>{{ $mov->proyecto_nombre ?? '-' }}</td>
                                 <td style="background:white;position:sticky;right:0;">
                                     <div style="display:flex; gap:8px; justify-content:center;">
@@ -200,8 +157,8 @@
                         <tfoot style="position:sticky;bottom:0;background:#e9ecef;">
                             <tr>
                                 <td colspan="5"><strong>Totales</strong></td>
-                                <td style="text-align:right;"><strong>${{ number_format($movimientos->sum('debe'), 2) }}</strong></td>
-                                <td style="text-align:right;"><strong>${{ number_format($movimientos->sum('haber'), 2) }}</strong></td>
+                                <td style="text-align:right;"><strong>${{ number_format($totalCargos, 2) }}</strong></td>
+                                <td style="text-align:right;"><strong>${{ number_format($totalAbonos, 2) }}</strong></td>
                                 <td colspan="3"></td>
                             </tr>
                         </tfoot>
@@ -230,21 +187,14 @@
 document.addEventListener('DOMContentLoaded', function() {
     const form = document.getElementById('filtrosForm');
     const filtros = document.querySelectorAll('#filtrosForm select, #filtrosForm input[type="date"]');
-    const buscador = document.querySelector('#filtrosForm input[name="search"]');
     
-    filtros.forEach(el => {
-        if (el && el.id !== 'buscador') {
-            el.addEventListener('change', () => form.submit());
-        }
-    });
-    
-    if (buscador) {
-        let timeout;
-        buscador.addEventListener('input', () => {
-            clearTimeout(timeout);
-            timeout = setTimeout(() => form.submit(), 500);
-        });
-    }
+    // Los filtros se aplican con "Aplicar" (o Enter en el buscador). Antes la página se recargaba con
+    // cada cambio, incluso a medio escribir una fecha, y se perdía lo que el usuario estaba capturando.
+    const btnAplicar = form.querySelector('button[type="submit"]');
+    filtros.forEach(el => el.addEventListener('change', () => {
+        btnAplicar.style.boxShadow = '0 0 0 3px rgba(255, 193, 7, .8)';
+        btnAplicar.title = 'Hay cambios sin aplicar';
+    }));
 });
 </script>
 <script src="{{ asset('js/erp-table-grouping.js') }}?v={{ filemtime(public_path('js/erp-table-grouping.js')) }}"></script>

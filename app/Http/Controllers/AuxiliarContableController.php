@@ -26,10 +26,7 @@ class AuxiliarContableController extends Controller
             ->orderBy('codigo')
             ->get();
         
-        // Si no hay cuenta seleccionada y hay cuentas, tomar la primera
-        if (empty($cuentaId) && $cuentas->isNotEmpty()) {
-            $cuentaId = $cuentas->first()->id;
-        }
+        // Sin cuenta seleccionada no se elige una por defecto: la vista pide "Seleccione una cuenta".
         
         // ============================================
         // OBTENER DATOS DE LA CUENTA SELECCIONADA

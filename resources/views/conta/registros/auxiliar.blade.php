@@ -92,8 +92,8 @@
                                 </a>
                             </div>
                             <div style="position: relative;">
-                                <i class="fas fa-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #083CAE;"></i>
-                                <input type="text" name="search" placeholder="Buscar cliente..." value="{{ $search }}" style="padding: 8px 8px 8px 35px; border: 1px solid #083CAE; border-radius: 4px; font-size: 14px; width: 200px;">
+                                <i class="fas fa-search" id="btnBuscarCobranza" title="Buscar" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #083CAE; cursor: pointer;"></i>
+                                <input type="text" name="search" placeholder="Buscar cliente... (Enter)" value="{{ $search }}" style="padding: 8px 8px 8px 35px; border: 1px solid #083CAE; border-radius: 4px; font-size: 14px; width: 200px;">
                             </div>
                         </div>
                     </div>
@@ -333,14 +333,10 @@ document.addEventListener('DOMContentLoaded', function() {
     if (fechaInicio) fechaInicio.addEventListener('change', () => form.submit());
     if (fechaFin) fechaFin.addEventListener('change', () => form.submit());
     
-    // Buscador con debounce
-    if (searchInput) {
-        let timeout;
-        searchInput.addEventListener('input', () => {
-            clearTimeout(timeout);
-            timeout = setTimeout(() => form.submit(), 500);
-        });
-    }
+    // Buscador: busca al presionar Enter (el formulario se envía solo) o al hacer clic en la lupa,
+    // así se puede escribir la palabra completa sin que la página se recargue a medias.
+    const lupa = document.getElementById('btnBuscarCobranza');
+    if (lupa) lupa.addEventListener('click', () => form.submit());
     
     // Acciones de iconos
     document.querySelectorAll('.fa-eye').forEach(icon => {

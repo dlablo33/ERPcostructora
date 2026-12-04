@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\FiltroAvanzado;
 use Illuminate\Support\Facades\Log;
 
 class PresupuestoMensualController extends Controller
@@ -61,6 +62,15 @@ class PresupuestoMensualController extends Controller
                       ->orWhere('anio', 'like', "%{$termino}%");
                 });
             }
+
+            // Botón "Crear filtro"
+            FiltroAvanzado::aplicar($query, $request->input('filtro_avanzado'), [
+                'folio' => ['columna' => 'presupuesto_mensual_id', 'tipo' => 'number'],
+                'mes' => ['columna' => 'mes', 'tipo' => 'select'],
+                'anio' => ['columna' => 'anio', 'tipo' => 'number'],
+                'monto' => ['columna' => 'monto', 'tipo' => 'number'],
+                'observaciones' => ['columna' => 'observaciones'],
+            ]);
 
             // Ordenamiento
             $ordenPor = $request->get('orden_por', 'anio');

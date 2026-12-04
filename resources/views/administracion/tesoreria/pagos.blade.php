@@ -491,6 +491,7 @@ let datosFiltrados = [];
 let currentPage = 1;
 let rowsPerPage = 8;
 let filtrosActivos = {}; // { columna: valor }
+let filtroAvanzado = null; // función del botón "Crear filtro" (ErpFilterBuilder)
 
 // =============================
 // Helpers
@@ -558,6 +559,9 @@ function aplicarFiltros() {
     const fechaFin = document.getElementById('fechaFin')?.value || '';
 
     datosFiltrados = datosOriginales.filter(item => {
+        // 0) Filtro avanzado ("Crear filtro")
+        if (filtroAvanzado && !filtroAvanzado(item)) return false;
+
         // 1) Filtros de columna
         for (const [col, val] of Object.entries(filtrosActivos)) {
             if (!val) continue;
@@ -617,6 +621,8 @@ function onFiltroColChange(e) {
 
 function limpiarFiltros() {
     filtrosActivos = {};
+    filtroAvanzado = null;
+    if (window.filtroPagos) window.filtroPagos.clear();
     document.querySelectorAll('.filtro-col').forEach(f => f.value = '');
     document.getElementById('fechaInicio').value = '';
     document.getElementById('fechaFin').value = '';
@@ -1573,7 +1579,22 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 <script src="{{ asset('js/erp-table-grouping.js') }}?v={{ filemtime(public_path('js/erp-table-grouping.js')) }}"></script>
+<script src="{{ asset('js/erp-filter-builder.js') }}?v={{ filemtime(public_path('js/erp-filter-builder.js')) }}"></script>
 <script>
     ErpTableGrouping.attach({ table: '#tablaPagos', chips: '#grupoColumnas', dropTarget: '#grupoAgrupacion', hint: '#textoAgrupar' });
+    window.filtroPagos = ErpFilterBuilder.attach({
+        button: '#btnCrearFiltro',
+        fields: [
+            { key: 'folio', label: 'Folio' },
+            { key: 'fecha_pago', label: 'Fecha', type: 'date' },
+            { key: 'proveedor', label: 'Proveedor' },
+            { key: 'concepto', label: 'Concepto' },
+            { key: 'monto', label: 'Monto', type: 'number' },
+            { key: 'metodo_pago', label: 'Método de pago' },
+            { key: 'estatus', label: 'Estatus', type: 'select', options: ['pendiente', 'procesado', 'completado', 'cancelado', 'rechazado'].map(v => ({ value: v, label: getEstatusTexto(v) })) },
+            { key: 'factura', label: 'Factura' },
+        ],
+        onChange: (coincide) => { filtroAvanzado = coincide; aplicarFiltros(); },
+    });
 </script>
 @endsection

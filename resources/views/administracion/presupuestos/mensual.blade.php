@@ -522,6 +522,7 @@
 
 <meta name="csrf-token" content="{{ csrf_token() }}">
 
+<script src="{{ asset('js/erp-filter-builder.js') }}?v={{ filemtime(public_path('js/erp-filter-builder.js')) }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     'use strict';
@@ -551,6 +552,7 @@ document.addEventListener('DOMContentLoaded', function () {
         total: 0,
         lastPage: 1,
         sumaMonto: 0,
+        filtroAvanzado: null,   // condiciones del botón "Crear filtro"
     };
 
     // ================= HELPERS =================
@@ -588,6 +590,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 fecha_fin: state.fechaFin,
             });
             if (state.buscar) params.append('buscar', state.buscar);
+            if (state.filtroAvanzado) params.append('filtro_avanzado', JSON.stringify(state.filtroAvanzado));
 
             const resp = await apiFetch(RUTAS.listar + '?' + params.toString());
             state.datos = resp.data || [];
@@ -966,15 +969,20 @@ document.addEventListener('DOMContentLoaded', function () {
         cargarDatos();
     });
 
-    $('btnCrearFiltro').addEventListener('click', function () {
-        state.buscar = '';
-        state.fechaInicio = "{{ date('Y-m-01') }}";
-        state.fechaFin = "{{ date('Y-m-d') }}";
-        state.page = 1;
-        $('buscador').value = '';
-        $('fechaInicio').value = state.fechaInicio;
-        $('fechaFin').value = state.fechaFin;
-        cargarDatos();
+    ErpFilterBuilder.attach({
+        button: '#btnCrearFiltro',
+        fields: [
+            { key: 'folio', label: 'Folio', type: 'number' },
+            { key: 'mes', label: 'Mes', type: 'select', options: MESES.slice(1).map((m, i) => ({ value: i + 1, label: m })) },
+            { key: 'anio', label: 'Año', type: 'number' },
+            { key: 'monto', label: 'Monto', type: 'number' },
+            { key: 'observaciones', label: 'Observaciones' },
+        ],
+        onChange: (coincide, condiciones, modo) => {
+            state.filtroAvanzado = coincide ? { modo, condiciones } : null;
+            state.page = 1;
+            cargarDatos();
+        },
     });
 
     // ================= BOTONES BARRA =================

@@ -310,6 +310,7 @@
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="{{ asset('js/erp-table-columns.js') }}?v={{ filemtime(public_path('js/erp-table-columns.js')) }}"></script>
+<script src="{{ asset('js/erp-filter-builder.js') }}?v={{ filemtime(public_path('js/erp-filter-builder.js')) }}"></script>
 <script>
 /* ============================================================
  *  CRÉDITOS - JS CON LLAMADAS AJAX REALES
@@ -559,7 +560,7 @@ document.addEventListener('DOMContentLoaded', function () {
         tablaContainer.style.display = 'block';
 
         if (datos.length === 0) {
-            const hayFiltros = buscador.value.trim() !== '' || Object.keys(filtrosColumna).length > 0;
+            const hayFiltros = buscador.value.trim() !== '' || Object.keys(filtrosColumna).length > 0 || !!filtroAvanzado;
             tablaBody.innerHTML = `
                 <tr><td colspan="9" style="border: 1px solid #dee2e6; padding: 30px; text-align: center; color: #6c757d;">
                     <i class="fas fa-credit-card" style="font-size: 28px; color: #ced4da; display: block; margin-bottom: 8px;"></i>
@@ -743,6 +744,7 @@ document.addEventListener('DOMContentLoaded', function () {
     /* ---------- Búsqueda local ---------- */
     // Filtros por columna (embudo del encabezado): { columna: texto }
     let filtrosColumna = {};
+    let filtroAvanzado = null; // función del botón "Crear filtro" (ErpFilterBuilder)
     function valorColumna(item, key) {
         const dinero = (v) => (v ? formatCurrency(v) : '-') + ' ' + (v ?? '');
         switch (key) {
@@ -762,6 +764,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const t = buscador.value.toLowerCase().trim();
         const filtros = Object.entries(filtrosColumna);
         datosFiltrados = datosOriginales.filter(item =>
+            (!filtroAvanzado || filtroAvanzado(item)) &&
             (t === '' ||
                 (item.numero || '').toLowerCase().includes(t) ||
                 (item.entidad_financiera || '').toLowerCase().includes(t) ||
@@ -1143,7 +1146,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
     ErpColumnSelector.attach({ table: '#tablaCreditos', button: btnColumnas, storageKey: 'creditos.columnasOcultas.v1' });
 
-    btnCrearFiltro.addEventListener('click', cargarCreditos);
+    ErpFilterBuilder.attach({
+        button: btnCrearFiltro,
+        fields: [
+            { key: 'numero', label: 'No. crédito' },
+            { key: 'entidad_financiera', label: 'Entidad financiera' },
+            { key: 'fecha', label: 'Fecha', type: 'date' },
+            { key: 'monto_total', label: 'Monto', type: 'number' },
+            { key: 'monto_pendiente', label: 'Pendiente', type: 'number' },
+            { key: 'monto_capital', label: 'Monto capital', type: 'number' },
+            { key: 'monto_capital_restante', label: 'Restante capital', type: 'number' },
+            { key: 'parcialidad_actual', label: 'Parcialidad actual' },
+        ],
+        onChange: (coincide) => { filtroAvanzado = coincide; filtrarPorBusqueda(); },
+    });
     buscador.addEventListener('input', filtrarPorBusqueda);
     fechaInicio.addEventListener('change', cargarCreditos);
     fechaFin.addEventListener('change', cargarCreditos);

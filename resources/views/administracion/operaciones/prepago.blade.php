@@ -221,34 +221,12 @@
     </div>
 </div>
 
-<!-- ============================ MODAL CREAR FILTRO ============================ -->
-<div id="modalFiltro" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;">
-    <div style="background:white; border-radius:8px; width:100%; max-width:500px; box-shadow:0 10px 30px rgba(0,0,0,0.3);">
-        <div style="padding:15px 20px; border-bottom:2px solid #2378e1; display:flex; justify-content:space-between; align-items:center;">
-            <h3 style="margin:0; color:#083CAE; font-weight:bold;">Crear filtro</h3>
-            <button type="button" id="btnCerrarFiltro" style="background:none; border:none; font-size:22px; color:#6c757d; cursor:pointer;">&times;</button>
-        </div>
-        <div style="padding:20px;">
-            <p style="font-size:13px; color:#6c757d; margin-bottom:12px;">Ajusta los filtros y presiona Aplicar.</p>
-            <label style="display:block; font-size:13px; color:#495057; margin-bottom:4px;">Fecha inicio</label>
-            <input type="date" id="filtroFechaInicio" style="width:100%; padding:8px; border:1px solid #ced4da; border-radius:4px; margin-bottom:12px;">
-            <label style="display:block; font-size:13px; color:#495057; margin-bottom:4px;">Fecha fin</label>
-            <input type="date" id="filtroFechaFin" style="width:100%; padding:8px; border:1px solid #ced4da; border-radius:4px; margin-bottom:12px;">
-            <label style="display:block; font-size:13px; color:#495057; margin-bottom:4px;">Proveedor (texto)</label>
-            <input type="text" id="filtroBuscar" placeholder="Nombre o folio..." style="width:100%; padding:8px; border:1px solid #ced4da; border-radius:4px;">
-        </div>
-        <div style="padding:10px 20px 20px; display:flex; justify-content:flex-end; gap:10px;">
-            <button type="button" id="btnLimpiarFiltro" style="padding:8px 16px; background:#6c757d; color:white; border:none; border-radius:4px; cursor:pointer;">Limpiar</button>
-            <button type="button" id="btnAplicarFiltro" style="padding:8px 16px; background:#2378e1; color:white; border:none; border-radius:4px; cursor:pointer;">Aplicar</button>
-        </div>
-    </div>
-</div>
-
 <!-- ============================ TOAST NOTIFICACIONES ============================ -->
 <div id="toastContainer" style="position:fixed; top:20px; right:20px; z-index:2000; display:flex; flex-direction:column; gap:10px;"></div>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
+<script src="{{ asset('js/erp-filter-builder.js') }}?v={{ filemtime(public_path('js/erp-filter-builder.js')) }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     'use strict';
@@ -388,9 +366,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 fecha: r.fecha,
                 monto: Number(r.monto) || 0,
             }));
-            datosFiltrados = [...datosOriginales];
-            paginaActual = 1;
-            cargarTabla(datosFiltrados);
+            filtrarLocal();
         } catch (err) {
             console.error(err);
             toast(err?.data?.message || err.message || 'Error al cargar prepagos', 'error');
@@ -404,15 +380,13 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // ============ FILTRADO LOCAL (búsqueda) ============
+    let filtroAvanzado = null; // función del botón "Crear filtro" (ErpFilterBuilder)
     function filtrarLocal() {
         const t = $buscador.value.toLowerCase().trim();
-        if (!t) { datosFiltrados = [...datosOriginales]; }
-        else {
-            datosFiltrados = datosOriginales.filter(i =>
-                (i.proveedor || '').toLowerCase().includes(t) ||
-                String(i.prepago_id || '').toLowerCase().includes(t)
-            );
-        }
+        datosFiltrados = datosOriginales.filter(i =>
+            (!filtroAvanzado || filtroAvanzado(i)) &&
+            (!t || (i.proveedor || '').toLowerCase().includes(t) || String(i.prepago_id || '').toLowerCase().includes(t))
+        );
         paginaActual = 1;
         cargarTabla(datosFiltrados);
     }
@@ -828,27 +802,17 @@ document.addEventListener('DOMContentLoaded', function () {
         $modalCols.style.display = 'none';
     };
 
-    // ============ MODAL FILTRO ============
-    const $modalFiltro = document.getElementById('modalFiltro');
-    document.getElementById('btnCrearFiltro').onclick = () => {
-        document.getElementById('filtroFechaInicio').value = $fechaInicio.value;
-        document.getElementById('filtroFechaFin').value = $fechaFin.value;
-        document.getElementById('filtroBuscar').value = $buscador.value;
-        $modalFiltro.style.display = 'flex';
-    };
-    document.getElementById('btnCerrarFiltro').onclick = () => $modalFiltro.style.display = 'none';
-    document.getElementById('btnAplicarFiltro').onclick = () => {
-        $fechaInicio.value = document.getElementById('filtroFechaInicio').value;
-        $fechaFin.value = document.getElementById('filtroFechaFin').value;
-        $buscador.value = document.getElementById('filtroBuscar').value;
-        $modalFiltro.style.display = 'none';
-        cargarDatos(true);
-    };
-    document.getElementById('btnLimpiarFiltro').onclick = () => {
-        document.getElementById('filtroFechaInicio').value = '';
-        document.getElementById('filtroFechaFin').value = '';
-        document.getElementById('filtroBuscar').value = '';
-    };
+    // ============ CREAR FILTRO (condiciones sobre todos los datos cargados) ============
+    ErpFilterBuilder.attach({
+        button: '#btnCrearFiltro',
+        fields: [
+            { key: 'prepago_id', label: 'Folio' },
+            { key: 'proveedor', label: 'Proveedor' },
+            { key: 'fecha', label: 'Fecha', type: 'date' },
+            { key: 'monto', label: 'Monto', type: 'number' },
+        ],
+        onChange: (coincide) => { filtroAvanzado = coincide; filtrarLocal(); },
+    });
 
     // ============ BÚSQUEDA LOCAL (input) ============
     let searchTimer;
