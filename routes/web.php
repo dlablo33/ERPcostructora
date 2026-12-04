@@ -1423,6 +1423,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/chat/messages/{userId}', [ChatController::class, 'getMessages']);
     Route::post('/chat/send', [ChatController::class, 'sendMessage']);
     Route::get('/chat/attachments/{messageId}', [ChatController::class, 'attachment'])->whereNumber('messageId');
+    Route::match(['get', 'put'], '/chat/window', [ChatController::class, 'windowPreference'])->name('chat.window');
     Route::post('/chat/mark-read/{userId}', [ChatController::class, 'markAsRead']);
     Route::get('/chat/unread-count', [ChatController::class, 'getTotalUnreadCount'])->middleware('auth');
 });

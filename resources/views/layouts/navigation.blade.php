@@ -750,7 +750,10 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
         position: fixed !important;
         top: 80px !important;
         right: 20px !important;
-        width: min(520px, calc(100vw - 40px));
+        width: min(var(--chat-width, 520px), calc(100vw - 40px));
+        height: min(var(--chat-height, 650px), calc(100dvh - 96px));
+        display: flex;
+        flex-direction: column;
         background: white;
         border-radius: 16px;
         box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.2);
@@ -789,7 +792,8 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
     }
 
     .chat-users-list {
-        max-height: 400px;
+        flex: 1;
+        min-height: 0;
         overflow-y: auto;
     }
 
@@ -862,7 +866,8 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
     .chat-conversation {
         display: flex;
         flex-direction: column;
-        height: 500px;
+        flex: 1;
+        min-height: 0;
     }
 
     .chat-conversation-header {
@@ -898,6 +903,7 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
 
     .chat-messages-area {
         flex: 1;
+        min-height: 0;
         overflow-y: auto;
         padding: 1rem;
         background-color: #f9fafb;
@@ -1071,6 +1077,37 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
         color: #9ca3af !important;
     }
 
+    #chat-input-message,
+    #chat-input-message:focus,
+    #chat-input-message:-webkit-autofill {
+        min-width: 0;
+        background: #fff !important;
+        color: #111827 !important;
+        -webkit-text-fill-color: #111827 !important;
+        caret-color: #111827 !important;
+    }
+
+    #chat-input-message::placeholder {
+        color: #64748b !important;
+        -webkit-text-fill-color: #64748b !important;
+    }
+
+    .chat-resize-handle {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 24px;
+        height: 24px;
+        border-radius: 0 6px 0 0;
+        background: #edf3ff;
+        color: #083CAE;
+        cursor: nesw-resize;
+        touch-action: none;
+        z-index: 2;
+    }
+
+    .chat-size-status { color: #52627a; font-size: 12px; padding: 0 12px 4px 28px; }
+
     /* ========== SCROLLBARS ========== */
     .section-sidebar::-webkit-scrollbar,
     .quick-sidebar::-webkit-scrollbar,
@@ -1187,9 +1224,9 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
         }
 
         .chat-panel {
-            width: 90% !important;
-            right: 5% !important;
-            left: 5% !important;
+            width: min(var(--chat-width, 520px), calc(100vw - 16px));
+            height: min(var(--chat-height, 650px), calc(100dvh - 78px));
+            right: 8px !important;
             top: 70px !important;
         }
     }
@@ -1432,7 +1469,8 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                       class="absolute -top-2 -right-2 min-w-[20px] h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center px-1 font-bold"></span>
                             </button>
 
-                            <div x-cloak x-show="isOpen" @click.away="closeChat()" @keydown.escape.stop="closeChat()" class="chat-panel">
+                            <div x-cloak x-show="isOpen" @click.away="closeChat()" @keydown.escape.stop="closeChat()" class="chat-panel" x-ref="chatPanel"
+                                 :style="{ '--chat-width': chatWidth + 'px', '--chat-height': chatHeight + 'px' }">
                                 <div class="chat-header">
                                     <div class="flex justify-between items-center">
                                         <div>
@@ -1561,6 +1599,22 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
     </button>
 </div>
                                 </div>
+                                <div x-show="sizeSaveError" class="chat-size-status" role="status">
+                                    No se guardó el tamaño. <button type="button" class="underline" @click="saveChatSize()">Reintentar</button>
+                                </div>
+                                <button type="button" x-show="windowPreferenceEnabled" class="chat-resize-handle"
+                                        title="Arrastra para cambiar el tamaño. También puedes usar las flechas."
+                                        aria-label="Cambiar tamaño de la ventana del chat con las flechas"
+                                        @pointerdown.prevent="startChatResize($event)"
+                                        @pointermove="moveChatResize($event)"
+                                        @pointerup="finishChatResize()"
+                                        @lostpointercapture="finishChatResize()"
+                                        @keydown.left.prevent="adjustChatSize(24, 0)"
+                                        @keydown.right.prevent="adjustChatSize(-24, 0)"
+                                        @keydown.down.prevent="adjustChatSize(0, 24)"
+                                        @keydown.up.prevent="adjustChatSize(0, -24)">
+                                    <i class="fas fa-expand-alt" aria-hidden="true"></i>
+                                </button>
                             </div>
                         </div>
 
@@ -3578,6 +3632,99 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                 unreadMessagesCount: 0, 
                 pollingInterval: null,
                 
+                windowPreferenceEnabled: @json(!config('control_center.tenant_login')),
+                chatWidth: 520,
+                chatHeight: 650,
+                chatResize: null,
+                sizeLoaded: false,
+                sizeChanged: false,
+                sizeSaveError: false,
+                sizeSaveTimer: null,
+                savingSize: false,
+                saveAgain: false,
+
+                async loadChatSize() {
+                    if (!this.windowPreferenceEnabled || this.sizeLoaded) return;
+                    this.sizeLoaded = true;
+                    try {
+                        const response = await fetch('/chat/window', { headers: { Accept: 'application/json' } });
+                        if (!response.ok) throw new Error('No se pudo cargar el tamaño');
+                        const size = await response.json();
+                        if (size && !this.sizeChanged) {
+                            this.setChatSize(Number(size.width), Number(size.height));
+                        }
+                    } catch {
+                        this.sizeLoaded = false;
+                    }
+                },
+
+                setChatSize(width, height) {
+                    this.chatWidth = Math.min(1200, Math.max(320, Math.round(width)));
+                    this.chatHeight = Math.min(1000, Math.max(340, Math.round(height)));
+                },
+
+                startChatResize(event) {
+                    if (!event.isPrimary || event.button !== 0) return;
+                    const rect = this.$refs.chatPanel.getBoundingClientRect();
+                    this.chatResize = { x: event.clientX, y: event.clientY, width: rect.width, height: rect.height, moved: false };
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                },
+
+                moveChatResize(event) {
+                    if (!this.chatResize) return;
+                    const { x, y, width, height } = this.chatResize;
+                    if (x === event.clientX && y === event.clientY && !this.chatResize.moved) return;
+                    this.chatResize.moved = true;
+                    this.sizeChanged = true;
+                    this.setChatSize(width + x - event.clientX, height + event.clientY - y);
+                },
+
+                finishChatResize() {
+                    const moved = this.chatResize?.moved;
+                    this.chatResize = null;
+                    if (moved) this.scheduleChatSizeSave();
+                },
+
+                adjustChatSize(width, height) {
+                    this.sizeChanged = true;
+                    this.setChatSize(this.chatWidth + width, this.chatHeight + height);
+                    this.scheduleChatSizeSave();
+                },
+
+                scheduleChatSizeSave() {
+                    clearTimeout(this.sizeSaveTimer);
+                    this.sizeSaveTimer = setTimeout(() => this.saveChatSize(), 250);
+                },
+
+                async saveChatSize() {
+                    if (this.savingSize) {
+                        this.saveAgain = true;
+                        return;
+                    }
+                    this.savingSize = true;
+                    this.sizeSaveError = false;
+                    try {
+                        const response = await fetch('/chat/window', {
+                            method: 'PUT',
+                            headers: {
+                                Accept: 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                            },
+                            body: JSON.stringify({ width: this.chatWidth, height: this.chatHeight }),
+                        });
+                        if (!response.ok) throw new Error('No se pudo guardar el tamaño');
+                    } catch {
+                        this.sizeSaveError = true;
+                    } finally {
+                        this.savingSize = false;
+                        if (this.saveAgain) {
+                            this.saveAgain = false;
+                            this.saveChatSize();
+                        }
+                    }
+                },
+
                 mode: 'people',
                 assistantAvailable: @json(!config('control_center.tenant_login')),
                 assistantStatus: null,
@@ -3823,7 +3970,8 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                 },
                 
                 toggleChat() { 
-                    this.isOpen = !this.isOpen; 
+                    this.isOpen = !this.isOpen;
+                    if (this.isOpen) this.loadChatSize();
                     if (this.isOpen && this.selectedUser) this.refreshMessages();
                     else if (this.isOpen) this.fetchUsers();
                 },

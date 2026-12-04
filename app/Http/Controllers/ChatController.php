@@ -208,6 +208,26 @@ class ChatController extends Controller
         return Storage::disk('local')->download($message->attachment_path, $message->attachment_name, $headers);
     }
 
+    public function windowPreference(Request $request)
+    {
+        abort_unless($this->enhancedChat(), 404);
+        $key = ['user_id' => Auth::id()];
+
+        if ($request->isMethod('PUT')) {
+            $size = $request->validate([
+                'width' => ['required', 'integer', 'min:320', 'max:1200'],
+                'height' => ['required', 'integer', 'min:340', 'max:1000'],
+            ]);
+
+            DB::table('chat_window_preferences')->upsert(
+                [$key + $size], ['user_id'], ['width', 'height']
+            );
+        }
+
+        return response()->json(DB::table('chat_window_preferences')->where($key)->first(['width', 'height']))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     private function enhancedChat(): bool
     {
         return !config('control_center.tenant_login');
