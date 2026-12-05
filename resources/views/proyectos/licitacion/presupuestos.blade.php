@@ -1,11 +1,14 @@
 @extends('layouts.navigation')
 
 @section('content')
-<section class="container-fluid py-3">
-    <div class="card">
-        <div class="card-header"><h1 class="h4 mb-0">Ofertas de licitación</h1></div>
-        <div class="card-body">
-            <form method="GET" action="{{ route('proyectos.presupuestos_licitacion') }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+<section class="ofertas-licitacion">
+    <div class="ofertas-superficie">
+        <header class="ofertas-encabezado">
+            <h1>Ofertas de licitación</h1>
+            <a href="{{ route('proyectos.activas') }}">Volver a licitaciones <span aria-hidden="true">↗</span></a>
+        </header>
+        <div class="ofertas-contenido">
+            <form method="GET" action="{{ route('proyectos.presupuestos_licitacion') }}" class="ofertas-selector">
                 <div>
                     <label for="licitacion" class="form-label">Licitación</label>
                     <select id="licitacion" name="licitacion" class="form-select" required>
@@ -16,7 +19,6 @@
                     </select>
                 </div>
                 <button class="btn btn-primary">Abrir</button>
-                <a href="{{ route('proyectos.activas') }}" class="btn btn-outline-secondary">Volver a licitaciones</a>
             </form>
 
             @if (session('ofertas_estado'))
@@ -35,11 +37,20 @@
                     $cerrada = in_array($licitacion->estado, ['Adjudicada', 'No Adjudicada', 'Cancelada', 'Rechazada'], true)
                         || $ofertas->contains(fn ($oferta) => $oferta->adjudicada_at !== null);
                 @endphp
-                <h2 class="h5">{{ $licitacion->no_licitacion }} — {{ $licitacion->nombre }}</h2>
-                <p>Cierre de convocatoria {{ $licitacion->fecha_cierre?->format('d/m/Y') ?? 'Sin fecha' }} · {{ $licitacion->estado }}</p>
+                <div class="ofertas-ficha">
+                    <div>
+                        <span class="ofertas-folio">{{ $licitacion->no_licitacion }}</span>
+                        <h2>{{ $licitacion->nombre }}</h2>
+                    </div>
+                    <div class="ofertas-plazo">
+                        <span class="ofertas-estado">{{ $licitacion->estado }}</span>
+                        <p>Cierre de convocatoria <strong>{{ $licitacion->fecha_cierre?->format('d/m/Y') ?? 'Sin fecha' }}</strong></p>
+                    </div>
+                </div>
 
+                <div class="ofertas-herramientas">
                 <details class="mb-4" @if($errors->has('documentos') || $errors->has('documentos.*')) open @endif>
-                    <summary class="h5">Expediente documental</summary>
+                    <summary>Expediente documental</summary>
                     <form method="POST" enctype="multipart/form-data" action="{{ route('proyectos.licitaciones.expediente.store', $licitacion) }}" class="mb-3">
                         @csrf
                         <label for="tipo_documento" class="form-label">Tipo de documento</label>
@@ -66,7 +77,7 @@
 
                 @unless ($cerrada)
                     <details class="mb-4" @if($errors->has('catalogo')) open @endif>
-                        <summary class="h5">Importar catálogo</summary>
+                        <summary>Importar catálogo</summary>
                         <form method="POST" enctype="multipart/form-data" action="{{ route('proyectos.licitaciones.ofertas.importar', $licitacion) }}">
                             @csrf
                             <p class="small mb-2">Usa la plantilla para importar hasta 1,000 conceptos en CSV o XLSX. Cada importación guarda una versión nueva.</p>
@@ -83,8 +94,10 @@
                         </form>
                     </details>
                 @endunless
+                </div>
 
                 @if ($ofertas->isNotEmpty())
+                    <h3 class="ofertas-subtitulo">Versiones de la oferta</h3>
                     <div class="table-responsive mb-3">
                         <table class="table table-sm align-middle">
                             <thead><tr><th>Versión</th><th>Estado de la oferta</th><th>Costo interno</th><th>Importe ofertado</th><th>Registro</th></tr></thead>
@@ -92,7 +105,7 @@
                             @foreach ($ofertas as $oferta)
                                 <tr @class(['table-active' => $seleccionada?->id === $oferta->id])>
                                     <td><a href="{{ route('proyectos.presupuestos_licitacion', ['licitacion' => $licitacion->id, 'version' => $oferta->id]) }}">Versión {{ $oferta->version }}</a></td>
-                                    <td>{{ $oferta->adjudicada_at ? 'Adjudicada' : ($oferta->presentada_at ? 'Presentada' : 'Preparación') }}</td>
+                                    <td><span @class(['ofertas-estado', 'ofertas-estado-final' => $oferta->adjudicada_at, 'ofertas-estado-presentada' => $oferta->presentada_at && !$oferta->adjudicada_at])>{{ $oferta->adjudicada_at ? 'Adjudicada' : ($oferta->presentada_at ? 'Presentada' : 'Preparación') }}</span></td>
                                     <td>{{ $oferta->moneda }} {{ number_format((float) $oferta->costo, 2) }}</td>
                                     <td>{{ $oferta->moneda }} {{ number_format((float) $oferta->importe, 2) }}</td>
                                     <td>{{ $oferta->created_at->format('d/m/Y H:i') }}</td>
@@ -104,7 +117,7 @@
                 @endif
 
                 @if ($seleccionada)
-                    <h3 class="h6">Versión {{ $seleccionada->version }}</h3>
+                    <h3 class="ofertas-subtitulo">Catálogo de la versión {{ $seleccionada->version }}</h3>
                     @if ($seleccionada->presentada_at)
                         <p>Presentada el {{ $seleccionada->presentada_at->format('d/m/Y H:i') }} · Acuse {{ $seleccionada->acuse }}</p>
                     @endif
@@ -131,14 +144,14 @@
                     </div>
                     @unless ($cerrada)
                         @if (!$seleccionada->presentada_at)
-                            <form method="POST" action="{{ route('proyectos.licitaciones.ofertas.presentar', [$licitacion, $seleccionada->id]) }}" class="mb-4">
+                            <form method="POST" action="{{ route('proyectos.licitaciones.ofertas.presentar', [$licitacion, $seleccionada->id]) }}" class="ofertas-accion">
                                 @csrf
                                 <label for="acuse" class="form-label">Folio o referencia del acuse de entrega</label>
                                 <input id="acuse" name="acuse" class="form-control mb-2" required maxlength="255" value="{{ old('acuse') }}">
                                 <button class="btn btn-primary">Registrar presentación</button>
                             </form>
                         @else
-                            <form method="POST" action="{{ route('proyectos.licitaciones.ofertas.adjudicar', [$licitacion, $seleccionada->id]) }}" class="mb-4">
+                            <form method="POST" action="{{ route('proyectos.licitaciones.ofertas.adjudicar', [$licitacion, $seleccionada->id]) }}" class="ofertas-accion">
                                 @csrf
                                 <label for="referencia_fallo" class="form-label">Folio o referencia del fallo</label>
                                 <input id="referencia_fallo" name="referencia_fallo" class="form-control mb-2" required maxlength="255" value="{{ old('referencia_fallo') }}">
@@ -253,8 +266,231 @@
                         })();
                     </script>
                 @endunless
+            @else
+                <p class="ofertas-vacio">Selecciona una licitación para abrir su expediente y consultar sus ofertas.</p>
             @endif
         </div>
     </div>
 </section>
+<style>
+    .ofertas-licitacion {
+        --oferta-azul: #12417f;
+        --oferta-azul-profundo: #102b50;
+        --oferta-tinta: #172c47;
+        --oferta-secundario: #51647b;
+        --oferta-borde: #d8e3ee;
+        --oferta-fondo: #f1f6fb;
+        padding: clamp(12px, 2vw, 28px);
+        background: var(--oferta-fondo);
+        color: var(--oferta-tinta);
+    }
+
+    .ofertas-superficie {
+        max-width: 1500px;
+        margin-inline: auto;
+        overflow: hidden;
+        border: 1px solid var(--oferta-borde);
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 12px 32px rgba(16, 43, 80, .08);
+    }
+
+    .ofertas-encabezado {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 24px;
+        padding: clamp(20px, 3vw, 34px);
+        background: linear-gradient(112deg, var(--oferta-azul-profundo), #1d5092);
+        color: #fff;
+    }
+
+    .ofertas-encabezado h1 {
+        margin: 0;
+        color: inherit;
+        font-size: clamp(23px, 3vw, 34px);
+        font-weight: 750;
+        line-height: 1.15;
+    }
+
+    .ofertas-encabezado a {
+        padding: 8px 12px;
+        border: 1px solid #a5bad8;
+        border-radius: 8px;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .ofertas-encabezado a:hover { background: rgba(255, 255, 255, .14); }
+    .ofertas-contenido { padding: clamp(15px, 2.5vw, 30px); }
+    .ofertas-licitacion a { text-underline-offset: 3px; }
+
+    .ofertas-selector {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 12px;
+        padding: 16px;
+        border: 1px solid var(--oferta-borde);
+        border-radius: 12px;
+        background: #f7faff;
+    }
+
+    .ofertas-licitacion label {
+        display: block;
+        margin-block: 10px 5px;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .ofertas-selector label { margin-top: 0; }
+
+    .ofertas-licitacion :is(.form-select, .form-control) {
+        display: block;
+        width: 100%;
+        min-height: 40px;
+        margin: 0 0 8px;
+        padding: 7px 11px;
+        border: 1px solid #acbfd4;
+        border-radius: 8px;
+        background: #fff;
+        color: var(--oferta-tinta);
+        font: inherit;
+    }
+
+    .ofertas-selector .form-select { margin: 0; }
+    .ofertas-licitacion input[type="file"] { padding: 6px; }
+    .ofertas-licitacion input::file-selector-button {
+        margin-inline-end: 10px;
+        padding: 5px 9px;
+        border: 0;
+        border-radius: 5px;
+        background: #e7eff9;
+        color: var(--oferta-azul);
+        font-weight: 650;
+        cursor: pointer;
+    }
+
+    .ofertas-licitacion .btn {
+        display: inline-flex;
+        min-height: 40px;
+        align-items: center;
+        justify-content: center;
+        margin-top: 6px;
+        padding: 8px 14px;
+        border: 1px solid var(--oferta-azul);
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .ofertas-licitacion .btn-primary { background: var(--oferta-azul); color: #fff; }
+    .ofertas-licitacion .btn-primary:hover { background: var(--oferta-azul-profundo); }
+    .ofertas-licitacion .btn-outline-secondary { background: #fff; color: var(--oferta-azul); }
+    .ofertas-licitacion .btn-outline-danger { border-color: #b86566; background: #fff; color: #9f3032; }
+    .ofertas-licitacion .btn:disabled { opacity: .6; cursor: default; }
+
+    .ofertas-licitacion :is(a, button, input, select, summary):focus-visible {
+        outline: 3px solid #377dc7;
+        outline-offset: 2px;
+    }
+
+    .ofertas-ficha {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        margin-block: 22px 16px;
+        padding: 18px 20px;
+        border: 1px solid var(--oferta-borde);
+        border-inline-start: 4px solid var(--oferta-azul);
+        border-radius: 10px;
+        background: #f5f9ff;
+    }
+
+    .ofertas-folio { color: var(--oferta-azul); font-size: 12px; font-weight: 750; }
+    .ofertas-ficha h2 { margin: 4px 0 0; color: var(--oferta-tinta); font-size: clamp(18px, 2vw, 24px); }
+    .ofertas-plazo p { margin: 6px 0 0; color: var(--oferta-secundario); font-size: 13px; }
+
+    .ofertas-estado {
+        display: inline-block;
+        padding: 4px 9px;
+        border-radius: 999px;
+        background: #e8eff8;
+        color: #274365;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .ofertas-estado-presentada { background: #fff1d0; color: #754a09; }
+    .ofertas-estado-final { background: #ddf2e8; color: #216040; }
+
+    .ofertas-herramientas {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+        align-items: start;
+        gap: 14px;
+    }
+
+    .ofertas-licitacion details {
+        margin-bottom: 16px;
+        border: 1px solid var(--oferta-borde);
+        border-radius: 10px;
+        background: #fff;
+    }
+
+    .ofertas-licitacion summary {
+        padding: 13px 16px;
+        border-radius: inherit;
+        background: #f2f7fd;
+        color: var(--oferta-azul-profundo);
+        font-size: 15px;
+        font-weight: 750;
+        cursor: pointer;
+    }
+
+    .ofertas-licitacion details[open] summary { border-radius: 10px 10px 0 0; border-bottom: 1px solid var(--oferta-borde); }
+    .ofertas-licitacion details > :not(summary) { margin: 0; padding: 14px 16px; }
+    .ofertas-licitacion details > ul:empty { display: none; }
+    .ofertas-licitacion details ul { list-style-position: inside; }
+    .ofertas-licitacion .small { color: var(--oferta-secundario); font-size: 13px; }
+    .ofertas-subtitulo { margin: 18px 0 8px; color: var(--oferta-azul-profundo); font-size: 17px; font-weight: 750; }
+
+    .ofertas-licitacion .table-responsive {
+        overflow-x: auto;
+        margin-bottom: 16px;
+        border: 1px solid var(--oferta-borde);
+        border-radius: 10px;
+    }
+
+    .ofertas-licitacion table { width: 100%; margin: 0; border-collapse: collapse; }
+    .ofertas-licitacion :is(th, td) { padding: 10px 12px; text-align: start; font-size: 13px; }
+    .ofertas-licitacion th { background: var(--oferta-azul-profundo); color: #fff; white-space: nowrap; font-weight: 650; }
+    .ofertas-licitacion tbody tr + tr { border-top: 1px solid var(--oferta-borde); }
+    .ofertas-licitacion tbody tr:nth-child(even) { background: #f7faff; }
+    .ofertas-licitacion tbody .table-active { background: #e5effc; }
+    .ofertas-licitacion td .form-control { min-width: 100px; margin: 0; }
+    .ofertas-licitacion td .form-select { min-width: 120px; margin: 0; }
+
+    .ofertas-accion, .ofertas-vacio, .ofertas-licitacion .alert {
+        margin-block: 14px;
+        padding: 14px 16px;
+        border: 1px solid var(--oferta-borde);
+        border-radius: 10px;
+        background: #f7faff;
+    }
+
+    .ofertas-licitacion .alert-success { border-color: #abcfba; background: #e7f6ed; color: #225e40; }
+    .ofertas-licitacion .alert-danger { border-color: #dfb0b2; background: #fff0f0; color: #852e34; list-style-position: inside; }
+    .ofertas-vacio { color: var(--oferta-secundario); }
+
+    @media (max-width: 540px) {
+        .ofertas-selector { grid-template-columns: 1fr; }
+        .ofertas-selector .btn { justify-self: start; margin: 0; }
+    }
+</style>
 @endsection
