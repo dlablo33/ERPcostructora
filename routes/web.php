@@ -406,6 +406,11 @@ Route::prefix('config')->middleware(['auth', 'admin'])->group(function () {
     Route::put('/general', [ConfigController::class, 'updateGeneral'])->name('config.general.update');
     Route::get('/company', [ConfigController::class, 'company'])->name('config.company');
     Route::put('/company', [ConfigController::class, 'updateCompany'])->name('config.company.update');
+    // Facturación electrónica del emisor (CSD y PAC)
+    Route::get('/cfdi', [\App\Http\Controllers\Facturacion\EmisorCfdiController::class, 'estado'])->name('config.cfdi');
+    Route::post('/cfdi/datos', [\App\Http\Controllers\Facturacion\EmisorCfdiController::class, 'guardarDatos'])->name('config.cfdi.datos');
+    Route::post('/cfdi/csd', [\App\Http\Controllers\Facturacion\EmisorCfdiController::class, 'subirCsd'])->name('config.cfdi.csd');
+    Route::post('/cfdi/probar', [\App\Http\Controllers\Facturacion\EmisorCfdiController::class, 'probar'])->name('config.cfdi.probar');
     Route::get('/email', [ConfigController::class, 'email'])->name('config.email');
     Route::put('/email', [ConfigController::class, 'updateEmail'])->name('config.email.update');
     Route::post('/email/test', [ConfigController::class, 'testEmail'])->name('config.email.test');

@@ -77,9 +77,9 @@ class Factura extends Model
             return 0;
         }
         
-        // Si ya tiene saldo_disponible guardado, usarlo
-        if ($this->saldo_disponible !== null) {
-            return $this->saldo_disponible;
+        // Si ya tiene saldo_disponible guardado, usarlo (se lee el atributo crudo: leer la propiedad volvería a llamar a este accessor)
+        if (($this->attributes['saldo_disponible'] ?? null) !== null) {
+            return $this->attributes['saldo_disponible'];
         }
         
         // Calcular saldo: total - suma de notas de crédito aplicadas

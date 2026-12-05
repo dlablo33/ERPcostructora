@@ -20,6 +20,7 @@ use App\Models\Proyecto;
 use App\Models\ProyectoPartida;
 use App\Models\Articulo;
 use App\Models\User;
+use App\Services\Cfdi\Motor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -108,6 +109,7 @@ class FacturaController extends Controller
                     'f.contacto_id', 'f.proyecto_id', 'f.created_at',
                     'cf.timbrefiscaldigitalUUID as uuid',
                     'cf.timbrefiscaldigitalFechaTimbrado as fecha_timbrado',
+                    'cf.cancelacion_estatus',
                     'cs.serie',
                     'c.razon_social as cliente_nombre',
                     'c.rfc as cliente_rfc',
@@ -474,7 +476,8 @@ class FacturaController extends Controller
                 'conceptos.*.partida_id'    => 'nullable|exists:proyecto_partidas,id',
             ]);
 
-            $serie = DB::table('cat_series')->where('cat_serie_id', $request->cat_serie_id)->first();
+            // Bloquea la serie hasta el commit para que dos facturas simultáneas no tomen el mismo folio
+            $serie = DB::table('cat_series')->where('cat_serie_id', $request->cat_serie_id)->lockForUpdate()->first();
             if (!$serie) throw new \Exception('Serie no encontrada');
             $folio = str_pad(($serie->folio_actual ?? 0) + 1, 6, '0', STR_PAD_LEFT);
 
@@ -606,7 +609,7 @@ class FacturaController extends Controller
 
             if ($request->timbrar) {
                 $factura = Factura::find($facturaId);
-                $timbrado = app(TimbradoController::class)->timbrarFactura($factura);
+                $timbrado = Motor::timbrar($factura);
 
                 if ($timbrado['success']) {
                     $response['message']  = 'Factura timbrada correctamente';
@@ -637,52 +640,22 @@ class FacturaController extends Controller
 
     public function timbrarFactura(Request $request, $id)
     {
-        try {
-            $factura = Factura::find($id);
-            if (!$factura) {
-                return response()->json(['success' => false, 'message' => 'Factura no encontrada'], 404);
-            }
-
-            if ((int) $factura->estatus === self::ESTATUS_TIMBRADA) {
-                return response()->json(['success' => false, 'message' => 'La factura ya está timbrada'], 422);
-            }
-            if ((int) $factura->estatus === self::ESTATUS_CANCELADA) {
-                return response()->json(['success' => false, 'message' => 'La factura está cancelada'], 422);
-            }
-
-            DB::table('facturas')->where('factura_id', $id)->update([
-                'estatus' => self::ESTATUS_TIMBRANDO,
-                'updated_at' => now(),
-            ]);
-
-            $timbrado = app(TimbradoController::class)->timbrarFactura($factura);
-
-            if (!$timbrado['success']) {
-                DB::table('facturas')->where('factura_id', $id)->update([
-                    'estatus' => self::ESTATUS_PENDIENTE,
-                    'updated_at' => now(),
-                ]);
-                return response()->json([
-                    'success' => false,
-                    'message' => $timbrado['error'],
-                ], 500);
-            }
-
-            return response()->json([
-                'success' => true,
-                'uuid'    => $timbrado['uuid'],
-                'message' => 'Factura timbrada correctamente',
-                'estatus' => self::ESTATUS_TIMBRADA,
-            ]);
-
-        } catch (\Exception $e) {
-            Log::error('Error al timbrar factura #' . $id . ': ' . $e->getMessage());
-            DB::table('facturas')->where('factura_id', $id)->update([
-                'estatus' => self::ESTATUS_PENDIENTE,
-                'updated_at' => now(),
-            ]);
-            return response()->json(['success' => false, 'message' => 'Error al timbrar: ' . $e->getMessage()], 500);
+        $factura = Factura::find($id);
+        if (!$factura) {
+            return response()->json(['success' => false, 'message' => 'Factura no encontrada'], 404);
         }
+
+        $timbrado = Motor::timbrar($factura);
+        if (!$timbrado['success']) {
+            return response()->json(['success' => false, 'message' => $timbrado['error']], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'uuid'    => $timbrado['uuid'],
+            'message' => 'Factura timbrada correctamente',
+            'estatus' => self::ESTATUS_TIMBRADA,
+        ]);
     }
 
     public function cancelarFactura(Request $request, $id)
@@ -704,56 +677,40 @@ class FacturaController extends Controller
 
             $refactura = DB::table('facturas')->where('factura_origen_id', $id)->whereNull('deleted_at')->first();
             if ($refactura) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No se puede cancelar: ya tiene una re-factura asociada (#'
-                        . $refactura->factura_id . '). Cancela primero la re-factura.',
-                ], 422);
+                // La re-factura ya sustituye a ésta: solo procede el motivo 01 con el UUID de la re-factura (flujo de sustitución del SAT)
+                $uuidRefactura = DB::table('cfdi')->where('factura_id', $refactura->factura_id)->value('timbrefiscaldigitalUUID');
+                $esSustitucion = $request->input('motivo_sat') === '01' && $uuidRefactura
+                    && strcasecmp(trim((string) $request->input('folio_sustitucion')), $uuidRefactura) === 0;
+                if (!$esSustitucion) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Esta factura ya tiene una re-factura (#' . $refactura->factura_id . ').'
+                            . ($uuidRefactura ? ' Para cancelarla usa el motivo 01 con el UUID de la re-factura: ' . strtoupper($uuidRefactura)
+                                              : ' Timbra primero la re-factura.'),
+                    ], 422);
+                }
             }
 
-            $motivo           = $request->input('motivo_sat', '02');
+            $motivo           = (string) $request->input('motivo_sat', '02');
             $folioSustitucion = $request->input('folio_sustitucion');
-            $motivoTexto      = $request->input('motivo', '');
+            $motivoTexto      = trim((string) $request->input('motivo', ''));
 
-            $cancelacion = app(TimbradoController::class)->cancelarFactura($factura, $motivo, $folioSustitucion);
-
+            $cancelacion = Motor::cancelar($factura, $motivo, $folioSustitucion);
             if (!$cancelacion['success']) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $cancelacion['error'],
-                ], 500);
+                return response()->json(['success' => false, 'message' => $cancelacion['error']], 422);
             }
 
-            if (Schema::hasTable('bitacora_factura')) {
-                DB::table('bitacora_factura')->insert([
-                    'factura_id' => $id,
-                    'accion'     => 'cancelacion',
-                    'detalle'    => json_encode([
-                        'motivo'            => $motivoTexto,
-                        'motivo_sat'        => $motivo,
-                        'folio_sustitucion' => $folioSustitucion,
-                        'codigo_sat'        => $cancelacion['codigo'] ?? null,
-                        'user_id'           => Auth::id(),
-                        'fecha'             => now()->toDateTimeString(),
-                    ]),
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
-
-            if (!empty($cancelacion['acuse'])) {
-                Storage::put("acuses_cancelacion/{$factura->factura_id}.xml", base64_decode($cancelacion['acuse']));
-            }
-
+            $etiqueta = $cancelacion['en_proceso'] ? 'CANCELACIÓN SOLICITADA' : 'CANCELADA';
             $facturaActual = DB::table('facturas')->where('factura_id', $id)->first();
-            $nuevaObs = trim(($facturaActual->observaciones ?? '') . "\n[CANCELADA " . now()->format('Y-m-d H:i') . "] " . $motivoTexto);
+            $nuevaObs = trim(($facturaActual->observaciones ?? '') . "\n[{$etiqueta} " . now()->format('Y-m-d H:i') . "] " . $motivoTexto);
             DB::table('facturas')->where('factura_id', $id)->update(['observaciones' => $nuevaObs]);
 
             return response()->json([
-                'success' => true,
-                'message' => 'Factura cancelada correctamente',
-                'codigo'  => $cancelacion['codigo'] ?? null,
-                'estatus' => self::ESTATUS_CANCELADA,
+                'success'    => true,
+                'message'    => $cancelacion['mensaje'],
+                'codigo'     => $cancelacion['codigo'] ?? null,
+                'en_proceso' => $cancelacion['en_proceso'],
+                'estatus'    => $cancelacion['estatus'],
             ]);
 
         } catch (\Exception $e) {

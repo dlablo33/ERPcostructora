@@ -1104,6 +1104,8 @@
                         <i class="fas fa-save"></i> Guardar Información
                     </button>
                 </form>
+
+                @include('config.partials.cfdi-emisor')
             </div>
 
             <!-- ==========================================

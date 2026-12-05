@@ -4,19 +4,17 @@
 namespace App\Http\Controllers\Facturacion;
 
 use App\Http\Controllers\Controller;
-use App\Services\CFDIService;
+use App\Models\Facturacion\Factura;
+use App\Services\Cfdi\Motor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class CFDIController extends Controller
 {
-    protected $cfdiService;
-
-    public function __construct(CFDIService $cfdiService)
+    public function __construct()
     {
         $this->middleware('auth');
-        $this->cfdiService = $cfdiService;
     }
 
     /**
@@ -234,217 +232,42 @@ class CFDIController extends Controller
      */
     public function timbrar($id)
     {
-        try {
-            // 1. Obtener datos de la factura
-            $factura = DB::table('facturas as f')
-                ->leftJoin('contactos as cont', 'f.contacto_id', '=', 'cont.contacto_id')
-                ->leftJoin('cat_series as cs', 'f.cat_serie_id', '=', 'cs.cat_serie_id')
-                ->where('f.factura_id', $id)
-                ->select(
-                    'f.*',
-                    'cont.razon_social as receptor_nombre',
-                    'cont.rfc as receptor_rfc',
-                    'cont.codigo_postal as receptor_cp',
-                    'cs.serie'
-                )
-                ->first();
-
-            if (!$factura) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Factura no encontrada'
-                ], 404);
-            }
-
-            // 2. Obtener conceptos
-            $conceptos = DB::table('facturas_conceptos')
-                ->where('factura_id', $factura->factura_id)
-                ->get();
-
-            // 3. Preparar datos para CFDI
-            $cfdiData = [
-                'fecha' => $factura->fecha ?? date('Y-m-d\TH:i:s'),
-                'tipo' => 'I',
-                'forma_pago' => $factura->forma_pago ?? '01',
-                'metodo_pago' => $factura->metodo_pago ?? 'PUE',
-                'moneda' => 'MXN',
-                'tipo_cambio' => '1',
-                'subtotal' => (float) ($factura->subtotal ?? 0),
-                'total' => (float) ($factura->total ?? 0),
-                'cp' => config('cfdi.emisor.cp', '45100'),
-                'emisor_rfc' => config('cfdi.emisor.rfc'),
-                'emisor_nombre' => config('cfdi.emisor.nombre'),
-                'regimen_fiscal' => config('cfdi.emisor.regimen_fiscal', '601'),
-                'receptor_rfc' => $factura->receptor_rfc ?? 'XAXX010101000',
-                'receptor_nombre' => $factura->receptor_nombre ?? 'PUBLICO EN GENERAL',
-                'uso_cfdi' => $factura->uso_cfdi ?? 'G01',
-                'receptor_cp' => $factura->receptor_cp ?? '64000',
-                'receptor_regimen' => '616', // Valor por defecto
-                'conceptos' => $conceptos->map(function($item) {
-                    return [
-                        'clave' => $item->clave_prod_serv ?? '01010101',
-                        'cantidad' => (float) ($item->cantidad ?? 1),
-                        'unidad' => $item->unidad ?? 'ACT',
-                        'descripcion' => $item->descripcion ?? 'Producto/Servicio',
-                        'precio' => (float) ($item->precio_unitario ?? 0),
-                        'importe' => (float) ($item->importe ?? 0),
-                        'iva' => (float) ($item->iva ?? 0),
-                        'objeto_imp' => '02',
-                    ];
-                })->toArray()
-            ];
-
-            // 4. Timbrar
-            $resultado = $this->cfdiService->timbrarCFDI($cfdiData);
-
-            if ($resultado['success']) {
-                // 5. Guardar en la base de datos
-                DB::table('cfdi')->insert([
-                    'factura_id' => $factura->factura_id,
-                    'comprobanteSerie' => $factura->serie ?? 'A',
-                    'comprobanteFolio' => $factura->folio ?? '0001',
-                    'comprobanteFecha' => date('Y-m-d'),
-                    'comprobanteSubTotal' => $factura->subtotal ?? 0,
-                    'comprobanteTotal' => $factura->total ?? 0,
-                    'comprobanteMoneda' => 'MXN',
-                    'comprobanteTipoDeComprobante' => 'I',
-                    'comprobanteMetodoPago' => 'PUE',
-                    'comprobanteFormaPago' => '01',
-                    'comprobanteTipoCambio' => 1,
-                    'timbrefiscaldigitalUUID' => $resultado['uuid'],
-                    'timbrefiscaldigitalFechaTimbrado' => $resultado['fecha_timbrado'],
-                    'timbrefiscaldigitalSelloCFD' => $resultado['sello'] ?? '',
-                    'timbrefiscaldigitalNoCertificadoSAT' => $resultado['no_certificado'] ?? '',
-                    'xml' => $resultado['xml_timbrado'] ?? '',
-                    'qr_code' => $resultado['qr_code'] ?? '',
-                    'created_at' => now(),
-                    'updated_at' => now()
-                ]);
-
-                // 6. Actualizar estatus de factura
-                DB::table('facturas')
-                    ->where('factura_id', $factura->factura_id)
-                    ->update(['estatus' => 19]); // Timbrada
-
-                return response()->json([
-                    'success' => true,
-                    'message' => '✅ CFDI timbrado correctamente',
-                    'uuid' => $resultado['uuid'],
-                    'fecha_timbrado' => $resultado['fecha_timbrado'],
-                    'qr_code' => $resultado['qr_code']
-                ]);
-            } else {
-                return response()->json([
-                    'success' => false,
-                    'message' => '❌ Error al timbrar',
-                    'error' => $resultado['message']
-                ], 500);
-            }
-
-        } catch (\Exception $e) {
-            \Log::error('Error al timbrar: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
-        }
+        $factura = Factura::find($id);
+        if (!$factura) return response()->json(['success' => false, 'message' => 'Factura no encontrada'], 404);
+        $r = Motor::timbrar($factura);
+        return $r['success']
+            ? response()->json(['success' => true, 'message' => 'CFDI timbrado correctamente', 'uuid' => $r['uuid']])
+            : response()->json(['success' => false, 'message' => $r['error']], 422);
     }
 
     /**
-     * CANCELAR UN CFDI
+     * CANCELAR UN CFDI (id = cfdi_id). Motivo SAT por defecto 02.
      */
-    public function cancelar($id)
+    public function cancelar(Request $request, $id)
     {
-        try {
-            $cfdi = DB::table('cfdi')->where('cfdi_id', $id)->first();
-            
-            if (!$cfdi) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'CFDI no encontrado'
-                ], 404);
-            }
-
-            $factura = DB::table('facturas')
-                ->where('factura_id', $cfdi->factura_id)
-                ->first();
-
-            $resultado = $this->cfdiService->cancelarCFDI(
-                $cfdi->timbrefiscaldigitalUUID,
-                config('cfdi.emisor.rfc'),
-                $factura->receptor_rfc ?? null,
-                $cfdi->comprobanteTotal ?? null
-            );
-
-            if ($resultado['success']) {
-                // Actualizar estatus en BD
-                DB::table('cfdi')
-                    ->where('cfdi_id', $id)
-                    ->update([
-                        'cancelado' => 1,
-                        'fecha_cancelacion' => $resultado['fecha_cancelacion'],
-                        'updated_at' => now()
-                    ]);
-
-                DB::table('facturas')
-                    ->where('factura_id', $cfdi->factura_id)
-                    ->update(['estatus' => 21]); // Cancelada
-
-                return response()->json([
-                    'success' => true,
-                    'message' => '✅ CFDI cancelado correctamente',
-                    'fecha_cancelacion' => $resultado['fecha_cancelacion']
-                ]);
-            } else {
-                return response()->json([
-                    'success' => false,
-                    'message' => '❌ Error al cancelar',
-                    'error' => $resultado['message']
-                ], 500);
-            }
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
-        }
+        $factura = $this->facturaDeCfdi($id);
+        if (!$factura) return response()->json(['success' => false, 'message' => 'CFDI no encontrado'], 404);
+        $r = Motor::cancelar($factura, (string) $request->input('motivo_sat', '02'), $request->input('folio_sustitucion'));
+        return $r['success']
+            ? response()->json(['success' => true, 'message' => $r['mensaje'], 'en_proceso' => $r['en_proceso'], 'codigo' => $r['codigo'] ?? null])
+            : response()->json(['success' => false, 'message' => $r['error']], 422);
     }
 
     /**
-     * CONSULTAR ESTADO DE UN CFDI
+     * CONSULTAR ESTADO DE UN CFDI EN EL SAT (id = cfdi_id)
      */
     public function consultarEstado($id)
     {
-        try {
-            $cfdi = DB::table('cfdi')->where('cfdi_id', $id)->first();
-            
-            if (!$cfdi) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'CFDI no encontrado'
-                ], 404);
-            }
+        $factura = $this->facturaDeCfdi($id);
+        if (!$factura) return response()->json(['success' => false, 'message' => 'CFDI no encontrado'], 404);
+        $r = Motor::consultar($factura);
+        return response()->json($r + ['message' => $r['error'] ?? null], $r['success'] ? 200 : 422);
+    }
 
-            $factura = DB::table('facturas')
-                ->where('factura_id', $cfdi->factura_id)
-                ->first();
-
-            $resultado = $this->cfdiService->consultarEstado(
-                $cfdi->timbrefiscaldigitalUUID,
-                config('cfdi.emisor.rfc'),
-                $factura->receptor_rfc ?? 'XAXX010101000',
-                $cfdi->comprobanteTotal ?? 0
-            );
-
-            return response()->json($resultado);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
-        }
+    private function facturaDeCfdi($cfdiId): ?Factura
+    {
+        $facturaId = DB::table('cfdi')->where('cfdi_id', $cfdiId)->value('factura_id');
+        return $facturaId ? Factura::find($facturaId) : null;
     }
 
     /**

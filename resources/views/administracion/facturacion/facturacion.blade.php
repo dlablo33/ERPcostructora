@@ -712,7 +712,17 @@ function fetchJSON(url, options = {}) {
     const opts = Object.assign({ headers: { 'Accept': 'application/json' } }, options);
     opts.headers = Object.assign({ 'Accept': 'application/json' }, options.headers || {});
     return fetch(url, opts).then(response => {
-        if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`);
+        if (!response.ok) {
+            const ctErr = response.headers.get('content-type') || '';
+            if (ctErr.includes('application/json')) {
+                return response.json().then(d => {
+                    // Errores de negocio (timbrado/cancelación) vienen como JSON con success=false y message
+                    if (d && d.success === false && d.message) return d;
+                    throw new Error(d.message || `HTTP ${response.status}`);
+                });
+            }
+            throw new Error(`HTTP ${response.status} ${response.statusText}`);
+        }
         const ct = response.headers.get('content-type') || '';
         if (!ct.includes('application/json')) {
             return response.text().then(t => { throw new Error('Respuesta no es JSON: ' + t.substring(0, 200)); });
@@ -898,7 +908,7 @@ function cargarTabla() {
             ? `<i class="fas fa-edit" style="color: #ffc107; cursor: pointer;" title="Editar" data-id="${item.factura_id}"></i>` : '';
 
         row.innerHTML = `
-            <td style="padding: 10px 6px; text-align: center;"><span class="badge ${getBadgeClass(estatusTexto)}">${getEstatusDisplay(estatusTexto)}</span></td>
+            <td style="padding: 10px 6px; text-align: center;"><span class="badge ${getBadgeClass(estatusTexto)}">${getEstatusDisplay(estatusTexto)}</span>${item.cancelacion_estatus === 'En proceso' ? '<div style="font-size:10px;color:#b45309;margin-top:3px;" title="El receptor debe aceptar la cancelación">Cancelación en proceso</div>' : ''}</td>
             <td style="padding: 10px 6px; text-align: center;">${formatDate(item.fecha)}</td>
             <td style="padding: 10px 6px;">${item.serie || '-'}</td>
             <td style="padding: 10px 6px; text-align: center;"><strong>${item.folio || '-'}</strong></td>
@@ -1168,9 +1178,9 @@ function cancelarFactura(id) {
             showLoading(false);
             if (data.success) {
                 Swal.fire({
-                    icon: 'success',
-                    title: 'Factura cancelada',
-                    html: `Código SAT: <b>${data.codigo}</b>`,
+                    icon: data.en_proceso ? 'info' : 'success',
+                    title: data.en_proceso ? 'Cancelación solicitada' : 'Factura cancelada',
+                    html: `${data.message || ''}<br>Código SAT: <b>${data.codigo || '-'}</b>`,
                     confirmButtonColor: '#083CAE',
                     didOpen: () => { Swal.getContainer().style.zIndex = '40000'; }
                 });

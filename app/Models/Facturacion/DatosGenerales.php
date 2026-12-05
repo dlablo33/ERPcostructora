@@ -16,9 +16,17 @@ class DatosGenerales extends Model
         'codigo_postal', 'municipio', 'estado', 'pais', 'satcat_regimen_fiscal_clave',
         'logo_path', 'certificado_cer', 'certificado_key', 'certificado_password',
         'certificado_no_serie', 'activo',
+        'certificado_rfc', 'certificado_vigencia_desde', 'certificado_vigencia_hasta', 'certificado_subido_at',
+        'pac_proveedor', 'pac_ambiente', 'pac_usuario', 'pac_password',
     ];
 
-    protected $casts = ['activo' => 'boolean'];
+    // Secretos del timbrado: nunca viajan en JSON
+    protected $hidden = ['certificado_password', 'pac_password', 'certificado_key'];
+
+    protected $casts = [
+        'activo' => 'boolean',
+        'certificado_vigencia_desde' => 'datetime', 'certificado_vigencia_hasta' => 'datetime', 'certificado_subido_at' => 'datetime',
+    ];
 
     public function series() { return $this->hasMany(CatSerie::class, 'datos_generales_id'); }
     public function sucursales() { return $this->hasMany(CatSucursal::class, 'datos_generales_id'); }
