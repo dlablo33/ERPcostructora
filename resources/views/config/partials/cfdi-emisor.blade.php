@@ -77,6 +77,30 @@
                         <div class="help-text">Se usa como lugar de expedición cuando la sucursal no tiene código postal.</div>
                     </div>
                 </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Registro patronal (IMSS)</label>
+                        <input type="text" class="form-control" x-model="f.registro_patronal" maxlength="20" style="text-transform:uppercase">
+                        <div class="help-text">Obligatorio para timbrar recibos de nómina de trabajadores con seguridad social.</div>
+                    </div>
+                    <div class="form-group">
+                        <label>Clase de riesgo de trabajo</label>
+                        <select class="form-control" x-model="f.riesgo_puesto">
+                            <option value="">Selecciona…</option>
+                            <option value="1">Clase I</option><option value="2">Clase II</option><option value="3">Clase III</option>
+                            <option value="4">Clase IV</option><option value="5">Clase V</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Entidad donde se presta el servicio</label>
+                        <select class="form-control" x-model="f.entidad_federativa">
+                            <option value="">Selecciona…</option>
+                            @foreach(\App\Services\Cfdi\Nominas::ESTADOS as $clave => $nombre)
+                                <option value="{{ $clave }}">{{ $nombre }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
                 <template x-if="empresa && (!f.rfc || !f.razon_social)">
                     <button type="button" class="btn-config btn-config-outline btn-config-sm" @click="copiarEmpresa()"><i class="fas fa-copy"></i> Usar los datos de la empresa</button>
                 </template>
@@ -188,6 +212,8 @@ function emisorCfdi() {
                 id: this.e.id, razon_social: this.e.razon_social || '', rfc: this.e.rfc || '', regimen: this.e.regimen || '',
                 codigo_postal: this.e.codigo_postal || '', pac_ambiente: this.e.pac_ambiente || 'pruebas',
                 pac_usuario: this.e.pac_usuario || '', pac_password: '',
+                registro_patronal: this.e.registro_patronal || '', riesgo_puesto: this.e.riesgo_puesto || '',
+                entidad_federativa: this.e.entidad_federativa || '',
             };
         },
         copiarEmpresa() {

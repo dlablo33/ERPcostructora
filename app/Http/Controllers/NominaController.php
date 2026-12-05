@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Maatwebsite\Excel\Facades\Excel;
 use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\Nomina\Calculadora;
+use App\Services\Cfdi\Nominas;
+use App\Services\Cfdi\Representacion;
 
 class NominaController extends Controller
 {
@@ -215,7 +218,9 @@ class NominaController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'periodo_tipo' => 'required|in:quincenal,semanal,mensual',
+                'periodo_tipo' => 'required|in:quincenal,semanal,catorcenal,mensual',
+                'fecha_pago' => 'nullable|date',
+                'descontar_faltas' => 'nullable|boolean',
                 'periodo_inicio' => 'required|date',
                 'periodo_fin' => 'required|date|after_or_equal:periodo_inicio',
                 'empleados' => 'required|array|min:1',
@@ -250,6 +255,7 @@ class NominaController extends Controller
                     $existe = Nomina::where('empleado_id', $empleadoId)
                         ->where('periodo_inicio', $periodoInicio->format('Y-m-d'))
                         ->where('periodo_fin', $periodoFin->format('Y-m-d'))
+                        ->where('estatus', '!=', Nomina::ESTATUS_CANCELADA)
                         ->exists();
                     
                     if ($existe) {
@@ -267,7 +273,10 @@ class NominaController extends Controller
                         continue;
                     }
                     
-                    $nomina = $this->calcularNominaEmpleado($empleado, $periodoInicio, $periodoFin, $periodoTipo);
+                    $nomina = $this->calcularNominaEmpleado($empleado, $periodoInicio, $periodoFin, $periodoTipo, [
+                        'fecha_pago' => $request->fecha_pago ?: $periodoFin->toDateString(),
+                        'descontar_faltas' => $request->boolean('descontar_faltas', true),
+                    ]);
                     
                     if ($nomina) {
                         $resultados[] = $nomina;
@@ -278,8 +287,8 @@ class NominaController extends Controller
                     }
                     
                 } catch (\Exception $e) {
-                    Log::error("❌ Error calculando nómina para empleado {$empleadoId}: " . $e->getMessage());
-                    $errores[] = "Error con empleado ID {$empleadoId}: " . $e->getMessage();
+                    Log::warning("Nómina no calculada para empleado {$empleadoId}: " . $e->getMessage());
+                    $errores[] = $e->getMessage();
                 }
             }
             
@@ -318,74 +327,24 @@ class NominaController extends Controller
     /**
      * Calcular nómina para un empleado específico
      */
-    private function calcularNominaEmpleado($empleado, $periodoInicio, $periodoFin, $periodoTipo)
+    private function calcularNominaEmpleado($empleado, $periodoInicio, $periodoFin, $periodoTipo, array $opciones = [])
     {
-        try {
-            $diasTrabajados = $this->calcularDiasTrabajados($empleado, $periodoInicio, $periodoFin);
-            
-            if ($diasTrabajados <= 0) {
-                Log::warning("⚠️ Empleado sin días trabajados: " . $this->getNombreCompleto($empleado));
-                return null;
-            }
-            
-            $sueldoDiario = $this->obtenerSueldoDiario($empleado);
-            if ($sueldoDiario <= 0) {
-                Log::warning("⚠️ Empleado sin sueldo definido: " . $this->getNombreCompleto($empleado));
-                return null;
-            }
-            
-            $sueldoBase = $sueldoDiario * $diasTrabajados;
-            $bonoAsistencia = $this->calcularBonoAsistencia($empleado, $periodoInicio, $periodoFin);
-            $bonoProductividad = $empleado->bono_productividad ?? 0;
-            $bonoAdministrativo = $empleado->bono_administrativo ?? 0;
-            
-            $totalPercepciones = $sueldoBase + $bonoAsistencia + $bonoProductividad + $bonoAdministrativo;
-            
-            $isr = $this->calcularISR($totalPercepciones);
-            $imss = $this->calcularIMSS($sueldoBase);
-            $infonavit = $this->calcularInfonavit($empleado, $sueldoBase);
-            $pensionAlimenticia = $empleado->pension_alimenticia ?? 0;
-            $fonacot = $empleado->fonacot ?? 0;
-            
-            $totalDeducciones = $isr + $imss + $infonavit + $pensionAlimenticia + $fonacot;
-            $netoPagar = max(0, $totalPercepciones - $totalDeducciones);
-            
-            $folio = Nomina::generarFolio($periodoTipo, $periodoInicio, $periodoFin, $empleado->plantilla_id);
-            $nombreCompleto = $this->getNombreCompleto($empleado);
-            $puestoNombre = $empleado->puesto ? $empleado->puesto->nombre : ($empleado->puesto_nombre ?? 'Sin puesto');
-            
-            $nomina = Nomina::create([
-                'folio' => $folio,
-                'empleado_id' => $empleado->plantilla_id,
-                'empleado_nombre' => $nombreCompleto,
-                'puesto' => $puestoNombre,
-                'periodo_tipo' => $periodoTipo,
-                'periodo_inicio' => $periodoInicio->format('Y-m-d'),
-                'periodo_fin' => $periodoFin->format('Y-m-d'),
-                'dias_trabajados' => $diasTrabajados,
-                'sueldo_diario' => $sueldoDiario,
-                'sueldo_base' => $sueldoBase,
-                'bono_asistencia' => $bonoAsistencia,
-                'bono_productividad' => $bonoProductividad,
-                'bono_administrativo' => $bonoAdministrativo,
-                'total_percepciones' => $totalPercepciones,
-                'isr' => $isr,
-                'imss' => $imss,
-                'infonavit' => $infonavit,
-                'pension_alimenticia' => $pensionAlimenticia,
-                'fonacot' => $fonacot,
-                'total_deducciones' => $totalDeducciones,
-                'neto_pagar' => $netoPagar,
-                'estatus' => Nomina::ESTATUS_CALCULADA,
-                'calculado_por' => Auth::id()
-            ]);
-            
-            return $nomina;
-            
-        } catch (\Exception $e) {
-            Log::error('❌ Error en calcularNominaEmpleado: ' . $e->getMessage());
-            throw $e;
-        }
+        // Cálculo fiscal real (ISR art. 96 + subsidio, IMSS, SDI, faltas, vacaciones, préstamos): ver Calculadora
+        $r = Calculadora::calcular($empleado, $periodoInicio->copy(), $periodoFin->copy(), $periodoTipo, $opciones);
+        $puestoNombre = $empleado->puesto ? $empleado->puesto->nombre : ($empleado->puesto_nombre ?? 'Sin puesto');
+
+        return Nomina::create(Calculadora::columnas($r) + [
+            'folio' => Nomina::generarFolio($periodoTipo, $periodoInicio, $periodoFin, $empleado->plantilla_id),
+            'empleado_id' => $empleado->plantilla_id,
+            'empleado_nombre' => $r['empleado'],
+            'puesto' => $puestoNombre,
+            'periodo_tipo' => $periodoTipo,
+            'periodo_inicio' => $periodoInicio->format('Y-m-d'),
+            'periodo_fin' => $periodoFin->format('Y-m-d'),
+            'datos_generales_id' => $empleado->datos_generales_id,
+            'estatus' => Nomina::ESTATUS_CALCULADA,
+            'calculado_por' => Auth::id(),
+        ]);
     }
     
     /**
@@ -401,23 +360,6 @@ class NominaController extends Controller
         return !empty($partes) ? implode(' ', $partes) : 'Sin nombre';
     }
     
-    /**
-     * Calcular días trabajados en el período
-     */
-    private function calcularDiasTrabajados($empleado, $periodoInicio, $periodoFin)
-    {
-        $diasTotales = $periodoInicio->diffInDays($periodoFin) + 1;
-        
-        if ($empleado->fecha_ingreso && Carbon::parse($empleado->fecha_ingreso) > $periodoInicio) {
-            $diasTotales = Carbon::parse($empleado->fecha_ingreso)->diffInDays($periodoFin) + 1;
-        }
-        
-        if ($empleado->fecha_baja && Carbon::parse($empleado->fecha_baja) < $periodoFin) {
-            $diasTotales = $periodoInicio->diffInDays(Carbon::parse($empleado->fecha_baja)) + 1;
-        }
-        
-        return max(0, $diasTotales);
-    }
     
     /**
      * Obtener sueldo diario del empleado
@@ -439,66 +381,9 @@ class NominaController extends Controller
         return 0;
     }
     
-    /**
-     * Calcular bono de asistencia
-     */
-    private function calcularBonoAsistencia($empleado, $periodoInicio, $periodoFin)
-    {
-        if (!$empleado->bono_asistencia || $empleado->bono_asistencia <= 0) {
-            return 0;
-        }
-        
-        $diasLaborales = $periodoInicio->diffInDays($periodoFin) + 1;
-        $sueldoDiario = $this->obtenerSueldoDiario($empleado);
-        
-        return $sueldoDiario * $diasLaborales * 0.05;
-    }
     
-    /**
-     * Calcular ISR (simplificado)
-     */
-    private function calcularISR($sueldo)
-    {
-        if ($sueldo <= 10000) {
-            return $sueldo * 0.10;
-        } elseif ($sueldo <= 20000) {
-            return $sueldo * 0.15;
-        } elseif ($sueldo <= 35000) {
-            return $sueldo * 0.20;
-        } elseif ($sueldo <= 60000) {
-            return $sueldo * 0.25;
-        } else {
-            return $sueldo * 0.30;
-        }
-    }
     
-    /**
-     * Calcular IMSS (simplificado)
-     */
-    private function calcularIMSS($sueldo)
-    {
-        return $sueldo * 0.05;
-    }
     
-    /**
-     * Calcular INFONAVIT (simplificado)
-     */
-    private function calcularInfonavit($empleado, $sueldoBase)
-    {
-        if (isset($empleado->descuento_infonavit) && $empleado->descuento_infonavit > 0) {
-            return $sueldoBase * ($empleado->descuento_infonavit / 100);
-        }
-        
-        if ($empleado->monto_diario_infonavit && $empleado->monto_diario_infonavit > 0) {
-            return $empleado->monto_diario_infonavit * $this->calcularDiasTrabajados(
-                $empleado,
-                Carbon::parse($empleado->periodo_inicio ?? now()),
-                Carbon::parse($empleado->periodo_fin ?? now())
-            );
-        }
-        
-        return 0;
-    }
     
     /**
      * Actualizar estatus de una nómina
@@ -520,6 +405,9 @@ class NominaController extends Controller
             }
             
             $nomina = Nomina::findOrFail($id);
+            if ($request->estatus === 'Cancelada' && $nomina->estatus_cfdi === 'Timbrada') {
+                return response()->json(['success' => false, 'message' => 'Primero cancela ante el SAT el recibo timbrado'], 422);
+            }
             $estatusAnterior = $nomina->estatus;
             $nomina->estatus = $request->estatus;
             
@@ -528,6 +416,7 @@ class NominaController extends Controller
             }
             
             $nomina->save();
+            if ($nomina->estatus === 'Pagada') Nominas::aplicarPrestamos($nomina);
             
             Log::info("✅ Estatus de nómina actualizado", [
                 'folio' => $nomina->folio,
@@ -603,6 +492,15 @@ public function show($id)
                 'created_at' => $nomina->created_at 
                     ? $nomina->created_at->format('d/m/Y H:i') 
                     : null,
+                'detalle' => $nomina->detalle,
+                'sdi' => $nomina->sdi,
+                'sbc' => $nomina->sbc,
+                'isr_causado' => $nomina->isr_causado,
+                'subsidio_causado' => $nomina->subsidio_causado,
+                'uuid' => $nomina->uuid,
+                'estatus_cfdi' => $nomina->estatus_cfdi,
+                'fecha_timbrado' => $nomina->fecha_timbrado?->format('d/m/Y H:i'),
+                'faltantes_timbrado' => $nomina->estatus_cfdi === 'Timbrada' ? [] : Nominas::faltantes($nomina),
             ]
         ]);
         
@@ -641,6 +539,7 @@ public function show($id)
     {
         try {
             $nomina = Nomina::with('empleado')->findOrFail($id);
+            if ($nomina->xml) return Representacion::nomina($nomina);
             
             $pdf = Pdf::loadView('rh.nomina.pdf', compact('nomina'));
             $pdf->setPaper('A4', 'portrait');
@@ -671,6 +570,9 @@ public function show($id)
                     'success' => false,
                     'message' => 'No se puede cancelar una nómina ya pagada'
                 ], 400);
+            }
+            if ($nomina->estatus_cfdi === 'Timbrada') {
+                return response()->json(['success' => false, 'message' => 'Primero cancela ante el SAT el recibo timbrado'], 400);
             }
             
             $nomina->estatus = 'Cancelada';
@@ -845,75 +747,71 @@ public function show($id)
     {
         try {
             $nomina = Nomina::with('empleado')->findOrFail($id);
-            
             if ($nomina->estatus === 'Pagada') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No se puede recalcular una nómina ya pagada'
-                ], 400);
+                return response()->json(['success' => false, 'message' => 'No se puede recalcular una nómina ya pagada'], 400);
             }
-            
-            $empleado = $nomina->empleado;
-            $periodoInicio = Carbon::parse($nomina->periodo_inicio);
-            $periodoFin = Carbon::parse($nomina->periodo_fin);
-            
-            $diasTrabajados = $this->calcularDiasTrabajados($empleado, $periodoInicio, $periodoFin);
-            $sueldoDiario = $this->obtenerSueldoDiario($empleado);
-            $sueldoBase = $sueldoDiario * $diasTrabajados;
-            
-            $bonoAsistencia = $this->calcularBonoAsistencia($empleado, $periodoInicio, $periodoFin);
-            $bonoProductividad = $empleado->bono_productividad ?? 0;
-            $bonoAdministrativo = $empleado->bono_administrativo ?? 0;
-            
-            $totalPercepciones = $sueldoBase + $bonoAsistencia + $bonoProductividad + $bonoAdministrativo;
-            
-            $isr = $this->calcularISR($totalPercepciones);
-            $imss = $this->calcularIMSS($sueldoBase);
-            $infonavit = $this->calcularInfonavit($empleado, $sueldoBase);
-            $pensionAlimenticia = $empleado->pension_alimenticia ?? 0;
-            $fonacot = $empleado->fonacot ?? 0;
-            
-            $totalDeducciones = $isr + $imss + $infonavit + $pensionAlimenticia + $fonacot;
-            $netoPagar = max(0, $totalPercepciones - $totalDeducciones);
-            
-            $nomina->update([
-                'dias_trabajados' => $diasTrabajados,
-                'sueldo_diario' => $sueldoDiario,
-                'sueldo_base' => $sueldoBase,
-                'bono_asistencia' => $bonoAsistencia,
-                'bono_productividad' => $bonoProductividad,
-                'bono_administrativo' => $bonoAdministrativo,
-                'total_percepciones' => $totalPercepciones,
-                'isr' => $isr,
-                'imss' => $imss,
-                'infonavit' => $infonavit,
-                'pension_alimenticia' => $pensionAlimenticia,
-                'fonacot' => $fonacot,
-                'total_deducciones' => $totalDeducciones,
-                'neto_pagar' => $netoPagar,
-                'estatus' => Nomina::ESTATUS_CALCULADA
+            if ($nomina->estatus_cfdi === 'Timbrada') {
+                return response()->json(['success' => false, 'message' => 'La nómina está timbrada: cancela el recibo antes de recalcularla'], 400);
+            }
+            if (!$nomina->empleado) {
+                return response()->json(['success' => false, 'message' => 'El empleado de la nómina ya no existe'], 422);
+            }
+            $r = Calculadora::calcular($nomina->empleado, Carbon::parse($nomina->periodo_inicio), Carbon::parse($nomina->periodo_fin),
+                $nomina->periodo_tipo, ['fecha_pago' => ($nomina->fecha_pago ?? $nomina->periodo_fin)->toDateString()]);
+            $nomina->update(Calculadora::columnas($r) + [
+                'empleado_nombre' => $r['empleado'],
+                'datos_generales_id' => $nomina->empleado->datos_generales_id,
+                'estatus' => Nomina::ESTATUS_CALCULADA,
+                'calculado_por' => Auth::id(),
             ]);
-            
-            Log::info("🔄 Nómina recalculada", ['folio' => $nomina->folio]);
-            
-            return response()->json([
-                'success' => true,
-                'message' => 'Nómina recalculada correctamente',
-                'data' => $nomina
-            ]);
-            
+            return response()->json(['success' => true, 'message' => 'Nómina recalculada correctamente'
+                . ($r['avisos'] ? '. Avisos: ' . implode('; ', $r['avisos']) : ''), 'data' => $nomina]);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Nómina no encontrada'
-            ], 404);
-        } catch (\Exception $e) {
-            Log::error('❌ Error al recalcular nómina: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al recalcular nómina: ' . $e->getMessage()
-            ], 500);
+            return response()->json(['success' => false, 'message' => 'Nómina no encontrada'], 404);
+        } catch (\Throwable $e) {
+            Log::error('Error al recalcular nómina: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Error al recalcular nómina: ' . $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Timbra una o varias nóminas (CFDI de nómina 1.2).
+     * POST /rh/timbrar  { ids: [..] }
+     */
+    public function timbrar(Request $request)
+    {
+        $ids = array_values(array_unique(array_map('intval', (array) $request->input('ids', []))));
+        if (!$ids) return response()->json(['success' => false, 'message' => 'Selecciona al menos una nómina'], 422);
+        $ok = [];
+        $errores = [];
+        foreach (Nomina::whereIn('id', $ids)->orderBy('id')->get() as $nomina) {
+            $r = Nominas::timbrar($nomina);
+            if ($r['success']) $ok[] = ['id' => $nomina->id, 'folio' => $nomina->folio, 'uuid' => $r['uuid']];
+            else $errores[] = $r['error'];
+        }
+        $msg = count($ok) . ' de ' . count($ids) . ' nómina(s) timbrada(s).';
+        if ($errores) $msg .= ' ' . implode(' | ', $errores);
+        return response()->json(['success' => count($ok) > 0, 'message' => $msg, 'timbradas' => $ok, 'errores' => $errores], count($ok) ? 200 : 422);
+    }
+
+    /**
+     * Cancela ante el SAT el recibo timbrado de una nómina.
+     * POST /rh/{id}/cancelar-cfdi  { motivo: 01-04, folio_sustitucion }
+     */
+    public function cancelarTimbre(Request $request, $id)
+    {
+        $nomina = Nomina::findOrFail($id);
+        $r = Nominas::cancelar($nomina, (string) $request->input('motivo', '02'), $request->input('folio_sustitucion'));
+        return response()->json(['success' => $r['success'], 'message' => $r['success'] ? $r['mensaje'] : $r['error']], $r['success'] ? 200 : 422);
+    }
+
+    /** GET /rh/{id}/xml */
+    public function xml($id)
+    {
+        $nomina = Nomina::findOrFail($id);
+        if (!$nomina->xml) abort(404, 'La nómina no está timbrada');
+        return response($nomina->xml, 200, ['Content-Type' => 'application/xml; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="Nomina_' . $nomina->folio . '_' . $nomina->uuid . '.xml"']);
     }
 
     /**

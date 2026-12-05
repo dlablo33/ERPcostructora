@@ -118,7 +118,7 @@
                 <table class="kv pad">
                     @if($d['tipo'] !== 'P')
                         <tr><td class="k">Método de pago</td><td>{{ Cat::texto(Cat::METODOS, $d['metodo_pago']) }}</td></tr>
-                        <tr><td class="k">Forma de pago</td><td>{{ Cat::texto($formas, $d['forma_pago']) }}</td></tr>
+                        @if($d['forma_pago'])<tr><td class="k">Forma de pago</td><td>{{ Cat::texto($formas, $d['forma_pago']) }}</td></tr>@endif
                     @endif
                     <tr><td class="k">Moneda</td><td>{{ $d['moneda'] }}{{ $d['tipo_cambio'] ? ' (T.C. ' . $d['tipo_cambio'] . ')' : '' }}</td></tr>
                     <tr><td class="k">Exportación</td><td>{{ Cat::texto(Cat::EXPORTACION, $d['exportacion']) }}</td></tr>
@@ -142,7 +142,96 @@
     </div>
 @endif
 
+{{-- Complemento de nómina 1.2 --}}
+@if(!empty($d['nomina']))
+    @php
+        $nm = $d['nomina']; $nr = $nm['receptor'];
+        $contratos = ['01' => 'Tiempo indeterminado', '02' => 'Obra determinada', '03' => 'Tiempo determinado', '04' => 'Por temporada', '05' => 'Sujeto a prueba',
+            '06' => 'Capacitación inicial', '07' => 'Pago por hora laborada', '08' => 'Comisión laboral', '09' => 'Sin relación de trabajo', '10' => 'Jubilación o pensión', '99' => 'Otro'];
+        $jornadas = ['01' => 'Diurna', '02' => 'Nocturna', '03' => 'Mixta', '04' => 'Por hora', '05' => 'Reducida', '06' => 'Continuada', '07' => 'Partida', '08' => 'Por turnos', '99' => 'Otra'];
+        $regimenesN = ['02' => 'Sueldos', '03' => 'Jubilados', '04' => 'Pensionados', '05' => 'Asimilados cooperativas', '06' => 'Asimilados sociedades civiles',
+            '07' => 'Asimilados consejos', '08' => 'Asimilados comisionistas', '09' => 'Asimilados honorarios', '10' => 'Asimilados acciones', '11' => 'Asimilados otros',
+            '12' => 'Jubilados o pensionados', '13' => 'Indemnización o separación', '99' => 'Otro'];
+        $periodicidades = ['01' => 'Diario', '02' => 'Semanal', '03' => 'Catorcenal', '04' => 'Quincenal', '05' => 'Mensual', '06' => 'Bimestral', '07' => 'Unidad obra', '08' => 'Comisión', '09' => 'Precio alzado', '10' => 'Decenal', '99' => 'Otra'];
+        $antig = preg_match('/^P(\d+)W$/', $nr['Antigüedad'] ?? '', $mm) ? $mm[1] . ' semanas' : ($nr['Antigüedad'] ?? '');
+    @endphp
+    <table style="margin-top: 6px;">
+        <tr>
+            <td style="width: 62%; padding-right: 8px;">
+                <div class="caja">
+                    <div class="caja-t">DATOS DEL TRABAJADOR</div>
+                    <table class="kv pad">
+                        <tr><td class="k">CURP</td><td>{{ $nr['Curp'] ?? '' }}</td><td class="k">No. empleado</td><td>{{ $nr['NumEmpleado'] ?? '' }}</td></tr>
+                        <tr><td class="k">NSS</td><td>{{ $nr['NumSeguridadSocial'] ?? '—' }}</td><td class="k">Puesto</td><td>{{ $nr['Puesto'] ?? '—' }}</td></tr>
+                        <tr><td class="k">Inicio relación laboral</td><td>{{ $nr['FechaInicioRelLaboral'] ?? '—' }}</td><td class="k">Antigüedad</td><td>{{ $antig ?: '—' }}</td></tr>
+                        <tr><td class="k">Tipo de contrato</td><td>{{ Cat::texto($contratos, $nr['TipoContrato'] ?? null) }}</td><td class="k">Jornada</td><td>{{ Cat::texto($jornadas, $nr['TipoJornada'] ?? null) }}</td></tr>
+                        <tr><td class="k">Régimen</td><td>{{ Cat::texto($regimenesN, $nr['TipoRegimen'] ?? null) }}</td><td class="k">Entidad</td><td>{{ $nr['ClaveEntFed'] ?? '' }}</td></tr>
+                        @if(isset($nr['SalarioDiarioIntegrado']))
+                            <tr><td class="k">SBC</td><td>${{ $m($nr['SalarioBaseCotApor'] ?? 0) }}</td><td class="k">SDI</td><td>${{ $m($nr['SalarioDiarioIntegrado']) }}</td></tr>
+                        @endif
+                        @if(!empty($nm['emisor']['RegistroPatronal']))
+                            <tr><td class="k">Registro patronal</td><td>{{ $nm['emisor']['RegistroPatronal'] }}</td><td class="k">Riesgo de puesto</td><td>Clase {{ $nr['RiesgoPuesto'] ?? '' }}</td></tr>
+                        @endif
+                    </table>
+                </div>
+            </td>
+            <td style="width: 38%;">
+                <div class="caja">
+                    <div class="caja-t">PERIODO DE PAGO</div>
+                    <table class="kv pad">
+                        <tr><td class="k">Tipo de nómina</td><td>{{ ($nm['TipoNomina'] ?? '') === 'E' ? 'E - Extraordinaria' : 'O - Ordinaria' }}</td></tr>
+                        <tr><td class="k">Periodicidad</td><td>{{ Cat::texto($periodicidades, $nr['PeriodicidadPago'] ?? null) }}</td></tr>
+                        <tr><td class="k">Del</td><td>{{ $nm['FechaInicialPago'] ?? '' }} al {{ $nm['FechaFinalPago'] ?? '' }}</td></tr>
+                        <tr><td class="k">Fecha de pago</td><td>{{ $nm['FechaPago'] ?? '' }}</td></tr>
+                        <tr><td class="k">Días pagados</td><td>{{ rtrim(rtrim($nm['NumDiasPagados'] ?? '', '0'), '.') }}</td></tr>
+                    </table>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <table style="margin-top: 8px;">
+        <tr>
+            <td style="width: 55%; padding-right: 6px;">
+                <table class="grid">
+                    <thead><tr><th colspan="2">PERCEPCIONES</th><th class="r">Gravado</th><th class="r">Exento</th></tr></thead>
+                    <tbody>
+                        @forelse($nm['percepciones'] as $x)
+                            <tr><td style="width: 12%;">{{ $x['TipoPercepcion'] ?? '' }}</td><td>{{ $x['Concepto'] ?? '' }}</td>
+                                <td class="r">{{ $m($x['ImporteGravado'] ?? 0) }}</td><td class="r">{{ $m($x['ImporteExento'] ?? 0) }}</td></tr>
+                        @empty
+                            <tr><td colspan="4" class="muted">Sin percepciones</td></tr>
+                        @endforelse
+                        @foreach($nm['otros_pagos'] as $x)
+                            <tr><td>OP {{ $x['TipoOtroPago'] ?? '' }}</td><td>{{ $x['Concepto'] ?? '' }}
+                                @if((float) ($x['SubsidioCausado'] ?? 0) > 0)<div class="sub">Subsidio causado ${{ $m($x['SubsidioCausado']) }} (aplicado contra el ISR)</div>@endif</td>
+                                <td class="r" colspan="2">{{ $m($x['Importe'] ?? 0) }}</td></tr>
+                        @endforeach
+                        <tr><td colspan="2"><b>Total percepciones</b></td>
+                            <td class="r"><b>{{ $m($nm['percepciones_totales']['TotalGravado'] ?? 0) }}</b></td>
+                            <td class="r"><b>{{ $m($nm['percepciones_totales']['TotalExento'] ?? 0) }}</b></td></tr>
+                    </tbody>
+                </table>
+            </td>
+            <td style="width: 45%;">
+                <table class="grid">
+                    <thead><tr><th colspan="2">DEDUCCIONES</th><th class="r">Importe</th></tr></thead>
+                    <tbody>
+                        @forelse($nm['deducciones'] as $x)
+                            <tr><td style="width: 12%;">{{ $x['TipoDeduccion'] ?? '' }}</td><td>{{ $x['Concepto'] ?? '' }}</td><td class="r">{{ $m($x['Importe'] ?? 0) }}</td></tr>
+                        @empty
+                            <tr><td colspan="3" class="muted">Sin deducciones</td></tr>
+                        @endforelse
+                        <tr><td colspan="2"><b>Total deducciones</b></td><td class="r"><b>{{ $m($nm['TotalDeducciones'] ?? 0) }}</b></td></tr>
+                    </tbody>
+                </table>
+            </td>
+        </tr>
+    </table>
+@endif
+
 {{-- Conceptos --}}
+@if(empty($d['nomina']))
 <table class="grid" style="margin-top: 8px;">
     <thead>
         <tr>
@@ -186,6 +275,7 @@
         @endforeach
     </tbody>
 </table>
+@endif
 
 {{-- Complemento de pagos --}}
 @if($d['tipo'] === 'P')
@@ -274,7 +364,7 @@
             <td>
                 <table class="tot">
                     <tr><td>Subtotal</td><td class="r">${{ $m($d['subtotal']) }}</td></tr>
-                    @if($d['descuento'] > 0)<tr><td>Descuento</td><td class="r">-${{ $m($d['descuento']) }}</td></tr>@endif
+                    @if($d['descuento'] > 0)<tr><td>{{ $d['tipo'] === 'N' ? 'Deducciones' : 'Descuento' }}</td><td class="r">-${{ $m($d['descuento']) }}</td></tr>@endif
                     @forelse($d['traslados'] as $t)
                         <tr><td>{{ Cat::IMPUESTOS[$t['Impuesto'] ?? ''] ?? 'Impuesto' }} trasladado {{ ($t['TipoFactor'] ?? '') === 'Exento' ? 'exento' : $m((float) ($t['TasaOCuota'] ?? 0) * 100, 2) . '%' }}</td>
                             <td class="r">${{ $m($t['Importe'] ?? 0) }}</td></tr>
@@ -284,7 +374,7 @@
                     @foreach($d['retenciones'] as $t)
                         <tr><td>{{ Cat::IMPUESTOS[$t['Impuesto'] ?? ''] ?? 'Impuesto' }} retenido</td><td class="r">-${{ $m($t['Importe'] ?? 0) }}</td></tr>
                     @endforeach
-                    <tr class="gran"><td>Total</td><td class="r">${{ $m($d['total']) }} {{ $d['moneda'] }}</td></tr>
+                    <tr class="gran"><td>{{ $d['tipo'] === 'N' ? 'Neto a pagar' : 'Total' }}</td><td class="r">${{ $m($d['total']) }} {{ $d['moneda'] }}</td></tr>
                 </table>
             </td>
         </tr>

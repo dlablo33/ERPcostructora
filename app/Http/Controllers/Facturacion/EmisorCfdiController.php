@@ -45,6 +45,9 @@ class EmisorCfdiController extends Controller
             'pac_ambiente'  => 'required|in:pruebas,produccion',
             'pac_usuario'   => 'nullable|string|max:150',
             'pac_password'  => 'nullable|string|max:200',
+            'registro_patronal'  => ['nullable', 'string', 'max:20', 'regex:/^[A-Z0-9]{1,20}$/i'],
+            'riesgo_puesto'      => 'nullable|in:1,2,3,4,5',
+            'entidad_federativa' => 'nullable|in:' . implode(',', array_keys(\App\Services\Cfdi\Nominas::ESTADOS)),
         ], ['rfc.regex' => 'El RFC no tiene un formato válido', 'codigo_postal.digits' => 'El código postal debe tener 5 dígitos']);
 
         $rfc = strtoupper(trim($d['rfc']));
@@ -62,6 +65,10 @@ class EmisorCfdiController extends Controller
             'codigo_postal' => $d['codigo_postal'],
             'pac_ambiente' => $d['pac_ambiente'],
             'pac_usuario' => trim((string) ($d['pac_usuario'] ?? '')) ?: null,
+            // Nómina: registro patronal del IMSS, clase de riesgo y entidad donde se presta el servicio
+            'registro_patronal' => strtoupper(trim((string) ($d['registro_patronal'] ?? ''))) ?: null,
+            'riesgo_puesto' => $d['riesgo_puesto'] ?? null,
+            'entidad_federativa' => $d['entidad_federativa'] ?? null,
         ];
         if (($d['pac_password'] ?? '') !== '') $datos['pac_password'] = Emisor::cifrar($d['pac_password']);
         if (!$datos['pac_usuario']) $datos['pac_password'] = null;
@@ -198,6 +205,7 @@ class EmisorCfdiController extends Controller
             'regimen' => $dg->satcat_regimen_fiscal_clave, 'codigo_postal' => $dg->codigo_postal,
             'pac_ambiente' => $dg->pac_ambiente ?: 'pruebas', 'pac_usuario' => $dg->pac_usuario,
             'pac_password_guardada' => (bool) $dg->pac_password,
+            'registro_patronal' => $dg->registro_patronal, 'riesgo_puesto' => $dg->riesgo_puesto, 'entidad_federativa' => $dg->entidad_federativa,
             'pac' => ['origen' => $e->origenPac, 'ambiente' => $e->ambiente],
             'csd' => $csd,
             'series' => DB::table('cat_series')->where('datos_generales_id', $dg->datos_generales_id)->where('activo', true)

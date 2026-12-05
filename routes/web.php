@@ -611,6 +611,9 @@ Route::post('/recibos/{id}/enviar',     [ReciboNominaController::class, 'enviarC
     Route::get('/calculo', [NominaController::class, 'indexView'])->name('calculo');
     Route::get('/nomina/costo-personal', \App\Http\Controllers\EmployeePayrollCostController::class)->middleware('auth')->name('nomina.costo-personal');
     Route::post('/calcular', [NominaController::class, 'calcular'])->name('calcular');
+    Route::post('/timbrar', [NominaController::class, 'timbrar'])->name('nomina.timbrar');
+    Route::post('/{id}/cancelar-cfdi', [NominaController::class, 'cancelarTimbre'])->where('id', '[0-9]+')->name('nomina.cancelar-cfdi');
+    Route::get('/{id}/xml', [NominaController::class, 'xml'])->where('id', '[0-9]+')->name('nomina.xml');
     Route::get('/exportar', [NominaController::class, 'exportar'])->name('exportar');
     Route::post('/exportar', [NominaController::class, 'exportar'])->name('exportar.post');
     Route::get('/resumen', [NominaController::class, 'resumen'])->name('resumen');

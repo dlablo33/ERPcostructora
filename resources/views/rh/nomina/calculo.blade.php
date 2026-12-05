@@ -59,6 +59,13 @@
                         </div>
 
                         <div>
+                            <button id="btnTimbrarNominas" onclick="timbrarPendientes()" title="Timbra ante el SAT las nóminas calculadas de esta página"
+                                    style="background-color: #198754; border: none; border-radius: 4px; padding: 8px 15px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 5px; color: white;">
+                                <i class="fas fa-stamp"></i> <span class="hide-mobile">Timbrar</span>
+                            </button>
+                        </div>
+
+                        <div>
                             <button id="btnExcel" 
                                     style="background-color: white; border: 1px solid #083CAE; border-radius: 4px; padding: 8px 12px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 5px; color: #083CAE;">
                                 <i class="fas fa-file-excel"></i>
@@ -109,7 +116,8 @@
                         <tbody id="tablaBody">
                             @if(isset($nominas) && $nominas->count() > 0)
                                 @foreach($nominas as $nomina)
-                                <tr data-id="{{ $nomina->id }}" data-empleado-id="{{ $nomina->empleado_id }}">
+                                <tr data-id="{{ $nomina->id }}" data-empleado-id="{{ $nomina->empleado_id }}"
+                                    data-timbrable="{{ $nomina->estatus_cfdi !== 'Timbrada' && $nomina->estatus !== 'Cancelada' ? 1 : 0 }}">
                                     <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: center;"><strong>{{ $nomina->folio }}</strong></td>
                                     <td style="padding: 10px 8px; border: 1px solid #dee2e6; text-align: left;">
                                         <div>
@@ -149,6 +157,11 @@
                                             }
                                         @endphp
                                         <span class="{{ $estatusClass }}">{{ $estatusText }}</span>
+                                        @if($nomina->estatus_cfdi === 'Timbrada')
+                                            <div style="margin-top: 4px;"><span title="UUID {{ $nomina->uuid }}" style="background:#d1e7dd; color:#0f5132; padding:2px 8px; border-radius:3px; font-size:11px;"><i class="fas fa-stamp"></i> Timbrada</span></div>
+                                        @elseif($nomina->estatus_cfdi === 'Cancelada')
+                                            <div style="margin-top: 4px;"><span title="UUID {{ $nomina->uuid }}" style="background:#f8d7da; color:#842029; padding:2px 8px; border-radius:3px; font-size:11px;">CFDI cancelado</span></div>
+                                        @endif
                                     </td>
                                     <td style="padding: 10px 8px; border: 1px solid #dee2e6; position: sticky; right: 0; background-color: white; text-align: center; z-index: 30;">
                                         <div style="display: flex; justify-content: center; gap: 5px; flex-wrap: wrap;">
@@ -156,11 +169,17 @@
                                             <i class="fas fa-edit" style="color: #083CAE; cursor: pointer; padding: 4px;" onclick="editarEstatus({{ $nomina->id }})" title="Cambiar estatus"></i>
                                             <i class="fas fa-print" style="color: #083CAE; cursor: pointer; padding: 4px;" onclick="imprimirRecibo({{ $nomina->id }})" title="Imprimir recibo"></i>
                                             <i class="fas fa-file-pdf" style="color: #dc3545; cursor: pointer; padding: 4px;" onclick="generarPDF({{ $nomina->id }})" title="Generar PDF"></i>
-                                            @if($nomina->estatus != 'Pagada' && $nomina->estatus != 'Cancelada')
-                                                <i class="fas fa-sync" style="color: #ffc107; cursor: pointer; padding: 4px;" onclick="recalcularNomina({{ $nomina->id }})" title="Recalcular"></i>
-                                            @endif
-                                            @if($nomina->estatus != 'Pagada' && $nomina->estatus != 'Cancelada')
-                                                <i class="fas fa-trash-alt" style="color: #dc3545; cursor: pointer; padding: 4px;" onclick="cancelarNomina({{ $nomina->id }})" title="Cancelar"></i>
+                                            @if($nomina->estatus_cfdi === 'Timbrada')
+                                                <i class="fas fa-file-code" style="color: #198754; cursor: pointer; padding: 4px;" onclick="window.open('/rh/{{ $nomina->id }}/xml', '_blank')" title="Descargar XML timbrado"></i>
+                                                <i class="fas fa-ban" style="color: #dc3545; cursor: pointer; padding: 4px;" onclick="cancelarCfdiNomina({{ $nomina->id }})" title="Cancelar recibo ante el SAT"></i>
+                                            @else
+                                                @if($nomina->estatus != 'Cancelada')
+                                                    <i class="fas fa-stamp" style="color: #198754; cursor: pointer; padding: 4px;" onclick="timbrarNominas([{{ $nomina->id }}])" title="Timbrar recibo de nómina"></i>
+                                                @endif
+                                                @if($nomina->estatus != 'Pagada' && $nomina->estatus != 'Cancelada')
+                                                    <i class="fas fa-sync" style="color: #ffc107; cursor: pointer; padding: 4px;" onclick="recalcularNomina({{ $nomina->id }})" title="Recalcular"></i>
+                                                    <i class="fas fa-trash-alt" style="color: #dc3545; cursor: pointer; padding: 4px;" onclick="cancelarNomina({{ $nomina->id }})" title="Cancelar"></i>
+                                                @endif
                                             @endif
                                         </div>
                                     </td>
@@ -262,6 +281,17 @@
                 </div>
             </div>
             
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; align-items: end;">
+                <div>
+                    <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">Fecha de pago</label>
+                    <input type="date" id="fechaPagoNomina" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
+                    <small style="color: #6c757d; font-size: 11px;">Si se deja vacía se usa el fin del periodo.</small>
+                </div>
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; padding-bottom: 18px;">
+                    <input type="checkbox" id="descontarFaltas" checked> Descontar faltas de las listas de asistencia
+                </label>
+            </div>
+
             <div style="margin-bottom: 20px;">
                 <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px;">
                     Seleccionar Empleados 
@@ -726,6 +756,8 @@
                     periodo_tipo: periodoTipo,
                     periodo_inicio: periodoInicio,
                     periodo_fin: periodoFin,
+                    fecha_pago: document.getElementById('fechaPagoNomina')?.value || null,
+                    descontar_faltas: document.getElementById('descontarFaltas')?.checked ?? true,
                     empleados: empleadosSeleccionados
                 })
             });
@@ -739,12 +771,14 @@
             
             const data = await response.json();
             
+            const errores = (data.data && data.data.errores) || [];
             if (data.success) {
-                alert('✅ ' + data.message);
+                alert('✅ Se calcularon ' + data.data.creadas + ' nómina(s).' + (data.data.duplicados ? ' Omitidas por existir: ' + data.data.duplicados + '.' : '')
+                    + (errores.length ? '\n\nNo se calcularon:\n• ' + errores.join('\n• ') : ''));
                 cerrarModalCalculoNomina();
                 window.location.reload();
             } else {
-                alert('❌ Error: ' + (data.message || 'Error al calcular nómina'));
+                alert('❌ ' + (errores.length ? 'No se calcularon:\n• ' + errores.join('\n• ') : (data.message || 'Error al calcular nómina')));
             }
         } catch (error) {
             console.error('❌ Error:', error);
@@ -911,6 +945,8 @@
                     </div>
                 </div>
                 
+                ${bloqueCfdiNomina(n)}
+                ${n.detalle ? desgloseFiscal(n) : `
                 <!-- Percepciones -->
                 <div style="margin-bottom: 20px;">
                     <h4 style="color: #28a745; font-size: 15px; margin-bottom: 10px; padding-bottom: 5px; border-bottom: 2px solid #28a745;">
@@ -973,6 +1009,7 @@
                     </table>
                 </div>
                 
+                `}
                 <!-- Neto a Pagar -->
                 <div style="background: linear-gradient(135deg, #083CAE 0%, #1e5fd8 100%); padding: 20px; border-radius: 6px; text-align: center; color: white;">
                     <div style="font-size: 14px; margin-bottom: 5px; opacity: 0.9;">NETO A PAGAR</div>
@@ -992,6 +1029,125 @@
                     </button>
                 </div>
             `;
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════════
+    // CÁLCULO FISCAL Y TIMBRADO
+    // ════════════════════════════════════════════════════════════════
+    const fmtN = v => Number(v || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const escN = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const celdaN = 'padding: 6px 8px; border: 1px solid #dee2e6;';
+
+    function bloqueCfdiNomina(n) {
+        if (n.estatus_cfdi === 'Timbrada') {
+            return `<div style="background:#d1e7dd; border-left:4px solid #198754; padding:10px 14px; border-radius:6px; margin-bottom:16px; font-size:13px;">
+                <i class="fas fa-stamp"></i> <strong>Recibo timbrado</strong> ${escN(n.fecha_timbrado || '')}<br><span style="font-family:monospace;">${escN(n.uuid)}</span></div>`;
+        }
+        if (n.faltantes_timbrado && n.faltantes_timbrado.length) {
+            return `<div style="background:#fff3cd; border-left:4px solid #f59e0b; padding:10px 14px; border-radius:6px; margin-bottom:16px; font-size:13px;">
+                <strong>Para timbrar falta:</strong><ul style="margin:6px 0 0 18px; padding:0;">${n.faltantes_timbrado.map(f => `<li>${escN(f)}</li>`).join('')}</ul></div>`;
+        }
+        return n.estatus_cfdi === 'Cancelada'
+            ? `<div style="background:#f8d7da; border-left:4px solid #dc3545; padding:10px 14px; border-radius:6px; margin-bottom:16px; font-size:13px;">El recibo <span style="font-family:monospace;">${escN(n.uuid)}</span> fue cancelado ante el SAT. Puedes recalcular y timbrar de nuevo.</div>`
+            : '';
+    }
+
+    function desgloseFiscal(n) {
+        const d = n.detalle, t = d.totales, isr = d.isr, imss = d.imss, sal = d.salario, per = d.periodo;
+        const filasP = d.percepciones.map(x => `<tr><td style="${celdaN}">${escN(x.tipo)}</td><td style="${celdaN}">${escN(x.concepto)}</td>
+            <td style="${celdaN} text-align:right;">$${fmtN(x.gravado)}</td><td style="${celdaN} text-align:right;">$${fmtN(x.exento)}</td></tr>`).join('');
+        const filasO = d.otros_pagos.map(x => `<tr><td style="${celdaN}">OP ${escN(x.tipo)}</td><td style="${celdaN}">${escN(x.concepto)}${x.subsidio_causado ? ` <small style="color:#6c757d;">(causado $${fmtN(x.subsidio_causado)}, se aplica contra el ISR)</small>` : ''}</td>
+            <td style="${celdaN} text-align:right;" colspan="2">$${fmtN(x.importe)}</td></tr>`).join('');
+        const filasD = d.deducciones.map(x => `<tr><td style="${celdaN}">${escN(x.tipo)}</td><td style="${celdaN}">${escN(x.concepto)}</td>
+            <td style="${celdaN} text-align:right;">-$${fmtN(x.importe)}</td></tr>`).join('');
+        const filasImss = Object.entries(imss.conceptos || {}).map(([k, v]) => `<tr><td style="${celdaN}">${escN(k)}</td><td style="${celdaN} text-align:right;">$${fmtN(v)}</td></tr>`).join('');
+        return `
+            <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; font-size:12px; margin-bottom:16px;">
+                <div style="background:#f8f9fa; padding:8px; border-radius:4px;"><div style="color:#6c757d;">Días pagados</div><strong>${per.dias_pagados} de ${per.dias_periodo}</strong>${per.faltas ? `<div style="color:#dc3545;">${per.faltas} falta(s)</div>` : ''}${per.vacaciones ? `<div>${per.vacaciones} día(s) de vacaciones</div>` : ''}</div>
+                <div style="background:#f8f9fa; padding:8px; border-radius:4px;"><div style="color:#6c757d;">Salario diario</div><strong>$${fmtN(sal.diario)}</strong></div>
+                <div style="background:#f8f9fa; padding:8px; border-radius:4px;"><div style="color:#6c757d;">SDI (factor ${sal.factor_integracion})</div><strong>$${fmtN(sal.sdi)}</strong></div>
+                <div style="background:#f8f9fa; padding:8px; border-radius:4px;"><div style="color:#6c757d;">UMA ${d.parametros.anio}</div><strong>$${fmtN(d.parametros.uma)}</strong></div>
+            </div>
+            <div style="margin-bottom: 16px;">
+                <h4 style="color:#28a745; font-size:15px; margin-bottom:8px; padding-bottom:5px; border-bottom:2px solid #28a745;"><i class="fas fa-plus-circle"></i> Percepciones</h4>
+                <table style="width:100%; border-collapse:collapse; font-size:13px;">
+                    <tr style="background:#f8f9fa;"><th style="${celdaN} width:60px;">SAT</th><th style="${celdaN}">Concepto</th><th style="${celdaN} text-align:right;">Gravado</th><th style="${celdaN} text-align:right;">Exento</th></tr>
+                    ${filasP}${filasO}
+                    <tr style="background:#d4edda; font-weight:bold;"><td style="${celdaN}" colspan="2">Total percepciones</td><td style="${celdaN} text-align:right;" colspan="2">$${fmtN(t.percepciones + t.otros_pagos)}</td></tr>
+                </table>
+            </div>
+            <div style="margin-bottom: 16px;">
+                <h4 style="color:#dc3545; font-size:15px; margin-bottom:8px; padding-bottom:5px; border-bottom:2px solid #dc3545;"><i class="fas fa-minus-circle"></i> Deducciones</h4>
+                <table style="width:100%; border-collapse:collapse; font-size:13px;">
+                    ${filasD || `<tr><td style="${celdaN} color:#6c757d;" colspan="3">Sin deducciones</td></tr>`}
+                    <tr style="background:#f8d7da; font-weight:bold;"><td style="${celdaN}" colspan="2">Total deducciones</td><td style="${celdaN} text-align:right;">-$${fmtN(t.deducciones)}</td></tr>
+                </table>
+            </div>
+            <details style="margin-bottom:16px; font-size:12px;">
+                <summary style="cursor:pointer; color:#083CAE; font-weight:600;">Cómo se calculó el ISR y el IMSS</summary>
+                <table style="width:100%; border-collapse:collapse; margin-top:8px;">
+                    <tr><td style="${celdaN}">Base gravable del periodo</td><td style="${celdaN} text-align:right;">$${fmtN(isr.base)}</td></tr>
+                    <tr><td style="${celdaN}">Límite inferior (tarifa art. 96 × ${d.parametros.factor_isr})</td><td style="${celdaN} text-align:right;">$${fmtN(isr.limite)}</td></tr>
+                    <tr><td style="${celdaN}">Excedente × ${isr.tasa}% + cuota fija $${fmtN(isr.cuota)}</td><td style="${celdaN} text-align:right;">$${fmtN(isr.isr)}</td></tr>
+                    <tr><td style="${celdaN}">Subsidio para el empleo (causado / aplicado)</td><td style="${celdaN} text-align:right;">$${fmtN(isr.subsidio_causado)} / $${fmtN(isr.subsidio_aplicado)}</td></tr>
+                    <tr style="font-weight:bold;"><td style="${celdaN}">ISR retenido</td><td style="${celdaN} text-align:right;">$${fmtN(isr.retenido)}</td></tr>
+                    <tr><td style="${celdaN}" colspan="2"><strong>IMSS cuota obrera</strong> — SBC $${fmtN(imss.sbc)} × ${imss.dias} días${imss.absorbe_patron ? ' (salario mínimo: la cuota la paga el patrón)' : ''}</td></tr>
+                    ${filasImss}
+                </table>
+                ${(d.avisos || []).length ? `<div style="margin-top:8px; color:#92400e;">⚠️ ${d.avisos.map(escN).join('<br>⚠️ ')}</div>` : ''}
+            </details>`;
+    }
+
+    async function timbrarNominas(ids) {
+        if (!ids.length) { alert('No hay nóminas por timbrar en esta página'); return; }
+        if (!confirm(`¿Timbrar ${ids.length} recibo(s) de nómina ante el SAT?`)) return;
+        const btn = document.getElementById('btnTimbrarNominas');
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Timbrando…'; }
+        try {
+            const r = await fetch('/rh/timbrar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+                body: JSON.stringify({ ids })
+            });
+            const data = await r.json().catch(() => ({ message: 'El servidor no respondió JSON (HTTP ' + r.status + ')' }));
+            const errores = data.errores || [];
+            alert((data.success ? '✅ ' : '❌ ') + ((data.timbradas || []).length + ' de ' + ids.length + ' timbrada(s).')
+                + (errores.length ? '\n\nNo se timbraron:\n• ' + errores.join('\n• ') : '')
+                + (!data.timbradas && data.message ? '\n' + data.message : ''));
+            if ((data.timbradas || []).length) window.location.reload();
+        } catch (e) {
+            alert('❌ Error al timbrar: ' + e.message);
+        } finally {
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-stamp"></i> <span class="hide-mobile">Timbrar</span>'; }
+        }
+    }
+
+    function timbrarPendientes() {
+        const ids = Array.from(document.querySelectorAll('#tablaBody tr[data-timbrable="1"]')).map(tr => Number(tr.dataset.id));
+        timbrarNominas(ids);
+    }
+
+    async function cancelarCfdiNomina(id) {
+        const motivo = prompt('Motivo de cancelación ante el SAT:\n01 - Con errores con relación (se sustituye por otro recibo)\n02 - Con errores sin relación\n03 - No se llevó a cabo la operación\n04 - Operación nominativa en factura global', '02');
+        if (!motivo) return;
+        if (!/^0[1-4]$/.test(motivo.trim())) { alert('Motivo inválido'); return; }
+        let folio = null;
+        if (motivo.trim() === '01') {
+            folio = prompt('UUID del recibo que sustituye a éste:');
+            if (!folio) return;
+        }
+        try {
+            const r = await fetch(`/rh/${id}/cancelar-cfdi`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+                body: JSON.stringify({ motivo: motivo.trim(), folio_sustitucion: folio })
+            });
+            const data = await r.json();
+            alert((data.success ? '✅ ' : '❌ ') + data.message);
+            if (data.success) window.location.reload();
+        } catch (e) {
+            alert('❌ Error al cancelar: ' + e.message);
         }
     }
 

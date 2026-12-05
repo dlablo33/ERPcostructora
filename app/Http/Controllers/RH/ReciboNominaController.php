@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use App\Services\Cfdi\Nominas;
+use App\Services\Cfdi\Representacion;
 
 class ReciboNominaController extends Controller
 {
@@ -211,14 +213,14 @@ class ReciboNominaController extends Controller
                     'empleado_nombre'    => $empleado->nombre_completo ?? $nomina->empleado_nombre,
                     'rfc'                => $empleado->rfc ?? $nomina->rfc,
                     'curp'               => $empleado->curp ?? null,
-                    'nss'                => $empleado->nss ?? null,
-                    'puesto'             => $empleado->puesto ?? null,
-                    'area'               => $empleado->area ?? null,
-                    'periodo'            => $nomina->periodo,
-                    'fecha_pago'         => $nomina->fecha_pago,
-                    'fecha_inicio'       => $nomina->fecha_inicio,
-                    'fecha_fin'          => $nomina->fecha_fin,
-                    'dias_pagados'       => $nomina->dias_pagados ?? 0,
+                    'nss'                => $empleado->numero_seguro_social ?? null,
+                    'puesto'             => $nomina->puesto,
+                    'area'               => null,
+                    'periodo'            => ucfirst($nomina->periodo_tipo) . ' ' . $nomina->periodo_inicio?->format('d/m/Y') . ' - ' . $nomina->periodo_fin?->format('d/m/Y'),
+                    'fecha_pago'         => $nomina->fecha_pago ?? $nomina->periodo_fin,
+                    'fecha_inicio'       => $nomina->periodo_inicio,
+                    'fecha_fin'          => $nomina->periodo_fin,
+                    'dias_pagados'       => (int) round((float) $nomina->dias_trabajados),
                     'total_percepciones' => $nomina->total_percepciones ?? 0,
                     'total_deducciones'  => $nomina->total_deducciones ?? 0,
                     'neto_pagar'         => $nomina->neto_pagar ?? 0,
@@ -316,60 +318,30 @@ class ReciboNominaController extends Controller
             'ids'   => 'required|array|min:1',
             'ids.*' => 'integer|exists:recibos_nomina,id',
         ]);
-
         if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => $validator->errors()->first(),
-            ], 422);
+            return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
         }
 
+        // El recibo se timbra a través de su nómina: CFDI 4.0 tipo N con complemento de nómina 1.2
         $timbrados = 0;
-        $errores   = [];
-
-        foreach ($request->ids as $id) {
-            DB::beginTransaction();
-            try {
-                $recibo = ReciboNomina::find($id);
-
-                if (!$recibo) {
-                    $errores[] = "Recibo {$id} no encontrado";
-                    DB::rollBack();
-                    continue;
-                }
-
-                if ($recibo->estatus_timbrado !== 'Por Timbrar') {
-                    $errores[] = "Recibo {$recibo->folio} no está 'Por Timbrar'";
-                    DB::rollBack();
-                    continue;
-                }
-
-                // TODO: Integrar con tu PAC real (Facturama, SW, Finkok, etc.)
-                // Por ahora se simula un UUID:
-                $uuid = (string) Str::uuid();
-
-                $recibo->update([
-                    'uuid'             => $uuid,
-                    'estatus_timbrado' => 'Timbrado',
-                    'fecha_timbrado'   => now(),
-                ]);
-
-                DB::commit();
-                $timbrados++;
-            } catch (\Throwable $e) {
-                DB::rollBack();
-                Log::error("ReciboNomina@timbrar id={$id}: " . $e->getMessage());
-                $errores[] = "Recibo {$id}: " . $e->getMessage();
+        $errores = [];
+        foreach (ReciboNomina::whereIn('id', $request->ids)->get() as $recibo) {
+            if ($recibo->estatus_timbrado !== ReciboNomina::ESTATUS_POR_TIMBRAR) {
+                $errores[] = "Recibo {$recibo->folio} no está 'Por Timbrar'";
+                continue;
             }
+            $nomina = $recibo->nomina_id ? Nomina::find($recibo->nomina_id) : null;
+            if (!$nomina) {
+                $errores[] = "Recibo {$recibo->folio}: no tiene una nómina calculada";
+                continue;
+            }
+            $r = Nominas::timbrar($nomina);
+            $r['success'] ? $timbrados++ : $errores[] = "Recibo {$recibo->folio}: {$r['error']}";
         }
 
         if ($timbrados === 0) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No se timbró ningún recibo. ' . implode('; ', $errores),
-            ], 500);
+            return response()->json(['success' => false, 'message' => 'No se timbró ningún recibo. ' . implode('; ', $errores)], 422);
         }
-
         return response()->json([
             'success' => true,
             'message' => "Se timbraron {$timbrados} recibo(s)." . (!empty($errores) ? ' Avisos: ' . implode('; ', $errores) : ''),
@@ -383,58 +355,37 @@ class ReciboNominaController extends Controller
     public function cancelar(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [
-            'motivo' => 'required|string|min:3|max:255',
+            'motivo'            => 'required|string|min:2|max:255',
+            'motivo_sat'        => 'nullable|in:01,02,03,04',
+            'folio_sustitucion' => 'nullable|string|max:40',
         ]);
-
         if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Motivo inválido: ' . $validator->errors()->first(),
-            ], 422);
+            return response()->json(['success' => false, 'message' => 'Motivo inválido: ' . $validator->errors()->first()], 422);
+        }
+        $recibo = ReciboNomina::find($id);
+        if (!$recibo) return response()->json(['success' => false, 'message' => 'Recibo no encontrado'], 404);
+        if ($recibo->estatus_timbrado !== ReciboNomina::ESTATUS_TIMBRADO) {
+            return response()->json(['success' => false, 'message' => "Solo se pueden cancelar recibos con estatus 'Timbrado'. Actual: {$recibo->estatus_timbrado}"], 422);
         }
 
-        DB::beginTransaction();
-        try {
-            $recibo = ReciboNomina::find($id);
-
-            if (!$recibo) {
-                DB::rollBack();
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Recibo no encontrado',
-                ], 404);
-            }
-
-            if ($recibo->estatus_timbrado !== 'Timbrado') {
-                DB::rollBack();
-                return response()->json([
-                    'success' => false,
-                    'message' => "Solo se pueden cancelar recibos con estatus 'Timbrado'. Actual: {$recibo->estatus_timbrado}",
-                ], 422);
-            }
-
-            // TODO: Integrar cancelación real al PAC
-            // $pac->cancelar($recibo->uuid, $request->motivo);
-
+        $nomina = $recibo->nomina_id ? Nomina::find($recibo->nomina_id) : null;
+        if (!$nomina || $nomina->uuid !== $recibo->uuid || !$nomina->xml) {
+            // Recibos de la versión anterior (UUID simulado): no existe timbre real que cancelar ante el SAT
             $recibo->update([
-                'estatus_timbrado' => 'Cancelado',
-                'observaciones'    => trim(($recibo->observaciones ?? '') . "\n[Cancelado " . now()->format('d/m/Y H:i') . "] Motivo: " . $request->motivo),
+                'estatus_timbrado' => ReciboNomina::ESTATUS_CANCELADO,
+                'cancelado_por' => auth()->id(),
+                'motivo_cancelacion' => $request->motivo,
+                'observaciones' => trim(($recibo->observaciones ?? '') . "\n[Cancelado " . now()->format('d/m/Y H:i') . "] Sin timbre real. Motivo: " . $request->motivo),
             ]);
-
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'message' => "Recibo {$recibo->folio} cancelado correctamente.",
-            ]);
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            Log::error("ReciboNomina@cancelar id={$id}: " . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al cancelar timbrado: ' . $e->getMessage(),
-            ], 500);
+            return response()->json(['success' => true, 'message' => "Recibo {$recibo->folio} cancelado (no tenía timbre real)."]);
         }
+        $motivoSat = $request->input('motivo_sat') ?: (preg_match('/^0[1-4]$/', trim($request->motivo)) ? trim($request->motivo) : '02');
+        $r = Nominas::cancelar($nomina, $motivoSat, $request->input('folio_sustitucion'));
+        if (!$r['success']) return response()->json(['success' => false, 'message' => $r['error']], 422);
+        $recibo->refresh()->update([
+            'observaciones' => trim(($recibo->observaciones ?? '') . "\n[Cancelado " . now()->format('d/m/Y H:i') . "] Motivo: " . $request->motivo),
+        ]);
+        return response()->json(['success' => true, 'message' => "Recibo {$recibo->folio} cancelado ante el SAT."]);
     }
 
     /**
@@ -443,49 +394,17 @@ class ReciboNominaController extends Controller
      */
     public function retimbrar($id)
     {
-        DB::beginTransaction();
-        try {
-            $recibo = ReciboNomina::find($id);
-
-            if (!$recibo) {
-                DB::rollBack();
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Recibo no encontrado',
-                ], 404);
-            }
-
-            if ($recibo->estatus_timbrado !== 'Cancelado') {
-                DB::rollBack();
-                return response()->json([
-                    'success' => false,
-                    'message' => "Solo se pueden re-timbrar recibos 'Cancelado'. Actual: {$recibo->estatus_timbrado}",
-                ], 422);
-            }
-
-            // TODO: Integrar re-timbrado real con PAC
-            $nuevoUuid = (string) Str::uuid();
-
-            $recibo->update([
-                'uuid'             => $nuevoUuid,
-                'estatus_timbrado' => 'Timbrado',
-                'fecha_timbrado'   => now(),
-            ]);
-
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'message' => "Recibo {$recibo->folio} re-timbrado correctamente.",
-            ]);
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            Log::error("ReciboNomina@retimbrar id={$id}: " . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al re-timbrar: ' . $e->getMessage(),
-            ], 500);
+        $recibo = ReciboNomina::find($id);
+        if (!$recibo) return response()->json(['success' => false, 'message' => 'Recibo no encontrado'], 404);
+        if ($recibo->estatus_timbrado !== ReciboNomina::ESTATUS_CANCELADO) {
+            return response()->json(['success' => false, 'message' => "Solo se pueden re-timbrar recibos 'Cancelado'. Actual: {$recibo->estatus_timbrado}"], 422);
         }
+        $nomina = $recibo->nomina_id ? Nomina::find($recibo->nomina_id) : null;
+        if (!$nomina) return response()->json(['success' => false, 'message' => 'El recibo no tiene una nómina calculada'], 422);
+        // Se emite un CFDI nuevo (UUID nuevo) con el cálculo vigente de la nómina
+        $r = Nominas::timbrar($nomina);
+        return response()->json(['success' => $r['success'], 'message' => $r['success']
+            ? "Recibo {$recibo->folio} timbrado de nuevo. UUID {$r['uuid']}" : $r['error']], $r['success'] ? 200 : 422);
     }
 
     /**
@@ -591,6 +510,9 @@ class ReciboNominaController extends Controller
             if (!$recibo) {
                 abort(404, 'Recibo no encontrado');
             }
+
+            $nomina = $recibo->nomina_id ? Nomina::find($recibo->nomina_id) : null;
+            if ($nomina && $nomina->xml && $nomina->uuid === $recibo->uuid) return Representacion::nomina($nomina);
 
             // Si no tienes DomPDF instalado, comenta esto y devuelve un HTML
             // composer require barryvdh/laravel-dompdf

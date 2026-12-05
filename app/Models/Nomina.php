@@ -80,8 +80,14 @@ class Nomina extends Model
         'estatus',
         'fecha_pago',
         'observaciones',
-        'calculado_por'
+        'calculado_por',
+        // Cálculo fiscal y timbre (ver App\Services\Nomina\Calculadora y App\Services\Cfdi\Nominas)
+        'datos_generales_id', 'sdi', 'sbc', 'isr_causado', 'subsidio_causado', 'total_gravado', 'total_exento',
+        'total_otros_pagos', 'detalle',
     ];
+
+    // El XML y el sello son grandes: no viajan en los listados
+    protected $hidden = ['xml', 'sello'];
 
     /**
      * The attributes that should be cast.
@@ -113,6 +119,10 @@ class Nomina extends Model
         'otras_deducciones' => 'decimal:2',
         'total_deducciones' => 'decimal:2',
         'neto_pagar' => 'decimal:2',
+        'detalle' => 'array',
+        'fecha_timbrado' => 'datetime',
+        'cancelada_at' => 'datetime',
+        'prestamos_aplicados' => 'boolean',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];

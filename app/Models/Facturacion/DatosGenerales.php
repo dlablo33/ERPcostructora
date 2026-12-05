@@ -18,6 +18,7 @@ class DatosGenerales extends Model
         'certificado_no_serie', 'activo',
         'certificado_rfc', 'certificado_vigencia_desde', 'certificado_vigencia_hasta', 'certificado_subido_at',
         'pac_proveedor', 'pac_ambiente', 'pac_usuario', 'pac_password',
+        'registro_patronal', 'riesgo_puesto', 'entidad_federativa',
     ];
 
     // Secretos del timbrado: nunca viajan en JSON

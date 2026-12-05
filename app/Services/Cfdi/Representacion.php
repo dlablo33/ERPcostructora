@@ -44,6 +44,15 @@ class Representacion
         return self::pdf($d, 'ComplementoPago_' . $cp->folio);
     }
 
+    public static function nomina(\App\Models\Nomina $n)
+    {
+        $d = self::desdeXml($n->xml);
+        $d['estatus'] = $n->estatus_cfdi === 'Cancelada' ? 'CANCELADO' : 'VIGENTE';
+        $d['observaciones'] = trim((string) $n->observaciones);
+        $d['cancelacion'] = null;
+        return self::pdf($d, 'Nomina_' . $n->folio);
+    }
+
     public static function pdf(array $d, string $nombre)
     {
         $d['empresa'] = self::empresa();
@@ -60,6 +69,7 @@ class Representacion
         $xp->registerNamespace('cfdi', 'http://www.sat.gob.mx/cfd/4');
         $xp->registerNamespace('tfd', 'http://www.sat.gob.mx/TimbreFiscalDigital');
         $xp->registerNamespace('pago20', 'http://www.sat.gob.mx/Pagos20');
+        $xp->registerNamespace('nomina12', 'http://www.sat.gob.mx/nomina12');
         $at = fn (?\DOMNode $n) => $n ? collect(iterator_to_array($n->attributes))->mapWithKeys(fn ($a) => [$a->name => $a->value])->all() : [];
         $uno = fn (string $q, $ctx = null) => $xp->query($q, $ctx)->item(0);
 
@@ -91,6 +101,24 @@ class Representacion
         }
         $totalesPagos = $at($uno('//pago20:Pagos/pago20:Totales'));
 
+        $nomina = null;
+        if ($nodo = $uno('//nomina12:Nomina')) {
+            $lista = fn (string $q) => array_map($at, iterator_to_array($xp->query($q, $nodo)));
+            $otros = [];
+            foreach ($xp->query('nomina12:OtrosPagos/nomina12:OtroPago', $nodo) as $o) {
+                $otros[] = $at($o) + ['SubsidioCausado' => $xp->evaluate('string(nomina12:SubsidioAlEmpleo/@SubsidioCausado)', $o)];
+            }
+            $nomina = $at($nodo) + [
+                'emisor' => $at($uno('nomina12:Emisor', $nodo)),
+                'receptor' => $at($uno('nomina12:Receptor', $nodo)),
+                'percepciones_totales' => $at($uno('nomina12:Percepciones', $nodo)),
+                'percepciones' => $lista('nomina12:Percepciones/nomina12:Percepcion'),
+                'deducciones_totales' => $at($uno('nomina12:Deducciones', $nodo)),
+                'deducciones' => $lista('nomina12:Deducciones/nomina12:Deduccion'),
+                'otros_pagos' => $otros,
+            ];
+        }
+
         $sello = $c['Sello'] ?? '';
         $total = (float) ($c['Total'] ?? 0);
         // La cadena original y el QR usan el UUID tal como viene en el timbre (el sello del SAT se calculó sobre él)
@@ -112,7 +140,7 @@ class Representacion
             'global' => $at($uno('/cfdi:Comprobante/cfdi:InformacionGlobal')),
             'emisor' => $emisor, 'receptor' => $receptor,
             'conceptos' => $conceptos, 'relacionados' => $relacionados,
-            'pagos' => $pagos, 'totales_pagos' => $totalesPagos,
+            'pagos' => $pagos, 'totales_pagos' => $totalesPagos, 'nomina' => $nomina,
             'uuid' => $uuid, 'fecha_timbrado' => $tfd['FechaTimbrado'] ?? null, 'rfc_pac' => $tfd['RfcProvCertif'] ?? null,
             'no_certificado_sat' => $tfd['NoCertificadoSAT'] ?? null, 'sello_sat' => $tfd['SelloSAT'] ?? null,
             'cadena_tfd' => $uuid ? self::cadenaTfd($tfd) : null,
