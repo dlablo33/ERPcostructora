@@ -7,6 +7,7 @@ use App\Models\CotizacionArticulo;
 use App\Models\Proveedor;
 use App\Models\RequisicionArticulo;
 use App\Models\Proyecto;
+use App\Models\ProyectoPartida;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -270,6 +271,7 @@ public function ordenesPendientes(Request $request)
             $cotizacion = CotizacionArticulo::with('requisicionArticulo')->findOrFail($cotizacionId);
             
             if ($cotizacion->estatus !== 'Pendiente') {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'La cotización ya fue procesada'
@@ -277,9 +279,16 @@ public function ordenesPendientes(Request $request)
             }
             
             $articulo = $cotizacion->requisicionArticulo;
+            $requisicion = Requisicion::lockForUpdate()->findOrFail($articulo->requisicion_id);
+            if ($requisicion->importe_comprometido !== null) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'La compra ya tiene presupuesto comprometido.'], 422);
+            }
+            $articulo->refresh();
             $resultado = $articulo->seleccionarCotizacion($cotizacionId);
             
             if (!$resultado) {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'Error al seleccionar la cotización'
@@ -315,20 +324,51 @@ public function ordenesPendientes(Request $request)
         try {
             DB::beginTransaction();
             
-            $requisicion = Requisicion::findOrFail($requisicionId);
-            
-            // Verificar que todos los artículos tengan cotización seleccionada
-            $todosSeleccionados = $requisicion->articulos->every(function($articulo) {
-                return $articulo->tieneCotizacionSeleccionada();
-            });
-            
-            if (!$todosSeleccionados) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No todos los artículos tienen una cotización seleccionada'
-                ], 400);
+            $requisicion = Requisicion::lockForUpdate()->findOrFail($requisicionId);
+            if ($requisicion->estatus !== 'Activo') {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'La requisición debe estar activa.'], 422);
             }
-            
+
+            $partida = null;
+            if ($requisicion->proyecto_id && $requisicion->importe_comprometido === null) {
+                $partida = ProyectoPartida::where('proyecto_id', $requisicion->proyecto_id)
+                    ->where('activa', true)->lockForUpdate()->find($requisicion->partida_id);
+                if (!$partida) {
+                    DB::rollBack();
+                    return response()->json(['success' => false, 'message' => 'Asigna una partida activa antes de autorizar la compra.'], 422);
+                }
+            }
+
+            $articulos = $requisicion->articulos;
+            if ($articulos->isEmpty() || !$articulos->every(fn ($articulo) =>
+                $articulo->tieneCotizacionSeleccionada() && $articulo->precio_unitario_seleccionado !== null
+            )) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'Selecciona una cotización para cada artículo.'], 422);
+            }
+
+            if ($partida) {
+                $importe = $articulos->sum(fn ($articulo) =>
+                    (int) round($articulo->cantidad * $articulo->precio_unitario_seleccionado * 100)
+                );
+                $comprometido = (int) round(Requisicion::where('partida_id', $partida->id)
+                    ->sum('importe_comprometido') * 100);
+                $disponible = (int) round($partida->importe * 100) - $comprometido;
+
+                if ($importe > $disponible) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'La compra excede el saldo de la partida.',
+                        'exceso' => ($importe - $disponible) / 100,
+                        'disponible' => $disponible / 100,
+                    ], 422);
+                }
+
+                $requisicion->importe_comprometido = $importe / 100;
+            }
+
             $requisicion->estatus_cotizacion = 'Cotizada';
             $requisicion->save();
             

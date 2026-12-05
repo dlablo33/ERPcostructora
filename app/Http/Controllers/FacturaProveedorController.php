@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Requisicion;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -117,10 +119,39 @@ class FacturaProveedorController extends Controller
     public function store(Request $request)
     {
         try {
-            Log::info('=== INICIO GUARDAR FACTURA PROVEEDOR ===');
-            Log::info('Datos recibidos:', $request->all());
+            $request->validate(['folio_requisicion' => 'nullable|string|max:50']);
 
             DB::beginTransaction();
+
+            $compra = null;
+            if ($request->filled('folio_requisicion')) {
+                $request->validate([
+                    'folio' => 'required|string|max:100',
+                    'subtotal' => 'required|numeric|gt:0',
+                    'moneda' => 'required|in:MXN',
+                ]);
+                $compra = Requisicion::where('folio', trim($request->folio_requisicion))
+                    ->whereNotNull('importe_comprometido')->lockForUpdate()->first();
+                if (!$compra) {
+                    throw ValidationException::withMessages(['folio_requisicion' => 'La requisición no tiene una compra comprometida.']);
+                }
+                $importeProveedor = $compra->articulos()
+                    ->where('proveedor_seleccionado_id', $request->proveedor_id)->get()
+                    ->sum(fn ($articulo) => (int) round($articulo->cantidad * $articulo->precio_unitario_seleccionado * 100));
+                $facturasProveedor = DB::table('facturas')
+                    ->join('contactos', 'contactos.contacto_id', '=', 'facturas.contacto_id')
+                    ->join('proveedores', 'proveedores.rfc', '=', 'contactos.rfc')
+                    ->where('proveedores.id', $request->proveedor_id)
+                    ->where('facturas.requisicion_id', $compra->id)
+                    ->whereNull('facturas.deleted_at')->where('facturas.estatus', '<>', 3);
+                if ((clone $facturasProveedor)->where('facturas.folio', $request->folio)->exists()) {
+                    throw ValidationException::withMessages(['folio' => 'El folio ya está registrado para esta compra y proveedor.']);
+                }
+                $facturado = (int) round($facturasProveedor->sum('facturas.subtotal') * 100);
+                if ($facturado + (int) round($request->subtotal * 100) > $importeProveedor) {
+                    throw ValidationException::withMessages(['subtotal' => 'El subtotal rebasa el saldo de compra autorizado para el proveedor.']);
+                }
+            }
 
             // 1. Obtener el proveedor
             $proveedor = DB::table('proveedores')->where('id', $request->proveedor_id)->first();
@@ -189,6 +220,8 @@ class FacturaProveedorController extends Controller
             // FIX: agregar tipo_factura = 'proveedor'
             $facturaData = [
                 'contacto_id' => $contactoId,
+                'requisicion_id' => $compra?->id,
+                'proyecto_id' => $compra?->proyecto_id,
                 'folio' => $request->folio,
                 'fecha' => $request->fecha,
                 'fecha_vencimiento' => $request->fecha_vencimiento,
@@ -236,6 +269,7 @@ class FacturaProveedorController extends Controller
 
                         DB::table('facturas_conceptos')->insert([
                             'factura_id' => $facturaId,
+                            'partida_id' => $compra?->partida_id,
                             'descripcion' => $concepto['descripcion'],
                             'cantidad' => $cantidad,
                             'valor_unitario' => $precio,
@@ -263,6 +297,11 @@ class FacturaProveedorController extends Controller
                 'factura_id' => $facturaId,
             ]);
 
+        } catch (ValidationException $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            return response()->json(['success' => false, 'message' => $e->validator->errors()->first()], 422);
         } catch (\Exception $e) {
             DB::rollback();
             Log::error('Error al guardar factura: ' . $e->getMessage());
@@ -335,17 +374,24 @@ class FacturaProveedorController extends Controller
     public function destroy($id)
     {
         try {
+            DB::beginTransaction();
             $factura = DB::table('facturas')
                 ->where('factura_id', $id)
                 ->whereNull('deleted_at')
                 ->where('tipo_factura', self::TIPO_FACTURA_PROVEEDOR) // FIX
-                ->first();
+                ->lockForUpdate()->first();
 
             if (!$factura) {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'Factura de proveedor no encontrada',
                 ], 404);
+            }
+
+            if ($factura->requisicion_id && $factura->poliza_contable_id) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'La factura de compra tiene una póliza vinculada.'], 422);
             }
 
             DB::table('facturas')
@@ -356,12 +402,14 @@ class FacturaProveedorController extends Controller
                     'updated_at' => now(),
                 ]);
 
+            DB::commit();
             return response()->json([
                 'success' => true,
                 'message' => 'Factura cancelada correctamente',
             ]);
 
         } catch (\Exception $e) {
+            DB::rollBack();
             Log::error('Error en destroy: ' . $e->getMessage());
             return response()->json([
                 'success' => false,

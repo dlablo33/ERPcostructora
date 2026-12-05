@@ -21,6 +21,7 @@ class Requisicion extends Model
         'area',
         'area_id',
         'proyecto_id',
+        'partida_id',
         'cotizadas',
         'observaciones',
         'creado_por',
@@ -33,6 +34,7 @@ class Requisicion extends Model
     
     protected $casts = [
         'fecha_requerimiento' => 'date',
+        'importe_comprometido' => 'decimal:2',
         'fecha_aprobacion' => 'datetime',
     ];
     

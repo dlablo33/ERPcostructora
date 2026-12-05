@@ -108,6 +108,9 @@
                                     @endforeach
                                 @endif
                             </select>
+                            <label class="mt-2" for="folio_requisicion_factura">Folio de requisición de compra (opcional)</label>
+                            <input class="form-control" id="folio_requisicion_factura" type="text" maxlength="50" placeholder="REQ-001">
+
                             <small><a href="#" id="btnNuevoProveedorModal"><i class="fas fa-plus-circle"></i> Nuevo proveedor</a></small>
                         </div>
                         <div class="col-md-2 mb-3">
@@ -493,6 +496,7 @@ $(document).ready(function() {
     }
 
     function limpiarFormFactura() {
+        $('#folio_requisicion_factura').val('');
         $('#formFacturaProveedor')[0].reset();
         $('#factura_id').val('');
         $('#fecha').val(new Date().toISOString().split('T')[0]);
@@ -608,6 +612,7 @@ $(document).ready(function() {
 
         const formData = {
             proveedor_id: parseInt(proveedorId),
+            folio_requisicion: $('#folio_requisicion_factura').val().trim() || null,
             folio: folio,
             fecha: $('#fecha').val(),
             fecha_vencimiento: $('#fecha_vencimiento').val(),
@@ -679,6 +684,7 @@ $(document).ready(function() {
                         <div class="col-md-6">
                             <p><strong>Factura:</strong> ${f.folio || '-'}</p>
                             <p><strong>Fecha:</strong> ${formatDate(f.fecha)}</p>
+                            ${f.requisicion_id ? '<p><strong>ID para póliza de compra:</strong> ' + Number(f.factura_id) + '</p>' : ''}
                         </div>
                         <div class="col-md-6">
                             <p><strong>Vencimiento:</strong> ${formatDate(f.fecha_vencimiento)}</p>

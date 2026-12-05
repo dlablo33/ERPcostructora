@@ -144,13 +144,19 @@
                 </div>
                 <div>
                     <label style="display: block; margin-bottom: 5px; font-weight: 600;">Proyecto</label>
-                    <select id="proyecto_id" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px;" onchange="cargarPersonalProyecto()">
+                    <select id="proyecto_id" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px;" onchange="cargarPersonalProyecto(); cargarPartidasCompra()">
                         <option value="">Seleccionar proyecto</option>
                         @forelse(($proyectos ?? []) as $proyecto)
                             <option value="{{ $proyecto->id }}">{{ $proyecto->nombre }}</option>
                         @empty
                             <option value="" disabled>Sin proyectos registrados</option>
                         @endforelse
+                    </select>
+                </div>
+                <div>
+                    <label for="partida_compra_id">Partida presupuestal</label>
+                    <select id="partida_compra_id" class="form-control" disabled>
+                        <option value="">Seleccionar partida</option>
                     </select>
                 </div>
                 <div>
@@ -604,6 +610,7 @@ function editarRequisicion(id) {
         document.getElementById('fecha_requerimiento').value = req.fecha_requerimiento ? req.fecha_requerimiento.substring(0, 10) : '';
         document.getElementById('area_id').value = req.area_id || '';
         document.getElementById('proyecto_id').value = req.proyecto_id || '';
+        cargarPartidasCompra(req.partida_id);
         document.getElementById('estatus').value = req.estatus || 'Pendiente';
         document.getElementById('observaciones').value = req.observaciones || '';
         
@@ -883,6 +890,7 @@ function abrirModalRequisicion() {
     document.getElementById('fecha_requerimiento').value = new Date().toISOString().split('T')[0];
     document.getElementById('area_id').value = '';
     document.getElementById('proyecto_id').value = '';
+    cargarPartidasCompra();
     document.getElementById('estatus').value = 'Pendiente';
     document.getElementById('observaciones').value = '';
     document.getElementById('btnGuardar').innerHTML = '<i class="fas fa-save"></i> Guardar';
@@ -905,6 +913,32 @@ function cerrarModalAgregar() {
 // ============================================================
 // GUARDAR / ACTUALIZAR
 // ============================================================
+async function cargarPartidasCompra(partidaId = null) {
+    const proyecto = document.getElementById('proyecto_id').value;
+    const selector = document.getElementById('partida_compra_id');
+    selector.disabled = true;
+    selector.replaceChildren(new Option('Seleccionar partida', ''));
+    if (!proyecto) return;
+
+    try {
+        const response = await fetch('/api/proyectos/' + encodeURIComponent(proyecto) + '/partidas', {
+            headers: { Accept: 'application/json' }
+        });
+        const result = await response.json();
+        if (document.getElementById('proyecto_id').value !== proyecto) return;
+        if (!response.ok || !result.success) throw new Error('No se pudieron cargar las partidas');
+        for (const partida of result.data) {
+            selector.add(new Option(partida.codigo + ' — ' + partida.nombre, partida.id));
+        }
+        selector.value = partidaId || '';
+        selector.disabled = false;
+    } catch (error) {
+        if (document.getElementById('proyecto_id').value === proyecto) {
+            selector.replaceChildren(new Option(error.message, ''));
+        }
+    }
+}
+
 function guardarRequisicion() {
     const requisicionId = document.getElementById('requisicion_id').value;
     const esEdicion = !!requisicionId;
@@ -955,6 +989,7 @@ function guardarRequisicion() {
         solicitante: solicitante,
         area_id: areaId,
         proyecto_id: document.getElementById('proyecto_id').value || null,
+        partida_id: document.getElementById('partida_compra_id').value || null,
         estatus: document.getElementById('estatus').value,
         observaciones: document.getElementById('observaciones').value,
         articulos: articulos

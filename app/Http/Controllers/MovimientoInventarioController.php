@@ -943,19 +943,21 @@ class MovimientoInventarioController extends Controller
 
             DB::beginTransaction();
 
+            $cotizacion = CotizacionArticulo::with('requisicionArticulo')->findOrFail($request->compra_id);
+            $requisicion = $cotizacion->requisicionArticulo?->requisicion()->lockForUpdate()->first();
+            if (!$requisicion || ($requisicion->proyecto_id
+                && ($requisicion->importe_comprometido === null || (int) $request->proyecto_id !== (int) $requisicion->proyecto_id))) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'La compra no tiene autorización presupuestal para el proyecto.'], 422);
+            }
+
             $registrados = 0;
             $errores = [];
 
             foreach ($request->items as $item) {
+                DB::beginTransaction();
                 try {
                     Log::info('Procesando artículo:', $item);
-
-                    $cotizacion = CotizacionArticulo::with(['requisicionArticulo'])
-                        ->find($request->compra_id);
-
-                    if (!$cotizacion || !$cotizacion->requisicionArticulo) {
-                        throw new \Exception('Cotización o requisición no encontrada');
-                    }
 
                     $articulo = Articulo::find($item['articulo_id']);
                     if (!$articulo) {
@@ -969,6 +971,14 @@ class MovimientoInventarioController extends Controller
                     if (!$requisicionArticulo) {
                         Log::warning('No se encontró requisicion_articulo para código: ' . $articulo->codigo);
                         throw new \Exception('No se encontró el artículo en la requisición: ' . $articulo->codigo);
+                    }
+
+                    if ($requisicion->importe_comprometido !== null) {
+                        $pendiente = round($requisicionArticulo->cantidad - ($requisicionArticulo->cantidad_surtida ?? 0), 3);
+                        if ($item['cantidad'] > $pendiente || !$requisicionArticulo->tieneCotizacionSeleccionada()) {
+                            throw new \Exception('La cantidad rebasa el saldo autorizado del artículo.');
+                        }
+                        $item['costo_unitario'] = (float) $requisicionArticulo->precio_unitario_seleccionado;
                     }
 
                     $inventario = InventarioProyecto::where('proyecto_id', $request->proyecto_id)
@@ -1044,9 +1054,11 @@ class MovimientoInventarioController extends Controller
                     $requisicionArticulo->cantidad_surtida = $nuevaSurtida;
                     $requisicionArticulo->save();
 
+                    DB::commit();
                     $registrados++;
 
                 } catch (\Exception $e) {
+                    DB::rollBack();
                     Log::error('Error en item: ' . $e->getMessage());
                     $errores[] = "Artículo: " . ($e->getMessage());
                 }

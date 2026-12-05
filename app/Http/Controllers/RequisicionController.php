@@ -7,6 +7,7 @@ use App\Models\RequisicionArticulo;
 use App\Models\Area;
 use App\Models\Proyecto;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -392,6 +393,9 @@ public function getArticulos(Request $request)
                 'solicitante' => 'required|string|max:100',
                 'area_id' => 'required|exists:areas,id',
                 'proyecto_id' => 'nullable|exists:proyectos,id',
+                'partida_id' => ['nullable', Rule::exists('proyecto_partidas', 'id')
+                    ->where('proyecto_id', $request->input('proyecto_id'))
+                    ->where('activa', true)->whereNull('deleted_at')],
                 'observaciones' => 'nullable|string',
                 'articulos' => 'required|array|min:1',
                 'articulos.*.articulo_id' => 'nullable',
@@ -425,6 +429,7 @@ public function getArticulos(Request $request)
                 'area' => $area ? $area->nombre : null,
                 'area_id' => $request->area_id,
                 'proyecto_id' => $request->proyecto_id,
+                'partida_id' => $request->partida_id,
                 'cotizadas' => 0,
                 'observaciones' => $request->observaciones,
                 'creado_por' => Auth::id(),
@@ -523,13 +528,16 @@ public function getArticulos(Request $request)
     public function update(Request $request, $id)
     {
         try {
-            $requisicion = Requisicion::findOrFail($id);
+
             
             $request->validate([
                 'fecha_requerimiento' => 'required|date',
                 'solicitante' => 'required|string|max:100',
                 'area_id' => 'required|exists:areas,id',
                 'proyecto_id' => 'nullable|exists:proyectos,id',
+                'partida_id' => ['nullable', Rule::exists('proyecto_partidas', 'id')
+                    ->where('proyecto_id', $request->input('proyecto_id'))
+                    ->where('activa', true)->whereNull('deleted_at')],
                 'estatus' => 'required|in:Pendiente,Activo,Cotizado,Cancelado',
                 'observaciones' => 'nullable|string',
                 'articulos' => 'required|array|min:1',
@@ -543,6 +551,11 @@ public function getArticulos(Request $request)
             ]);
             
             DB::beginTransaction();
+            $requisicion = Requisicion::lockForUpdate()->findOrFail($id);
+            if ($requisicion->importe_comprometido !== null) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'La requisición ya tiene una compra comprometida.'], 422);
+            }
             
             // Obtener el nombre del área
             $area = Area::find($request->area_id);
@@ -554,6 +567,7 @@ public function getArticulos(Request $request)
                 'area' => $area ? $area->nombre : null,
                 'area_id' => $request->area_id,
                 'proyecto_id' => $request->proyecto_id,
+                'partida_id' => $request->partida_id,
                 'estatus' => $request->estatus,
                 'observaciones' => $request->observaciones,
             ]);
@@ -612,15 +626,22 @@ public function getArticulos(Request $request)
     public function destroy($id)
     {
         try {
-            $requisicion = Requisicion::findOrFail($id);
+            DB::beginTransaction();
+            $requisicion = Requisicion::lockForUpdate()->findOrFail($id);
+            if ($requisicion->importe_comprometido !== null) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'La requisición ya tiene una compra comprometida.'], 422);
+            }
             RequisicionArticulo::where('requisicion_id', $requisicion->id)->delete();
             $requisicion->delete();
+            DB::commit();
             
             return response()->json([
                 'success' => true,
                 'message' => 'Requisición eliminada exitosamente'
             ]);
         } catch (\Exception $e) {
+            DB::rollBack();
             return response()->json([
                 'success' => false,
                 'message' => 'Error al eliminar la requisición: ' . $e->getMessage()
@@ -664,7 +685,12 @@ public function getArticulos(Request $request)
         try {
             $request->validate(['motivo_rechazo' => 'required|string']);
             
-            $requisicion = Requisicion::findOrFail($id);
+            DB::beginTransaction();
+            $requisicion = Requisicion::lockForUpdate()->findOrFail($id);
+            if ($requisicion->importe_comprometido !== null) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'Revierte la autorización de la compra antes de rechazar la requisición.'], 422);
+            }
             
             $requisicion->update([
                 'estatus' => 'Cancelado',
@@ -673,11 +699,15 @@ public function getArticulos(Request $request)
                 'fecha_aprobacion' => now(),
             ]);
             
+            DB::commit();
             return response()->json([
                 'success' => true,
                 'message' => 'Requisición rechazada'
             ]);
         } catch (\Exception $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
             return response()->json([
                 'success' => false,
                 'message' => 'Error al rechazar: ' . $e->getMessage()

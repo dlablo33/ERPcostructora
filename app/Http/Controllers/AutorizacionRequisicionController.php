@@ -190,10 +190,11 @@ class AutorizacionRequisicionController extends Controller
             
             DB::beginTransaction();
             
-            $requisicion = Requisicion::findOrFail($id);
+            $requisicion = Requisicion::lockForUpdate()->findOrFail($id);
             
             // Validar que esté en estado Pendiente
-            if ($requisicion->estatus !== 'Pendiente') {
+            if ($requisicion->estatus !== 'Pendiente' || $requisicion->importe_comprometido !== null) {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'La requisición no está en estado Pendiente'
@@ -234,16 +235,28 @@ class AutorizacionRequisicionController extends Controller
         try {
             DB::beginTransaction();
             
-            $requisicion = Requisicion::findOrFail($id);
+            $requisicion = Requisicion::lockForUpdate()->findOrFail($id);
             
             // Validar que esté en estado Activo o Cancelado
             if (!in_array($requisicion->estatus, ['Activo', 'Cancelado'])) {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'Solo se pueden revertir requisiciones Activas o Canceladas'
                 ], 400);
             }
             
+            if ($requisicion->importe_comprometido !== null) {
+                $facturada = DB::table('facturas')->where('requisicion_id', $requisicion->id)
+                    ->whereNull('deleted_at')->where('estatus', '<>', 3)->exists();
+                $recibida = $requisicion->articulos()->where('cantidad_surtida', '>', 0)->exists();
+                if ($facturada || $recibida) {
+                    DB::rollBack();
+                    return response()->json(['success' => false, 'message' => 'La compra tiene facturas o recepciones registradas.'], 422);
+                }
+                $requisicion->importe_comprometido = null;
+            }
+
             $requisicion->update([
                 'estatus' => 'Pendiente',
                 'aprobado_por' => null,

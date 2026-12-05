@@ -235,6 +235,7 @@
                 <!-- VISTA POR PARTIDAS -->
                 <div id="vistaPartidas" class="vista-content" style="display: none;">
                     <div class="table-responsive" style="border: 1px solid #dee2e6; border-radius: 12px; max-height: 600px; overflow-y: auto;">
+                        <div id="arbolPresupuesto" class="budget-tree"></div>
                         <table class="table table-bordered" style="width: 100%; font-size: 12px;">
                             <thead style="position: sticky; top: 0; background-color: #083CAE; color: white;">
                                 <tr>
@@ -274,7 +275,7 @@
         <div style="padding: 20px;">
             <input type="hidden" id="modalPartidaId">
             <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 15px;">
-                <div><label>Sección</label><input type="text" id="modalSeccion" class="form-control" style="width:100%; padding:8px; border:1px solid #ced4da; border-radius:4px;"></div>
+                <div><label for="modalSeccion">Partida</label><input type="text" id="modalSeccion" class="form-control" style="width:100%; padding:8px; border:1px solid #ced4da; border-radius:4px;"></div>
                 <div><label>Código *</label><input type="text" id="modalCodigo" class="form-control" style="width:100%; padding:8px; border:1px solid #ced4da; border-radius:4px;"></div>
                 <div><label>Categoría *</label>
                     <select id="modalCategoria" style="width:100%; padding:8px; border:1px solid #ced4da; border-radius:4px;">
@@ -285,6 +286,10 @@
                         <option value="indirectos">Indirectos</option>
                     </select>
                 </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:15px;">
+                <div><label for="modalFrente">Frente (opcional)</label><input id="modalFrente" type="text" maxlength="100" class="form-control" style="width:100%"></div>
+                <div><label for="modalSubpartida">Subpartida (opcional)</label><input id="modalSubpartida" type="text" maxlength="100" class="form-control" style="width:100%"></div>
             </div>
             <div style="margin-bottom:15px"><label>Descripción *</label><input type="text" id="modalNombre" style="width:100%; padding:8px; border:1px solid #ced4da; border-radius:4px;"></div>
             <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:15px; margin-bottom:15px">
@@ -327,6 +332,9 @@
     .vista-btn { transition: all 0.3s; cursor: pointer; }
     .vista-btn.active { background-color: #083CAE !important; color: white !important; }
     
+    .budget-tree { margin-bottom: 16px; }
+    .budget-tree details details, .budget-tree ul { margin-left: 20px; }
+    .budget-tree summary { cursor: pointer; padding: 4px 0; }
     .fila-seccion { cursor: pointer; transition: all 0.2s ease; border-bottom: 1px solid #f0f0f0; }
     .fila-seccion:hover { background-color: #e8f0fe !important; }
     .fila-seccion.expandida { background-color: #e8f0fe !important; border-left: 3px solid #083CAE; }
@@ -904,7 +912,47 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
     
+    function renderArbolPresupuesto(conceptos) {
+        const raiz = { grupos: new Map(), conceptos: [], importe: 0 };
+        conceptos.forEach(concepto => {
+            let nivel = raiz;
+            const importe = Math.round(Number(concepto.importe) * 100);
+            for (const [tipo, grupo] of Object.entries(concepto.ruta || {})) {
+                if (!nivel.grupos.has(grupo.id)) {
+                    nivel.grupos.set(grupo.id, {
+                        tipo, nombre: grupo.nombre, grupos: new Map(), conceptos: [], importe: 0,
+                    });
+                }
+                nivel = nivel.grupos.get(grupo.id);
+                nivel.importe += importe;
+            }
+            nivel.conceptos.push(concepto);
+        });
+
+        function renderNivel(nivel) {
+            const grupos = [...nivel.grupos.values()].map(grupo =>
+                `<details><summary><strong>${escapeText(grupo.nombre)}</strong>
+                    <span> · ${escapeText(grupo.tipo)} · ${formatCurrencyFull(grupo.importe / 100)}</span>
+                </summary>${renderNivel(grupo)}</details>`
+            ).join('');
+            const renglones = nivel.conceptos.map(concepto =>
+                `<li>${escapeText(concepto.codigo)} — ${escapeText(concepto.nombre)}
+                    · ${formatCurrencyFull(concepto.importe)}
+                    <small> · Compras autorizadas ${formatCurrencyFull(concepto.compras_autorizadas)}
+                    · Facturadas ${formatCurrencyFull(concepto.compras_facturadas)}
+                    · Con póliza ${formatCurrencyFull(concepto.compras_con_poliza)}
+                    · Disponible para compras ${formatCurrencyFull(concepto.saldo_para_compras)}</small></li>`
+            ).join('');
+            return grupos + (renglones ? `<ul>${renglones}</ul>` : '');
+        }
+
+        byId('arbolPresupuesto').innerHTML = conceptos.length
+            ? `<details open><summary><strong>Jerarquía del presupuesto</strong></summary>${renderNivel(raiz)}</details>`
+            : '';
+    }
+
     function renderTablaPartidas(partidas) {
+        renderArbolPresupuesto(partidas || []);
         const tbody = document.getElementById('tablaBodyPartidas');
         const tfoot = document.getElementById('tablaFootPartidas');
         
@@ -982,6 +1030,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('modalCodigo').value = p.codigo;
                 document.getElementById('modalNombre').value = p.nombre;
                 document.getElementById('modalSeccion').value = p.seccion || '';
+                byId('modalFrente').value = p.ruta?.frente?.nombre ?? '';
+                byId('modalSubpartida').value = p.ruta?.subpartida?.nombre ?? '';
                 document.getElementById('modalCategoria').value = p.categoria;
                 const unidadSelect = document.getElementById('modalUnidad');
                 const unidadValor = p.unidad || '';
@@ -1034,7 +1084,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const data = {
             codigo: document.getElementById('modalCodigo').value,
             nombre: document.getElementById('modalNombre').value,
-            seccion: document.getElementById('modalSeccion').value,
+            seccion: document.getElementById('modalSeccion').value.trim(),
+            frente: byId('modalFrente').value.trim(),
+            subpartida: byId('modalSubpartida').value.trim(),
             categoria: document.getElementById('modalCategoria').value,
             unidad: document.getElementById('modalUnidad').value,
             cantidad: parseFloat(document.getElementById('modalCantidad').value) || 0,
@@ -1105,6 +1157,8 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('modalCodigo').value = '';
         document.getElementById('modalNombre').value = '';
         document.getElementById('modalSeccion').value = '';
+        byId('modalFrente').value = '';
+        byId('modalSubpartida').value = '';
         document.getElementById('modalCategoria').value = 'materiales';
         document.getElementById('modalUnidad').value = '';
         document.getElementById('modalCantidad').value = '';

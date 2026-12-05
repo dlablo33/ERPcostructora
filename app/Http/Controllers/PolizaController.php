@@ -176,6 +176,28 @@ class PolizaController extends Controller
                 ], 422);
             }
 
+            $facturaCompra = null;
+            if ($validated['origen'] === 'Factura de compra') {
+                $facturaCompra = DB::table('facturas')->where('factura_id', $validated['origen_id'] ?? null)
+                    ->where('tipo_factura', 'proveedor')->whereNotNull('requisicion_id')
+                    ->whereNull('deleted_at')->where('estatus', '<>', 3)->lockForUpdate()->first();
+                if (!$facturaCompra || $facturaCompra->poliza_contable_id) {
+                    DB::rollBack();
+                    return response()->json(['success' => false, 'message' => 'La factura de compra no existe o ya tiene póliza vinculada.'], 422);
+                }
+
+                $debe = collect($validated['movimientos'])->sum(fn ($movimiento) => (int) round($movimiento['debe'] * 100));
+                $haber = collect($validated['movimientos'])->sum(fn ($movimiento) => (int) round($movimiento['haber'] * 100));
+                if ($debe !== $haber || $debe !== (int) round($facturaCompra->total * 100)) {
+                    DB::rollBack();
+                    return response()->json(['success' => false, 'message' => 'Los cargos y abonos deben coincidir con el total de la factura.'], 422);
+                }
+
+                $validated['total_debe'] = $debe / 100;
+                $validated['total_haber'] = $haber / 100;
+                $validated['proyecto_id'] = $facturaCompra->proyecto_id;
+            }
+
             $year = date('Y', strtotime($validated['fecha']));
             $month = date('m', strtotime($validated['fecha']));
             $lastPoliza = PolizaContable::whereYear('fecha', $year)
@@ -217,6 +239,11 @@ class PolizaController extends Controller
                 }
             }
 
+            if ($facturaCompra) {
+                DB::table('facturas')->where('factura_id', $facturaCompra->factura_id)
+                    ->update(['poliza_contable_id' => $poliza->poliza_contable_id, 'updated_at' => now()]);
+            }
+
             DB::commit();
 
             return response()->json([
@@ -250,6 +277,11 @@ class PolizaController extends Controller
             DB::beginTransaction();
 
             $poliza = PolizaContable::where('poliza_contable_id', $id)->firstOrFail();
+            if ($poliza->origen === 'Factura de compra') {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'La póliza está vinculada a una factura de compra.'], 422);
+            }
+
 
             $validated = $request->validate([
                 'fecha' => 'required|date',
@@ -268,6 +300,11 @@ class PolizaController extends Controller
                 'origen_id.integer' => 'El folio de origen debe ser un número.',
                 'movimientos.*.cuenta_contable_id.required' => 'Seleccione la cuenta contable de cada movimiento.',
             ]);
+
+            if ($validated['origen'] === 'Factura de compra') {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'Crea una nueva póliza para vincular la factura de compra.'], 422);
+            }
 
             if (abs($validated['total_debe'] - $validated['total_haber']) > 0.01) {
                 return response()->json([
@@ -333,6 +370,11 @@ class PolizaController extends Controller
             DB::beginTransaction();
 
             $poliza = PolizaContable::where('poliza_contable_id', $id)->firstOrFail();
+            if ($poliza->origen === 'Factura de compra') {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'La póliza está vinculada a una factura de compra.'], 422);
+            }
+
 
             if ($poliza->estatus === 'Contabilizado') {
                 return response()->json([

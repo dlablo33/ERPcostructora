@@ -22,6 +22,8 @@ class CompraRecepcionController extends Controller
             // Obtener cotizaciones seleccionadas con cantidad pendiente por recibir
             $cotizaciones = CotizacionArticulo::with(['requisicionArticulo.requisicion.proyecto', 'proveedor'])
                 ->where('estatus', 'Seleccionada')
+                ->whereHas('requisicionArticulo.requisicion', fn ($query) => $query
+                    ->where(fn ($compra) => $compra->whereNull('proyecto_id')->orWhereNotNull('importe_comprometido')))
                 ->whereHas('requisicionArticulo', function($q) {
                     $q->whereRaw('cantidad > COALESCE(cantidad_surtida, 0)');
                 })
@@ -89,6 +91,11 @@ class CompraRecepcionController extends Controller
             
             Log::info('Cotización encontrada, requisicion_articulo_id: ' . $cotizacion->requisicion_articulo_id);
             
+            $requisicion = $cotizacion->requisicionArticulo?->requisicion;
+            if (!$requisicion || ($requisicion->proyecto_id && $requisicion->importe_comprometido === null)) {
+                return response()->json(['success' => false, 'message' => 'La compra no tiene autorización presupuestal.'], 422);
+            }
+
             $requisicionId = $cotizacion->requisicionArticulo->requisicion_id;
             
             Log::info('Buscando artículos de requisición ID: ' . $requisicionId);

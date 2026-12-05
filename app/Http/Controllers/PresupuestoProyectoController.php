@@ -4,6 +4,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Proyecto;
+use App\Models\GrupoPresupuesto;
 use App\Models\ProyectoPartida;
 use App\Models\EstimacionesPartida;
 use App\Models\MovimientoBancario;
@@ -54,7 +55,7 @@ class PresupuestoProyectoController extends Controller
     {
         return ProyectoPartida::where('proyecto_id', $proyecto->id)
             ->where('activa', true)
-            ->with('ultimaEstimacion')
+            ->with(['ultimaEstimacion', 'grupoPresupuesto.padre.padre'])
             ->withSum('estimaciones as total_cantidad_ejecutada', 'cantidad_ejecutada')
             ->withSum(['movimientos as total_egresos' => fn ($query) => $query
                 ->where('tipo', 'egreso')->where('status', 'aplicado')], 'monto');
@@ -224,6 +225,17 @@ class PresupuestoProyectoController extends Controller
             $query->orderBy('seccion')->orderBy('orden', 'asc')->orderBy('codigo', 'asc');
             $partidas = $query->get();
 
+            $compromisos = DB::table('requisiciones')
+                ->where('proyecto_id', $proyecto->id)->whereNull('deleted_at')
+                ->whereNotNull('importe_comprometido')
+                ->groupBy('partida_id')->selectRaw('partida_id, SUM(importe_comprometido) AS total')
+                ->pluck('total', 'partida_id');
+            $facturas = DB::table('facturas as f')->join('requisiciones as r', 'f.requisicion_id', '=', 'r.id')
+                ->where('r.proyecto_id', $proyecto->id)->whereNull('f.deleted_at')->where('f.estatus', '<>', 3)
+                ->groupBy('r.partida_id')->selectRaw(
+                    'r.partida_id, SUM(f.subtotal) AS facturado, SUM(CASE WHEN f.poliza_contable_id IS NOT NULL THEN f.subtotal ELSE 0 END) AS con_poliza'
+                )->get()->keyBy('partida_id');
+
             $partidasArray = [];
             foreach ($partidas as $partida) {
                 $avance = 0;
@@ -255,6 +267,7 @@ class PresupuestoProyectoController extends Controller
                     'nombre' => $partida->nombre,
                     'descripcion' => $partida->descripcion,
                     'seccion' => $partida->seccion ?: 'Sin sección',
+                    'ruta' => $partida->rutaPresupuesto(),
                     'categoria' => $partida->categoria,                      // ✅ FIX Ticket #1
                     'categoria_nombre' => $partida->categoria_nombre,        // ✅ FIX Ticket #1
                     'unidad' => $partida->unidad,
@@ -263,6 +276,10 @@ class PresupuestoProyectoController extends Controller
                     'cantidad_ejecutada' => round($cantidadEjecutada, 2),
                     'precio_unitario' => floatval($partida->precio_unitario),
                     'importe' => $partida->importe,
+                    'compras_autorizadas' => (float) ($compromisos[$partida->id] ?? 0),
+                    'compras_facturadas' => (float) ($facturas[$partida->id]->facturado ?? 0),
+                    'compras_con_poliza' => (float) ($facturas[$partida->id]->con_poliza ?? 0),
+                    'saldo_para_compras' => round($partida->importe - ($compromisos[$partida->id] ?? 0), 2),
                     'ejecutado' => round($ejecutado, 2),
                     'pendiente' => round($pendiente, 2),
                     'avance' => $avance,
@@ -315,6 +332,7 @@ class PresupuestoProyectoController extends Controller
                     'nombre' => $partida->nombre,
                     'descripcion' => $partida->descripcion,
                     'seccion' => $partida->seccion,
+                    'ruta' => $partida->rutaPresupuesto(),
                     'categoria' => $partida->categoria,                   // ✅ FIX Ticket #1 (raw)
                     'categoria_nombre' => $partida->categoria_nombre,     // ✅ FIX Ticket #1 (label)
                     'unidad' => $partida->unidad,
@@ -427,7 +445,9 @@ class PresupuestoProyectoController extends Controller
                 'codigo' => 'required|string|max:50',
                 'nombre' => 'required|string|max:255',
                 'descripcion' => 'nullable|string',
-                'seccion' => 'nullable|string|max:100',
+                'seccion' => 'nullable|required_with:subpartida|string|max:100',
+                'frente' => 'nullable|string|max:100',
+                'subpartida' => 'nullable|string|max:100',
                 'categoria' => 'required|string|in:materiales,mano_obra,maquinaria,subcontratos,indirectos',
                 'unidad' => 'required|string|max:20',
                 'cantidad' => 'required|numeric|min:0',
@@ -439,6 +459,11 @@ class PresupuestoProyectoController extends Controller
 
             $partida = ProyectoPartida::create([
                 'proyecto_id' => $proyecto->id,
+                'grupo_presupuesto_id' => GrupoPresupuesto::resolver($proyecto->id, [
+                    'frente' => $validated['frente'] ?? null,
+                    'partida' => $validated['seccion'] ?? null,
+                    'subpartida' => $validated['subpartida'] ?? null,
+                ]),
                 'codigo' => $validated['codigo'],
                 'nombre' => $validated['nombre'],
                 'descripcion' => $validated['descripcion'] ?? null,
@@ -477,14 +502,13 @@ class PresupuestoProyectoController extends Controller
     public function updatePartida(Request $request, Proyecto $proyecto, $partidaId)
     {
         try {
-            $partida = ProyectoPartida::where('proyecto_id', $proyecto->id)
-                ->findOrFail($partidaId);
-
             $validated = $request->validate([
                 'codigo' => 'required|string|max:50',
                 'nombre' => 'required|string|max:255',
                 'descripcion' => 'nullable|string',
                 'seccion' => 'nullable|string|max:100',
+                'frente' => 'nullable|string|max:100',
+                'subpartida' => 'nullable|string|max:100',
                 'categoria' => 'required|string|in:materiales,mano_obra,maquinaria,subcontratos,indirectos',
                 'unidad' => 'required|string|max:20',
                 'cantidad' => 'required|numeric|min:0',
@@ -494,6 +518,36 @@ class PresupuestoProyectoController extends Controller
             ]);
 
             DB::beginTransaction();
+            $partida = ProyectoPartida::where('proyecto_id', $proyecto->id)->lockForUpdate()->findOrFail($partidaId);
+            $comprometido = (float) DB::table('requisiciones')->where('partida_id', $partida->id)
+                ->whereNull('deleted_at')->sum('importe_comprometido');
+            if ($comprometido > 0 && (round($validated['cantidad'] * $validated['precio_unitario'], 2) < $comprometido
+                    || !(bool) ($validated['activa'] ?? true))) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'cantidad' => 'El presupuesto debe cubrir las compras autorizadas de la partida.',
+                ]);
+            }
+
+            $rutaActual = $partida->rutaPresupuesto();
+            $ruta = [
+                'frente' => $rutaActual['frente']['nombre'] ?? null,
+                'seccion' => $partida->seccion,
+                'subpartida' => $rutaActual['subpartida']['nombre'] ?? null,
+            ];
+            $ruta = array_replace($ruta, array_intersect_key($validated, $ruta));
+
+            if (filled($ruta['subpartida']) && blank($ruta['seccion'])) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'seccion' => 'Selecciona una partida para la subpartida.',
+                ]);
+            }
+
+            $validated['grupo_presupuesto_id'] = GrupoPresupuesto::resolver($proyecto->id, [
+                'frente' => $ruta['frente'],
+                'partida' => $ruta['seccion'],
+                'subpartida' => $ruta['subpartida'],
+            ]);
+            unset($validated['frente'], $validated['subpartida']);
             $partida->update($validated);
             DB::commit();
 
@@ -504,6 +558,9 @@ class PresupuestoProyectoController extends Controller
             ]);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
             throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
@@ -521,10 +578,17 @@ class PresupuestoProyectoController extends Controller
     public function destroyPartida(Proyecto $proyecto, $partidaId)
     {
         try {
-            $partida = ProyectoPartida::where('proyecto_id', $proyecto->id)
-                ->findOrFail($partidaId);
+            DB::beginTransaction();
+            $partida = ProyectoPartida::where('proyecto_id', $proyecto->id)->lockForUpdate()->findOrFail($partidaId);
+
+            if (DB::table('requisiciones')->where('partida_id', $partida->id)
+                ->whereNull('deleted_at')->whereNotNull('importe_comprometido')->exists()) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'La partida tiene compras autorizadas.'], 422);
+            }
 
             if ($partida->movimientos()->count() > 0) {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'No se puede eliminar la partida porque tiene movimientos asociados'
@@ -532,13 +596,13 @@ class PresupuestoProyectoController extends Controller
             }
 
             if ($partida->estimaciones()->count() > 0) {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'No se puede eliminar la partida porque tiene estimaciones asociadas'
                 ], 422);
             }
 
-            DB::beginTransaction();
             $partida->delete();
             DB::commit();
 
@@ -633,6 +697,7 @@ class PresupuestoProyectoController extends Controller
                     'nombre' => $partida->nombre,
                     'descripcion' => $partida->descripcion,
                     'seccion' => $partida->seccion,
+                    'ruta' => $partida->rutaPresupuesto(),
                     'categoria' => $partida->categoria,                    // ✅ FIX Ticket #1
                     'categoria_nombre' => $partida->categoria_nombre,      // ✅ FIX Ticket #1
                     'unidad' => $partida->unidad,
@@ -683,9 +748,9 @@ public function exportarExcel(Proyecto $proyecto, ?Request $request = null)
 
         // --- Encabezados ---
         $headers = [
-            'A1' => 'Sección',
+            'A1' => 'Partida',
             'B1' => 'Código',
-            'C1' => 'Partida',
+            'C1' => 'Concepto',
             'D1' => 'Categoría',
             'E1' => 'Unidad',
             'F1' => 'Cantidad Presupuestada',
@@ -696,13 +761,15 @@ public function exportarExcel(Proyecto $proyecto, ?Request $request = null)
             'K1' => 'Devengado',
             'L1' => 'Pendiente',
             'M1' => 'Egresos aplicados',
+            'N1' => 'Frente',
+            'O1' => 'Subpartida',
         ];
         foreach ($headers as $cell => $label) {
             $sheet->setCellValueExplicit($cell, $label, DataType::TYPE_STRING);
         }
 
         // Estilo del encabezado
-        $sheet->getStyle('A1:M1')->applyFromArray([
+        $sheet->getStyle('A1:O1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => [
                 'fillType' => Fill::FILL_SOLID,
@@ -744,6 +811,9 @@ public function exportarExcel(Proyecto $proyecto, ?Request $request = null)
             if ($partida->total_egresos !== null) {
                 $sheet->setCellValue("M{$row}", (float) $partida->total_egresos);
             }
+            $ruta = $partida->rutaPresupuesto();
+            $sheet->setCellValueExplicit("N{$row}", $safe($ruta['frente']['nombre'] ?? ''), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("O{$row}", $safe($ruta['subpartida']['nombre'] ?? ''), DataType::TYPE_STRING);
             $row++;
         }
 
@@ -757,7 +827,7 @@ public function exportarExcel(Proyecto $proyecto, ?Request $request = null)
         }
 
         // Anchos de columna automáticos
-        foreach (range('A', 'M') as $col) {
+        foreach (range('A', 'O') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 

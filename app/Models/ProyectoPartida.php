@@ -15,6 +15,7 @@ class ProyectoPartida extends Model
     
     protected $fillable = [
         'proyecto_id',
+        'grupo_presupuesto_id',
         'codigo',
         'nombre',
         'descripcion',
@@ -50,6 +51,21 @@ class ProyectoPartida extends Model
         return $this->belongsTo(Proyecto::class, 'proyecto_id');
     }
     
+    public function grupoPresupuesto()
+    {
+        return $this->belongsTo(GrupoPresupuesto::class);
+    }
+
+    public function rutaPresupuesto(): array
+    {
+        $ruta = [];
+        for ($grupo = $this->grupoPresupuesto; $grupo; $grupo = $grupo->padre) {
+            $ruta[$grupo->tipo] = ['id' => $grupo->id, 'nombre' => $grupo->nombre];
+        }
+
+        return array_reverse($ruta, true);
+    }
+
     /**
      * Relación con movimientos bancarios (costo incurrido real)
      */

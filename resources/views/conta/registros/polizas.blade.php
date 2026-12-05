@@ -101,6 +101,7 @@
                     <div><label style="font-weight: 600; margin-bottom: 5px; display: block;">Origen</label>
                         <select id="origen" name="origen" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
                             <option value="Facturación">Facturación</option>
+                            <option value="Factura de compra">Factura de compra</option>
                             <option value="Gastos">Gastos</option>
                             <option value="Cuentas por Pagar">Cuentas por Pagar</option>
                             <option value="Nómina">Nómina</option>
@@ -109,7 +110,7 @@
                             <option value="Ajustes">Ajustes</option>
                         </select>
                     </div>
-                    <div><label style="font-weight: 600; margin-bottom: 5px; display: block;">Folio Origen</label><input type="number" min="1" step="1" id="origen_id" name="origen_id" placeholder="Ej: 1024 (número)" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;"></div>
+                    <div><label style="font-weight: 600; margin-bottom: 5px; display: block;">Folio origen o ID de factura de compra</label><input type="number" min="1" step="1" id="origen_id" name="origen_id" placeholder="Ej: 1024 (número)" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;"></div>
                     <div><label style="font-weight: 600; margin-bottom: 5px; display: block;">Proyecto</label>
                         <select id="proyecto_id" name="proyecto_id" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
                             <option value="">Sin proyecto</option>
