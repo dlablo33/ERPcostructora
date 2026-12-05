@@ -976,6 +976,31 @@ Route::prefix('inmuebles')->name('inmuebles.')->middleware(['auth'])->group(func
     Route::post('/{id}/archivos', [App\Http\Controllers\InmuebleController::class, 'subirArchivos'])->whereNumber('id')->name('archivos.store');
 });
 
+// Remates: embudo de oportunidades, análisis, calculadora de oferta, lista legal e inversionistas (fase 2 inmobiliaria)
+Route::prefix('remates')->name('remates.')->middleware(['auth'])->group(function () {
+    $c = App\Http\Controllers\RemateController::class;
+    Route::get('/', [$c, 'index'])->name('index');
+    Route::get('/nuevo', [$c, 'create'])->name('create');
+    Route::post('/', [$c, 'store'])->name('store');
+    Route::get('/inversionistas', [$c, 'inversionistas'])->name('inversionistas');
+    Route::post('/inversionistas', [$c, 'guardarInversionista'])->name('inversionistas.store');
+    Route::put('/inversionistas/{inversionista}', [$c, 'guardarInversionista'])->whereNumber('inversionista')->name('inversionistas.update');
+    Route::get('/archivos/{archivo}', [$c, 'verArchivo'])->whereNumber('archivo')->name('archivo');
+    Route::delete('/archivos/{archivo}', [$c, 'eliminarArchivo'])->whereNumber('archivo')->name('archivo.eliminar');
+    Route::get('/{id}', [$c, 'show'])->whereNumber('id')->name('show');
+    Route::put('/{id}', [$c, 'update'])->whereNumber('id')->name('update');
+    Route::delete('/{id}', [$c, 'destroy'])->whereNumber('id')->name('destroy');
+    Route::post('/{id}/etapa', [$c, 'cambiarEtapa'])->whereNumber('id')->name('etapa');
+    Route::post('/{id}/comparables', [$c, 'guardarComparable'])->whereNumber('id')->name('comparables.store');
+    Route::delete('/{id}/comparables/{comparable}', [$c, 'eliminarComparable'])->whereNumber('id')->whereNumber('comparable')->name('comparables.destroy');
+    Route::post('/{id}/lista', [$c, 'agregarPaso'])->whereNumber('id')->name('lista.store');
+    Route::put('/{id}/lista/{paso}', [$c, 'actualizarPaso'])->whereNumber('id')->whereNumber('paso')->name('lista.update');
+    Route::delete('/{id}/lista/{paso}', [$c, 'eliminarPaso'])->whereNumber('id')->whereNumber('paso')->name('lista.destroy');
+    Route::post('/{id}/inversiones', [$c, 'guardarInversion'])->whereNumber('id')->name('inversiones.store');
+    Route::delete('/{id}/inversiones/{inversion}', [$c, 'eliminarInversion'])->whereNumber('id')->whereNumber('inversion')->name('inversiones.destroy');
+    Route::post('/{id}/archivos', [$c, 'subirArchivos'])->whereNumber('id')->name('archivos.store');
+});
+
 Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(function () {
 
 

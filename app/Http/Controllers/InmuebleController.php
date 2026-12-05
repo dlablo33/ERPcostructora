@@ -18,8 +18,8 @@ use Illuminate\Validation\ValidationException;
 /** Inmuebles: inventario de casas, lotes y viviendas con su costo acumulado, estatus y archivos. */
 class InmuebleController extends Controller
 {
-    private const MAX_ARCHIVO_KB = 20480;
-    private const EXTENSIONES = ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'dwg', 'dxf', 'zip'];
+    public const MAX_ARCHIVO_KB = 20480;
+    public const EXTENSIONES = ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'dwg', 'dxf', 'zip'];
 
     // ------------------------------------------------------------------ tablero
 
@@ -124,6 +124,7 @@ class InmuebleController extends Controller
         $de = $inm->estatus;
         $inm->update(['estatus' => $data['estatus'], 'precio_venta' => $precio ?: null, 'updated_by' => auth()->id()]);
         $inm->registrar('estatus', $data['comentario'] ?? null, $de, $data['estatus']);
+        \App\Services\Remates\Embudo::desdeInmueble($inm);
 
         return response()->json(['success' => true, 'message' => 'Estatus: ' . Inmueble::ESTATUS[$data['estatus']]['nombre'],
             'costeo' => Costeo::uno($inm->fresh())]);

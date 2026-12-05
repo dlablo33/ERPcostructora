@@ -22,6 +22,7 @@ class TiposTarea
         'almacen' => 'Almacén',
         'tesoreria' => 'Tesorería',
         'proyectos' => 'Proyectos',
+        'remates' => 'Remates',
         'general' => 'General',
         'requisiciones' => 'Compras',
     ];
@@ -148,6 +149,44 @@ class TiposTarea
                         'Sube el contrato firmado' . ($p->numero_contrato ? " ({$p->numero_contrato})" : '') . ' en la sección Documentos del proyecto.',
                         "/proyectos/{$p->id}/edit#documentos", $p->responsable_id)),
             ],
+            'remates.audiencia' => [
+                'nombre' => 'Audiencia o subasta de remate', 'modulo' => 'remates',
+                'descripcion' => 'Remate en etapa de oferta con la subasta o audiencia en los próximos 3 días. Se asigna al responsable del remate.',
+                'url' => '/remates', 'rol' => 'Administrador', 'dias' => 3, 'prioridad' => 'high',
+                'pendientes' => fn () => self::remates()->where('r.etapa', 'oferta')->whereNotNull('r.fecha_subasta')
+                    ->where('r.fecha_subasta', '<=', now()->addDays(3)->endOfDay())->get()
+                    ->map(fn ($r) => self::filaRemate($r, "Subasta del remate {$r->folio}: {$r->titulo}",
+                        'Audiencia o subasta el ' . \Carbon\Carbon::parse($r->fecha_subasta)->format('d/m/Y H:i')
+                        . ($r->oferta_maxima ? '. Oferta máxima calculada: $' . number_format((float) $r->oferta_maxima, 2) : '')
+                        . '. Registra el resultado: adquirida o descartada.', $r->fecha_subasta)),
+            ],
+            'remates.paso_vencido' => [
+                'nombre' => 'Trámite de remate vencido', 'modulo' => 'remates',
+                'descripcion' => 'Paso de la lista legal de un remate (gravamen, escritura, posesión…) con fecha límite vencida. Se asigna al responsable del remate.',
+                'url' => '/remates', 'rol' => 'Administrador', 'dias' => 2, 'prioridad' => 'high',
+                'pendientes' => fn () => DB::table('remate_checklist as c')->join('remates as r', 'c.remate_id', '=', 'r.id')
+                    ->whereNull('r.deleted_at')->whereNotIn('r.etapa', ['vendida', 'descartada'])
+                    ->whereNull('c.completado_at')->whereNotNull('c.fecha_limite')->where('c.fecha_limite', '<', now()->toDateString())
+                    ->get(['c.id', 'c.nombre', 'c.fecha_limite', 'c.updated_at', 'r.id as remate_id', 'r.folio', 'r.titulo', 'r.responsable_id', 'r.created_by'])
+                    ->map(fn ($c) => [
+                        'id' => $c->id,
+                        'titulo' => "{$c->nombre} · remate {$c->folio}",
+                        'descripcion' => "{$c->titulo}\nFecha límite: " . self::fecha($c->fecha_limite) . '. Márcalo como hecho en la lista legal o cambia la fecha.',
+                        'url' => "/remates/{$c->remate_id}#lista",
+                        'cambio' => $c->updated_at,
+                        'asignar' => $c->responsable_id,
+                        'involucrados' => [$c->responsable_id, $c->created_by],
+                    ]),
+            ],
+            'remates.decidir' => [
+                'nombre' => 'Decidir sobre oportunidad de remate', 'modulo' => 'remates',
+                'descripcion' => 'Oportunidad detectada o en análisis desde hace más de 7 días: hay que ofertar o descartarla. Se asigna al responsable.',
+                'url' => '/remates', 'rol' => 'Administrador', 'dias' => 3, 'prioridad' => 'medium',
+                'pendientes' => fn () => self::remates()->whereIn('r.etapa', ['detectada', 'analisis'])
+                    ->where('r.etapa_desde', '<', now()->subDays(7))->get()
+                    ->map(fn ($r) => self::filaRemate($r, "Ofertar o descartar el remate {$r->folio}: {$r->titulo}",
+                        'Lleva ' . (int) \Carbon\Carbon::parse($r->etapa_desde)->diffInDays(now()) . ' días sin avanzar. Completa el análisis y decide.')),
+            ],
         ];
     }
 
@@ -181,6 +220,26 @@ class TiposTarea
             'cambio' => $p->updated_at,
             'asignar' => $asignar,
             'involucrados' => [$p->responsable_id, $p->created_by],
+        ];
+    }
+
+    private static function remates()
+    {
+        return DB::table('remates as r')->whereNull('r.deleted_at')
+            ->select('r.id', 'r.folio', 'r.titulo', 'r.fecha_subasta', 'r.etapa_desde', 'r.oferta_maxima', 'r.responsable_id', 'r.created_by', 'r.updated_at');
+    }
+
+    private static function filaRemate($r, string $titulo, string $descripcion, $vence = null): array
+    {
+        return [
+            'id' => $r->id,
+            'titulo' => $titulo,
+            'descripcion' => $descripcion,
+            'url' => "/remates/{$r->id}",
+            'vence' => $vence,
+            'cambio' => $r->updated_at,
+            'asignar' => $r->responsable_id,
+            'involucrados' => [$r->responsable_id, $r->created_by],
         ];
     }
 

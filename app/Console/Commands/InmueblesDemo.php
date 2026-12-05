@@ -4,6 +4,10 @@ namespace App\Console\Commands;
 
 use App\Models\Inmueble;
 use App\Models\InmuebleCosto;
+use App\Models\Inversionista;
+use App\Models\Remate;
+use App\Models\RemateComparable;
+use App\Models\RemateInversion;
 use App\Models\Proyecto;
 use App\Services\Tareas\Tareas;
 use App\Support\Giro;
@@ -29,6 +33,17 @@ class InmueblesDemo extends Command
 
         if ($this->option('borrar')) {
             DB::transaction(function () use ($existentes) {
+                $remates = DB::table('remates')->where('notas', 'like', '%' . self::MARCA . '%')->pluck('id');
+                $pasos = DB::table('remate_checklist')->whereIn('remate_id', $remates)->pluck('id');
+                $tareasRem = DB::table('workflow_tasks')
+                    ->where(fn ($q) => $q->where(fn ($q) => $q->where('clave', 'like', 'remates.audiencia:%')->orWhere('clave', 'like', 'remates.decidir:%'))
+                        ->whereIn('record_id', $remates))
+                    ->orWhere(fn ($q) => $q->where('clave', 'like', 'remates.paso_vencido:%')->whereIn('record_id', $pasos))->pluck('id');
+                $this->borrarTareas($tareasRem);
+                DB::table('remates')->whereIn('id', $remates)->delete();   // comparables, lista, historial, archivos e inversiones se van en cascada
+                DB::table('inversionistas')->where('notas', 'like', '%' . self::MARCA . '%')
+                    ->whereNotExists(fn ($q) => $q->from('remate_inversiones as ri')->whereColumn('ri.inversionista_id', 'inversionistas.id'))->delete();
+
                 $inm = Inmueble::withTrashed()->whereIn('proyecto_id', $existentes)->pluck('id');
                 DB::table('inmueble_costos')->whereIn('inmueble_id', $inm)->delete();
                 DB::table('inmueble_historial')->whereIn('inmueble_id', $inm)->delete();
@@ -36,15 +51,10 @@ class InmueblesDemo extends Command
                 DB::table('inmuebles')->whereIn('id', $inm)->delete();
                 DB::table('costos_directos')->whereIn('proyecto_id', $existentes)->where('observaciones', self::MARCA)->delete();
                 DB::table('costos_indirectos')->whereIn('proyecto_id', $existentes)->where('observaciones', self::MARCA)->delete();
-                $tareas = DB::table('workflow_tasks')->where('clave', 'like', 'proyectos.%')->whereIn('record_id', $existentes)->pluck('id');
-                DB::table('workflow_logs')->whereIn('workflow_task_id', $tareas)->delete();
-                DB::table('notifications')->where('url', 'like', '/tareas?ver=%')->get(['id', 'url'])
-                    ->filter(fn ($n) => $tareas->contains((int) substr($n->url, strlen('/tareas?ver='))))
-                    ->each(fn ($n) => DB::table('notifications')->where('id', $n->id)->delete());
-                DB::table('workflow_tasks')->whereIn('id', $tareas)->delete();
+                $this->borrarTareas(DB::table('workflow_tasks')->where('clave', 'like', 'proyectos.%')->whereIn('record_id', $existentes)->pluck('id'));
                 DB::table('proyectos')->whereIn('id', $existentes)->delete();
+                $this->info("Datos de demostración eliminados ({$existentes->count()} proyectos, {$remates->count()} remates).");
             });
-            $this->info("Datos de demostración eliminados ({$existentes->count()} proyectos).");
             return self::SUCCESS;
         }
         if ($existentes->isNotEmpty()) {
@@ -105,6 +115,14 @@ class InmueblesDemo extends Command
                     [['legal', 'Cesión de derechos y juicio', 68000], ['adeudos', 'Predial atrasado', 18500]],
                     [['materiales', 'Impermeabilización y fachada (avance)', 76000]]],
             ];
+            $estimados = [
+                // base, avalúo, adeudos, legal, remodelación, desalojo, mensual, meses, origen, riesgo, inversionistas [nombre, capital, %]
+                'Casa Cumbres 3er Sector' => [1180000, 2280000, 30000, 80000, 380000, 0, 3000, 8, 'bancario', 'bajo', [['Grupo Patrimonial Norte', 600000, 30]]],
+                'Departamento Del Valle' => [1850000, 3050000, 50000, 90000, 260000, 0, 4000, 7, 'bancario', 'bajo',
+                    [['Grupo Patrimonial Norte', 1000000, 35], ['Laura Méndez Garza', 500000, 15]]],
+                'Casa Anáhuac' => [700000, 1420000, 20000, 75000, 220000, 25000, 2000, 10, 'cesion_derechos', 'medio', [['Inversiones Sierra Madre', 400000, 40]]],
+            ];
+            $etapaDe = ['disponible' => 'en_venta', 'vendido' => 'vendida', 'en_obra' => 'remodelacion'];
             foreach ($remates as [$nombreP, $nombre, $calle, $num, $col, $mun, $adq, $fecha, $est, $lista, $venta, $m2t, $m2c, $rec, $ban, $propios, $obra]) {
                 $p = $this->proyecto($nombreP, 'remodelacion_remate', 'remodelacion', $unidad('REMATE'), "$mun, NL",
                     array_sum(array_column($obra, 2)) + 60000, $fecha, date('Y-m-d', strtotime("$fecha +4 months")), $empresa, $responsable);
@@ -122,10 +140,93 @@ class InmueblesDemo extends Command
                     InmuebleCosto::create(['inmueble_id' => $inm->id, 'categoria' => $catg, 'concepto' => $concepto, 'monto' => $monto, 'fecha' => $fecha]);
                 }
                 $inm->registrar('creado', 'Datos de demostración.', null, $est);
+
+                [$base, $aval, $adeu, $legal, $remod, $desal, $mens, $meses, $origen, $riesgo, $socios] = $estimados[$nombre];
+                $etapa = $etapaDe[$est];
+                $r = $this->remate([
+                    'titulo' => $nombre, 'etapa' => $etapa, 'tipo_inmueble' => $inm->tipo, 'origen_remate' => $origen,
+                    'fuente' => $origen === 'bancario' ? 'Cartera vencida Banco del Norte' : 'Despacho Treviño y Asociados',
+                    'calle' => $calle, 'num_exterior' => $num, 'colonia' => $col, 'municipio' => $mun, 'estado' => 'Nuevo León',
+                    'm2_terreno' => $m2t ?: null, 'm2_construccion' => $m2c, 'recamaras' => $rec, 'banos' => $ban,
+                    'ocupacion' => 'desocupada', 'estado_legal' => $origen === 'bancario' ? 'adjudicada_banco' : 'en_cesion', 'riesgo_legal' => $riesgo,
+                    'precio_base' => $base, 'valor_avaluo' => $aval, 'valor_mercado' => $lista, 'adeudos_estimados' => $adeu,
+                    'costo_legal_estimado' => $legal, 'costo_remodelacion_estimado' => $remod, 'costo_desalojo_estimado' => $desal,
+                    'costo_mensual_estimado' => $mens, 'meses_estimados' => $meses, 'oferta_presentada' => $adq, 'monto_adjudicacion' => $adq,
+                    'fecha_deteccion' => date('Y-m-d', strtotime("$fecha -2 months")), 'fecha_adjudicacion' => $fecha,
+                    'fecha_posesion' => $etapa !== 'remodelacion' ? date('Y-m-d', strtotime("$fecha +3 weeks")) : null,
+                    'inmueble_id' => $inm->id, 'proyecto_id' => $p->id,
+                ], $responsable, date('Y-m-d', strtotime("$fecha +1 month")));
+                $hechos = $etapa === 'remodelacion' ? ['analisis', 'oferta', 'adjudicacion', 'posesion', 'cerraduras'] : ['analisis', 'oferta', 'legal', 'posesion'];
+                $this->marcar($r, $hechos, $fecha);
+                if ($etapa === 'remodelacion') {
+                    DB::table('remate_checklist')->where('remate_id', $r->id)->where('clave', 'escritura')->update(['fecha_limite' => now()->subDays(6)->toDateString(),
+                        'notas' => 'El notario espera la firma del cedente.']);
+                }
+                foreach ($socios as [$socio, $capital, $pct]) {
+                    RemateInversion::create(['remate_id' => $r->id, 'inversionista_id' => $this->inversionista($socio)->id, 'capital' => $capital,
+                        'participacion_pct' => $pct, 'fecha' => $fecha]);
+                }
+                $this->comparables($r, $lista, $m2c);
+                $r->registrar('etapa', 'Datos de demostración.', 'oferta', 'adquirida');
+                $r->registrar('etapa', 'Datos de demostración.', 'adquirida', $etapa);
+            }
+
+            // ---------------------------------------------------------- embudo de oportunidades (sin comprar aún)
+            $hoy = now();
+            $oportunidades = [
+                ['Casa Mitras Centro', 'detectada', 'bancario', 'Cartera vencida Banco del Norte', 'Calle Rayón', '1840', 'Mitras Centro', 'Monterrey', 180, 160, 3, 2,
+                    'desconocido', 'adjudicada_banco', 'medio', 980000, 1650000, 1750000, 25000, 70000, 180000, 0, 2500, 7, null, 10, [], []],
+                ['Departamento Contry', 'detectada', 'particular', 'Anuncio en portal inmobiliario', 'Av. Revolución', '3010', 'Contry', 'Monterrey', 0, 95, 2, 2,
+                    'desocupada', 'escriturada', 'bajo', 1150000, 1480000, 1590000, 15000, 45000, 90000, 0, 2500, 5, null, 2, [], []],
+                ['Casa Linda Vista', 'analisis', 'judicial', 'Edicto del Juzgado Tercero Civil', 'Calle Bronce', '422', 'Linda Vista', 'Guadalupe', 150, 140, 3, 2,
+                    'ocupada_deudor', 'sentencia', 'alto', 640000, 1220000, 1380000, 35000, 95000, 210000, 60000, 2000, 12, null, 5, ['cert_gravamen', 'expediente', 'visita'], [1290000, 1350000, 1420000]],
+                ['Casa Puerta de Hierro', 'analisis', 'institucional', 'Subasta de vivienda recuperada Infonavit', 'Puerta del Sol', '118', 'Puerta de Hierro', 'Monterrey', 120, 110, 3, 1.5,
+                    'desocupada', 'adjudicada_banco', 'bajo', 720000, 1180000, 1250000, 18000, 45000, 160000, 0, 1500, 6, null, 3, ['cert_gravamen', 'expediente', 'visita', 'adeudos', 'avaluo'], [1210000, 1260000, 1300000]],
+                ['Casa Sendero Escobedo', 'oferta', 'bancario', 'Cartera vencida Banco Regional', 'Sendero de las Flores', '905', 'Sendero', 'General Escobedo', 140, 125, 3, 2,
+                    'desocupada', 'adjudicada_banco', 'bajo', 690000, 1250000, 1360000, 22000, 60000, 170000, 0, 1800, 7, $hoy->copy()->addDays(2)->setTime(10, 0), 6,
+                    ['cert_gravamen', 'expediente', 'visita', 'adeudos', 'avaluo', 'comparables', 'garantia'], [1320000, 1370000, 1395000]],
+            ];
+            foreach ($oportunidades as [$titulo, $etapa, $origen, $fuente, $calle, $num, $col, $mun, $m2t, $m2c, $rec, $ban, $ocup, $legalEdo, $riesgo,
+                     $base, $aval, $mercado, $adeu, $legal, $remod, $desal, $mens, $meses, $subasta, $dias, $hechos, $comps]) {
+                $r = $this->remate([
+                    'titulo' => $titulo, 'etapa' => $etapa, 'tipo_inmueble' => $m2t ? 'casa' : 'departamento', 'origen_remate' => $origen, 'fuente' => $fuente,
+                    'expediente' => $origen === 'judicial' ? '1184/2025' : null, 'juzgado' => $origen === 'judicial' ? 'Juzgado Tercero de lo Civil, Guadalupe' : null,
+                    'calle' => $calle, 'num_exterior' => $num, 'colonia' => $col, 'municipio' => $mun, 'estado' => 'Nuevo León',
+                    'm2_terreno' => $m2t ?: null, 'm2_construccion' => $m2c, 'recamaras' => $rec, 'banos' => $ban,
+                    'ocupacion' => $ocup, 'estado_legal' => $legalEdo, 'riesgo_legal' => $riesgo,
+                    'notas_legales' => $riesgo === 'alto' ? 'Ocupada por el demandado. Habrá que promover la posesión con actuario; estimar 3 a 5 meses.' : null,
+                    'precio_base' => $base, 'valor_avaluo' => $aval, 'valor_mercado' => $mercado, 'adeudos_estimados' => $adeu,
+                    'costo_legal_estimado' => $legal, 'costo_remodelacion_estimado' => $remod, 'costo_desalojo_estimado' => $desal,
+                    'costo_mensual_estimado' => $mens, 'meses_estimados' => $meses, 'fecha_subasta' => $subasta,
+                    'oferta_presentada' => $etapa === 'oferta' ? 760000 : null,
+                    'fecha_deteccion' => $hoy->copy()->subDays($dias + 7)->toDateString(),
+                ], $responsable, $hoy->copy()->subDays($dias));
+                $this->marcar($r, $hechos, $hoy->copy()->subDays($dias)->toDateString());
+                foreach ($comps as $i => $precio) {
+                    RemateComparable::create(['remate_id' => $r->id, 'descripcion' => "Casa similar en $col (" . ($i + 1) . ')',
+                        'm2_construccion' => $m2c + ($i - 1) * 8, 'precio' => $precio, 'fuente' => 'Portal inmobiliario', 'fecha' => $hoy->copy()->subDays(20 + $i * 5)->toDateString()]);
+                }
+                if ($etapa !== 'detectada') $r->registrar('etapa', 'Datos de demostración.', 'detectada', $etapa);
+            }
+
+            $descartadas = [
+                ['Casa Valle Oriente', 'judicial', 'San Pedro Garza García', 'Valle Oriente', 210, 3150000, 4200000, 'Se perdió la subasta: se adjudicó en $3,620,000, arriba de nuestra oferta máxima de $3,240,000.'],
+                ['Casa Santa Catarina Centro', 'cesion_derechos', 'Santa Catarina', 'Centro', 130, 450000, 980000, 'Riesgo legal alto: invadida y con juicio de nulidad del crédito. No se oferta.'],
+            ];
+            foreach ($descartadas as [$titulo, $origen, $mun, $col, $m2c, $base, $mercado, $motivo]) {
+                $r = $this->remate([
+                    'titulo' => $titulo, 'etapa' => 'descartada', 'tipo_inmueble' => 'casa', 'origen_remate' => $origen, 'colonia' => $col, 'municipio' => $mun,
+                    'estado' => 'Nuevo León', 'm2_construccion' => $m2c, 'ocupacion' => $origen === 'judicial' ? 'desocupada' : 'ocupada_terceros',
+                    'riesgo_legal' => $origen === 'judicial' ? 'medio' : 'alto', 'precio_base' => $base, 'valor_mercado' => $mercado, 'valor_avaluo' => $mercado * 0.95,
+                    'costo_legal_estimado' => 90000, 'costo_remodelacion_estimado' => $m2c * 1800, 'costo_mensual_estimado' => 3000,
+                    'motivo_descarte' => $motivo, 'fecha_deteccion' => $hoy->copy()->subDays(60)->toDateString(),
+                ], $responsable, $hoy->copy()->subDays(25));
+                $this->marcar($r, ['cert_gravamen', 'expediente', 'visita'], $hoy->copy()->subDays(40)->toDateString());
+                $r->registrar('etapa', $motivo, 'oferta', 'descartada');
             }
         });
 
-        $this->info('Datos de demostración creados: Fraccionamiento Valle Alto (20 lotes) y 3 casas de remate.');
+        $this->info('Datos de demostración creados: Fraccionamiento Valle Alto (20 lotes), 3 casas de remate y 7 oportunidades en el embudo.');
         return self::SUCCESS;
     }
 
@@ -144,6 +245,54 @@ class InmueblesDemo extends Command
             'created_by' => DB::table('users')->where('rol', 'Administrador')->where('estatus', 'Activo')->orderBy('id')->value('id'),
             'descripcion' => self::MARCA . ' Proyecto de demostración del giro inmobiliario.',
         ]);
+    }
+
+    private function remate(array $d, $responsable, $desde): Remate
+    {
+        $pre = 'RMT-' . now()->year . '-';
+        $max = Remate::withTrashed()->where('folio', 'like', $pre . '%')->pluck('folio')->map(fn ($f) => (int) substr($f, strlen($pre)))->max() ?? 0;
+        $r = Remate::create($d + [
+            'folio' => $pre . str_pad($max + 1, 3, '0', STR_PAD_LEFT), 'etapa_desde' => $desde, 'responsable_id' => $responsable,
+            'notas' => 'Datos de demostración. ' . self::MARCA,
+            'created_by' => DB::table('users')->where('rol', 'Administrador')->where('estatus', 'Activo')->orderBy('id')->value('id'),
+        ]);
+        $r->oferta_maxima = \App\Services\Remates\Calculadora::calcular($r)['oferta_maxima'];
+        $r->saveQuietly();
+        $r->crearChecklist();
+        $r->registrar('creado', 'Datos de demostración.', null, 'detectada');
+        return $r;
+    }
+
+    /** Marca como hechos los pasos de esos grupos o claves. */
+    private function marcar(Remate $r, array $grupos, string $fecha): void
+    {
+        DB::table('remate_checklist')->where('remate_id', $r->id)
+            ->where(fn ($q) => $q->whereIn('grupo', $grupos)->orWhereIn('clave', $grupos))
+            ->update(['completado_at' => $fecha . ' 12:00:00', 'completado_por' => $r->responsable_id]);
+    }
+
+    private function comparables(Remate $r, float $precio, float $m2): void
+    {
+        foreach ([0.96, 1.0, 1.05] as $i => $f) {
+            RemateComparable::create(['remate_id' => $r->id, 'descripcion' => "Comparable en {$r->colonia} (" . ($i + 1) . ')',
+                'm2_construccion' => $m2 + ($i - 1) * 10, 'precio' => round($precio * $f, -4), 'fuente' => 'Portal inmobiliario']);
+        }
+    }
+
+    private function inversionista(string $nombre): Inversionista
+    {
+        return Inversionista::firstOrCreate(['nombre' => $nombre], [
+            'telefono' => '81 ' . rand(1000, 9999) . ' ' . rand(1000, 9999), 'notas' => 'Datos de demostración. ' . self::MARCA,
+        ]);
+    }
+
+    private function borrarTareas($ids): void
+    {
+        DB::table('workflow_logs')->whereIn('workflow_task_id', $ids)->delete();
+        DB::table('notifications')->where('url', 'like', '/tareas?ver=%')->get(['id', 'url'])
+            ->filter(fn ($n) => $ids->contains((int) substr($n->url, strlen('/tareas?ver='))))
+            ->each(fn ($n) => DB::table('notifications')->where('id', $n->id)->delete());
+        DB::table('workflow_tasks')->whereIn('id', $ids)->delete();
     }
 
     private function costoDirecto(Proyecto $p, string $categoria, string $concepto, float $monto, string $fecha): void

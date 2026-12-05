@@ -17,6 +17,7 @@
                     <span>{{ $inmueble->clave }}</span>
                     <span class="text-xs px-2 py-0.5 rounded-full text-white" :style="'background:' + cat.estatus[d.estatus].color" x-text="cat.estatus[d.estatus].nombre"></span>
                     @if($inmueble->proyecto)<a href="{{ route('proyectos.edit', $inmueble->proyecto_id) }}" class="text-blue-700 hover:underline">{{ $inmueble->proyecto->codigo }} · {{ $inmueble->proyecto->nombre }}</a>@endif
+                    @if($inmueble->remate)<a href="{{ route('remates.show', $inmueble->remate->id) }}" class="text-amber-700 hover:underline"><i class="fas fa-gavel"></i> Remate {{ $inmueble->remate->folio }}</a>@endif
                 </div>
                 @endif
             </div>

@@ -7,6 +7,8 @@ use App\Models\Proyecto;
 use App\Models\ProyectoDocumento;
 use App\Models\ProyectoPartida;
 use App\Models\RequisicionActivo;
+use App\Models\RemateChecklist;
+use App\Models\Remate;
 use App\Models\RequisicionMaterial;
 use App\Services\Tareas\Tareas;
 
@@ -43,6 +45,12 @@ class Enganches
         ProyectoPartida::deleted($proyectos);
         ProyectoDocumento::saved($proyectos);
         ProyectoDocumento::deleted($proyectos);
+
+        $remates = fn () => Tareas::sincronizarLuego('remates.*');
+        Remate::saved($remates);
+        Remate::deleted($remates);
+        RemateChecklist::saved($remates);
+        RemateChecklist::deleted($remates);
 
         if (app()->runningInConsole()) return;
         app()->booted(function () {

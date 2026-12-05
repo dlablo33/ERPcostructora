@@ -62,6 +62,7 @@ class Inmueble extends Model
     public function costos() { return $this->hasMany(InmuebleCosto::class, 'inmueble_id')->orderBy('fecha')->orderBy('id'); }
     public function archivos() { return $this->hasMany(InmuebleArchivo::class, 'inmueble_id')->orderBy('id'); }
     public function historial() { return $this->hasMany(InmuebleHistorial::class, 'inmueble_id')->orderByDesc('id'); }
+    public function remate() { return $this->hasOne(Remate::class, 'inmueble_id'); }
 
     public function direccion(): string
     {
