@@ -1914,6 +1914,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/api/complementos-pago/{id}/timbrar', [App\Http\Controllers\ComplementoPagoController::class, 'timbrar'])->where('id', '[0-9]+')->name('api.complementos-pago.timbrar');
         Route::post('/api/complementos-pago/{id}/cancelar', [App\Http\Controllers\ComplementoPagoController::class, 'cancelar'])->where('id', '[0-9]+')->name('api.complementos-pago.cancelar');
         Route::get('/api/complementos-pago/{id}/xml', [App\Http\Controllers\ComplementoPagoController::class, 'xml'])->where('id', '[0-9]+')->name('api.complementos-pago.xml');
+        Route::get('/api/complementos-pago/{id}/pdf', [App\Http\Controllers\ComplementoPagoController::class, 'pdf'])->where('id', '[0-9]+')->name('api.complementos-pago.pdf');
 
         Route::get('/api/retenciones/data', [App\Http\Controllers\RetencionController::class, 'getData'])->name('api.retenciones.data');
         Route::get('/api/retenciones/exportar', [App\Http\Controllers\RetencionController::class, 'exportarExcel'])->name('api.retenciones.exportar');

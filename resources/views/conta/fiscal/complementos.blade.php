@@ -904,55 +904,12 @@ async function guardarComplemento() {
 // ============================================================
 // PDF
 // ============================================================
-async function generarPdfPorId(id) {
-    try {
-        var d = await fetchComplemento(id);
-        imprimirPdf(d);
-    } catch (err) { mostrarToast(err.message, 'error'); }
+// El PDF fiscal (QR, sellos y cadena original) lo arma el servidor a partir del XML timbrado
+function generarPdfPorId(id) {
+    window.open('/api/complementos-pago/' + id + '/pdf', '_blank');
 }
 function imprimirPdfActual() {
-    if (verComplementoActual) imprimirPdf(verComplementoActual);
-    else mostrarToast('No hay complemento cargado', 'warning');
-}
-function imprimirPdf(d) {
-    var win = window.open('', '_blank', 'width=900,height=700');
-    if (!win) { mostrarToast('Permite ventanas emergentes para ver el PDF', 'warning'); return; }
-
-    var estilo = 'body{font-family:Arial,sans-serif;color:#222;margin:30px;}' +
-        'h1{color:#083CAE;font-size:20px;margin:0 0 4px;}' +
-        '.sub{color:#6c757d;font-size:12px;margin-bottom:20px;}' +
-        'table{border-collapse:collapse;width:100%;font-size:12px;}' +
-        'th,td{border:1px solid #dee2e6;padding:8px 10px;text-align:left;}' +
-        'th{background:#083CAE;color:#fff;width:200px;}' +
-        '.total{margin-top:18px;text-align:right;font-size:16px;}' +
-        '.total strong{color:#083CAE;font-size:20px;}' +
-        '.firma{margin-top:60px;display:flex;justify-content:space-between;font-size:12px;}' +
-        '.firma div{width:45%;border-top:1px solid #333;padding-top:6px;text-align:center;}' +
-        '@media print{body{margin:10mm;}}';
-
-    var html = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">' +
-        '<title>Complemento de Pago ' + escapeHtml(d.folio || '') + '</title>' +
-        '<style>' + estilo + '</style></head><body>' +
-        '<h1>Complemento de Pago</h1>' +
-        '<div class="sub">Folio ' + escapeHtml(d.folio || '-') + ' · Generado ' + new Date().toLocaleString('es-MX') + '</div>' +
-        '<table>' +
-        '<tr><th>Cliente</th><td>' + escapeHtml(d.cliente_nombre || '-') + '</td></tr>' +
-        '<tr><th>RFC</th><td>' + escapeHtml(d.rfc || '-') + '</td></tr>' +
-        '<tr><th>Fecha de pago</th><td>' + escapeHtml(d.fecha_formateada || d.fecha_pago || '-') + '</td></tr>' +
-        '<tr><th>Documento relacionado</th><td>' + escapeHtml(d.documento_relacionado || '-') + '</td></tr>' +
-        '<tr><th>Forma de pago</th><td>' + escapeHtml(d.forma_pago || '-') + '</td></tr>' +
-        '<tr><th>Cuenta de banco</th><td>' + escapeHtml(d.cuenta_banco || '-') + '</td></tr>' +
-        '<tr><th>Estatus</th><td>' + escapeHtml(d.estatus || '-') + '</td></tr>' +
-        '<tr><th>UUID</th><td style="font-size:11px;">' + escapeHtml(d.uuid || 'Sin timbrar') + '</td></tr>' +
-        '</table>' +
-        '<div class="total">Monto total: <strong>' + (d.monto_formateado || formatMoney(d.monto)) + '</strong></div>' +
-        '<div class="firma"><div>Recibí conforme</div><div>Autorizó</div></div>' +
-        '<scr' + 'ipt>window.onload=function(){setTimeout(function(){window.print();},300);};</scr' + 'ipt>' +
-        '</body></html>';
-
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
+    if (verComplementoActual) generarPdfPorId(verComplementoActual.id);
 }
 
 // ============================================================

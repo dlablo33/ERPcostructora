@@ -496,46 +496,13 @@ class NotaCreditoController extends Controller
      */
     public function pdf($id)
     {
+        $nota = \App\Models\Facturacion\Factura::where('tipo_comprobante', 'E')->find($id);
+        if (!$nota) abort(404, 'Nota de crédito no encontrada');
         try {
-            $query = DB::table('facturas as f')
-                ->leftJoin('contactos as c', 'f.contacto_id', '=', 'c.contacto_id')
-                ->leftJoin('cat_series as cs', 'f.cat_serie_id', '=', 'cs.cat_serie_id')
-                ->leftJoin('facturas as fr', 'f.factura_relacionada_id', '=', 'fr.factura_id')
-                ->leftJoin('cat_series as cs_rel', 'fr.cat_serie_id', '=', 'cs_rel.cat_serie_id')
-                ->where('f.factura_id', $id);
-
-            if ($this->tieneSoftDelete()) {
-                $query->whereNull('f.deleted_at');
-            }
-
-            $nota = $query->select(
-                'f.*',
-                'c.razon_social as cliente_nombre',
-                'c.rfc as cliente_rfc',
-                'cs.serie',
-                'fr.folio as factura_relacionada_folio',
-                'cs_rel.serie as factura_relacionada_serie'
-            )->first();
-
-            if (!$nota) {
-                abort(404, 'Nota de crédito no encontrada');
-            }
-
-            $conceptos = DB::table('facturas_conceptos')
-                ->where('factura_id', $id)
-                ->get();
-
-            $data = [
-                'nota' => $nota,
-                'conceptos' => $conceptos,
-                'total_letra' => $this->numeroALetras(abs($nota->total)),
-            ];
-
-            return view('notas-credito.pdf', $data);
-
-        } catch (\Exception $e) {
-            \Log::error('Error al generar PDF nota crédito: ' . $e->getMessage());
-            return response()->json(['error' => $e->getMessage()], 500);
+            return \App\Services\Cfdi\Representacion::factura($nota);
+        } catch (\Throwable $e) {
+            \Log::error('Error al generar PDF de nota de crédito ' . $id . ': ' . $e->getMessage());
+            return response()->json(['error' => 'No se pudo generar el PDF: ' . $e->getMessage()], 500);
         }
     }
 

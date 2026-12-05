@@ -158,47 +158,14 @@ class CFDIController extends Controller
      */
     public function pdf($id)
     {
+        $facturaId = DB::table('cfdi')->where('cfdi_id', $id)->value('factura_id');
+        $factura = $facturaId ? \App\Models\Facturacion\Factura::find($facturaId) : null;
+        if (!$factura) abort(404, 'CFDI no encontrado');
         try {
-            $cfdi = DB::table('cfdi as c')
-                ->leftJoin('facturas as f', 'c.factura_id', '=', 'f.factura_id')
-                ->leftJoin('contactos as cont', 'f.contacto_id', '=', 'cont.contacto_id')
-                ->leftJoin('cat_series as cs', 'f.cat_serie_id', '=', 'cs.cat_serie_id')
-                ->where('c.cfdi_id', $id)
-                ->select(
-                    'c.*',
-                    'f.folio as factura_folio',
-                    'f.fecha as factura_fecha',
-                    'f.subtotal',
-                    'f.iva',
-                    'cont.razon_social as receptor_nombre',
-                    'cont.rfc as receptor_rfc',
-                    'cont.email_facturacion',
-                    'cs.serie as factura_serie'
-                )
-                ->first();
-
-            if (!$cfdi) {
-                abort(404, 'CFDI no encontrado');
-            }
-
-            $conceptos = DB::table('facturas_conceptos')
-                ->where('factura_id', $cfdi->factura_id)
-                ->get();
-
-            $data = [
-                'cfdi' => $cfdi,
-                'conceptos' => $conceptos,
-                'total_letra' => $this->numeroALetras($cfdi->comprobanteTotal),
-            ];
-
-            $pdf = Pdf::loadView('cfdi.pdf', $data);
-            $pdf->setPaper('letter', 'portrait');
-            
-            return $pdf->download('CFDI_' . $cfdi->comprobanteSerie . '-' . $cfdi->comprobanteFolio . '.pdf');
-            
-        } catch (\Exception $e) {
-            \Log::error('Error al generar PDF CFDI: ' . $e->getMessage());
-            return response()->json(['error' => $e->getMessage()], 500);
+            return \App\Services\Cfdi\Representacion::factura($factura);
+        } catch (\Throwable $e) {
+            \Log::error('Error al generar PDF del CFDI ' . $id . ': ' . $e->getMessage());
+            return response()->json(['error' => 'No se pudo generar el PDF: ' . $e->getMessage()], 500);
         }
     }
 

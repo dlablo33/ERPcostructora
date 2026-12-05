@@ -58,7 +58,7 @@ class Pagos
         return round(max(0, (float) $f->total - $notas - $pagado), 2);
     }
 
-    private static function pagosTimbrados(int $facturaId, ?int $excluir = null): Collection
+    public static function pagosTimbrados(int $facturaId, ?int $excluir = null): Collection
     {
         return DB::table('complemento_pago_documentos as d')->join('complementos_pago as c', 'c.id', '=', 'd.complemento_pago_id')
             ->where('d.factura_id', $facturaId)->where('c.estatus', 'Timbrado')->whereNull('c.deleted_at')

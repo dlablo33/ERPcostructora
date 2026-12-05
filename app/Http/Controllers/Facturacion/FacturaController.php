@@ -860,28 +860,13 @@ class FacturaController extends Controller
 
     public function pdf($id)
     {
+        $factura = \App\Models\Facturacion\Factura::find($id);
+        if (!$factura) abort(404, 'Factura no encontrada');
         try {
-            $factura = DB::table('facturas as f')
-                ->leftJoin('contactos as c', 'f.contacto_id', '=', 'c.contacto_id')
-                ->leftJoin('cat_series as cs', 'f.cat_serie_id', '=', 'cs.cat_serie_id')
-                ->leftJoin('cfdi as cf', 'f.factura_id', '=', 'cf.factura_id')
-                ->where('f.factura_id', $id)
-                ->select('f.*', 'c.razon_social as cliente_nombre', 'c.rfc as cliente_rfc', 'cs.serie',
-                         'cf.timbrefiscaldigitalUUID as uuid')
-                ->first();
-
-            if (!$factura) abort(404, 'Factura no encontrada');
-
-            $conceptos = DB::table('facturas_conceptos')->where('factura_id', $id)->get();
-
-            return view('pdfs.factura', [
-                'factura'     => $factura,
-                'conceptos'   => $conceptos,
-                'total_letra' => $this->numeroALetras($factura->total),
-            ]);
-        } catch (\Exception $e) {
-            Log::error('Error al generar PDF: ' . $e->getMessage());
-            return response()->json(['error' => $e->getMessage()], 500);
+            return \App\Services\Cfdi\Representacion::factura($factura);
+        } catch (\Throwable $e) {
+            Log::error('Error al generar PDF de factura ' . $id . ': ' . $e->getMessage());
+            return response()->json(['error' => 'No se pudo generar el PDF: ' . $e->getMessage()], 500);
         }
     }
 

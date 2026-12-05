@@ -418,6 +418,18 @@ class ComplementoPagoController extends Controller
             'Content-Disposition' => 'attachment; filename="ComplementoPago_' . $complemento->folio . '_' . $complemento->uuid . '.xml"']);
     }
 
+    /** Representación impresa con QR, sellos y cadena original (o borrador si aún no se timbra). */
+    public function pdf($id)
+    {
+        $complemento = ComplementoPago::findOrFail($id);
+        try {
+            return \App\Services\Cfdi\Representacion::complemento($complemento);
+        } catch (\Throwable $e) {
+            Log::error('Error al generar PDF del complemento ' . $id . ': ' . $e->getMessage());
+            return response()->json(['error' => 'No se pudo generar el PDF: ' . $e->getMessage()], 500);
+        }
+    }
+
     /**
      * KPIs en tiempo real
      */
