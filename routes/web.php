@@ -1001,6 +1001,30 @@ Route::prefix('remates')->name('remates.')->middleware(['auth'])->group(function
     Route::post('/{id}/archivos', [$c, 'subirArchivos'])->whereNumber('id')->name('archivos.store');
 });
 
+// Venta y cobranza de inmuebles: prospectos, apartados, plan de pagos, cobros, expediente, comisiones y postventa (fase 3 inmobiliaria)
+Route::prefix('inmobiliaria')->name('inmobiliaria.')->middleware(['auth'])->group(function () {
+    $c = App\Http\Controllers\VentaInmuebleController::class;
+    Route::get('/ventas', [$c, 'index'])->name('ventas.index');
+    Route::get('/ventas/nueva', [$c, 'create'])->name('ventas.create');
+    Route::post('/ventas', [$c, 'store'])->name('ventas.store');
+    Route::get('/ventas/{id}', [$c, 'show'])->whereNumber('id')->name('ventas.show');
+    Route::put('/ventas/{id}', [$c, 'update'])->whereNumber('id')->name('ventas.update');
+    Route::post('/ventas/{id}/estatus', [$c, 'cambiarEstatus'])->whereNumber('id')->name('ventas.estatus');
+    Route::put('/ventas/{id}/plan', [$c, 'guardarPlan'])->whereNumber('id')->name('ventas.plan');
+    Route::post('/ventas/{id}/cobros', [$c, 'cobrar'])->whereNumber('id')->name('ventas.cobrar');
+    Route::post('/ventas/{id}/comision', [$c, 'programarComision'])->whereNumber('id')->name('ventas.comision');
+    Route::get('/ventas/{id}/estado-cuenta', [$c, 'estadoCuenta'])->whereNumber('id')->name('ventas.estado-cuenta');
+    Route::post('/ventas/{id}/documentos', [$c, 'subirDocumentos'])->whereNumber('id')->name('ventas.documentos');
+    Route::post('/ventas/{id}/postventa', [$c, 'guardarPostventa'])->whereNumber('id')->name('ventas.postventa');
+    Route::put('/ventas/{id}/postventa/{reporte}', [$c, 'guardarPostventa'])->whereNumber('id')->whereNumber('reporte')->name('ventas.postventa.update');
+    Route::post('/cobros/{cobro}/anular', [$c, 'anularCobro'])->whereNumber('cobro')->name('ventas.cobro.anular');
+    Route::get('/cobros/{cobro}/recibo', [$c, 'recibo'])->whereNumber('cobro')->name('ventas.recibo');
+    Route::get('/documentos/{doc}', [$c, 'verDocumento'])->whereNumber('doc')->name('ventas.documento');
+    Route::delete('/documentos/{doc}', [$c, 'eliminarDocumento'])->whereNumber('doc')->name('ventas.documento.eliminar');
+    Route::post('/compradores', [$c, 'guardarComprador'])->name('compradores.store');
+    Route::put('/compradores/{id}', [$c, 'guardarComprador'])->whereNumber('id')->name('compradores.update');
+});
+
 Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(function () {
 
 

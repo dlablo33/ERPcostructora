@@ -223,7 +223,17 @@
                 @if($inmueble)
                 <section class="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
                     <h2 class="font-semibold text-gray-800"><i class="fas fa-flag mr-1"></i> Estatus</h2>
-                    <div class="grid grid-cols-2 gap-1.5">
+                    @php $ventaActiva = \App\Models\VentaInmueble::where('inmueble_id', $inmueble->id)->whereIn('estatus', \App\Services\Ventas\Operacion::activas())->first(); @endphp
+                    @if($ventaActiva)
+                    <div class="p-3 rounded-lg bg-blue-50 text-sm">
+                        <a href="{{ route('inmobiliaria.ventas.show', $ventaActiva->id) }}" class="font-semibold text-[#083CAE] hover:underline"><i class="fas fa-file-signature mr-1"></i> Venta {{ $ventaActiva->folio }}</a>
+                        · {{ \App\Models\VentaInmueble::ESTATUS[$ventaActiva->estatus]['nombre'] }} · {{ $ventaActiva->comprador?->nombre }}
+                        <div class="text-xs text-gray-500 mt-1">El estatus del inmueble lo lleva la venta: avánzala o cancélala desde allá.</div>
+                    </div>
+                    @elseif(in_array($inmueble->estatus, \App\Services\Ventas\Operacion::APARTABLE, true))
+                    <a href="{{ route('inmobiliaria.ventas.create', ['inmueble' => $inmueble->id]) }}" class="block text-center px-3 py-2 text-sm rounded-lg bg-green-700 text-white hover:bg-green-800"><i class="fas fa-handshake mr-1"></i> Apartar / vender</a>
+                    @endif
+                    <div class="grid grid-cols-2 gap-1.5" @if($ventaActiva) style="display:none" @endif>
                         <template x-for="(e, k) in cat.estatus" :key="k">
                             <button @click="ne.estatus = k" class="text-xs px-2 py-1.5 rounded-lg border text-left"
                                     :style="(ne.estatus === k ? 'background:' + e.color + ';color:white;border-color:' + e.color : '') + (d.estatus === k ? ';outline:2px solid ' + e.color + ';outline-offset:1px' : '')"

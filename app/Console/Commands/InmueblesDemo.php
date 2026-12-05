@@ -4,6 +4,12 @@ namespace App\Console\Commands;
 
 use App\Models\Inmueble;
 use App\Models\InmuebleCosto;
+use App\Models\Comprador;
+use App\Models\VentaCobro;
+use App\Models\VentaDocumento;
+use App\Models\VentaInmueble;
+use App\Models\VentaPlanPago;
+use App\Models\VentaPostventa;
 use App\Models\Inversionista;
 use App\Models\Remate;
 use App\Models\RemateComparable;
@@ -13,6 +19,7 @@ use App\Services\Tareas\Tareas;
 use App\Support\Giro;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Datos de demostración del giro inmobiliario: un fraccionamiento con lotes y dos casas de remate, con
@@ -33,6 +40,18 @@ class InmueblesDemo extends Command
 
         if ($this->option('borrar')) {
             DB::transaction(function () use ($existentes) {
+                $inmDemo = Inmueble::withTrashed()->whereIn('proyecto_id', $existentes)->pluck('id');
+                $ventas = DB::table('inm_ventas')->whereIn('inmueble_id', $inmDemo)->pluck('id');
+                $this->borrarTareas(DB::table('workflow_tasks')->where('clave', 'like', 'ventas_inm.%')->whereIn('record_id', $ventas)->pluck('id'));
+                DB::table('depositos')->whereIn('id', DB::table('inm_venta_cobros')->whereIn('venta_id', $ventas)->whereNotNull('deposito_id')->pluck('deposito_id'))
+                    ->where('estatus', 'pendiente')->update(['deleted_at' => now()]);
+                DB::table('programacion_pagos')->whereIn('id', DB::table('inm_ventas')->whereIn('id', $ventas)->whereNotNull('comision_programacion_id')->pluck('comision_programacion_id'))
+                    ->whereIn('estatus', ['Programado', 'Pendiente'])->update(['deleted_at' => now()]);
+                foreach ($ventas as $v) Storage::disk('local')->deleteDirectory("ventas_inmuebles/$v");
+                DB::table('inm_ventas')->whereIn('id', $ventas)->delete();   // plan, cobros, documentos, historial y postventa en cascada
+                DB::table('compradores')->where('notas', 'like', '%' . self::MARCA . '%')
+                    ->whereNotExists(fn ($q) => $q->from('inm_ventas as v')->whereColumn('v.comprador_id', 'compradores.id'))->delete();
+
                 $remates = DB::table('remates')->where('notas', 'like', '%' . self::MARCA . '%')->pluck('id');
                 $pasos = DB::table('remate_checklist')->whereIn('remate_id', $remates)->pluck('id');
                 $tareasRem = DB::table('workflow_tasks')
@@ -53,7 +72,7 @@ class InmueblesDemo extends Command
                 DB::table('costos_indirectos')->whereIn('proyecto_id', $existentes)->where('observaciones', self::MARCA)->delete();
                 $this->borrarTareas(DB::table('workflow_tasks')->where('clave', 'like', 'proyectos.%')->whereIn('record_id', $existentes)->pluck('id'));
                 DB::table('proyectos')->whereIn('id', $existentes)->delete();
-                $this->info("Datos de demostración eliminados ({$existentes->count()} proyectos, {$remates->count()} remates).");
+                $this->info("Datos de demostración eliminados ({$existentes->count()} proyectos, {$remates->count()} remates, {$ventas->count()} ventas).");
             });
             return self::SUCCESS;
         }
@@ -224,9 +243,12 @@ class InmueblesDemo extends Command
                 $this->marcar($r, ['cert_gravamen', 'expediente', 'visita'], $hoy->copy()->subDays(40)->toDateString());
                 $r->registrar('etapa', $motivo, 'oferta', 'descartada');
             }
+
+            // ---------------------------------------------------------- ventas y prospectos
+            $this->ventasDemo($fracc, $responsable);
         });
 
-        $this->info('Datos de demostración creados: Fraccionamiento Valle Alto (20 lotes), 3 casas de remate y 7 oportunidades en el embudo.');
+        $this->info('Datos de demostración creados: Fraccionamiento Valle Alto (20 lotes), 3 casas de remate, 7 oportunidades en el embudo, 9 ventas y 5 prospectos.');
         return self::SUCCESS;
     }
 
@@ -245,6 +267,132 @@ class InmueblesDemo extends Command
             'created_by' => DB::table('users')->where('rol', 'Administrador')->where('estatus', 'Activo')->orderBy('id')->value('id'),
             'descripcion' => self::MARCA . ' Proyecto de demostración del giro inmobiliario.',
         ]);
+    }
+
+    private function ventasDemo(Proyecto $fracc, $asesor): void
+    {
+        $lote = fn ($mz, $l) => Inmueble::where('clave', "{$fracc->codigo}-M{$mz}-L" . str_pad($l, 2, '0', STR_PAD_LEFT))->firstOrFail();
+        $nota = 'Datos de demostración. ' . self::MARCA;
+        $comprador = fn ($nombre, $tel, $rfc, $extra = []) => Comprador::create($extra + ['nombre' => $nombre, 'telefono' => $tel, 'rfc' => $rfc,
+            'email' => strtolower(str_replace(' ', '.', \Illuminate\Support\Str::ascii(explode(' ', $nombre)[0] . ' ' . explode(' ', $nombre)[1]))) . '@correo.mx',
+            'origen' => 'portal', 'estatus' => 'comprador', 'asesor_id' => $asesor, 'notas' => $nota]);
+        $d = fn ($f) => \Carbon\Carbon::parse($f);
+
+        // [inmueble, comprador, rfc, estatus, forma, crédito, estatus crédito, apartado, fecha apartado, vence, contrato, escritura, plan [tipo, concepto, fecha, monto, pagado?], docs faltantes]
+        $ventas = [
+            [$lote('A', 1), 'María Fernanda Treviño Salinas', 'TESM880412AB3', 'escriturada', 'infonavit', 1200000, 'depositado', 20000, '2026-03-20', null, '2026-04-02', '2026-09-15',
+                [['enganche', 'Enganche', '2026-04-02', null, true], ['credito', 'Crédito Infonavit', '2026-09-15', 1200000, true]], []],
+            [$lote('A', 2), 'Luis Alberto Garza Montemayor', 'GAML850923QW1', 'contrato', 'credito_bancario', 1300000, 'aprobado', 20000, '2026-08-10', null, '2026-08-25', null,
+                [['enganche', 'Enganche', '2026-09-01', null, true], ['credito', 'Crédito bancario', '2026-12-20', 1300000, false]], []],
+            [$lote('A', 3), 'Daniela Martínez Quiroga', 'MAQD900301KJ7', 'contrato', 'directo', 0, null, 20000, '2026-07-05', null, '2026-07-15', null,
+                array_merge([['enganche', 'Enganche (20%)', '2026-07-20', 313000, true]], array_map(fn ($i) => ['mensualidad', 'Mensualidad ' . ($i + 1) . ' de 12',
+                    \Carbon\Carbon::parse('2026-08-05')->addMonthsNoOverflow($i)->toDateString(), null, $i < 2], range(0, 11))), ['csf']],
+            [$lote('A', 4), 'Ricardo Elizondo Cavazos', 'EICR781115PL2', 'contrato', 'contado', 0, null, 20000, '2026-10-01', null, '2026-10-10', null,
+                [['enganche', 'Pago del 50%', '2026-10-15', 0.5, true], ['contra_escritura', 'Saldo contra escritura', '2027-01-15', -1, false]], []],
+            [$lote('A', 5), 'Karla Ivonne Sepúlveda Ríos', null, 'apartado', 'infonavit', 1150000, 'en_tramite', 20000, '2026-11-28', '2026-12-13', null, null, null, []],
+            [$lote('A', 6), 'Héctor Javier Morales Peña', null, 'apartado', 'contado', 0, null, 15000, '2026-11-22', $this->hoy()->addDay()->toDateString(), null, null, null, []],
+            [$lote('B', 1), 'Gabriela Torres Leal', null, 'apartado', 'credito_bancario', 1500000, 'en_tramite', 25000, '2026-11-30', '2026-12-15', null, null, null, []],
+            [$lote('B', 2), 'Óscar Eduardo Villarreal Garza', null, 'apartado', 'directo', 0, null, 25000, '2026-12-02', '2026-12-17', null, null, null, []],
+            [Inmueble::where('nombre', 'Departamento Del Valle')->where('origen', 'remate')->latest('id')->firstOrFail(), 'Alejandra Cárdenas de la Fuente', 'CAFA820707MN4',
+                'contrato', 'credito_bancario', 2400000, 'aprobado', 50000, '2026-08-05', null, '2026-08-20', null,
+                [['enganche', 'Enganche', '2026-08-25', null, true], ['credito', 'Crédito bancario', '2026-12-15', 2400000, false]], []],
+        ];
+
+        $n = 0;
+        foreach ($ventas as [$inm, $nombre, $rfc, $estatus, $forma, $credito, $estCredito, $apartado, $fApartado, $vence, $fContrato, $fEscritura, $plan, $faltan]) {
+            $precio = (float) ($inm->precio_venta ?: ($inm->precio_lista - 25000));
+            $c = $comprador($nombre, '81 ' . (1000 + $n * 731 % 9000) . ' ' . (2000 + $n * 457 % 8000), $rfc, ['forma_pago_interes' => $forma, 'inmueble_interes_id' => $inm->id]);
+            $v = VentaInmueble::create([
+                'folio' => 'VTA-' . now()->year . '-' . str_pad(++$n, 4, '0', STR_PAD_LEFT), 'inmueble_id' => $inm->id, 'comprador_id' => $c->id, 'asesor_id' => $asesor,
+                'estatus' => $estatus, 'precio_lista' => $inm->precio_lista, 'descuento' => max(0, $inm->precio_lista - $precio), 'precio_venta' => $precio,
+                'monto_apartado' => $apartado, 'fecha_apartado' => $fApartado, 'vence_apartado' => $vence ?? $d($fApartado)->addDays(15)->toDateString(),
+                'forma_pago' => $forma, 'institucion_credito' => ['infonavit' => 'Infonavit', 'credito_bancario' => 'BBVA'][$forma] ?? null,
+                'monto_credito' => $credito, 'estatus_credito' => $estCredito, 'fecha_contrato' => $fContrato, 'fecha_escritura' => $fEscritura,
+                'notaria' => $fEscritura ? 'Notaría Pública 62, Monterrey' : null, 'numero_escritura' => $fEscritura ? '18,452' : null,
+                'comision_pct' => $inm->origen === 'remate' ? 0 : 3, 'comision_monto' => $inm->origen === 'remate' ? 0 : round($precio * 0.03, 2),
+                'comisionista' => $n % 2 ? null : 'Inmobiliaria Torres', 'notas' => $nota, 'created_by' => $asesor,
+            ]);
+            // Plan: apartado + filas; null = completa el precio; -1 = lo que falte
+            $filas = [['apartado', 'Apartado', $fApartado, $apartado, true]];
+            if ($plan === null) {
+                $filas[] = $credito ? ['enganche', 'Enganche', $d($fApartado)->addMonth()->toDateString(), $precio - $apartado - $credito, false] : null;
+                $filas[] = $credito ? ['credito', 'Crédito', $d($fApartado)->addMonths(3)->toDateString(), $credito, false]
+                    : ['contra_escritura', 'Saldo contra escritura', $d($fApartado)->addMonths(2)->toDateString(), $precio - $apartado, false];
+                $filas = array_values(array_filter($filas));
+            } else {
+                // 0 < monto < 1 = fracción del precio
+                $plan = array_map(fn ($f) => is_float($f[3]) && $f[3] > 0 && $f[3] < 1 ? [$f[0], $f[1], $f[2], round($precio * $f[3], 2), $f[4]] : $f, $plan);
+                $mens = array_filter($plan, fn ($f) => $f[0] === 'mensualidad');
+                $fijo = $apartado + array_sum(array_map(fn ($f) => $f[3] > 0 ? $f[3] : 0, $plan));
+                $cadaMes = $mens ? floor(($precio - $fijo) / count($mens) * 100) / 100 : 0;
+                foreach ($plan as $i => $f) {
+                    if ($f[0] === 'mensualidad') $f[3] = $i === array_key_last($plan) ? round($precio - $fijo - $cadaMes * (count($mens) - 1), 2) : $cadaMes;
+                    $filas[] = $f;
+                }
+                $conocido = array_sum(array_map(fn ($f) => $f[3] !== null && $f[3] > 0 ? $f[3] : 0, $filas));
+                foreach ($filas as &$f) if ($f[3] === null || $f[3] < 0) $f[3] = round($precio - $conocido, 2);
+                unset($f);
+            }
+            foreach ($filas as $i => [$tipo, $concepto, $fecha, $monto, $pagado]) {
+                VentaPlanPago::create(['venta_id' => $v->id, 'numero' => $i + 1, 'tipo' => $tipo, 'concepto' => $concepto, 'fecha_vencimiento' => $fecha, 'monto' => $monto]);
+                if ($pagado) {
+                    VentaCobro::create(['venta_id' => $v->id, 'fecha' => $fecha, 'monto' => $monto, 'forma' => $tipo === 'credito' ? 'credito_hipotecario' : 'transferencia',
+                        'referencia' => $tipo === 'credito' ? 'Depósito ' . ($v->institucion_credito ?? 'institución') : 'SPEI ' . (100000 + $v->id * 37 + $i), 'created_by' => $asesor]);
+                }
+            }
+            if ($estatus !== 'apartado') {
+                foreach (['identificacion' => 'INE', 'comprobante_domicilio' => 'Comprobante de domicilio', 'csf' => 'Constancia de situación fiscal', 'contrato' => 'Contrato de compraventa'] as $tipo => $txt) {
+                    if (in_array($tipo, $faltan, true)) continue;
+                    $ruta = "ventas_inmuebles/{$v->id}/demo_{$tipo}.pdf";
+                    Storage::disk('local')->put($ruta, $this->pdfDemo("$txt - $nombre (demostración)"));
+                    VentaDocumento::create(['venta_id' => $v->id, 'tipo' => $tipo, 'nombre_original' => "$txt.pdf", 'ruta' => $ruta, 'mime_type' => 'application/pdf',
+                        'tamano' => Storage::disk('local')->size($ruta), 'created_by' => $asesor]);
+                }
+            }
+            if ($estatus === 'escriturada') {
+                InmuebleCosto::create(['inmueble_id' => $inm->id, 'categoria' => 'comision', 'concepto' => 'Comisión de venta', 'monto' => $v->comision_monto,
+                    'fecha' => $fEscritura, 'referencia' => $v->folio]);
+                VentaPostventa::create(['venta_id' => $v->id, 'categoria' => 'humedad', 'descripcion' => 'Mancha de humedad en el muro del baño de la recámara principal.',
+                    'estatus' => 'en_proceso', 'fecha_reporte' => $this->hoy()->subDays(12)->toDateString(), 'responsable_id' => $asesor, 'created_by' => $asesor]);
+            }
+            $v->registrar('creada', 'Datos de demostración.', null, 'apartado');
+            if ($estatus !== 'apartado') $v->registrar('estatus', 'Datos de demostración.', 'apartado', 'contrato');
+            if ($estatus === 'escriturada') $v->registrar('estatus', 'Datos de demostración.', 'contrato', 'escriturada');
+        }
+
+        $prospectos = [
+            ['Jorge Luis Cantú Ramírez', 'portal', 1700000, 'infonavit', $lote('B', 4)->id, 'Casa de 3 recámaras; tiene precalificación Infonavit.', 0],
+            ['Ana Sofía Garza Benavides', 'referido', 2000000, 'credito_bancario', $lote('B', 3)->id, 'Referida por María Fernanda Treviño. Quiere lote en esquina.', 2],
+            ['Roberto Villarreal Sada', 'broker', 2400000, 'contado', Inmueble::where('nombre', 'Casa Cumbres 3er Sector')->latest('id')->value('id'), 'Inversionista; busca casas de remate remodeladas.', 1],
+            ['Patricia Leal Zambrano', 'redes', 1600000, 'directo', null, 'Pregunta por mensualidades sin banco.', -1],
+            ['Familia Rodríguez Peña', 'letrero', 1400000, 'infonavit', null, 'Su crédito no alcanza; descartado por ahora.', null],
+        ];
+        foreach ($prospectos as [$nombre, $origen, $presupuesto, $forma, $interes, $que, $diasContacto]) {
+            Comprador::create(['nombre' => $nombre, 'telefono' => '81 ' . rand(1000, 9999) . ' ' . rand(1000, 9999), 'origen' => $origen,
+                'estatus' => $diasContacto === null ? 'descartado' : 'prospecto', 'presupuesto' => $presupuesto, 'forma_pago_interes' => $forma,
+                'inmueble_interes_id' => $interes, 'interes' => $que, 'asesor_id' => $asesor, 'notas' => $nota,
+                'proximo_contacto' => $diasContacto === null ? null : $this->hoy()->addDays($diasContacto)->toDateString()]);
+        }
+    }
+
+    private function hoy(): \Carbon\Carbon
+    {
+        return now()->timezone('America/Mexico_City')->startOfDay();
+    }
+
+    /** PDF mínimo de una página con un texto (para el expediente de demostración). */
+    private function pdfDemo(string $texto): string
+    {
+        $texto = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], \Illuminate\Support\Str::ascii($texto));
+        $stream = "BT /F1 16 Tf 60 750 Td ($texto) Tj ET";
+        $objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+            '<< /Length ' . strlen($stream) . " >>\nstream\n$stream\nendstream", '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+        $pdf = "%PDF-1.4\n"; $pos = [];
+        foreach ($objs as $i => $o) { $pos[] = strlen($pdf); $pdf .= ($i + 1) . " 0 obj\n$o\nendobj\n"; }
+        $xref = strlen($pdf);
+        $pdf .= "xref\n0 " . (count($objs) + 1) . "\n0000000000 65535 f \n" . implode('', array_map(fn ($p) => str_pad($p, 10, '0', STR_PAD_LEFT) . " 00000 n \n", $pos));
+        return $pdf . "trailer\n<< /Size " . (count($objs) + 1) . " /Root 1 0 R >>\nstartxref\n$xref\n%%EOF";
     }
 
     private function remate(array $d, $responsable, $desde): Remate

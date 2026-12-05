@@ -37,6 +37,10 @@ class Embudo
         $de = $r->etapa;
         $tieneInmueble = (bool) $r->inmueble_id;
 
+        if ($tieneInmueble && in_array($nueva, ['en_venta', 'vendida'], true)
+            && ($venta = \App\Models\VentaInmueble::where('inmueble_id', $r->inmueble_id)->whereIn('estatus', \App\Services\Ventas\Operacion::activas())->first())) {
+            throw ValidationException::withMessages(['etapa' => "La casa tiene la venta {$venta->folio}: el avance de la venta se lleva desde Ventas."]);
+        }
         if ($nueva === 'descartada') {
             if ($tieneInmueble) throw ValidationException::withMessages(['etapa' => 'Ya se adquirió: no se puede descartar. Si se vende, muévela a Vendida.']);
             if (blank($d['motivo_descarte'] ?? null)) throw ValidationException::withMessages(['motivo_descarte' => 'Escribe por qué se descarta.']);

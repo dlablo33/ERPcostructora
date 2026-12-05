@@ -10,6 +10,10 @@ use App\Models\RequisicionActivo;
 use App\Models\RemateChecklist;
 use App\Models\Remate;
 use App\Models\RequisicionMaterial;
+use App\Models\VentaCobro;
+use App\Models\VentaDocumento;
+use App\Models\VentaInmueble;
+use App\Models\VentaPlanPago;
 use App\Services\Tareas\Tareas;
 
 /**
@@ -51,6 +55,12 @@ class Enganches
         Remate::deleted($remates);
         RemateChecklist::saved($remates);
         RemateChecklist::deleted($remates);
+
+        $ventas = fn () => Tareas::sincronizarLuego('ventas_inm.*');
+        foreach ([VentaInmueble::class, VentaCobro::class, VentaPlanPago::class, VentaDocumento::class] as $m) {
+            $m::saved($ventas);
+            $m::deleted($ventas);
+        }
 
         if (app()->runningInConsole()) return;
         app()->booted(function () {

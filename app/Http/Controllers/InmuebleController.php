@@ -113,6 +113,10 @@ class InmuebleController extends Controller
             'precio_venta' => 'nullable|numeric|min:0',
         ], [], ['estatus' => 'el estatus', 'precio_venta' => 'el precio de venta']);
 
+        if ($venta = \App\Models\VentaInmueble::where('inmueble_id', $inm->id)->whereIn('estatus', \App\Services\Ventas\Operacion::activas())->first()) {
+            return response()->json(['success' => false, 'message' => "Tiene la venta {$venta->folio} (" . mb_strtolower(\App\Models\VentaInmueble::ESTATUS[$venta->estatus]['nombre'])
+                . '): el estatus lo lleva la venta. Avánzala o cancélala desde Ventas.'], 422);
+        }
         if ($data['estatus'] === $inm->estatus) {
             return response()->json(['success' => false, 'message' => 'El inmueble ya tiene ese estatus.'], 422);
         }
@@ -132,6 +136,9 @@ class InmuebleController extends Controller
 
     public function destroy($id)
     {
+        if (\App\Models\VentaInmueble::where('inmueble_id', $id)->exists()) {
+            return response()->json(['success' => false, 'message' => 'El inmueble tiene ventas registradas: no se puede eliminar.'], 422);
+        }
         $inm = Inmueble::findOrFail($id);
         if (($inm->estatus === 'apartado') || (Inmueble::ESTATUS[$inm->estatus]['vende'] ?? false)) {
             return response()->json(['success' => false, 'message' => 'No se puede eliminar un inmueble apartado o vendido.'], 422);

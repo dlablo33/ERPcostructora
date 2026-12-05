@@ -23,6 +23,7 @@ class TiposTarea
         'tesoreria' => 'Tesorería',
         'proyectos' => 'Proyectos',
         'remates' => 'Remates',
+        'inmobiliaria' => 'Ventas inmobiliarias',
         'general' => 'General',
         'requisiciones' => 'Compras',
     ];
@@ -178,6 +179,42 @@ class TiposTarea
                         'involucrados' => [$c->responsable_id, $c->created_by],
                     ]),
             ],
+            'ventas_inm.apartado' => [
+                'nombre' => 'Apartado por vencer', 'modulo' => 'inmobiliaria',
+                'descripcion' => 'Apartado de inmueble que vence en 2 días o menos sin contrato firmado. Al vencer se libera solo. Se asigna al asesor.',
+                'url' => '/inmobiliaria/ventas', 'rol' => 'Administrador', 'dias' => 2, 'prioridad' => 'high',
+                'pendientes' => fn () => self::ventasInm()->where('v.estatus', 'apartado')->whereNotNull('v.vence_apartado')
+                    ->where('v.vence_apartado', '<=', now()->addDays(2)->toDateString())->get()
+                    ->map(fn ($v) => self::filaVentaInm($v, "Cerrar apartado {$v->folio}: {$v->comprador} · {$v->inmueble}",
+                        'El apartado vence el ' . self::fecha($v->vence_apartado) . '. Firma el contrato (expediente y plan de pagos) o se liberará el inmueble.', $v->vence_apartado)),
+            ],
+            'ventas_inm.cobranza' => [
+                'nombre' => 'Cobranza vencida de inmueble', 'modulo' => 'inmobiliaria',
+                'descripcion' => 'Venta de inmueble con pagos del plan vencidos sin cubrir. Se asigna al asesor; se cierra sola al registrar el cobro.',
+                'url' => '/inmobiliaria/ventas', 'rol' => 'Administrador', 'dias' => 3, 'prioridad' => 'high',
+                'pendientes' => fn () => \App\Models\VentaInmueble::with(['plan', 'cobros', 'comprador:id,nombre,telefono', 'inmueble:id,clave,nombre'])
+                    ->whereIn('estatus', ['apartado', 'contrato', 'escriturada'])->get()
+                    ->map(fn ($v) => [$v, \App\Services\Ventas\EstadoCuenta::calcular($v)])->filter(fn ($x) => $x[1]['vencido'] > 0.009)
+                    ->map(fn ($x) => [
+                        'id' => $x[0]->id,
+                        'titulo' => "Cobrar $" . number_format($x[1]['vencido'], 2) . " vencido · {$x[0]->comprador->nombre} ({$x[0]->folio})",
+                        'descripcion' => ($x[0]->inmueble->nombre ?: $x[0]->inmueble->clave) . "\n{$x[1]['pagos_vencidos']} pago(s) vencido(s), el más antiguo hace {$x[1]['dias_atraso']} días."
+                            . ($x[0]->comprador->telefono ? "\nTeléfono: {$x[0]->comprador->telefono}" : ''),
+                        'url' => "/inmobiliaria/ventas/{$x[0]->id}",
+                        'cambio' => $x[0]->updated_at,
+                        'asignar' => $x[0]->asesor_id,
+                        'involucrados' => [$x[0]->asesor_id, $x[0]->created_by],
+                    ])->values(),
+            ],
+            'ventas_inm.expediente' => [
+                'nombre' => 'Completar expediente del comprador', 'modulo' => 'inmobiliaria',
+                'descripcion' => 'Venta con contrato o escritura sin identificación, comprobante de domicilio o constancia fiscal del comprador (Ley Antilavado).',
+                'url' => '/inmobiliaria/ventas', 'rol' => 'Administrador', 'dias' => 5, 'prioridad' => 'medium',
+                'pendientes' => fn () => self::ventasInm()->whereIn('v.estatus', ['contrato', 'escriturada', 'entregada'])
+                    ->whereRaw("(select count(distinct d.tipo) from inm_venta_documentos d where d.venta_id = v.id and d.tipo in ('identificacion', 'comprobante_domicilio', 'csf')) < 3")
+                    ->get()->map(fn ($v) => self::filaVentaInm($v, "Completar expediente de {$v->comprador} ({$v->folio})",
+                        'Sube identificación oficial, comprobante de domicilio y constancia de situación fiscal del comprador.')),
+            ],
             'remates.decidir' => [
                 'nombre' => 'Decidir sobre oportunidad de remate', 'modulo' => 'remates',
                 'descripcion' => 'Oportunidad detectada o en análisis desde hace más de 7 días: hay que ofertar o descartarla. Se asigna al responsable.',
@@ -221,6 +258,20 @@ class TiposTarea
             'asignar' => $asignar,
             'involucrados' => [$p->responsable_id, $p->created_by],
         ];
+    }
+
+    private static function ventasInm()
+    {
+        return DB::table('inm_ventas as v')->join('compradores as c', 'v.comprador_id', '=', 'c.id')->join('inmuebles as i', 'v.inmueble_id', '=', 'i.id')
+            ->whereNull('v.deleted_at')
+            ->select('v.id', 'v.folio', 'v.vence_apartado', 'v.asesor_id', 'v.created_by', 'v.updated_at', 'c.nombre as comprador',
+                DB::raw('coalesce(i.nombre, i.clave) as inmueble'));
+    }
+
+    private static function filaVentaInm($v, string $titulo, string $descripcion, $vence = null): array
+    {
+        return ['id' => $v->id, 'titulo' => $titulo, 'descripcion' => $descripcion, 'url' => "/inmobiliaria/ventas/{$v->id}", 'vence' => $vence,
+            'cambio' => $v->updated_at, 'asignar' => $v->asesor_id, 'involucrados' => [$v->asesor_id, $v->created_by]];
     }
 
     private static function remates()
