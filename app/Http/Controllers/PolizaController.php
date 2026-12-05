@@ -198,21 +198,19 @@ class PolizaController extends Controller
                 $validated['proyecto_id'] = $facturaCompra->proyecto_id;
             }
 
-            $year = date('Y', strtotime($validated['fecha']));
-            $month = date('m', strtotime($validated['fecha']));
-            $lastPoliza = PolizaContable::whereYear('fecha', $year)
-                ->whereMonth('fecha', $month)
-                ->orderBy('poliza_contable_id', 'desc')
-                ->first();
+            $periodo = date('Ym', strtotime($validated['fecha']));
+            $prefijo = "P-{$periodo}-";
 
-            if ($lastPoliza && $lastPoliza->folio) {
-                $lastNumber = intval(substr($lastPoliza->folio, -4));
-                $newNumber = str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
-            } else {
-                $newNumber = '0001';
+            if (DB::getDriverName() === 'pgsql') {
+                DB::select('select pg_advisory_xact_lock(?, ?)', [1198567, (int) $periodo]);
             }
 
-            $folio = "P-{$year}{$month}-{$newNumber}";
+            $ultimoNumero = DB::table('polizas_contables')->where('folio', 'like', $prefijo . '%')
+                ->pluck('folio')->reduce(function (int $maximo, string $folio) use ($prefijo) {
+                    $consecutivo = substr($folio, strlen($prefijo));
+                    return ctype_digit($consecutivo) ? max($maximo, (int) $consecutivo) : $maximo;
+                }, 0);
+            $folio = $prefijo . str_pad((string) ($ultimoNumero + 1), 4, '0', STR_PAD_LEFT);
 
             $poliza = PolizaContable::create([
                 'folio' => $folio,
