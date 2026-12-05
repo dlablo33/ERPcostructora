@@ -179,6 +179,48 @@ class TiposTarea
                         'involucrados' => [$c->responsable_id, $c->created_by],
                     ]),
             ],
+            'desarrollos.tramite' => [
+                'nombre' => 'Trámite de desarrollo por vencer', 'modulo' => 'inmobiliaria',
+                'descripcion' => 'Licencia, factibilidad o permiso de un desarrollo con fecha límite en 7 días o vencida, sin aprobar. Se asigna al responsable del trámite o del proyecto.',
+                'url' => '/desarrollos', 'rol' => 'Administrador', 'dias' => 7, 'prioridad' => 'high',
+                'pendientes' => fn () => DB::table('desarrollo_tramites as t')->join('desarrollos as d', 't.desarrollo_id', '=', 'd.id')
+                    ->join('proyectos as p', 'd.proyecto_id', '=', 'p.id')->whereNull('d.deleted_at')->whereNull('p.deleted_at')
+                    ->whereNotIn('t.estatus', ['aprobado', 'no_aplica'])->whereNotNull('t.fecha_limite')->where('t.fecha_limite', '<=', now()->addDays(7)->toDateString())
+                    ->get(['t.id', 't.nombre', 't.estatus', 't.dependencia', 't.fecha_limite', 't.updated_at', 't.responsable_id', 'p.id as proyecto_id',
+                        'p.responsable_id as resp_proyecto', DB::raw('coalesce(d.nombre_comercial, p.nombre) as desarrollo')])
+                    ->map(fn ($t) => [
+                        'id' => $t->id,
+                        'titulo' => "{$t->nombre} · {$t->desarrollo}",
+                        'descripcion' => ($t->dependencia ? "{$t->dependencia}. " : '') . 'Fecha límite: ' . self::fecha($t->fecha_limite)
+                            . (\Carbon\Carbon::parse($t->fecha_limite)->lt(today()) ? ' (vencida)' : '') . '. Actualiza el trámite (en trámite, aprobado) o su fecha.',
+                        'url' => "/desarrollos/{$t->proyecto_id}#tramites",
+                        'vence' => $t->fecha_limite,
+                        'cambio' => $t->updated_at,
+                        'asignar' => $t->responsable_id ?: $t->resp_proyecto,
+                        'involucrados' => [$t->responsable_id, $t->resp_proyecto],
+                    ]),
+            ],
+            'desarrollos.obra_detenida' => [
+                'nombre' => 'Vivienda sin avance de obra', 'modulo' => 'inmobiliaria',
+                'descripcion' => 'Casa de un desarrollo con obra iniciada y sin terminar que no registra avance en 21 días. Se asigna al responsable del proyecto.',
+                'url' => '/desarrollos', 'rol' => 'Administrador', 'dias' => 3, 'prioridad' => 'medium',
+                'pendientes' => fn () => DB::table('inmuebles as i')->join('proyectos as p', 'i.proyecto_id', '=', 'p.id')
+                    ->join('inm_obra_avance as a', 'a.inmueble_id', '=', 'i.id')
+                    ->whereNull('i.deleted_at')->whereNull('p.deleted_at')->where('p.modalidad', 'desarrollo_propio')->whereNull('i.obra_terminada')
+                    ->groupBy('i.id', 'i.clave', 'p.id', 'p.nombre', 'p.responsable_id', 'i.responsable_id')
+                    ->havingRaw('sum(a.porcentaje) > 0 and max(a.updated_at) < ?', [now()->subDays(21)])
+                    ->get(['i.id', 'i.clave', 'p.id as proyecto_id', 'p.nombre as proyecto', 'p.responsable_id as resp_proyecto', 'i.responsable_id',
+                        DB::raw('max(a.updated_at) as ultimo')])
+                    ->map(fn ($i) => [
+                        'id' => $i->id,
+                        'titulo' => "Obra detenida: {$i->clave}",
+                        'descripcion' => "{$i->proyecto}\nÚltimo avance registrado el " . self::fecha($i->ultimo) . '. Registra el avance en el desarrollo o explica el motivo.',
+                        'url' => "/desarrollos/{$i->proyecto_id}#obra",
+                        'cambio' => $i->ultimo,
+                        'asignar' => $i->resp_proyecto ?: $i->responsable_id,
+                        'involucrados' => [$i->resp_proyecto, $i->responsable_id],
+                    ]),
+            ],
             'ventas_inm.apartado' => [
                 'nombre' => 'Apartado por vencer', 'modulo' => 'inmobiliaria',
                 'descripcion' => 'Apartado de inmueble que vence en 2 días o menos sin contrato firmado. Al vencer se libera solo. Se asigna al asesor.',

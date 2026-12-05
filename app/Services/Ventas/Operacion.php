@@ -162,6 +162,7 @@ class Operacion
             $antes = \App\Models\InmuebleHistorial::where('inmueble_id', $inm->id)->where('comentario', 'like', "Venta {$v->folio}: Apartado%")
                 ->orderBy('id')->value('estatus_anterior');
             $objetivo = in_array($antes, self::APARTABLE, true) ? $antes : 'disponible';
+            if ($objetivo === 'en_obra' && $inm->obra_terminada) $objetivo = 'disponible';   // la casa se terminó mientras estaba vendida
         }
         $cambios = ['estatus' => $objetivo, 'updated_by' => auth()->id()];
         if (Inmueble::ESTATUS[$objetivo]['vende']) $cambios['precio_venta'] = $v->precio_venta;

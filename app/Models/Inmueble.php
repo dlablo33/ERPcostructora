@@ -17,11 +17,11 @@ class Inmueble extends Model
         'calle', 'num_exterior', 'num_interior', 'colonia', 'municipio', 'estado', 'codigo_postal',
         'm2_terreno', 'm2_construccion', 'recamaras', 'banos', 'estacionamientos', 'niveles',
         'precio_lista', 'precio_venta', 'costo_adquisicion', 'fecha_adquisicion', 'valor_avaluo', 'fecha_avaluo',
-        'descripcion', 'notas', 'responsable_id', 'created_by', 'updated_by',
+        'descripcion', 'notas', 'responsable_id', 'created_by', 'updated_by', 'prototipo_id', 'obra_inicio', 'obra_terminada',
     ];
 
     protected $casts = [
-        'fecha_adquisicion' => 'date', 'fecha_avaluo' => 'date',
+        'fecha_adquisicion' => 'date', 'fecha_avaluo' => 'date', 'obra_inicio' => 'date', 'obra_terminada' => 'date',
         'm2_terreno' => 'float', 'm2_construccion' => 'float', 'banos' => 'float',
         'precio_lista' => 'float', 'precio_venta' => 'float', 'costo_adquisicion' => 'float', 'valor_avaluo' => 'float',
     ];
@@ -63,6 +63,8 @@ class Inmueble extends Model
     public function archivos() { return $this->hasMany(InmuebleArchivo::class, 'inmueble_id')->orderBy('id'); }
     public function historial() { return $this->hasMany(InmuebleHistorial::class, 'inmueble_id')->orderByDesc('id'); }
     public function remate() { return $this->hasOne(Remate::class, 'inmueble_id'); }
+    public function prototipoModelo() { return $this->belongsTo(Prototipo::class, 'prototipo_id'); }
+    public function avances() { return $this->hasMany(ObraAvance::class, 'inmueble_id'); }
 
     public function direccion(): string
     {

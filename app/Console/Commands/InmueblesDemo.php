@@ -2,7 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Desarrollo;
 use App\Models\Inmueble;
+use App\Models\Prototipo;
+use App\Services\Desarrollos\Obra;
 use App\Models\InmuebleCosto;
 use App\Models\Comprador;
 use App\Models\VentaCobro;
@@ -64,6 +67,15 @@ class InmueblesDemo extends Command
                     ->whereNotExists(fn ($q) => $q->from('remate_inversiones as ri')->whereColumn('ri.inversionista_id', 'inversionistas.id'))->delete();
 
                 $inm = Inmueble::withTrashed()->whereIn('proyecto_id', $existentes)->pluck('id');
+                $desarrollos = DB::table('desarrollos')->whereIn('proyecto_id', $existentes)->pluck('id');
+                $tramites = DB::table('desarrollo_tramites')->whereIn('desarrollo_id', $desarrollos)->pluck('id');
+                $this->borrarTareas(DB::table('workflow_tasks')->where(fn ($q) => $q->where('clave', 'like', 'desarrollos.tramite:%')->whereIn('record_id', $tramites))
+                    ->orWhere(fn ($q) => $q->where('clave', 'like', 'desarrollos.obra_detenida:%')->whereIn('record_id', $inm))->pluck('id'));
+                DB::table('desarrollo_tramites')->whereIn('id', $tramites)->delete();
+                DB::table('desarrollos')->whereIn('id', $desarrollos)->delete();
+                foreach ($existentes as $pid) Storage::disk('local')->deleteDirectory("desarrollos/$pid");
+                DB::table('inm_prototipos')->whereIn('proyecto_id', $existentes)->delete();
+                DB::table('inm_obra_avance')->whereIn('inmueble_id', $inm)->delete();
                 DB::table('inmueble_costos')->whereIn('inmueble_id', $inm)->delete();
                 DB::table('inmueble_historial')->whereIn('inmueble_id', $inm)->delete();
                 DB::table('inmueble_archivos')->whereIn('inmueble_id', $inm)->delete();
@@ -90,17 +102,19 @@ class InmueblesDemo extends Command
             // ---------------------------------------------------------- fraccionamiento
             $fracc = $this->proyecto('Fraccionamiento Valle Alto', 'desarrollo_propio', 'desarrollo_habitacional', $unidad('DESINM'),
                 'García, NL', 21500000, '2026-03-01', '2027-12-15', $empresa, $responsable);
-            $this->costoDirecto($fracc, 'subcontratos', 'Compra del terreno (3.2 ha) y escrituración', 6800000, '2026-02-10');
-            $this->costoDirecto($fracc, 'subcontratos', 'Urbanización: terracerías, calles y redes', 4350000, '2026-04-15');
-            $this->costoDirecto($fracc, 'materiales', 'Materiales de construcción de viviendas (avance)', 3980000, '2026-07-20');
-            $this->costoDirecto($fracc, 'mano_obra', 'Mano de obra de viviendas (avance)', 2150000, '2026-08-30');
-            $this->costoIndirecto($fracc, 'Licencias, factibilidades y proyecto ejecutivo', 620000, '2026-03-10');
+            $this->costoDirecto($fracc, 'subcontratos', 'Compra del terreno (3.2 ha) y escrituración', 6800000, '2026-02-10', 'terreno');
+            $this->costoDirecto($fracc, 'subcontratos', 'Urbanización: terracerías, calles y redes', 4350000, '2026-04-15', 'urbanizacion');
+            $this->costoDirecto($fracc, 'materiales', 'Materiales de construcción de viviendas (avance)', 5980000, '2026-07-20', 'vivienda');
+            $this->costoDirecto($fracc, 'mano_obra', 'Mano de obra de viviendas (avance)', 3950000, '2026-08-30', 'vivienda');
+            $this->costoIndirecto($fracc, 'Licencias, factibilidades y proyecto ejecutivo', 620000, '2026-03-10', 'urbanizacion');
+            $this->costoDirecto($fracc, 'maquinaria', 'Renta de retroexcavadora (noviembre)', 86000, '2026-11-20');
+            $this->costoIndirecto($fracc, 'Vigilancia del fraccionamiento (noviembre)', 42000, '2026-11-30');
 
             $plan = ['A' => [12, 120, 92, 'Encino', 1690000], 'B' => [8, 140, 110, 'Roble', 1980000]];
             $estatusA = [1 => 'escriturado', 2 => 'vendido', 3 => 'vendido', 4 => 'vendido', 5 => 'apartado', 6 => 'apartado', 7 => 'en_obra', 8 => 'en_obra', 9 => 'en_obra'];
             foreach ($plan as $mz => [$n, $m2t, $m2c, $proto, $precio]) {
                 for ($l = 1; $l <= $n; $l++) {
-                    $est = $mz === 'A' ? ($estatusA[$l] ?? 'disponible') : ($l === 8 ? 'bloqueado' : ($l <= 2 ? 'apartado' : 'disponible'));
+                    $est = $mz === 'A' ? ($estatusA[$l] ?? 'disponible') : ($l === 8 ? 'bloqueado' : ($l <= 2 ? 'apartado' : ($l <= 4 ? 'en_obra' : 'disponible')));
                     $esquina = in_array($l, [1, $n], true);
                     $inm = Inmueble::create([
                         'proyecto_id' => $fracc->id, 'clave' => "{$fracc->codigo}-M{$mz}-L" . str_pad($l, 2, '0', STR_PAD_LEFT),
@@ -116,6 +130,8 @@ class InmueblesDemo extends Command
                     $inm->registrar('creado', 'Datos de demostración.', null, $est);
                 }
             }
+
+            $this->desarrolloDemo($fracc, $responsable);
 
             // ---------------------------------------------------------- remates
             $remates = [
@@ -248,7 +264,7 @@ class InmueblesDemo extends Command
             $this->ventasDemo($fracc, $responsable);
         });
 
-        $this->info('Datos de demostración creados: Fraccionamiento Valle Alto (20 lotes), 3 casas de remate, 7 oportunidades en el embudo, 9 ventas y 5 prospectos.');
+        $this->info('Datos de demostración creados: Fraccionamiento Valle Alto (30 lotes, 2 prototipos, 15 trámites), 3 casas de remate, 7 oportunidades en el embudo, 9 ventas y 5 prospectos.');
         return self::SUCCESS;
     }
 
@@ -267,6 +283,94 @@ class InmueblesDemo extends Command
             'created_by' => DB::table('users')->where('rol', 'Administrador')->where('estatus', 'Activo')->orderBy('id')->value('id'),
             'descripcion' => self::MARCA . ' Proyecto de demostración del giro inmobiliario.',
         ]);
+    }
+
+    /** Terreno, trámites, prototipos, manzana C de lotes solos y avance de obra del fraccionamiento. */
+    private function desarrolloDemo(Proyecto $fracc, $responsable): void
+    {
+        $hoy = $this->hoy();
+        $des = Desarrollo::create([
+            'proyecto_id' => $fracc->id, 'nombre_comercial' => 'Residencial Valle Alto', 'ubicacion' => 'Carretera a Villa de García km 4, García, NL',
+            'superficie_total' => 32000, 'superficie_vendible' => 19500, 'area_vialidades' => 8100, 'area_donacion' => 2900, 'area_verde' => 1500,
+            'precio_terreno' => 6800000, 'fecha_compra_terreno' => '2026-02-10', 'uso_suelo' => 'Habitacional unifamiliar H3', 'densidad' => 42,
+            'viviendas_autorizadas' => 128, 'clave_catastral' => '18-031-004', 'inicio_ventas' => '2026-03-15',
+            'notas' => 'Primera etapa: manzanas A, B y C. ' . self::MARCA,
+        ]);
+        $des->crearTramites();
+        // [estatus, fecha límite o resolución (días desde hoy), vigencia, costo, folio]
+        $estado = [
+            'titulo' => ['aprobado', -300, null, 18500, 'RPP-2026-11873'], 'predial' => ['aprobado', -290, null, 32400, null],
+            'topografia' => ['aprobado', -280, null, 45000, null], 'uso_suelo' => ['aprobado', -260, null, 12800, 'DU/USO/0412/2026'],
+            'mecanica_suelos' => ['aprobado', -250, null, 68000, null], 'agua' => ['aprobado', -230, null, 185000, 'SADM-FAC-2026-221'],
+            'electrica' => ['aprobado', -225, null, 0, 'CFE-OF-77821'], 'impacto_ambiental' => ['aprobado', -210, null, 54000, 'SMA-MIA-2026-093'],
+            'impacto_vial' => ['no_aplica', null, null, null, null], 'proyecto_urbano' => ['aprobado', -190, null, 96000, 'DU/LOT/0219/2026'],
+            'lic_urbanizacion' => ['aprobado', -170, 200, 142000, 'DU/LU/0087/2026'], 'lic_construccion' => ['en_tramite', -4, null, 88000, 'DU/LC/0311/2026'],
+            'ventas' => ['aprobado', -150, null, 25000, 'DU/AV/0044/2026'], 'donacion' => ['pendiente', 45, null, null, null],
+            'municipalizacion' => ['pendiente', null, null, null, null],
+        ];
+        foreach ($des->tramites()->get() as $t) {
+            [$est, $dias, $vig, $costo, $folio] = $estado[$t->clave] ?? ['pendiente', null, null, null, null];
+            $fecha = $dias === null ? null : $hoy->copy()->addDays($dias)->toDateString();
+            $t->update([
+                'estatus' => $est, 'costo' => $costo, 'folio_oficio' => $folio, 'responsable_id' => $responsable,
+                'fecha_solicitud' => $dias !== null ? $hoy->copy()->addDays(min($dias, 0) - 40)->toDateString() : null,
+                'fecha_resolucion' => $est === 'aprobado' ? $fecha : null, 'fecha_limite' => $est === 'aprobado' ? null : $fecha,
+                'vigencia_hasta' => $vig ? $hoy->copy()->addDays($vig)->toDateString() : null,
+                'notas' => $t->clave === 'lic_construccion' ? 'Segunda etapa (manzana B): el municipio pidió corregir planos estructurales.' : null,
+            ]);
+        }
+        if ($pdf = $this->pdfDemo('Licencia de urbanizacion DU/LU/0087/2026 - Residencial Valle Alto')) {
+            $ruta = "desarrollos/{$fracc->id}/licencia_urbanizacion.pdf";
+            Storage::disk('local')->put($ruta, $pdf);
+            $des->tramites()->where('clave', 'lic_urbanizacion')->update(['archivo_ruta' => $ruta, 'archivo_nombre' => 'Licencia de urbanizacion.pdf']);
+        }
+
+        $protos = [
+            'Encino' => Prototipo::create(['proyecto_id' => $fracc->id, 'nombre' => 'Encino', 'm2_construccion' => 92, 'm2_terreno_min' => 120, 'recamaras' => 3, 'banos' => 2,
+                'niveles' => 2, 'estacionamientos' => 2, 'costo_m2' => 9800, 'dias_obra' => 150, 'precio_base' => 1690000, 'color' => '#0891b2',
+                'descripcion' => 'Dos niveles, sala-comedor, cocina abierta, 3 recámaras y 2 baños completos.']),
+            'Roble' => Prototipo::create(['proyecto_id' => $fracc->id, 'nombre' => 'Roble', 'm2_construccion' => 110, 'm2_terreno_min' => 140, 'recamaras' => 3, 'banos' => 2.5,
+                'niveles' => 2, 'estacionamientos' => 2, 'costo_m2' => 10200, 'dias_obra' => 170, 'precio_base' => 1980000, 'color' => '#7c3aed',
+                'descripcion' => 'Dos niveles, estudio en planta baja, recámara principal con vestidor y medio baño de visitas.']),
+        ];
+        foreach ($protos as $nombre => $proto) {
+            Inmueble::where('proyecto_id', $fracc->id)->where('prototipo', $nombre)->update(['prototipo_id' => $proto->id]);
+        }
+
+        // Manzana C: lotes solos (sin vivienda) para venta de terreno
+        for ($l = 1; $l <= 10; $l++) {
+            $inm = Inmueble::create([
+                'proyecto_id' => $fracc->id, 'clave' => "{$fracc->codigo}-MC-L" . str_pad($l, 2, '0', STR_PAD_LEFT), 'tipo' => 'lote', 'origen' => 'desarrollo',
+                'estatus' => $l === 10 ? 'bloqueado' : 'disponible', 'manzana' => 'C', 'lote' => (string) $l, 'm2_terreno' => 160 + ($l === 1 ? 24 : 0),
+                'calle' => 'Calle Nogal', 'num_exterior' => (string) (200 + $l), 'colonia' => 'Valle Alto', 'municipio' => 'García', 'estado' => 'Nuevo León',
+                'codigo_postal' => '66000', 'precio_lista' => 690000 + ($l === 1 ? 95000 : 0),
+                'descripcion' => 'Lote habitacional urbanizado.' . ($l === 10 ? ' Reservado para caseta de vigilancia.' : ''),
+            ]);
+            $inm->registrar('creado', 'Datos de demostración.', null, $inm->estatus);
+        }
+
+        // Avance de obra por vivienda: [manzana, lote, % total aproximado, días desde el último avance]
+        $avances = [['A', 1, 100, 200], ['A', 2, 100, 150], ['A', 3, 100, 120], ['A', 4, 100, 95], ['A', 5, 100, 70], ['A', 6, 100, 60],
+            ['A', 7, 80, 6], ['A', 8, 45, 9], ['A', 9, 20, 32], ['A', 10, 100, 40], ['A', 11, 100, 35], ['A', 12, 100, 30],
+            ['B', 1, 60, 5], ['B', 2, 35, 8], ['B', 3, 15, 12], ['B', 4, 5, 3]];
+        foreach ($avances as [$mz, $l, $total, $dias]) {
+            $inm = Inmueble::where('clave', "{$fracc->codigo}-M{$mz}-L" . str_pad($l, 2, '0', STR_PAD_LEFT))->firstOrFail();
+            $fecha = $hoy->copy()->subDays($dias);
+            $inicio = $fecha->copy()->subDays((int) round(160 * $total / 100));
+            $resto = $total;
+            foreach (Obra::ETAPAS as $k => $e) {   // llena las etapas en orden hasta cubrir el total
+                $pct = $resto >= $e['peso'] ? 100 : (int) round(max(0, $resto) / $e['peso'] * 100 / 5) * 5;
+                $resto -= $e['peso'];
+                if ($pct <= 0) continue;
+                DB::table('inm_obra_avance')->insert(['inmueble_id' => $inm->id, 'etapa' => $k, 'porcentaje' => $pct, 'fecha_inicio' => $inicio->toDateString(),
+                    'fecha_fin' => $pct >= 100 ? $fecha->toDateString() : null, 'updated_by' => $responsable, 'created_at' => $inicio, 'updated_at' => $fecha]);
+            }
+            $inm->update(['obra_inicio' => $inicio->toDateString(), 'obra_terminada' => $total >= 100 ? $fecha->toDateString() : null]);
+        }
+
+        // Un extra cargado directo a una casa (pedido del cliente)
+        $a1 = Inmueble::where('clave', "{$fracc->codigo}-MA-L01")->value('id');
+        $this->costoDirecto($fracc, 'materiales', 'Extra: cocina integral y cancelería (pedido del cliente, lote A1)', 38000, '2026-08-20', 'vivienda', $a1);
     }
 
     private function ventasDemo(Proyecto $fracc, $asesor): void
@@ -443,21 +547,22 @@ class InmueblesDemo extends Command
         DB::table('workflow_tasks')->whereIn('id', $ids)->delete();
     }
 
-    private function costoDirecto(Proyecto $p, string $categoria, string $concepto, float $monto, string $fecha): void
+    private function costoDirecto(Proyecto $p, string $categoria, string $concepto, float $monto, string $fecha, ?string $destino = null, ?int $inmueble = null): int
     {
-        DB::table('costos_directos')->insert([
+        return DB::table('costos_directos')->insertGetId([
             'proyecto_id' => $p->id, 'categoria' => $categoria, 'concepto' => $concepto, 'fecha' => $fecha, 'cantidad' => 1,
             'precio_unitario' => $monto, 'subtotal' => $monto, 'iva' => round($monto * 0.16, 2), 'total' => round($monto * 1.16, 2),
             'estatus_pago' => 'pagado', 'observaciones' => self::MARCA, 'created_at' => now(), 'updated_at' => now(),
+            'destino_inm' => $destino, 'inmueble_id' => $inmueble,
         ]);
     }
 
-    private function costoIndirecto(Proyecto $p, string $concepto, float $monto, string $fecha): void
+    private function costoIndirecto(Proyecto $p, string $concepto, float $monto, string $fecha, ?string $destino = null): void
     {
         DB::table('costos_indirectos')->insert([
             'proyecto_id' => $p->id, 'categoria' => 'administracion', 'concepto' => $concepto, 'fecha' => $fecha,
             'subtotal' => $monto, 'iva' => round($monto * 0.16, 2), 'total' => round($monto * 1.16, 2),
-            'estatus_pago' => 'pagado', 'observaciones' => self::MARCA, 'created_at' => now(), 'updated_at' => now(),
+            'estatus_pago' => 'pagado', 'observaciones' => self::MARCA, 'created_at' => now(), 'updated_at' => now(), 'destino_inm' => $destino,
         ]);
     }
 }

@@ -1025,6 +1025,26 @@ Route::prefix('inmobiliaria')->name('inmobiliaria.')->middleware(['auth'])->grou
     Route::put('/compradores/{id}', [$c, 'guardarComprador'])->whereNumber('id')->name('compradores.update');
 });
 
+// Desarrollos con lotes: terreno y trámites, prototipos, plano, avance de obra por vivienda y reparto de costos (fase 4 inmobiliaria)
+Route::prefix('desarrollos')->name('desarrollos.')->middleware(['auth'])->group(function () {
+    $c = App\Http\Controllers\DesarrolloController::class;
+    Route::get('/', [$c, 'index'])->name('index');
+    Route::get('/tramites/{tramite}/archivo', [$c, 'verArchivoTramite'])->whereNumber('tramite')->name('tramites.archivo');
+    Route::get('/{proyecto}', [$c, 'show'])->whereNumber('proyecto')->name('show');
+    Route::put('/{proyecto}', [$c, 'guardar'])->whereNumber('proyecto')->name('guardar');
+    Route::post('/{proyecto}/tramites', [$c, 'guardarTramite'])->whereNumber('proyecto')->name('tramites.store');
+    Route::put('/{proyecto}/tramites/{tramite}', [$c, 'guardarTramite'])->whereNumber('proyecto')->whereNumber('tramite')->name('tramites.update');
+    Route::delete('/{proyecto}/tramites/{tramite}', [$c, 'eliminarTramite'])->whereNumber('proyecto')->whereNumber('tramite')->name('tramites.destroy');
+    Route::post('/{proyecto}/tramites/{tramite}/archivo', [$c, 'archivoTramite'])->whereNumber('proyecto')->whereNumber('tramite')->name('tramites.subir');
+    Route::post('/{proyecto}/prototipos', [$c, 'guardarPrototipo'])->whereNumber('proyecto')->name('prototipos.store');
+    Route::put('/{proyecto}/prototipos/{prototipo}', [$c, 'guardarPrototipo'])->whereNumber('proyecto')->whereNumber('prototipo')->name('prototipos.update');
+    Route::delete('/{proyecto}/prototipos/{prototipo}', [$c, 'eliminarPrototipo'])->whereNumber('proyecto')->whereNumber('prototipo')->name('prototipos.destroy');
+    Route::post('/{proyecto}/asignar-prototipo', [$c, 'asignarPrototipo'])->whereNumber('proyecto')->name('asignar-prototipo');
+    Route::post('/{proyecto}/avance', [$c, 'avance'])->whereNumber('proyecto')->name('avance');
+    Route::post('/{proyecto}/precios', [$c, 'precios'])->whereNumber('proyecto')->name('precios');
+    Route::put('/{proyecto}/costos', [$c, 'clasificarCostos'])->whereNumber('proyecto')->name('costos');
+});
+
 Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(function () {
 
 

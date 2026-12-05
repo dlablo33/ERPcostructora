@@ -2673,6 +2673,12 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                 <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Remates', 'proyectos', 'fa-gavel', this)"></i>
                             </div>
                         @endif
+                        @if(\App\Support\Giro::tiene('desarrolladora'))
+                            <div class="sidebar-submenu-item" onclick="navigateTo('Desarrollos', 'proyectos', '{{ route('desarrollos.index') }}', 'fa-city')">
+                                <div class="flex items-center flex-1"><i class="fas fa-city"></i><span>Desarrollos</span></div>
+                                <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Desarrollos', 'proyectos', 'fa-city', this)"></i>
+                            </div>
+                        @endif
                         @if(\App\Support\Giro::inmobiliario())
                             <div class="sidebar-submenu-item" onclick="navigateTo('Ventas inmobiliarias', 'proyectos', '{{ route('inmobiliaria.ventas.index') }}', 'fa-file-signature')">
                                 <div class="flex items-center flex-1"><i class="fas fa-file-signature"></i><span>Ventas inmobiliarias</span></div>

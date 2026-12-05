@@ -18,6 +18,15 @@
                     <span class="text-xs px-2 py-0.5 rounded-full text-white" :style="'background:' + cat.estatus[d.estatus].color" x-text="cat.estatus[d.estatus].nombre"></span>
                     @if($inmueble->proyecto)<a href="{{ route('proyectos.edit', $inmueble->proyecto_id) }}" class="text-blue-700 hover:underline">{{ $inmueble->proyecto->codigo }} · {{ $inmueble->proyecto->nombre }}</a>@endif
                     @if($inmueble->remate)<a href="{{ route('remates.show', $inmueble->remate->id) }}" class="text-amber-700 hover:underline"><i class="fas fa-gavel"></i> Remate {{ $inmueble->remate->folio }}</a>@endif
+                    @if($inmueble->proyecto?->modalidad === 'desarrollo_propio')<a href="{{ route('desarrollos.show', $inmueble->proyecto_id) }}#plano" class="text-green-700 hover:underline"><i class="fas fa-city"></i> Plano del desarrollo</a>@endif
+                    @if($inmueble->m2_construccion > 0 && $inmueble->proyecto?->modalidad === 'desarrollo_propio')
+                        @php
+                            $av = \App\Services\Desarrollos\Obra::avances([$inmueble->id])[$inmueble->id];
+                            $avTitulo = collect(\App\Services\Desarrollos\Obra::ETAPAS)->map(fn ($e, $k) => $e['nombre'] . ' ' . $av['etapas'][$k] . '%')->implode(' · ');
+                        @endphp
+                        <a href="{{ route('desarrollos.show', $inmueble->proyecto_id) }}#obra" class="text-xs px-2 py-0.5 rounded-full {{ $av['total'] >= 100 ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800' }}" title="{{ $avTitulo }}">
+                            <i class="fas fa-hard-hat"></i> {{ $inmueble->prototipo }} · obra {{ rtrim(rtrim(number_format($av['total'], 1), '0'), '.') }}%</a>
+                    @endif
                 </div>
                 @endif
             </div>
@@ -262,6 +271,14 @@
                                 <div class="flex justify-between"><span class="text-gray-500" x-text="cat.categorias[k]"></span><span x-text="dinero(v)"></span></div>
                             </template>
                             <div class="flex justify-between"><span class="text-gray-500">Obra asignada</span><span x-text="dinero(costeo.obra)"></span></div>
+                            <template x-if="costeo.capas && Object.keys(costeo.capas).some(k => k !== 'sin_clasificar')">
+                                <div class="pl-3 border-l-2 border-gray-100 space-y-0.5 text-xs">
+                                    <template x-for="(v, k) in costeo.capas" :key="k">
+                                        <div class="flex justify-between"><span class="text-gray-500" x-text="({terreno: 'Terreno', urbanizacion: 'Urbanización', vivienda: 'Construcción de vivienda', sin_clasificar: 'Obra sin clasificar'})[k]"></span><span x-text="dinero(v)"></span></div>
+                                    </template>
+                                    <div class="flex justify-between text-gray-400" x-show="costeo.presupuesto_vivienda"><span x-text="'Presupuesto de vivienda × avance (' + costeo.avance + '%)'"></span><span x-text="dinero(costeo.presupuesto_vivienda * costeo.avance / 100)"></span></div>
+                                </div>
+                            </template>
                             <div class="text-[11px] text-gray-400" x-show="costeo.obra_detalle">
                                 <span x-text="(costeo.factor * 100).toFixed(1) + '% de ' + dinero(costeo.obra_proyecto) + ' del proyecto, por ' + costeo.base_reparto"></span>
                                 <span x-show="costeo.obra_detalle" x-text="' (directos ' + dinero(costeo.obra_detalle?.directos) + ', indirectos ' + dinero(costeo.obra_detalle?.indirectos) + ', contratistas ' + dinero(costeo.obra_detalle?.contratistas) + ')'"></span>

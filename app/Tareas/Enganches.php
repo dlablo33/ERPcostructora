@@ -10,6 +10,8 @@ use App\Models\RequisicionActivo;
 use App\Models\RemateChecklist;
 use App\Models\Remate;
 use App\Models\RequisicionMaterial;
+use App\Models\DesarrolloTramite;
+use App\Models\ObraAvance;
 use App\Models\VentaCobro;
 use App\Models\VentaDocumento;
 use App\Models\VentaInmueble;
@@ -60,6 +62,12 @@ class Enganches
         foreach ([VentaInmueble::class, VentaCobro::class, VentaPlanPago::class, VentaDocumento::class] as $m) {
             $m::saved($ventas);
             $m::deleted($ventas);
+        }
+
+        $desarrollos = fn () => Tareas::sincronizarLuego('desarrollos.*');
+        foreach ([DesarrolloTramite::class, ObraAvance::class] as $m) {
+            $m::saved($desarrollos);
+            $m::deleted($desarrollos);
         }
 
         if (app()->runningInConsole()) return;

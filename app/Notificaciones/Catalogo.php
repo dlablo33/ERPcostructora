@@ -144,6 +144,14 @@ class Catalogo
                 'variables' => ['folio', 'inmueble', 'motivo'],
                 'regla' => ['roles' => $admin, 'push' => true],
             ],
+            'desarrollo.vivienda_terminada' => [
+                'nombre' => 'Vivienda terminada', 'modulo' => 'inmobiliario', 'tipo' => 'inmediato', 'nivel' => 'success',
+                'descripcion' => 'Una casa de un desarrollo llega al 100 % de obra: queda lista para venta o entrega.',
+                'titulo' => 'Vivienda terminada: {inmueble}',
+                'cuerpo' => '{desarrollo}. Estatus: {estatus}.',
+                'variables' => ['inmueble', 'desarrollo', 'estatus'],
+                'regla' => ['roles' => $admin, 'push' => true],
+            ],
             'calidad.no_conformidad' => [
                 'nombre' => 'No conformidad de calidad', 'modulo' => 'obra', 'tipo' => 'inmediato', 'nivel' => 'danger',
                 'descripcion' => 'Se levanta una no conformidad. Avisa al responsable asignado y al del proyecto.',
