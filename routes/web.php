@@ -959,6 +959,23 @@ Route::prefix('compras')->name('compras.')->middleware('auth')->group(function (
 // ============================================
 // PROYECTOS
 // ============================================
+// Inmuebles (giro inmobiliario: remates y desarrollos)
+Route::prefix('inmuebles')->name('inmuebles.')->middleware(['auth'])->group(function () {
+    Route::get('/', [App\Http\Controllers\InmuebleController::class, 'index'])->name('index');
+    Route::get('/nuevo', [App\Http\Controllers\InmuebleController::class, 'create'])->name('create');
+    Route::post('/', [App\Http\Controllers\InmuebleController::class, 'store'])->name('store');
+    Route::post('/generar-lotes', [App\Http\Controllers\InmuebleController::class, 'generarLotes'])->name('generar-lotes');
+    Route::get('/archivos/{archivo}', [App\Http\Controllers\InmuebleController::class, 'verArchivo'])->whereNumber('archivo')->name('archivo');
+    Route::delete('/archivos/{archivo}', [App\Http\Controllers\InmuebleController::class, 'eliminarArchivo'])->whereNumber('archivo')->name('archivo.eliminar');
+    Route::get('/{id}', [App\Http\Controllers\InmuebleController::class, 'show'])->whereNumber('id')->name('show');
+    Route::put('/{id}', [App\Http\Controllers\InmuebleController::class, 'update'])->whereNumber('id')->name('update');
+    Route::delete('/{id}', [App\Http\Controllers\InmuebleController::class, 'destroy'])->whereNumber('id')->name('destroy');
+    Route::post('/{id}/estatus', [App\Http\Controllers\InmuebleController::class, 'cambiarEstatus'])->whereNumber('id')->name('estatus');
+    Route::post('/{id}/costos', [App\Http\Controllers\InmuebleController::class, 'guardarCosto'])->whereNumber('id')->name('costos.store');
+    Route::delete('/{id}/costos/{costo}', [App\Http\Controllers\InmuebleController::class, 'eliminarCosto'])->whereNumber('id')->whereNumber('costo')->name('costos.destroy');
+    Route::post('/{id}/archivos', [App\Http\Controllers\InmuebleController::class, 'subirArchivos'])->whereNumber('id')->name('archivos.store');
+});
+
 Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(function () {
 
 

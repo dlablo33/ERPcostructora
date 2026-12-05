@@ -99,6 +99,11 @@ class Proyecto extends Model
         return $this->belongsTo(User::class, 'responsable_id');
     }
 
+    public function inmuebles()
+    {
+        return $this->hasMany(Inmueble::class, 'proyecto_id');
+    }
+
     public function contacto()
     {
         return $this->belongsTo(\App\Models\Facturacion\Contacto::class, 'contacto_id', 'contacto_id');

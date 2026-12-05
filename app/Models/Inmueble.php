@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+/** Casa, departamento, lote, local o terreno que la empresa adquiere o construye para vender. */
+class Inmueble extends Model
+{
+    use SoftDeletes;
+
+    protected $table = 'inmuebles';
+
+    protected $fillable = [
+        'proyecto_id', 'clave', 'nombre', 'tipo', 'origen', 'estatus', 'manzana', 'lote', 'prototipo',
+        'calle', 'num_exterior', 'num_interior', 'colonia', 'municipio', 'estado', 'codigo_postal',
+        'm2_terreno', 'm2_construccion', 'recamaras', 'banos', 'estacionamientos', 'niveles',
+        'precio_lista', 'precio_venta', 'costo_adquisicion', 'fecha_adquisicion', 'valor_avaluo', 'fecha_avaluo',
+        'descripcion', 'notas', 'responsable_id', 'created_by', 'updated_by',
+    ];
+
+    protected $casts = [
+        'fecha_adquisicion' => 'date', 'fecha_avaluo' => 'date',
+        'm2_terreno' => 'float', 'm2_construccion' => 'float', 'banos' => 'float',
+        'precio_lista' => 'float', 'precio_venta' => 'float', 'costo_adquisicion' => 'float', 'valor_avaluo' => 'float',
+    ];
+
+    public const TIPOS = [
+        'casa' => 'Casa', 'departamento' => 'Departamento', 'lote' => 'Lote', 'local' => 'Local comercial',
+        'terreno' => 'Terreno', 'bodega' => 'Bodega', 'otro' => 'Otro',
+    ];
+
+    public const ORIGENES = [
+        'desarrollo' => 'Desarrollo propio', 'remate' => 'Remate / subasta', 'compra' => 'Compra directa', 'otro' => 'Otro',
+    ];
+
+    /** Ciclo de vida. 'vende' = cuenta como vendido (ya no es inventario). */
+    public const ESTATUS = [
+        'adquisicion' => ['nombre' => 'En adquisición', 'color' => '#6b7280', 'vende' => false],
+        'en_obra' => ['nombre' => 'En obra / remodelación', 'color' => '#b45309', 'vende' => false],
+        'disponible' => ['nombre' => 'Disponible', 'color' => '#16a34a', 'vende' => false],
+        'apartado' => ['nombre' => 'Apartado', 'color' => '#ca8a04', 'vende' => false],
+        'vendido' => ['nombre' => 'Vendido', 'color' => '#2563eb', 'vende' => true],
+        'escriturado' => ['nombre' => 'Escriturado', 'color' => '#7c3aed', 'vende' => true],
+        'entregado' => ['nombre' => 'Entregado', 'color' => '#0f172a', 'vende' => true],
+        'bloqueado' => ['nombre' => 'Bloqueado', 'color' => '#dc2626', 'vende' => false],
+    ];
+
+    public const CATEGORIAS_COSTO = [
+        'adquisicion' => 'Adquisición (complemento)', 'legal' => 'Legal / notaría', 'impuestos' => 'Impuestos y derechos (ISAI, registro)',
+        'adeudos' => 'Adeudos del inmueble (predial, agua, cuotas)', 'mantenimiento' => 'Mantenimiento y vigilancia',
+        'obra' => 'Obra directa del inmueble', 'comision' => 'Comisión', 'otro' => 'Otro',
+    ];
+
+    public const TIPOS_ARCHIVO = [
+        'foto' => 'Foto', 'escritura' => 'Escritura', 'avaluo' => 'Avalúo', 'legal' => 'Documento legal', 'plano' => 'Plano', 'otro' => 'Otro',
+    ];
+
+    public function proyecto() { return $this->belongsTo(Proyecto::class, 'proyecto_id'); }
+    public function responsable() { return $this->belongsTo(User::class, 'responsable_id'); }
+    public function costos() { return $this->hasMany(InmuebleCosto::class, 'inmueble_id')->orderBy('fecha')->orderBy('id'); }
+    public function archivos() { return $this->hasMany(InmuebleArchivo::class, 'inmueble_id')->orderBy('id'); }
+    public function historial() { return $this->hasMany(InmuebleHistorial::class, 'inmueble_id')->orderByDesc('id'); }
+
+    public function direccion(): string
+    {
+        return trim(implode(', ', array_filter([
+            trim(($this->calle ?? '') . ' ' . ($this->num_exterior ?? '') . ($this->num_interior ? ' int. ' . $this->num_interior : '')),
+            $this->colonia, $this->codigo_postal ? 'CP ' . $this->codigo_postal : null, $this->municipio, $this->estado,
+        ])));
+    }
+
+    public function registrar(string $accion, ?string $comentario = null, ?string $de = null, ?string $a = null): void
+    {
+        InmuebleHistorial::create([
+            'inmueble_id' => $this->id, 'accion' => $accion, 'estatus_anterior' => $de, 'estatus_nuevo' => $a,
+            'comentario' => $comentario, 'user_id' => auth()->id(), 'created_at' => now(),
+        ]);
+    }
+}
