@@ -71,6 +71,22 @@
                         <h3 style="color: #083CAE; font-size: 18px; margin-bottom: 20px; font-weight: 600;">
                             <i class="fas fa-info-circle"></i> Información General del Proyecto
                         </h3>
+
+                        @if(count($modalidades) > 1)
+                        <div style="margin-bottom: 22px;">
+                            <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #495057; font-size: 13px;">Modalidad del proyecto <span style="color: #dc3545;">*</span></label>
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                @foreach($modalidades as $claveMod => $mod)
+                                <label class="opcion-modalidad" data-modalidad="{{ $claveMod }}" style="flex: 1; min-width: 200px; border: 2px solid #dee2e6; border-radius: 8px; padding: 10px 14px; cursor: pointer; font-size: 14px;">
+                                    <input type="radio" name="modalidad_opcion" value="{{ $claveMod }}" {{ $loop->first ? 'checked' : '' }} style="margin-right: 6px;">
+                                    <b style="color: {{ $mod['color'] }};">{{ $mod['nombre'] }}</b>
+                                    <div style="font-size: 12px; color: #6c757d; margin-top: 2px;">{{ $mod['propio'] ? 'Proyecto propio: sin cliente ni contrato de obra; se vende por inmueble.' : 'Obra contratada por un cliente.' }}</div>
+                                </label>
+                                @endforeach
+                            </div>
+                        </div>
+                        @endif
+                        <input type="hidden" id="modalidad" name="modalidad" value="{{ array_key_first($modalidades) }}">
                         
                         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 20px;">
                             <div>
@@ -103,6 +119,8 @@
                                     <option value="comercial">Comercial</option>
                                     <option value="residencial">Residencial</option>
                                     <option value="vialidad">Vialidad</option>
+                                    <option value="desarrollo_habitacional">Desarrollo habitacional (lotes)</option>
+                                    <option value="remodelacion">Remodelación</option>
                                     <option value="hidraulico">Hidráulico</option>
                                     <option value="energia">Energía</option>
                                 </select>
@@ -138,7 +156,7 @@
                                 <select class="form-control" id="unidad_negocio_id" name="unidad_negocio_id" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px;">
                                     <option value="">Seleccionar unidad...</option>
                                     @foreach($unidades as $un)
-                                        <option value="{{ $un->id }}">{{ $un->descripcion }}</option>
+                                        <option value="{{ $un->id }}" data-clave="{{ $un->clave }}">{{ $un->descripcion }}</option>
                                     @endforeach
                                 </select>
                                 <small style="color: #6c757d;">Agrupa el proyecto en el estado de resultados por unidad.</small>
@@ -205,6 +223,10 @@
                         <h3 style="color: #083CAE; font-size: 18px; margin-bottom: 20px; font-weight: 600;">
                             <i class="fas fa-building"></i> Información del Cliente y Contrato
                         </h3>
+                        <div id="avisoPropio" style="display: none; margin-bottom: 20px; padding: 12px 16px; background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 8px; color: #1b5e20; font-size: 14px;">
+                            <i class="fas fa-home"></i> <b>Proyecto propio:</b> el cliente es la propia empresa (<span id="avisoPropioEmpresa"></span>) y no hay contrato de obra.
+                            Esta sección es opcional: los compradores se registrarán por cada inmueble al venderlo. Puedes pasar al siguiente paso.
+                        </div>
 
                         <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 25px;">
                             <div style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
@@ -763,6 +785,43 @@ document.addEventListener('DOMContentLoaded', function() {
     };
     const RFC = /^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/i;
 
+    // ------------------------------------------------------------ modalidad (obra para cliente / desarrollo propio / remate)
+    const MODALIDADES = @json($modalidades);
+    const EMPRESA = @json($empresa);
+    const REQ_CLIENTE = [...REQUERIDOS[2]];
+    const esPropio = () => !!MODALIDADES[$('modalidad').value]?.propio;
+    let unidadAuto = null;
+    function aplicarModalidad() {
+        const m = $('modalidad').value;
+        const propio = esPropio();
+        REQUERIDOS[2] = propio ? [] : [...REQ_CLIENTE];
+        // Asterisco de obligatorio en los campos de cliente y contrato
+        REQ_CLIENTE.forEach(id => {
+            const span = $(id)?.closest('div')?.querySelector('label span');
+            if (span) span.style.display = propio ? 'none' : '';
+        });
+        $('avisoPropio').style.display = propio ? 'block' : 'none';
+        $('avisoPropioEmpresa').textContent = EMPRESA.razon_social || 'la empresa';
+        document.querySelectorAll('.opcion-modalidad').forEach(op => {
+            const activa = op.dataset.modalidad === m;
+            op.style.borderColor = activa ? (MODALIDADES[m]?.color || '#083CAE') : '#dee2e6';
+            op.style.background = activa ? '#f8fbff' : 'white';
+            op.querySelector('input').checked = activa;
+        });
+        // Unidad de negocio sugerida por la modalidad (sin pisar una elegida a mano)
+        const sel = $('unidad_negocio_id');
+        const clave = MODALIDADES[m]?.unidad;
+        if (sel && (!sel.value || sel.value === unidadAuto)) {
+            const op = clave ? [...sel.options].find(o => o.dataset.clave === clave) : null;
+            if (op) { sel.value = op.value; unidadAuto = op.value; }
+            else if (sel.value === unidadAuto) { sel.value = ''; unidadAuto = null; }
+        }
+    }
+    document.querySelectorAll('input[name="modalidad_opcion"]').forEach(r => r.addEventListener('change', () => {
+        $('modalidad').value = r.value;
+        aplicarModalidad();
+    }));
+
     function etiqueta(el) {
         const label = el.closest('div')?.querySelector('label') || el.parentElement?.parentElement?.querySelector('label');
         return (label?.textContent || el.id).replace('*', '').trim();
@@ -786,7 +845,7 @@ document.addEventListener('DOMContentLoaded', function() {
             return marcar($('fecha_fin'), 'La fecha de fin debe ser igual o posterior a la fecha de inicio');
         }
         if (t === 2) {
-            if (!RFC.test($('cliente_rfc').value.trim())) {
+            if ((!esPropio() || $('cliente_rfc').value.trim()) && !RFC.test($('cliente_rfc').value.trim())) {
                 if (irAlError && currentTab !== t) cambiarTab(t);
                 return marcar($('cliente_rfc'), 'El RFC del cliente no tiene un formato válido (12 o 13 caracteres)');
             }
@@ -1109,7 +1168,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // ------------------------------------------------------------ guardar
-    const CAMPOS = ['codigo', 'nombre_proyecto', 'tipo_proyecto', 'categoria', 'prioridad', 'unidad_negocio_id',
+    const CAMPOS = ['modalidad', 'codigo', 'nombre_proyecto', 'tipo_proyecto', 'categoria', 'prioridad', 'unidad_negocio_id',
         'ubicacion', 'direccion', 'fecha_inicio', 'fecha_fin', 'descripcion', 'estado_inicial', 'moneda', 'tipo_cambio',
         'contacto_id', ...CAMPOS_CLIENTE, 'numero_contrato', 'fecha_firma', 'tipo_contrato', 'forma_pago', 'plazo_pago',
         'responsable', 'presupuesto_total', 'anticipo', 'margen', 'fondo_reserva'];
@@ -1279,6 +1338,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // ------------------------------------------------------------ inicio
     if (EDICION) precargarEdicion();
     else $('clienteNuevoAviso').style.display = 'none';
+    aplicarModalidad();
     actualizarTablaEquipo();
     actualizarListaDocumentos();
     recalcularFinanciero();

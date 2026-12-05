@@ -12,6 +12,7 @@ use App\Models\ProyectoPartida;
 use App\Models\Facturacion\Contacto;
 use App\Services\Notificaciones\Notificador;
 use App\Services\Tareas\Tareas;
+use App\Support\Giro;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -153,6 +154,7 @@ class ProyectoController extends Controller
         $datosEdicion = [
             'id' => $proyecto->id,
             'campos' => [
+                'modalidad' => $proyecto->modalidad ?: 'obra_terceros',
                 'codigo' => $proyecto->codigo, 'nombre_proyecto' => $proyecto->nombre,
                 'tipo_proyecto' => $proyecto->tipo_proyecto, 'categoria' => $proyecto->categoria,
                 'prioridad' => $proyecto->prioridad, 'ubicacion' => $proyecto->ubicacion,
@@ -191,7 +193,7 @@ class ProyectoController extends Controller
         ];
 
         $incluir = array_filter(array_merge([$proyecto->responsable_id], $proyecto->equipo->pluck('user_id')->all()));
-        return view('proyectos.gestion.alta', compact('proyecto', 'codigo', 'datosEdicion') + $this->catalogosVista($incluir));
+        return view('proyectos.gestion.alta', compact('proyecto', 'codigo', 'datosEdicion') + $this->catalogosVista($incluir, $proyecto->modalidad));
     }
 
     /**
@@ -494,8 +496,11 @@ class ProyectoController extends Controller
     private function validarProyecto(Request $request, $id = null, string $status = 'activo')
     {
         $req = $status === 'borrador' ? 'nullable' : 'required';
+        // Proyecto propio (desarrollo o remate): el cliente es la propia empresa y no hay contrato de obra
+        $reqCliente = $status === 'borrador' || Giro::esPropio($request->modalidad) ? 'nullable' : 'required';
         $rules = [
             'codigo' => 'nullable|string|max:50',
+            'modalidad' => 'nullable|in:' . implode(',', array_keys(Giro::MODALIDADES)),
             'nombre_proyecto' => 'required|string|max:255',
             'tipo_proyecto' => "$req|string|max:100",
             'categoria' => 'nullable|string|max:100',
@@ -510,18 +515,18 @@ class ProyectoController extends Controller
             'moneda' => 'nullable|string|size:3',
             'tipo_cambio' => 'nullable|numeric|min:0',
             'contacto_id' => 'nullable|integer|exists:contactos,contacto_id',
-            'cliente_nombre' => "$req|string|max:255",
-            'cliente_rfc' => ["$req", 'string', 'max:13', 'regex:/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/iu'],
+            'cliente_nombre' => "$reqCliente|string|max:255",
+            'cliente_rfc' => ["$reqCliente", 'string', 'max:13', 'regex:/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/iu'],
             'cliente_email' => 'nullable|email|max:255',
             'cliente_telefono' => 'nullable|string|max:50',
             'cliente_contacto' => 'nullable|string|max:255',
             'cliente_cargo' => 'nullable|string|max:255',
-            'cliente_regimen_fiscal' => "$req|string|max:10",
-            'cliente_uso_cfdi' => "$req|string|max:10",
+            'cliente_regimen_fiscal' => "$reqCliente|string|max:10",
+            'cliente_uso_cfdi' => "$reqCliente|string|max:10",
             'cliente_forma_pago' => 'nullable|string|max:10',
             'cliente_metodo_pago' => 'nullable|in:PUE,PPD',
             'cliente_direccion' => 'nullable|string|max:500',
-            'numero_contrato' => "$req|string|max:100",
+            'numero_contrato' => "$reqCliente|string|max:100",
             'fecha_firma' => 'nullable|date',
             'tipo_contrato' => 'nullable|string|max:100',
             'forma_pago' => 'nullable|string|max:100',
@@ -562,7 +567,7 @@ class ProyectoController extends Controller
             'cliente_metodo_pago' => 'el método de pago', 'numero_contrato' => 'el número de contrato',
             'responsable' => 'el responsable', 'presupuesto_total' => 'el presupuesto total', 'anticipo' => 'el anticipo',
             'margen' => 'el margen', 'fondo_reserva' => 'el fondo de reserva', 'tipo_cambio' => 'el tipo de cambio',
-            'plazo_pago' => 'el plazo de pago', 'moneda' => 'la moneda', 'contacto_id' => 'el cliente seleccionado',
+            'plazo_pago' => 'el plazo de pago', 'modalidad' => 'la modalidad', 'moneda' => 'la moneda', 'contacto_id' => 'el cliente seleccionado',
         ];
         $datos = $request->validate($rules, $mensajes, $nombres);
 
@@ -588,7 +593,12 @@ class ProyectoController extends Controller
     {
         $responsable = $request->responsable ? User::find($request->responsable) : null;
         $num = fn ($v, $def = 0) => $v === null || $v === '' ? $def : $v;
+        // En un proyecto propio sin cliente capturado, el cliente es la propia empresa
+        $modalidad = $request->modalidad ?: 'obra_terceros';
+        $empresa = Giro::esPropio($modalidad) && !$request->filled('cliente_nombre')
+            ? DB::table('company_info')->first(['razon_social', 'rfc']) : null;
         return [
+            'modalidad' => $modalidad,
             'codigo' => $request->codigo,
             'nombre' => $request->nombre_proyecto,
             'tipo_proyecto' => $request->tipo_proyecto,
@@ -603,8 +613,8 @@ class ProyectoController extends Controller
             'estado' => $request->estado_inicial ?: 'pendiente',
             'moneda' => $request->moneda ?: 'MXN',
             'tipo_cambio' => $num($request->tipo_cambio, 1),
-            'cliente_nombre' => $request->cliente_nombre,
-            'cliente_rfc' => $request->cliente_rfc ? mb_strtoupper(trim($request->cliente_rfc)) : null,
+            'cliente_nombre' => $empresa ? $empresa->razon_social : $request->cliente_nombre,
+            'cliente_rfc' => $empresa ? $empresa->rfc : ($request->cliente_rfc ? mb_strtoupper(trim($request->cliente_rfc)) : null),
             'cliente_email' => $request->cliente_email,
             'cliente_telefono' => $request->cliente_telefono,
             'cliente_contacto' => $request->cliente_contacto,
@@ -643,7 +653,7 @@ class ProyectoController extends Controller
             return ['contacto_id' => (int) $request->contacto_id];
         }
         $rfc = mb_strtoupper(trim((string) $request->cliente_rfc));
-        if ($status === 'borrador' || $rfc === '' || !$request->filled('cliente_nombre')) {
+        if ($status === 'borrador' || $rfc === '' || !$request->filled('cliente_nombre') || Giro::esPropio($request->modalidad)) {
             return ['contacto_id' => null];
         }
 
@@ -701,7 +711,7 @@ class ProyectoController extends Controller
             $pendientes[] = 'Completar los datos y activar el proyecto.';
         } else {
             if (!ProyectoPartida::where('proyecto_id', $p->id)->exists()) $pendientes[] = 'Capturar el presupuesto por partidas.';
-            if (!ProyectoDocumento::where('proyecto_id', $p->id)->where('tipo', 'contrato')->exists()) $pendientes[] = 'Subir el contrato firmado.';
+            if (!Giro::esPropio($p->modalidad) && !ProyectoDocumento::where('proyecto_id', $p->id)->where('tipo', 'contrato')->exists()) $pendientes[] = 'Subir el contrato firmado.';
         }
         return [
             'success' => true,
@@ -722,13 +732,16 @@ class ProyectoController extends Controller
     }
 
     /** Catálogos del formulario. $incluir: usuarios inactivos que ya están en el proyecto (para no perderlos al editar). */
-    private function catalogosVista(array $incluir = []): array
+    private function catalogosVista(array $incluir = [], ?string $modalidad = null): array
     {
+        $empresa = DB::table('company_info')->first(['razon_social', 'rfc']);
         $usuarios = User::whereNull('deleted_at')
             ->where(fn ($q) => $q->where('estatus', 'Activo')->when($incluir, fn ($q2) => $q2->orWhereIn('id', $incluir)))
             ->orderBy('name')->get(['id', 'name', 'email', 'rol', 'estatus']);
 
         return [
+            'modalidades' => Giro::modalidades($modalidad),
+            'empresa' => ['razon_social' => $empresa->razon_social ?? config('app.name'), 'rfc' => $empresa->rfc ?? null],
             'usuarios' => $usuarios,
             'unidades' => DB::table('cat_unidades_negocio')->where('activo', true)->where('borrado_logico', false)
                 ->whereNull('deleted_at')->orderBy('descripcion')->get(['cat_unidad_negocio_id as id', 'descripcion', 'clave']),

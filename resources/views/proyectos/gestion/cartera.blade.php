@@ -14,6 +14,11 @@
                 <!-- Botón para nuevo proyecto -->
                 
 
+                @php
+                    $modalidadesCartera = \App\Support\Giro::MODALIDADES;
+                    $mostrarModalidad = \App\Support\Giro::inmobiliario()
+                        || $proyectos->contains(fn ($p) => ($p->modalidad ?? 'obra_terceros') !== 'obra_terceros');
+                @endphp
                 <!-- BARRA DE FILTROS Y BÚSQUEDA -->
                 <div class="card mb-3" style="border: 1px solid #dee2e6; border-radius: 8px;">
                     <div class="card-body" style="padding: 15px;">
@@ -35,6 +40,18 @@
                                     <option value="cancelado">Cancelado</option>
                                 </select>
                             </div>
+                            @if($mostrarModalidad)
+                            <!-- Filtro por modalidad (obra para cliente / desarrollo / remate) -->
+                            <div>
+                                <label style="font-size: 12px; font-weight: 600; color: #555;">Modalidad</label>
+                                <select id="filtroModalidad" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
+                                    <option value="">Todas</option>
+                                    @foreach($modalidadesCartera as $claveMod => $mod)
+                                        <option value="{{ $claveMod }}">{{ $mod['nombre'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            @endif
                             <!-- Filtro por prioridad -->
                             <div>
                                 <label style="font-size: 12px; font-weight: 600; color: #555;">Prioridad</label>
@@ -238,9 +255,15 @@
                                 data-cliente="{{ strtolower($proyecto->cliente_nombre) }}"
                                 data-estado="{{ strtolower($proyecto->status ?? 'pendiente') }}"
                                 data-prioridad="{{ strtolower($proyecto->prioridad ?? 'media') }}"
+                                data-modalidad="{{ $proyecto->modalidad ?? 'obra_terceros' }}"
                                 data-fecha-inicio="{{ $fechaFiltro }}">
                                 <td style="padding: 8px;"><strong>{{ $proyecto->codigo }}</strong></td>
-                                <td style="padding: 8px;">{{ $proyecto->nombre }}</td>
+                                <td style="padding: 8px;">{{ $proyecto->nombre }}
+                                    @if($mostrarModalidad)
+                                        @php $mod = $modalidadesCartera[$proyecto->modalidad ?? 'obra_terceros'] ?? $modalidadesCartera['obra_terceros']; @endphp
+                                        <span style="display:inline-block; margin-left:4px; font-size:11px; padding:1px 7px; border-radius:10px; color:white; background: {{ $mod['color'] }};">{{ $mod['corto'] }}</span>
+                                    @endif
+                                </td>
                                 <td style="padding: 8px;">{{ $proyecto->cliente_nombre }}</td>
                                 <td style="padding: 8px;">{{ $proyecto->responsable ? $proyecto->responsable->name : ($proyecto->cargo_responsable ?? '-') }}</td>
                                 <td style="padding: 8px;">
@@ -347,6 +370,7 @@ function aplicarFiltros() {
     const busqueda = document.getElementById('filtroBusqueda').value.toLowerCase().trim();
     const estado = document.getElementById('filtroEstado').value.toLowerCase();
     const prioridad = document.getElementById('filtroPrioridad').value.toLowerCase();
+    const modalidad = document.getElementById('filtroModalidad')?.value || '';
     const fechaInicioDesde = document.getElementById('filtroFechaInicio').value; // YYYY-MM-DD
     const fechaInicioHasta = document.getElementById('filtroFechaFin').value;   // YYYY-MM-DD
 
@@ -396,7 +420,9 @@ function aplicarFiltros() {
             }
         }
 
-        if (coincideBusqueda && coincideEstado && coincidePrioridad && coincideFecha) {
+        const coincideModalidad = !modalidad || fila.dataset.modalidad === modalidad;
+
+        if (coincideBusqueda && coincideEstado && coincidePrioridad && coincideFecha && coincideModalidad) {
             fila.style.display = '';
             visibles++;
         } else {
@@ -421,6 +447,7 @@ function limpiarFiltros() {
     document.getElementById('filtroBusqueda').value = '';
     document.getElementById('filtroEstado').value = '';
     document.getElementById('filtroPrioridad').value = '';
+    if (document.getElementById('filtroModalidad')) document.getElementById('filtroModalidad').value = '';
     document.getElementById('filtroFechaInicio').value = '';
     document.getElementById('filtroFechaFin').value = '';
     aplicarFiltros();
@@ -763,6 +790,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('filtroBusqueda').addEventListener('input', aplicarFiltros);
     document.getElementById('filtroEstado').addEventListener('change', aplicarFiltros);
     document.getElementById('filtroPrioridad').addEventListener('change', aplicarFiltros);
+    document.getElementById('filtroModalidad')?.addEventListener('change', aplicarFiltros);
     document.getElementById('filtroFechaInicio').addEventListener('change', aplicarFiltros);
     document.getElementById('filtroFechaFin').addEventListener('change', aplicarFiltros);
 });

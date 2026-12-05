@@ -139,9 +139,10 @@ class TiposTarea
             ],
             'proyectos.subir_contrato' => [
                 'nombre' => 'Subir contrato del proyecto', 'modulo' => 'proyectos',
-                'descripcion' => 'Proyecto activo sin el documento del contrato. Se asigna al responsable del proyecto.',
+                'descripcion' => 'Proyecto de obra para cliente sin el documento del contrato. Se asigna al responsable del proyecto.',
                 'url' => '/proyectos/cartera', 'rol' => 'Administrador', 'dias' => 5, 'prioridad' => 'low',
                 'pendientes' => fn () => self::proyectos()->where('p.status', 'activo')
+                    ->whereRaw("coalesce(p.modalidad, 'obra_terceros') = 'obra_terceros'") // los propios no tienen contrato de obra
                     ->whereNotExists(fn ($q) => $q->from('proyecto_documentos as d')->whereColumn('d.proyecto_id', 'p.id')->where('d.tipo', 'contrato'))
                     ->get()->map(fn ($p) => self::filaProyecto($p, "Subir contrato de {$p->codigo} " . $p->nombre,
                         'Sube el contrato firmado' . ($p->numero_contrato ? " ({$p->numero_contrato})" : '') . ' en la sección Documentos del proyecto.',

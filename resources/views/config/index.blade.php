@@ -882,6 +882,9 @@
             <a class="nav-item" href="{{ route('config.tareas') }}" style="text-decoration:none;">
                 <i class="fas fa-tasks"></i> Tareas automáticas
             </a>
+            <a class="nav-item" href="{{ route('config.giro') }}" style="text-decoration:none;">
+                <i class="fas fa-briefcase"></i> Giro de la empresa
+            </a>
             <button class="nav-item" data-tab="audit" onclick="showTab('audit')">
                 <i class="fas fa-history"></i> Auditoría
             </button>

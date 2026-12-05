@@ -56,6 +56,7 @@ class Proyecto extends Model
         'cliente_forma_pago',
         'cliente_metodo_pago',
         'cliente_direccion',
+        'modalidad',
     ];
 
     protected $casts = [

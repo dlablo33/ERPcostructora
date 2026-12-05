@@ -422,6 +422,8 @@ Route::prefix('config')->middleware(['auth', 'admin'])->group(function () {
     Route::get('/tareas', [App\Http\Controllers\TareaReglasController::class, 'index'])->name('config.tareas');
     Route::put('/tareas/{tipo}', [App\Http\Controllers\TareaReglasController::class, 'update'])->name('config.tareas.update');
     Route::post('/tareas/sincronizar', [App\Http\Controllers\TareaReglasController::class, 'sincronizar'])->name('config.tareas.sincronizar');
+    Route::get('/giro', [App\Http\Controllers\GiroController::class, 'index'])->name('config.giro');
+    Route::put('/giro', [App\Http\Controllers\GiroController::class, 'update'])->name('config.giro.update');
     Route::get('/audit', [ConfigController::class, 'audit'])->name('config.audit');
     Route::delete('/audit/clear', [ConfigController::class, 'clearAudit'])->name('config.audit.clear');
     Route::get('/backups', [ConfigController::class, 'backups'])->name('config.backups');
