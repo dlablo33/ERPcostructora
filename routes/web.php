@@ -1806,6 +1806,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/notas-credito/{id}/pdf', [App\Http\Controllers\Facturacion\NotaCreditoController::class, 'pdf'])->where('id', '[0-9]+')->name('notas-credito.pdf');
     Route::delete('/notas-credito/{id}', [App\Http\Controllers\Facturacion\NotaCreditoController::class, 'destroy'])->where('id', '[0-9]+')->name('notas-credito.destroy');
     Route::post('/api/notas-credito', [App\Http\Controllers\Facturacion\NotaCreditoController::class, 'store'])->name('notas-credito.store');
+    Route::post('/api/notas-credito/{id}/timbrar', [App\Http\Controllers\Facturacion\NotaCreditoController::class, 'timbrar'])->where('id', '[0-9]+')->name('notas-credito.timbrar');
+    Route::post('/api/notas-credito/{id}/cancelar', [App\Http\Controllers\Facturacion\NotaCreditoController::class, 'cancelar'])->where('id', '[0-9]+')->name('notas-credito.cancelar');
+    Route::get('/notas-credito/{id}/xml', [App\Http\Controllers\Facturacion\NotaCreditoController::class, 'xml'])->where('id', '[0-9]+')->name('notas-credito.xml');
     Route::get('/api/facturas-para-nota-credito', [FacturaController::class, 'getFacturasParaNotaCredito'])->name('notas-credito.facturas-disponibles');
     Route::get('/api/series-nota-credito', [FacturaController::class, 'getSeriesNotaCredito'])->name('notas-credito.series');
 });
@@ -1910,6 +1913,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/api/complementos-pago/{id}', [App\Http\Controllers\ComplementoPagoController::class, 'destroy'])->where('id', '[0-9]+')->name('api.complementos-pago.destroy');
         Route::post('/api/complementos-pago/{id}/timbrar', [App\Http\Controllers\ComplementoPagoController::class, 'timbrar'])->where('id', '[0-9]+')->name('api.complementos-pago.timbrar');
         Route::post('/api/complementos-pago/{id}/cancelar', [App\Http\Controllers\ComplementoPagoController::class, 'cancelar'])->where('id', '[0-9]+')->name('api.complementos-pago.cancelar');
+        Route::get('/api/complementos-pago/{id}/xml', [App\Http\Controllers\ComplementoPagoController::class, 'xml'])->where('id', '[0-9]+')->name('api.complementos-pago.xml');
 
         Route::get('/api/retenciones/data', [App\Http\Controllers\RetencionController::class, 'getData'])->name('api.retenciones.data');
         Route::get('/api/retenciones/exportar', [App\Http\Controllers\RetencionController::class, 'exportarExcel'])->name('api.retenciones.exportar');

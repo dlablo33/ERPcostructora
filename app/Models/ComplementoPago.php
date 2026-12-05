@@ -34,15 +34,23 @@ class ComplementoPago extends Model
         'poliza_contable_id',
         'pago_id',
         'contrarecibo_id',
-        'created_by'
+        'created_by',
+        'forma_pago_sat',
+        'num_operacion',
+        'moneda',
     ];
+
+    // El XML y el sello pueden ser grandes: no viajan en los listados
+    protected $hidden = ['xml', 'sello'];
 
     protected $casts = [
         'fecha_pago' => 'date',
         'monto' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
-        'deleted_at' => 'datetime'
+        'deleted_at' => 'datetime',
+        'fecha_timbrado' => 'datetime',
+        'cancelada_at' => 'datetime',
     ];
 
     // ============================================

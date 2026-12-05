@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ComplementoPago;
+use App\Services\Cfdi\Pagos;
 use App\Models\Facturacion\Contacto;
 use App\Models\Pago;
 use App\Models\Contrarecibo;
@@ -234,7 +235,18 @@ class ComplementoPagoController extends Controller
                 $payload['factura_id'] = $facturaIdFinal;
             }
 
-            $complemento = ComplementoPago::create($payload);
+            $facturaIds = $validated['facturas_ids'] ?? ($facturaId ? [$facturaId] : []);
+            $payload['num_operacion'] = $request->input('num_operacion') ?: null;
+            $payload['forma_pago_sat'] = Pagos::claveForma($payload['forma_pago']);
+            try {
+                $complemento = DB::transaction(function () use ($payload, $facturaIds) {
+                    $c = ComplementoPago::create($payload);
+                    if ($facturaIds) Pagos::asignar($c, $facturaIds);
+                    return $c;
+                });
+            } catch (\RuntimeException $e) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
 
             return response()->json([
                 'success' => true,
@@ -286,7 +298,12 @@ class ComplementoPagoController extends Controller
                     'estatus'               => $complemento->estatus,
                     'uuid'                  => $complemento->uuid,
                     'cfdi_id'               => $complemento->cfdi_id,
-                    'factura_id'            => $complemento->factura_id ?? null,
+                    'factura_id'            => Pagos::documentos($complemento->id)->first()->factura_id ?? null,
+                    'forma_pago_sat'        => $complemento->forma_pago_sat,
+                    'num_operacion'         => $complemento->num_operacion,
+                    'tiene_xml'             => (bool) $complemento->xml,
+                    'pac_ambiente'          => $complemento->pac_ambiente,
+                    'documentos'            => Pagos::documentos($complemento->id),
                     'created_at'            => $complemento->created_at->format('d/m/Y H:i:s'),
                 ],
             ]);
@@ -300,42 +317,38 @@ class ComplementoPagoController extends Controller
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update the specified resource in storage. Solo complementos pendientes; vuelve a repartir el pago entre las facturas.
      */
     public function update(Request $request, $id)
     {
-        try {
-            $complemento = ComplementoPago::findOrFail($id);
-
-            $validated = $request->validate([
-                'fecha_pago'            => 'sometimes|required|date',
-                'monto'                 => 'sometimes|required|numeric|min:0.01',
-                'documento_relacionado' => 'nullable|string|max:50',
-                'forma_pago'            => 'nullable|string|max:50',
-                'cuenta_banco'          => 'nullable|string|max:100',
-                'factura_id'            => 'nullable|integer|min:1',
-            ]);
-
-            if (!Schema::hasColumn('complementos_pago', 'cuenta_banco')) {
-                unset($validated['cuenta_banco']);
-            }
-            if (!Schema::hasColumn('complementos_pago', 'factura_id')) {
-                unset($validated['factura_id']);
-            }
-
-            $complemento->update($validated);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Complemento actualizado correctamente',
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al actualizar: ' . $e->getMessage(),
-            ], 500);
+        $complemento = ComplementoPago::findOrFail($id);
+        if ($complemento->estatus !== 'Pendiente') {
+            return response()->json(['success' => false, 'message' => 'Solo se pueden editar complementos pendientes de timbrar'], 422);
         }
+        $validated = $request->validate([
+            'fecha_pago'            => 'sometimes|required|date',
+            'monto'                 => 'sometimes|required|numeric|min:0.01',
+            'documento_relacionado' => 'nullable|string|max:50',
+            'forma_pago'            => 'nullable|string|max:50',
+            'num_operacion'         => 'nullable|string|max:100',
+            'factura_id'            => 'nullable|integer|min:1',
+            'facturas_ids'          => 'nullable|array',
+            'facturas_ids.*'        => 'integer|min:1',
+        ]);
+        $facturaIds = $validated['facturas_ids'] ?? (!empty($validated['factura_id']) ? [$validated['factura_id']] : null);
+        unset($validated['factura_id'], $validated['facturas_ids']);
+        if (array_key_exists('forma_pago', $validated)) $validated['forma_pago_sat'] = Pagos::claveForma($validated['forma_pago']);
+
+        try {
+            DB::transaction(function () use ($complemento, $validated, $facturaIds) {
+                $complemento->update($validated);
+                $ids = $facturaIds ?? Pagos::documentos($complemento->id)->pluck('factura_id')->all();
+                if ($ids) Pagos::asignar($complemento->fresh(), $ids);
+            });
+        } catch (\RuntimeException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+        return response()->json(['success' => true, 'message' => 'Complemento actualizado correctamente']);
     }
 
     /**
@@ -369,65 +382,40 @@ class ComplementoPagoController extends Controller
     }
 
     /**
-     * Timbrar complemento de pago
+     * Timbrar complemento de pago (Pagos 2.0) con el PAC
      */
     public function timbrar($id)
     {
-        try {
-            $complemento = ComplementoPago::findOrFail($id);
-
-            if ($complemento->estatus !== 'Pendiente') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'El complemento ya está timbrado o cancelado',
-                ], 400);
-            }
-
-            $uuid = 'TMP-' . strtoupper(uniqid()) . '-' . date('YmdHis');
-            $complemento->asignarUuid($uuid);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Complemento timbrado correctamente',
-                'data'    => ['uuid' => $uuid, 'estatus' => 'Timbrado'],
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al timbrar: ' . $e->getMessage(),
-            ], 500);
-        }
+        $complemento = ComplementoPago::find($id);
+        if (!$complemento) return response()->json(['success' => false, 'message' => 'Complemento no encontrado'], 404);
+        $r = Pagos::timbrar($complemento);
+        return $r['success']
+            ? response()->json(['success' => true, 'message' => 'Complemento timbrado correctamente', 'data' => ['uuid' => $r['uuid'], 'estatus' => 'Timbrado']])
+            : response()->json(['success' => false, 'message' => $r['error']], 422);
     }
 
     /**
-     * Cancelar complemento de pago
+     * Cancelar complemento de pago ante el SAT
      */
-    public function cancelar($id)
+    public function cancelar(Request $request, $id)
     {
-        try {
-            $complemento = ComplementoPago::findOrFail($id);
+        $complemento = ComplementoPago::find($id);
+        if (!$complemento) return response()->json(['success' => false, 'message' => 'Complemento no encontrado'], 404);
+        $r = Pagos::cancelar($complemento, (string) $request->input('motivo_sat', '02'), $request->input('folio_sustitucion'));
+        return $r['success']
+            ? response()->json(['success' => true, 'message' => $r['mensaje']])
+            : response()->json(['success' => false, 'message' => $r['error']], 422);
+    }
 
-            if ($complemento->estatus !== 'Timbrado') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Solo se pueden cancelar complementos timbrados',
-                ], 400);
-            }
-
-            $complemento->cancelar();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Complemento cancelado correctamente',
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al cancelar: ' . $e->getMessage(),
-            ], 500);
-        }
+    /**
+     * Descargar el XML timbrado
+     */
+    public function xml($id)
+    {
+        $complemento = ComplementoPago::findOrFail($id);
+        if (!$complemento->xml) abort(404, 'El complemento no tiene XML timbrado');
+        return response($complemento->xml, 200, ['Content-Type' => 'application/xml; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="ComplementoPago_' . $complemento->folio . '_' . $complemento->uuid . '.xml"']);
     }
 
     /**
@@ -492,134 +480,13 @@ class ComplementoPagoController extends Controller
     }
 
     /**
-     * ============================================================
-     * FACTURAS DEL CLIENTE (para el selector del modal)
-     * GET /api/complementos-pago/facturas-cliente?cliente_id=X
-     *
-     * Esquema real de tabla `facturas`:
-     *   factura_id, contacto_id, folio, fecha, total, saldo_disponible,
-     *   estatus, tipo_comprobante, deleted_at, ...
-     * ============================================================
+     * Facturas del cliente que admiten complemento de pago: ingreso, PPD, timbradas y con saldo fiscal pendiente.
      */
     public function getFacturasCliente(Request $request)
     {
-        try {
-            $clienteId = $request->input('cliente_id');
-            if ($clienteId === 'undefined' || $clienteId === 'null' || $clienteId === '' || !is_numeric($clienteId)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'cliente_id inválido.',
-                ], 422);
-            }
-            $clienteId = (int) $clienteId;
-
-            $tabla = $this->detectarTablaFacturas();
-            if (!$tabla) {
-                return response()->json([
-                    'success' => true,
-                    'data'    => [],
-                    'message' => 'No se encontró tabla de facturas configurada.',
-                ]);
-            }
-
-            $columnas = Schema::getColumnListing($tabla);
-
-            $pick = function (array $candidatas) use ($columnas) {
-                foreach ($candidatas as $c) {
-                    if (in_array($c, $columnas, true)) return $c;
-                }
-                return null;
-            };
-
-            $colPk      = $pick(['factura_id', 'id', 'id_factura', 'comprobante_id', 'cfdi_id']);
-            $colCliente = $pick(['contacto_id', 'cliente_id', 'id_cliente', 'receptor_id']);
-            $colFolio   = $pick(['folio', 'numero_factura', 'numero', 'serie_folio']);
-            $colTotal   = $pick(['total', 'monto', 'importe', 'total_factura']);
-            $colSaldo   = $pick(['saldo_disponible', 'saldo', 'saldo_pendiente']);
-            $colFecha   = $pick(['fecha', 'fecha_emision', 'fecha_factura', 'created_at']);
-            $colEstatus = $pick(['estatus', 'status', 'estado', 'estado_factura']);
-            $colUuid    = $pick(['uuid', 'uuid_fiscal', 'folio_fiscal']);
-            $colTipo    = $pick(['tipo_comprobante']);
-
-            if (!$colPk || !$colCliente) {
-                return response()->json([
-                    'success' => true,
-                    'data'    => [],
-                    'message' => "La tabla {$tabla} no tiene columnas de PK o cliente reconocibles.",
-                    'meta'    => ['columnas' => $columnas],
-                ]);
-            }
-
-            $select = [
-                DB::raw("\"{$tabla}\".\"{$colPk}\" as id"),
-                DB::raw($colFolio   ? "\"{$tabla}\".\"{$colFolio}\" as folio"   : "\"{$tabla}\".\"{$colPk}\"::text as folio"),
-                DB::raw($colTotal   ? "\"{$tabla}\".\"{$colTotal}\" as total"   : "0 as total"),
-                DB::raw($colSaldo   ? "\"{$tabla}\".\"{$colSaldo}\" as saldo"   : "0 as saldo"),
-                DB::raw($colFecha   ? "\"{$tabla}\".\"{$colFecha}\" as fecha"   : "NULL as fecha"),
-                DB::raw($colEstatus ? "\"{$tabla}\".\"{$colEstatus}\" as estatus" : "'' as estatus"),
-                DB::raw($colUuid    ? "\"{$tabla}\".\"{$colUuid}\" as uuid"     : "'' as uuid"),
-                DB::raw($colTipo    ? "\"{$tabla}\".\"{$colTipo}\" as tipo_comprobante" : "'' as tipo_comprobante"),
-            ];
-
-            $query = DB::table($tabla)->select($select);
-
-            $query->where("{$tabla}.{$colCliente}", $clienteId);
-
-            if (in_array('deleted_at', $columnas, true)) {
-                $query->whereNull("{$tabla}.deleted_at");
-            }
-
-            if ($colTipo) {
-                $query->where(function ($q) use ($tabla, $colTipo) {
-                    $q->whereNull("{$tabla}.{$colTipo}")
-                      ->orWhere("{$tabla}.{$colTipo}", 'I')
-                      ->orWhere("{$tabla}.{$colTipo}", 'Ingreso')
-                      ->orWhere("{$tabla}.{$colTipo}", 'ingreso');
-                });
-            }
-
-            if (in_array('complemento_pago_id', $columnas, true)) {
-                $query->whereNull("{$tabla}.complemento_pago_id");
-            }
-
-            if ($colSaldo) {
-                $query->where("{$tabla}.{$colSaldo}", '>', 0);
-            }
-
-            $query->orderByDesc("{$tabla}.{$colPk}");
-
-            $facturas = $query->limit(100)->get();
-
-            return response()->json([
-                'success' => true,
-                'data'    => $facturas,
-                'meta'    => [
-                    'tabla'    => $tabla,
-                    'columnas' => [
-                        'pk'      => $colPk,
-                        'cliente' => $colCliente,
-                        'folio'   => $colFolio,
-                        'total'   => $colTotal,
-                        'saldo'   => $colSaldo,
-                        'fecha'   => $colFecha,
-                        'estatus' => $colEstatus,
-                        'uuid'    => $colUuid,
-                        'tipo'    => $colTipo,
-                    ],
-                    'cliente'  => $clienteId,
-                    'total'    => $facturas->count(),
-                ],
-            ]);
-
-        } catch (\Exception $e) {
-            Log::error('Error en getFacturasCliente: ' . $e->getMessage(), [
-                'cliente_id' => $request->input('cliente_id'),
-            ]);
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al consultar facturas: ' . $e->getMessage(),
-            ], 500);
-        }
+        $clienteId = (int) $request->input('cliente_id');
+        if ($clienteId <= 0) return response()->json(['success' => false, 'message' => 'Cliente inválido'], 422);
+        return response()->json(['success' => true, 'data' => Pagos::facturasPendientes($clienteId)]);
     }
 
     /**

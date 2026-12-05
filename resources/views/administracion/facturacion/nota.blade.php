@@ -885,8 +885,10 @@ function buildRowCells(item, notaId) {
         <div style="display: flex; gap: 8px; justify-content: center;">
             <i class="fas fa-eye" style="color: #083CAE; cursor: pointer;" title="Ver" data-id="${notaId}"></i>
             <i class="fas fa-file-pdf" style="color: #dc3545; cursor: pointer;" title="PDF" data-id="${notaId}"></i>
-            <i class="fas fa-file-code" style="color: #17a2b8; cursor: pointer;" title="XML" data-id="${notaId}"></i>
-            <i class="fas fa-trash-alt" style="color: #dc3545; cursor: pointer;" title="Eliminar" data-id="${notaId}"></i>
+            ${item.uuid ? `<i class="fas fa-file-code" style="color: #17a2b8; cursor: pointer;" title="XML" data-id="${notaId}"></i>` : ''}
+            ${parseInt(item.estatus) === 1 ? `<i class="fas fa-stamp" style="color: #16a34a; cursor: pointer;" title="Timbrar" data-id="${notaId}"></i>
+            <i class="fas fa-trash-alt" style="color: #dc3545; cursor: pointer;" title="Eliminar" data-id="${notaId}"></i>` : ''}
+            ${parseInt(item.estatus) === 19 ? `<i class="fas fa-ban" style="color: #b45309; cursor: pointer;" title="Cancelar ante el SAT" data-id="${notaId}"></i>` : ''}
         </div>
     </td>`;
     return html;
@@ -974,9 +976,9 @@ function cargarTabla() {
     // Eventos de acciones
     tbody.querySelectorAll('.fa-eye').forEach(el => el.addEventListener('click', () => verNota(el.dataset.id)));
     tbody.querySelectorAll('.fa-file-pdf').forEach(el => el.addEventListener('click', () => window.open(`/notas-credito/${el.dataset.id}/pdf`, '_blank')));
-    tbody.querySelectorAll('.fa-file-code').forEach(el => el.addEventListener('click', () => {
-        showError('Módulo de XML en desarrollo');
-    }));
+    tbody.querySelectorAll('.fa-file-code').forEach(el => el.addEventListener('click', () => window.open(`/notas-credito/${el.dataset.id}/xml`, '_blank')));
+    tbody.querySelectorAll('.fa-stamp').forEach(el => el.addEventListener('click', () => timbrarNota(el.dataset.id)));
+    tbody.querySelectorAll('.fa-ban').forEach(el => el.addEventListener('click', () => cancelarNota(el.dataset.id)));
     tbody.querySelectorAll('.fa-trash-alt').forEach(el => el.addEventListener('click', () => eliminarNota(el.dataset.id)));
 
     renderFooter(datosFiltrados);
@@ -1031,6 +1033,43 @@ function cerrarModalVerDetalle() {
 // ============================================================
 // ELIMINAR NOTA DE CRÉDITO
 // ============================================================
+// Timbrado y cancelación reales (motor CFDI)
+function accionNota(url, cuerpo, exito) {
+    showLoading(true);
+    fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json',
+                   'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || document.getElementById('csrf_token')?.value || '' },
+        credentials: 'same-origin',
+        body: JSON.stringify(cuerpo || {})
+    })
+        .then(r => r.json().catch(() => ({ success: false, message: 'Respuesta inválida del servidor' })))
+        .then(body => {
+            showLoading(false);
+            if (body.success) { ModalFeedback.mostrar(body.message || exito, body.en_proceso ? 'warning' : 'success'); cargarDatos(); }
+            else ModalFeedback.mostrar(body.message || 'Error', 'error');
+        })
+        .catch(err => { showLoading(false); ModalFeedback.mostrar('Error de red: ' + err.message, 'error'); });
+}
+
+function timbrarNota(id) {
+    if (!confirm('¿Timbrar esta nota de crédito ante el SAT?')) return;
+    accionNota(`/api/notas-credito/${id}/timbrar`, {}, 'Nota de crédito timbrada');
+}
+
+function cancelarNota(id) {
+    const motivo = prompt('Motivo de cancelación SAT:\n02 = Emitida con errores sin relación\n03 = No se llevó a cabo la operación\n01 = Emitida con errores con relación (pide el UUID que la sustituye)', '02');
+    if (motivo === null) return;
+    const m = motivo.trim();
+    if (!['01', '02', '03', '04'].includes(m)) { showError('Motivo inválido'); return; }
+    let folio = null;
+    if (m === '01') {
+        folio = prompt('UUID de la nota de crédito que sustituye a ésta:');
+        if (!folio) return;
+    }
+    accionNota(`/api/notas-credito/${id}/cancelar`, { motivo_sat: m, folio_sustitucion: folio }, 'Nota de crédito cancelada');
+}
+
 function eliminarNota(id) {
     if (!confirm('¿Está seguro de eliminar esta nota de crédito?')) return;
 
@@ -1412,10 +1451,8 @@ function guardarNota(timbrar = false) {
             showLoading(false);
 
             if (body.success) {
-                const mensaje = timbrar
-                    ? '✅ Nota de crédito timbrada correctamente'
-                    : '✅ Nota de crédito guardada correctamente';
-                ModalFeedback.mostrar(mensaje, 'success', null);
+                const fallo = timbrar && !body.timbrada;
+                ModalFeedback.mostrar(body.message || 'Nota de crédito guardada', fallo ? 'warning' : 'success', null);
                 setTimeout(() => {
                     cerrarModalNota();
                     cargarDatos();

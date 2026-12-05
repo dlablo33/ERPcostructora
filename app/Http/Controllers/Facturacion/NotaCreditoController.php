@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Facturacion;
 
+use App\Services\Cfdi\Motor;
+
 use App\Http\Controllers\Controller;
 use App\Models\Facturacion\Factura;
 use App\Models\Facturacion\FacturaConcepto;
@@ -224,11 +226,12 @@ class NotaCreditoController extends Controller
                 throw new \Exception('La factura debe estar timbrada para emitir una nota de crédito');
             }
 
-            // Calcular el total de la nota de crédito
+            // Total de la nota con IVA: es lo que disminuye el saldo de la factura
             $totalNotaCredito = 0;
             foreach ($request->conceptos as $concepto) {
-                $totalNotaCredito += $concepto['cantidad'] * $concepto['valorUnitario'];
+                $totalNotaCredito += round($concepto['cantidad'] * $concepto['valorUnitario'] * 1.16, 2);
             }
+            $totalNotaCredito = round($totalNotaCredito, 2);
 
             // Calcular saldo disponible de la factura original
             $notasAplicadas = DB::table('facturas')
@@ -254,7 +257,7 @@ class NotaCreditoController extends Controller
             }
 
             // Obtener serie para nota de crédito
-            $serie = DB::table('cat_series')->where('cat_serie_id', $request->cat_serie_id)->first();
+            $serie = DB::table('cat_series')->where('cat_serie_id', $request->cat_serie_id)->lockForUpdate()->first();
             if (!$serie) {
                 throw new \Exception('Serie no encontrada');
             }
@@ -305,7 +308,7 @@ class NotaCreditoController extends Controller
                 'motivo_nota_credito' => $request->motivo,
                 'factura_relacionada_id' => $request->factura_relacionada_id,
                 'tipo_comprobante' => 'E',
-                'estatus' => $request->timbrar ? 19 : 1,
+                'estatus' => 1,
                 'created_by' => Auth::id(),
                 'created_at' => now(),
                 'updated_at' => now()
@@ -351,34 +354,28 @@ class NotaCreditoController extends Controller
                 ->where('cat_serie_id', $request->cat_serie_id)
                 ->update(['folio_actual' => ($serie->folio_actual ?? 0) + 1]);
 
-            // Si se timbra, generar CFDI
-            $uuid = null;
-            if ($request->timbrar) {
-                $uuid = strtoupper(bin2hex(random_bytes(16)));
-                DB::table('cfdi')->insert([
-                    'factura_id' => $notaId,
-                    'timbrefiscaldigitalUUID' => $uuid,
-                    'timbrefiscaldigitalFechaTimbrado' => now(),
-                    'comprobanteSubTotal' => abs($subtotal),
-                    'comprobanteTotal' => abs($total),
-                    'comprobanteFecha' => $request->fecha,
-                    'comprobanteMoneda' => $facturaOriginal->cat_monedas_clave ?? 'MXN',
-                    'comprobanteTipoDeComprobante' => 'E',
-                    'comprobanteSerie' => $serie->serie,
-                    'comprobanteFolio' => $folio,
-                    'created_at' => now(),
-                    'updated_at' => now()
-                ]);
-            }
-
             DB::commit();
+
+            // El timbrado real va después del commit: si el PAC falla, la nota queda guardada como pendiente
+            $uuid = null;
+            $mensaje = 'Nota de crédito guardada correctamente';
+            if ($request->timbrar) {
+                $t = Motor::timbrar(Factura::find($notaId));
+                if ($t['success']) {
+                    $uuid = $t['uuid'];
+                    $mensaje = 'Nota de crédito timbrada correctamente';
+                } else {
+                    $mensaje = 'Nota de crédito guardada, pero el timbrado falló: ' . $t['error'];
+                }
+            }
 
             $porcentajeAplicado = $facturaOriginal->total > 0 ? ($totalNotaCredito / $facturaOriginal->total) * 100 : 0;
             $estadoFactura = $nuevoSaldo <= 0 ? 'Totalmente pagada' : 'Parcialmente pagada';
 
             return response()->json([
                 'success' => true,
-                'message' => $request->timbrar ? 'Nota de crédito timbrada correctamente' : 'Nota de crédito guardada correctamente',
+                'message' => $mensaje,
+                'timbrada' => (bool) $uuid,
                 'factura_id' => $notaId,
                 'uuid' => $uuid,
                 'saldo_restante' => $nuevoSaldo,
@@ -548,6 +545,38 @@ class NotaCreditoController extends Controller
      * - Si no, borra físicamente la nota y sus dependencias.
      * - Restaura el saldo de la factura original.
      */
+    /** Timbra una nota de crédito pendiente. */
+    public function timbrar($id)
+    {
+        $nota = Factura::where('tipo_comprobante', 'E')->find($id);
+        if (!$nota) return response()->json(['success' => false, 'message' => 'Nota de crédito no encontrada'], 404);
+        $t = Motor::timbrar($nota);
+        return $t['success']
+            ? response()->json(['success' => true, 'message' => 'Nota de crédito timbrada', 'uuid' => $t['uuid']])
+            : response()->json(['success' => false, 'message' => $t['error']], 422);
+    }
+
+    /** Cancela ante el SAT una nota de crédito timbrada; al confirmarse, su importe regresa al saldo de la factura. */
+    public function cancelar(Request $request, $id)
+    {
+        $nota = Factura::where('tipo_comprobante', 'E')->find($id);
+        if (!$nota) return response()->json(['success' => false, 'message' => 'Nota de crédito no encontrada'], 404);
+        $r = Motor::cancelar($nota, (string) $request->input('motivo_sat', '02'), $request->input('folio_sustitucion'));
+        return $r['success']
+            ? response()->json(['success' => true, 'message' => $r['mensaje'], 'en_proceso' => $r['en_proceso'], 'codigo' => $r['codigo'] ?? null])
+            : response()->json(['success' => false, 'message' => $r['error']], 422);
+    }
+
+    /** Descarga el XML timbrado. */
+    public function xml($id)
+    {
+        $nota = Factura::where('tipo_comprobante', 'E')->find($id);
+        if (!$nota || !$nota->xml) abort(404, 'La nota de crédito no tiene XML timbrado');
+        $uuid = DB::table('cfdi')->where('factura_id', $id)->value('timbrefiscaldigitalUUID') ?: $id;
+        return response($nota->xml, 200, ['Content-Type' => 'application/xml; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="NC_' . ($nota->folio ?: $id) . '_' . $uuid . '.xml"']);
+    }
+
     public function destroy($id)
     {
         try {

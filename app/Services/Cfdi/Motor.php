@@ -4,6 +4,7 @@ namespace App\Services\Cfdi;
 
 use App\Models\Facturacion\CFDI;
 use App\Models\Facturacion\Factura;
+use App\Services\Cfdi\Constructores\Egreso;
 use App\Services\Cfdi\Constructores\Ingreso;
 use Carbon\Carbon;
 use CfdiUtils\Certificado\Certificado;
@@ -53,8 +54,8 @@ class Motor
             $estatus = (int) $factura->estatus;
             if ($estatus === self::TIMBRADA) return ['success' => false, 'error' => 'La factura ya está timbrada'];
             if ($estatus === self::CANCELADA) return ['success' => false, 'error' => 'La factura está cancelada'];
-            if (($factura->tipo_comprobante ?: 'I') !== 'I') {
-                return ['success' => false, 'error' => 'Por ahora el motor timbra facturas de ingreso; este comprobante es tipo ' . $factura->tipo_comprobante];
+            if (!in_array($factura->tipo_comprobante ?: 'I', ['I', 'E'], true)) {
+                return ['success' => false, 'error' => 'El motor timbra facturas (I) y notas de crédito (E); este comprobante es tipo ' . $factura->tipo_comprobante];
             }
             $previo = CFDI::where('factura_id', $id)->whereNotNull('timbrefiscaldigitalUUID')->first();
             if ($previo && !$previo->cancelada_at) {
@@ -73,7 +74,7 @@ class Motor
             } else {
                 $emisor->exigirListo();
                 $fecha = self::fechaEmision($factura);
-                $xml = self::sellar(Ingreso::crear($factura, $emisor, $fecha), $emisor);
+                $xml = self::sellar(self::construir($factura, $emisor, $fecha), $emisor);
 
                 $r = PacSw::para($emisor)->timbrar($xml);
                 if (!$r['ok']) {
@@ -105,11 +106,16 @@ class Motor
         try {
             $emisor = Emisor::paraFactura($factura);
             if (!$emisor->tieneCsd()) throw new RuntimeException('No se ha subido el CSD del emisor');
-            $xml = self::sellar(Ingreso::crear($factura, $emisor, self::fechaEmision($factura)), $emisor);
+            $xml = self::sellar(self::construir($factura, $emisor, self::fechaEmision($factura)), $emisor);
             return ['success' => true, 'xml' => $xml];
         } catch (\Throwable $e) {
             return ['success' => false, 'error' => $e->getMessage()];
         }
+    }
+
+    private static function construir(Factura $factura, Emisor $emisor, Carbon $fecha): CfdiCreator40
+    {
+        return ($factura->tipo_comprobante ?: 'I') === 'E' ? Egreso::crear($factura, $emisor, $fecha) : Ingreso::crear($factura, $emisor, $fecha);
     }
 
     public static function sellar(CfdiCreator40 $creator, Emisor $emisor): string
@@ -176,7 +182,7 @@ class Motor
             'comprobanteTipoCambio'               => $factura->tipo_cambio ?: 1,
             'comprobanteSubTotal'                 => $totales['SubTotal'] ?? $factura->subtotal,
             'comprobanteTotal'                    => $totales['Total'] ?? $factura->total,
-            'comprobanteTipoDeComprobante'        => 'I',
+            'comprobanteTipoDeComprobante'        => $factura->tipo_comprobante ?: 'I',
             'comprobanteMetodoPago'               => self::atributo($xml, 'cfdi:Comprobante', 'MetodoPago'),
             'comprobanteFormaPago'                => self::atributo($xml, 'cfdi:Comprobante', 'FormaPago'),
             'comprobanteNoCertificado'            => $r['noCertificadoCFDI'] ?? self::atributo($xml, 'cfdi:Comprobante', 'NoCertificado'),
@@ -223,6 +229,15 @@ class Motor
             if ($folioSustitucion && strcasecmp($folioSustitucion, $cfdi->timbrefiscaldigitalUUID) === 0) {
                 return ['success' => false, 'error' => 'El folio de sustitución no puede ser la misma factura'];
             }
+            // El SAT no deja cancelar una factura con notas de crédito o complementos de pago vigentes relacionados
+            if (($factura->tipo_comprobante ?: 'I') === 'I') {
+                $notas = DB::table('facturas')->where('factura_relacionada_id', $id)->where('tipo_comprobante', 'E')
+                    ->where('estatus', self::TIMBRADA)->whereNull('deleted_at')->pluck('folio');
+                if ($notas->isNotEmpty()) return ['success' => false, 'error' => 'Primero cancela las notas de crédito vigentes de esta factura: ' . $notas->implode(', ')];
+                $pagos = DB::table('complemento_pago_documentos as d')->join('complementos_pago as c', 'c.id', '=', 'd.complemento_pago_id')
+                    ->where('d.factura_id', $id)->where('c.estatus', 'Timbrado')->whereNull('c.deleted_at')->pluck('c.folio');
+                if ($pagos->isNotEmpty()) return ['success' => false, 'error' => 'Primero cancela los complementos de pago vigentes de esta factura: ' . $pagos->implode(', ')];
+            }
             if ($cfdi->cancelacion_estatus === 'En proceso') {
                 $c = self::consultar($factura);
                 return ['success' => false, 'error' => 'Ya hay una solicitud de cancelación en proceso (el receptor debe aceptarla). Estado SAT: '
@@ -262,7 +277,7 @@ class Motor
 
             self::confirmarCancelacion($factura, $cfdi);
             self::bitacora($id, 'cancelacion', ['motivo' => $motivo, 'folio_sustitucion' => $folioSustitucion, 'codigo_sat' => $r['codigo']]);
-            return ['success' => true, 'en_proceso' => false, 'estatus' => self::CANCELADA, 'codigo' => $r['codigo'], 'mensaje' => 'Factura cancelada ante el SAT'];
+            return ['success' => true, 'en_proceso' => false, 'estatus' => self::CANCELADA, 'codigo' => $r['codigo'], 'mensaje' => (($factura->tipo_comprobante ?: 'I') === 'E' ? 'Nota de crédito cancelada' : 'Factura cancelada') . ' ante el SAT'];
         } catch (\Throwable $e) {
             Log::error('CFDI cancelar #' . $id . ': ' . $e->getMessage());
             return ['success' => false, 'error' => $e->getMessage()];
@@ -277,6 +292,14 @@ class Motor
             $cfdi->update(['cancelacion_estatus' => 'Cancelado', 'cancelada_at' => now()]);
             DB::table('facturas')->where('factura_id', $factura->factura_id)
                 ->update(['estatus' => self::CANCELADA, 'saldo_disponible' => 0, 'updated_at' => now()]);
+            // Al cancelar una nota de crédito, su importe vuelve al saldo de la factura que disminuía
+            if ($factura->tipo_comprobante === 'E' && $factura->factura_relacionada_id) {
+                $original = DB::table('facturas')->where('factura_id', $factura->factura_relacionada_id)->lockForUpdate()->first();
+                if ($original && (int) $original->estatus !== self::CANCELADA) {
+                    $saldo = min((float) $original->total, (float) $original->saldo_disponible + abs((float) $factura->total));
+                    DB::table('facturas')->where('factura_id', $original->factura_id)->update(['saldo_disponible' => $saldo, 'updated_at' => now()]);
+                }
+            }
         });
     }
 
@@ -341,14 +364,14 @@ class Motor
         return null;
     }
 
-    private static function bloquear(int $id): bool
+    public static function bloquear(int $id, int $clave = self::LOCK): bool
     {
-        return (bool) DB::selectOne('select pg_try_advisory_lock(?, ?) as ok', [self::LOCK, $id])->ok;
+        return (bool) DB::selectOne('select pg_try_advisory_lock(?, ?) as ok', [$clave, $id])->ok;
     }
 
-    private static function liberar(int $id): void
+    public static function liberar(int $id, int $clave = self::LOCK): void
     {
-        DB::selectOne('select pg_advisory_unlock(?, ?) as ok', [self::LOCK, $id]);
+        DB::selectOne('select pg_advisory_unlock(?, ?) as ok', [$clave, $id]);
     }
 
     private static function marcar(int $id, int $estatus, ?array $soloSi = null): void
@@ -358,14 +381,14 @@ class Motor
         $q->update(['estatus' => $estatus, 'updated_at' => now()]);
     }
 
-    private static function mensajePac(array $r): string
+    public static function mensajePac(array $r): string
     {
         $m = $r['error'] ?? 'Error del PAC';
         if (!empty($r['detalle']) && !str_contains($m, (string) $r['detalle'])) $m .= ' — ' . $r['detalle'];
         return $m;
     }
 
-    private static function atributo(string $xml, string $nodo, string $attr): ?string
+    public static function atributo(string $xml, string $nodo, string $attr): ?string
     {
         return preg_match('/<' . preg_quote($nodo, '/') . '\b[^>]*\s' . $attr . '="([^"]*)"/s', $xml, $m) ? html_entity_decode($m[1], ENT_XML1) : null;
     }

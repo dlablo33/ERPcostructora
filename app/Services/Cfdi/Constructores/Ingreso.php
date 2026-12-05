@@ -55,95 +55,100 @@ class Ingreso
             foreach ($uuids as $uuid) $rel->addCfdiRelacionado(['UUID' => strtoupper($uuid)]);
         }
 
-        // --- Receptor ---
-        $rfc = strtoupper(trim((string) $cliente->rfc));
-        $nombre = trim((string) $cliente->razon_social);
-        $generico = $rfc === self::RFC_GENERICO;
-        if ($generico) {
-            // RFC genérico: régimen 616, uso S01 y domicilio = lugar de expedición
-            if (mb_strtoupper($nombre) === 'PUBLICO EN GENERAL' || mb_strtoupper($nombre) === 'PÚBLICO EN GENERAL') {
-                $nombre = 'PUBLICO EN GENERAL';
-                $c->addInformacionGlobal([
-                    'Periodicidad' => '04',
-                    'Meses'        => $fecha->format('m'),
-                    'Año'          => $fecha->format('Y'),
-                ]);
-            }
-            $receptor = ['Rfc' => $rfc, 'Nombre' => $nombre, 'DomicilioFiscalReceptor' => $lugar,
-                'RegimenFiscalReceptor' => '616', 'UsoCFDI' => 'S01'];
-        } else {
-            $cp = trim((string) $cliente->codigo_postal);
-            $regimen = $factura->satcat_regimen_fiscal_clave ?: $cliente->satcat_regimen_fiscal_clave;
-            $uso = $factura->satcat_uso_cfdi_clave ?: ($cliente->satcat_uso_cfdi_clave ?: 'G03');
-            $faltan = [];
-            if (!preg_match('/^([A-ZÑ&]{3,4}\d{6}[A-Z\d]{3})$/u', $rfc)) $faltan[] = 'RFC válido';
-            if ($nombre === '') $faltan[] = 'razón social';
-            if (!preg_match('/^\d{5}$/', $cp)) $faltan[] = 'código postal fiscal';
-            if (!$regimen) $faltan[] = 'régimen fiscal';
-            if ($faltan) {
-                throw new RuntimeException('Al cliente "' . ($nombre ?: $rfc) . '" le falta: ' . implode(', ', $faltan)
-                    . '. Deben coincidir con su constancia de situación fiscal.');
-            }
-            $receptor = ['Rfc' => $rfc, 'Nombre' => mb_strtoupper($nombre), 'DomicilioFiscalReceptor' => $cp,
-                'RegimenFiscalReceptor' => $regimen, 'UsoCFDI' => $uso];
-        }
-
         $c->addEmisor(['Rfc' => $emisor->rfc, 'Nombre' => mb_strtoupper($emisor->nombre), 'RegimenFiscal' => $emisor->regimen]);
-        $c->addReceptor($receptor);
-
-        // --- Conceptos ---
-        $conceptos = $factura->conceptos->map(function ($it) {
-            $cantidad = round((float) $it->cantidad, 6);
-            $unitario = round((float) $it->valor_unitario, 6);
-            $importe = round($cantidad * $unitario, 2);
-            $descuento = min(round((float) $it->descuento, 2), $importe);
-            $tasa = $it->tasa_iva === null ? 0.16 : round((float) $it->tasa_iva / 100, 6);
-            $base = round($importe - $descuento, 2);
-            return (object) compact('it', 'cantidad', 'unitario', 'importe', 'descuento', 'tasa', 'base');
-        });
-        $baseTotal = $conceptos->sum('base');
-        if ($baseTotal <= 0) throw new RuntimeException('El importe de la factura debe ser mayor a cero');
+        $c->addReceptor(self::receptor($factura, $c, $lugar, $fecha, $factura->satcat_uso_cfdi_clave ?: ($cliente->satcat_uso_cfdi_clave ?: 'G03')));
 
         // Retenciones capturadas como monto en la factura: se reparten como tasa sobre la base de cada concepto
-        $tasaRetIva = round((float) $factura->retencion_iva / $baseTotal, 6);
-        $tasaRetIsr = round((float) $factura->retencion_isr / $baseTotal, 6);
-        if ($tasaRetIva > 0.16) throw new RuntimeException('La retención de IVA no puede ser mayor al 16% de la base');
-        if ($tasaRetIsr > 0.35) throw new RuntimeException('La retención de ISR no puede ser mayor al 35% de la base');
-
-        foreach ($conceptos as $k) {
-            $atr = [
-                'ClaveProdServ' => $k->it->satcat_clave_productos_clave ?: '72151500',
-                'Cantidad'      => self::num($k->cantidad),
-                'ClaveUnidad'   => $k->it->satcat_unidades_clave ?: 'E48',
-                'Descripcion'   => mb_substr(trim(preg_replace('/\s+/', ' ', (string) $k->it->descripcion)), 0, 1000),
-                'ValorUnitario' => self::num($k->unitario),
-                'Importe'       => number_format($k->importe, 2, '.', ''),
-                'ObjetoImp'     => '02',
-            ];
-            if ($k->descuento > 0) $atr['Descuento'] = number_format($k->descuento, 2, '.', '');
-            $concepto = $c->addConcepto($atr);
-
-            $concepto->addTraslado([
-                'Base'       => number_format($k->base, 2, '.', ''),
-                'Impuesto'   => '002',
-                'TipoFactor' => 'Tasa',
-                'TasaOCuota' => number_format($k->tasa, 6, '.', ''),
-                'Importe'    => number_format(round($k->base * $k->tasa, 2), 2, '.', ''),
-            ]);
-            foreach ([['001', $tasaRetIsr], ['002', $tasaRetIva]] as [$impuesto, $tasa]) {
-                if ($tasa <= 0) continue;
-                $concepto->addRetencion([
-                    'Base'       => number_format($k->base, 2, '.', ''),
-                    'Impuesto'   => $impuesto,
-                    'TipoFactor' => 'Tasa',
-                    'TasaOCuota' => number_format($tasa, 6, '.', ''),
-                    'Importe'    => number_format(round($k->base * $tasa, 2), 2, '.', ''),
-                ]);
-            }
-        }
+        $baseTotal = self::baseTotal($factura);
+        if ($baseTotal <= 0) throw new RuntimeException('El importe de la factura debe ser mayor a cero');
+        self::conceptos($c, $factura, round((float) $factura->retencion_iva / $baseTotal, 6), round((float) $factura->retencion_isr / $baseTotal, 6));
 
         $creator->addSumasConceptos(null, 2);
         return $creator;
+    }
+
+    /**
+     * Receptor según las reglas 4.0. Con RFC genérico: régimen 616, uso S01 y domicilio = lugar de expedición;
+     * si además es "PUBLICO EN GENERAL" se agrega la información global.
+     */
+    public static function receptor(Factura $factura, $comprobante, string $lugar, Carbon $fecha, string $uso): array
+    {
+        $cliente = $factura->contacto;
+        $rfc = strtoupper(trim((string) $cliente->rfc));
+        $nombre = trim((string) $cliente->razon_social);
+        if ($rfc === self::RFC_GENERICO) {
+            if (in_array(mb_strtoupper($nombre), ['PUBLICO EN GENERAL', 'PÚBLICO EN GENERAL'], true)) {
+                $nombre = 'PUBLICO EN GENERAL';
+                $comprobante->addInformacionGlobal(['Periodicidad' => '04', 'Meses' => $fecha->format('m'), 'Año' => $fecha->format('Y')]);
+            }
+            return ['Rfc' => $rfc, 'Nombre' => mb_strtoupper($nombre), 'DomicilioFiscalReceptor' => $lugar,
+                'RegimenFiscalReceptor' => '616', 'UsoCFDI' => 'S01'];
+        }
+        $cp = trim((string) $cliente->codigo_postal);
+        $regimen = $factura->satcat_regimen_fiscal_clave ?: $cliente->satcat_regimen_fiscal_clave;
+        $faltan = [];
+        if (!preg_match('/^([A-ZÑ&]{3,4}\d{6}[A-Z\d]{3})$/u', $rfc)) $faltan[] = 'RFC válido';
+        if ($nombre === '') $faltan[] = 'razón social';
+        if (!preg_match('/^\d{5}$/', $cp)) $faltan[] = 'código postal fiscal';
+        if (!$regimen) $faltan[] = 'régimen fiscal';
+        if ($faltan) {
+            throw new RuntimeException('Al cliente "' . ($nombre ?: $rfc) . '" le falta: ' . implode(', ', $faltan)
+                . '. Deben coincidir con su constancia de situación fiscal.');
+        }
+        return ['Rfc' => $rfc, 'Nombre' => mb_strtoupper($nombre), 'DomicilioFiscalReceptor' => $cp,
+            'RegimenFiscalReceptor' => $regimen, 'UsoCFDI' => $uso];
+    }
+
+    /** Suma de bases (importe − descuento) de los conceptos, en positivo. */
+    public static function baseTotal(Factura $factura): float
+    {
+        return round($factura->conceptos->sum(function ($it) {
+            $importe = round(round(abs((float) $it->cantidad), 6) * round(abs((float) $it->valor_unitario), 6), 2);
+            return round($importe - min(round(abs((float) $it->descuento), 2), $importe), 2);
+        }), 2);
+    }
+
+    /**
+     * Agrega los conceptos con su IVA trasladado (tasa de cada concepto) y las retenciones a las tasas dadas.
+     * Usa valores absolutos: las notas de crédito se guardan en negativo en la base de datos.
+     */
+    public static function conceptos($comprobante, Factura $factura, float $tasaRetIva, float $tasaRetIsr,
+                                     ?string $claveProdServ = null, ?string $claveUnidad = null): void
+    {
+        if ($tasaRetIva > 0.16) throw new RuntimeException('La retención de IVA no puede ser mayor al 16% de la base');
+        if ($tasaRetIsr > 0.35) throw new RuntimeException('La retención de ISR no puede ser mayor al 35% de la base');
+
+        foreach ($factura->conceptos as $it) {
+            $cantidad = round(abs((float) $it->cantidad), 6);
+            $unitario = round(abs((float) $it->valor_unitario), 6);
+            $importe = round($cantidad * $unitario, 2);
+            $descuento = min(round(abs((float) $it->descuento), 2), $importe);
+            $base = round($importe - $descuento, 2);
+            $tasa = $it->tasa_iva === null ? 0.16 : round(abs((float) $it->tasa_iva) / 100, 6);
+
+            $atr = [
+                'ClaveProdServ' => $claveProdServ ?: ($it->satcat_clave_productos_clave ?: '72151500'),
+                'Cantidad'      => self::num($cantidad),
+                'ClaveUnidad'   => $claveUnidad ?: ($it->satcat_unidades_clave ?: 'E48'),
+                'Descripcion'   => mb_substr(trim(preg_replace('/\s+/', ' ', (string) $it->descripcion)), 0, 1000),
+                'ValorUnitario' => self::num($unitario),
+                'Importe'       => number_format($importe, 2, '.', ''),
+                'ObjetoImp'     => '02',
+            ];
+            if ($descuento > 0) $atr['Descuento'] = number_format($descuento, 2, '.', '');
+            $concepto = $comprobante->addConcepto($atr);
+            $concepto->addTraslado([
+                'Base' => number_format($base, 2, '.', ''), 'Impuesto' => '002', 'TipoFactor' => 'Tasa',
+                'TasaOCuota' => number_format($tasa, 6, '.', ''), 'Importe' => number_format(round($base * $tasa, 2), 2, '.', ''),
+            ]);
+            foreach ([['001', $tasaRetIsr], ['002', $tasaRetIva]] as [$impuesto, $t]) {
+                if ($t <= 0) continue;
+                $concepto->addRetencion([
+                    'Base' => number_format($base, 2, '.', ''), 'Impuesto' => $impuesto, 'TipoFactor' => 'Tasa',
+                    'TasaOCuota' => number_format($t, 6, '.', ''), 'Importe' => number_format(round($base * $t, 2), 2, '.', ''),
+                ]);
+            }
+        }
     }
 
     /** @return array<string, string[]> tipo de relación => UUIDs */
@@ -164,7 +169,7 @@ class Ingreso
         return array_map(fn ($u) => array_values(array_unique(array_map('strtoupper', $u))), $rel);
     }
 
-    private static function num(float $n): string
+    public static function num(float $n): string
     {
         $s = rtrim(rtrim(number_format($n, 6, '.', ''), '0'), '.');
         return $s === '' ? '0' : $s;

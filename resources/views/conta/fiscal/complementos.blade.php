@@ -171,10 +171,12 @@
                         <div class="form-group">
                             <label>Forma de Pago</label>
                             <select id="fFormaPago" class="form-control">
-                                <option value="Transferencia">Transferencia</option>
-                                <option value="Cheque">Cheque</option>
-                                <option value="Efectivo">Efectivo</option>
-                                <option value="Tarjeta">Tarjeta</option>
+                                <option value="Transferencia">03 · Transferencia</option>
+                                <option value="Cheque">02 · Cheque</option>
+                                <option value="Efectivo">01 · Efectivo</option>
+                                <option value="Tarjeta de crédito">04 · Tarjeta de crédito</option>
+                                <option value="Tarjeta de débito">28 · Tarjeta de débito</option>
+                                <option value="Compensación">17 · Compensación</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -409,7 +411,7 @@ function filaDetalle(item) {
         (item.estatus === 'Pendiente' ? '<i class="fas fa-cloud-upload-alt" data-id="' + item.id + '" data-accion="timbrar" title="Timbrar" style="cursor:pointer;color:#2CBF1F;"></i>' : '') +
         (item.estatus === 'Timbrado'   ? '<i class="fas fa-ban" data-id="' + item.id + '" data-accion="cancelar" title="Cancelar" style="cursor:pointer;color:#dc3545;"></i>' : '') +
         '<i class="fas fa-file-pdf"  data-id="' + item.id + '" data-accion="pdf" title="PDF" style="cursor:pointer;color:#dc3545;"></i>' +
-        '<i class="fas fa-file-code" data-id="' + item.id + '" data-accion="xml" title="XML" style="cursor:pointer;color:#28a745;"></i>' +
+        (item.estatus !== 'Pendiente' ? '<i class="fas fa-file-code" data-id="' + item.id + '" data-accion="xml" title="XML" style="cursor:pointer;color:#28a745;"></i>' : '') +
         '</div>';
     tr.innerHTML =
         '<td>' + escapeHtml(item.folio || '-') + '</td>' +
@@ -570,7 +572,7 @@ document.addEventListener('click', function(e) {
         if (accion === 'ver')      verComplemento(idComp);
         if (accion === 'editar')   editarComplemento(idComp);
         if (accion === 'timbrar')  { if (confirm('¿Timbrar este complemento?')) timbrarComplemento(idComp); }
-        if (accion === 'cancelar') { if (confirm('¿Cancelar este complemento?')) cancelarComplemento(idComp); }
+        if (accion === 'cancelar') cancelarComplemento(idComp);
         if (accion === 'pdf')      generarPdfPorId(idComp);
         if (accion === 'xml')      descargarXmlPorId(idComp);
     }
@@ -581,18 +583,27 @@ document.addEventListener('click', function(e) {
 // ============================================================
 async function timbrarComplemento(id) {
     try {
+        mostrarToast('Timbrando con el PAC…', 'info');
         var r = await fetch(API_URL + '/' + id + '/timbrar', { method:'POST', headers:{'X-CSRF-TOKEN':CSRF_TOKEN,'Accept':'application/json'} });
         var result = await r.json();
-        if (result.success) { mostrarToast('Complemento timbrado', 'success'); cargarDatos(); }
-        else mostrarToast(result.message, 'error');
+        if (result.success) { mostrarToast('Complemento timbrado · UUID ' + result.data.uuid, 'success'); cargarDatos(); }
+        else mostrarToast(result.message || 'No se pudo timbrar', 'error');
     } catch (e) { mostrarToast('Error al timbrar', 'error'); }
 }
 async function cancelarComplemento(id) {
+    var motivo = prompt('Motivo de cancelación SAT:\n02 = Emitido con errores sin relación\n03 = No se llevó a cabo la operación\n01 = Emitido con errores con relación (pide el UUID que lo sustituye)', '02');
+    if (motivo === null) return;
+    motivo = motivo.trim();
+    if (['01', '02', '03', '04'].indexOf(motivo) < 0) { mostrarToast('Motivo inválido', 'warning'); return; }
+    var folio = null;
+    if (motivo === '01') { folio = prompt('UUID del complemento que sustituye a éste:'); if (!folio) return; }
     try {
-        var r = await fetch(API_URL + '/' + id + '/cancelar', { method:'POST', headers:{'X-CSRF-TOKEN':CSRF_TOKEN,'Accept':'application/json'} });
+        var r = await fetch(API_URL + '/' + id + '/cancelar', { method:'POST',
+            headers:{'X-CSRF-TOKEN':CSRF_TOKEN,'Accept':'application/json','Content-Type':'application/json'},
+            body: JSON.stringify({ motivo_sat: motivo, folio_sustitucion: folio }) });
         var result = await r.json();
-        if (result.success) { mostrarToast('Complemento cancelado', 'success'); cargarDatos(); }
-        else mostrarToast(result.message, 'error');
+        if (result.success) { mostrarToast(result.message || 'Complemento cancelado', 'success'); cargarDatos(); }
+        else mostrarToast(result.message || 'No se pudo cancelar', 'error');
     } catch (e) { mostrarToast('Error al cancelar', 'error'); }
 }
 
@@ -626,7 +637,7 @@ async function verComplemento(id) {
             '<dt>Estatus</dt><dd><span class="badge badge-' + (d.estatus || '').toLowerCase() + '">' + escapeHtml(d.estatus || '-') + '</span></dd>' +
             '<dt>UUID</dt><dd style="font-size:11px;">' + escapeHtml(d.uuid || 'Sin timbrar') + '</dd>' +
             '<dt>Creado</dt><dd>' + escapeHtml(d.created_at || '-') + '</dd>' +
-            '</dl>' +
+            '</dl>' + tablaDocumentos(d.documentos || []) +
             '<div class="ver-total">' +
             '<span>Monto total</span>' +
             '<strong>' + (d.monto_formateado || formatMoney(d.monto)) + '</strong>' +
@@ -635,6 +646,21 @@ async function verComplemento(id) {
     } catch (err) {
         mostrarToast(err.message, 'error');
     }
+}
+// Facturas que ampara el pago (parcialidad y saldos fiscales)
+function tablaDocumentos(docs) {
+    if (!docs.length) return '<div style="margin:12px 0;padding:10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;font-size:12px;color:#9a3412;">' +
+        'Sin facturas relacionadas: edita el complemento y selecciona las facturas que paga para poder timbrarlo.</div>';
+    var filas = docs.map(function(x) {
+        return '<tr><td>' + escapeHtml((x.serie ? x.serie + '-' : '') + (x.folio || x.factura_id)) + '</td>' +
+            '<td style="text-align:center;">' + (x.num_parcialidad || '-') + '</td>' +
+            '<td style="text-align:right;">' + (x.imp_saldo_ant !== null ? formatMoney(x.imp_saldo_ant) : '-') + '</td>' +
+            '<td style="text-align:right;"><strong>' + formatMoney(x.imp_pagado) + '</strong></td>' +
+            '<td style="text-align:right;">' + (x.imp_saldo_insoluto !== null ? formatMoney(x.imp_saldo_insoluto) : '-') + '</td></tr>';
+    }).join('');
+    return '<table style="width:100%;margin:12px 0;font-size:12px;border-collapse:collapse;" class="docs-cp">' +
+        '<thead><tr style="background:#f1f5f9;"><th style="text-align:left;padding:6px;">Factura</th><th>Parcialidad</th><th style="text-align:right;">Saldo anterior</th>' +
+        '<th style="text-align:right;">Pagado</th><th style="text-align:right;padding-right:6px;">Saldo insoluto</th></tr></thead><tbody>' + filas + '</tbody></table>';
 }
 function cerrarVerModal() { verModalEl.style.display = 'none'; verComplementoActual = null; }
 
@@ -658,10 +684,11 @@ async function editarComplemento(id) {
         $('fCliente').value = String(d.cliente_id || '');
         await onClienteChange({ target: { value: String(d.cliente_id || '') } });
 
-        if (d.factura_id) {
-            var opt = $('fFactura').querySelector('option[value="' + d.factura_id + '"]');
-            if (opt) opt.selected = true;
-        }
+        (d.documentos && d.documentos.length ? d.documentos.map(function(x) { return x.factura_id; }) : (d.factura_id ? [d.factura_id] : []))
+            .forEach(function(fid) {
+                var opt = $('fFactura').querySelector('option[value="' + fid + '"]');
+                if (opt) opt.selected = true;
+            });
 
         $('fFecha').value = d.fecha_pago || new Date().toISOString().split('T')[0];
         $('fMonto').value = d.monto || '';
@@ -849,8 +876,9 @@ async function guardarComplemento() {
 
     try {
         var url = API_URL, method = 'POST';
+        payload.facturas_ids = facturasSel.length ? facturasSel : null;
         if (modo === 'editar') { url = API_URL + '/' + id; method = 'PUT'; }
-        else { payload.cliente_id = clienteId; payload.facturas_ids = facturasSel.length ? facturasSel : null; }
+        else { payload.cliente_id = clienteId; }
 
         var r = await fetch(url, {
             method: method,
@@ -941,66 +969,9 @@ function descargarXmlActual() {
     else mostrarToast('No hay complemento cargado', 'warning');
 }
 function descargarXml(d) {
-    var uuid      = d.uuid || '00000000-0000-0000-0000-000000000000';
-    var fechaPago = d.fecha_pago || new Date().toISOString().split('T')[0];
-    var total     = parseFloat(d.monto || 0).toFixed(2);
-    var iva       = (parseFloat(total) * 0.16).toFixed(2);
-    var folio     = (d.folio || 'SIN-FOLIO').replace(/[^A-Za-z0-9\-_]/g, '');
-    var rfc       = (d.rfc || 'XAXX010101000').toUpperCase();
-    var formaPago = mapFormaPago(d.forma_pago);
-    var numCta    = mapCuentaBanco(d.cuenta_banco);
-    var nombre    = escapeXml(d.cliente_nombre || 'CLIENTE');
-
-    var lines = [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4"',
-        '    xmlns:pago20="http://www.sat.gob.mx/Pagos20"',
-        '    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"',
-        '    xsi:schemaLocation="http://www.sat.gob.mx/cfd/4 http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd http://www.sat.gob.mx/Pagos20 http://www.sat.gob.mx/sitio_internet/cfd/Pagos/Pagos20.xsd"',
-        '    Version="4.0" Serie="CP" Folio="' + folio + '"',
-        '    Fecha="' + new Date().toISOString().substring(0,19) + '"',
-        '    SubTotal="0.00" Moneda="XXX" Total="0.00" TipoDeComprobante="P"',
-        '    Exportacion="01" LugarExpedicion="45100" NoCertificado="00000000000000000000" Certificado="">',
-        '    <cfdi:Emisor Rfc="EKU9003173C9" Nombre="EMPRESA EMISORA" RegimenFiscal="601"/>',
-        '    <cfdi:Receptor Rfc="' + rfc + '" Nombre="' + nombre + '" DomicilioFiscalReceptor="64000" RegimenFiscalReceptor="601" UsoCFDI="CP01"/>',
-        '    <cfdi:Conceptos>',
-        '        <cfdi:Concepto ClaveProdServ="84111506" Cantidad="1" ClaveUnidad="ACT" Descripcion="Pago" ValorUnitario="0" Importe="0" ObjetoImp="01"/>',
-        '    </cfdi:Conceptos>',
-        '    <cfdi:Complemento>',
-        '        <pago20:Pagos Version="2.0">',
-        '            <pago20:Totales MontoTotalPagos="' + total + '"/>',
-        '            <pago20:Pago FechaPago="' + fechaPago + 'T12:00:00" FormaDePagoP="' + formaPago + '" MonedaP="MXN" Monto="' + total + '" NumOperacion="' + folio + '"' + (numCta ? ' NumCtaPago="' + numCta + '"' : '') + '>',
-        '                <pago20:DoctoRelacionado IdDocumento="' + uuid + '" MonedaDR="MXN" NumParcialidad="1" ImpSaldoAnt="' + total + '" ImpPagado="' + total + '" ImpSaldoInsoluto="0.00" ObjetoImpDR="02">',
-        '                    <pago20:ImpuestosDR>',
-        '                        <pago20:TrasladosDR>',
-        '                            <pago20:TrasladoDR BaseDR="' + total + '" ImpuestoDR="002" TipoFactorDR="Tasa" TasaOCuotaDR="0.160000" ImporteDR="' + iva + '"/>',
-        '                        </pago20:TrasladosDR>',
-        '                    </pago20:ImpuestosDR>',
-        '                </pago20:DoctoRelacionado>',
-        '                <pago20:ImpuestosP>',
-        '                    <pago20:TrasladosP>',
-        '                        <pago20:TrasladoP BaseP="' + total + '" ImpuestoP="002" TipoFactorP="Tasa" TasaOCuotaP="0.160000" ImporteP="' + iva + '"/>',
-        '                    </pago20:TrasladosP>',
-        '                </pago20:ImpuestosP>',
-        '            </pago20:Pago>',
-        '        </pago20:Pagos>',
-        '    </cfdi:Complemento>',
-        '</cfdi:Comprobante>'
-    ];
-
-    var xml = lines.join('\n');
-
-    var blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = 'ComplementoPago_' + folio + '_' + fechaPago + '.xml';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
-
-    mostrarToast('XML descargado', 'success');
+    // Solo existe XML cuando el complemento se timbró con el PAC
+    if (!d.tiene_xml) { mostrarToast('Este complemento no tiene XML timbrado', 'warning'); return; }
+    window.open(API_URL + '/' + d.id + '/xml', '_blank');
 }
 
 function escapeXml(s) {
