@@ -1281,9 +1281,15 @@ Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(func
 
     Route::get('/cotizaciones', [\App\Http\Controllers\LicitacionOfertaController::class, 'index'])->name('presupuestos_licitacion');
     Route::prefix('licitaciones/{licitacion}/ofertas')->name('licitaciones.ofertas.')->controller(\App\Http\Controllers\LicitacionOfertaController::class)->group(function () {
+        Route::get('/plantilla', 'plantilla')->name('plantilla');
+        Route::post('/importar', 'importar')->name('importar');
         Route::post('/', 'store')->name('store');
         Route::post('/{oferta}/presentar', 'presentar')->whereNumber('oferta')->name('presentar');
         Route::post('/{oferta}/adjudicar', 'adjudicar')->whereNumber('oferta')->name('adjudicar');
+    });
+    Route::prefix('licitaciones/{licitacion}/expediente')->name('licitaciones.expediente.')->controller(\App\Http\Controllers\LicitacionDocumentoController::class)->group(function () {
+        Route::post('/', 'store')->name('store');
+        Route::get('/{documento}', 'descargar')->whereUuid('documento')->name('descargar');
     });
     Route::get('/analisis', [APUController::class, 'analisis'])->name('analisis');
 

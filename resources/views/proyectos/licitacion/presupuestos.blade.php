@@ -38,6 +38,52 @@
                 <h2 class="h5">{{ $licitacion->no_licitacion }} — {{ $licitacion->nombre }}</h2>
                 <p>Cierre de convocatoria {{ $licitacion->fecha_cierre?->format('d/m/Y') ?? 'Sin fecha' }} · {{ $licitacion->estado }}</p>
 
+                <details class="mb-4" @if($errors->has('documentos') || $errors->has('documentos.*')) open @endif>
+                    <summary class="h5">Expediente documental</summary>
+                    <form method="POST" enctype="multipart/form-data" action="{{ route('proyectos.licitaciones.expediente.store', $licitacion) }}" class="mb-3">
+                        @csrf
+                        <label for="tipo_documento" class="form-label">Tipo de documento</label>
+                        <select id="tipo_documento" name="tipo_documento" class="form-select mb-2" required>
+                            @foreach ($tiposDocumento as $clave => $nombre)
+                                <option value="{{ $clave }}" @selected(old('tipo_documento') === $clave)>{{ $nombre }}</option>
+                            @endforeach
+                        </select>
+                        <label for="documentos" class="form-label">Archivos</label>
+                        <input id="documentos" name="documentos[]" class="form-control mb-2" type="file" multiple required accept=".pdf,.docx,.xlsx,.csv,.txt,.jpg,.jpeg,.png">
+                        <p class="small mb-2">Hasta 5 archivos por carga y 15 MB por archivo.</p>
+                        <button class="btn btn-primary">Cargar documentos</button>
+                    </form>
+                    <ul>
+                        @foreach ($licitacion->documentos ?? [] as $documento)
+                            @if (isset($documento['id'], $documento['nombre'], $documento['tipo']))
+                                <li>{{ $tiposDocumento[$documento['tipo']] ?? 'Documento' }} ·
+                                    <a href="{{ route('proyectos.licitaciones.expediente.descargar', [$licitacion, $documento['id']]) }}">{{ $documento['nombre'] }}</a>
+                                </li>
+                            @endif
+                        @endforeach
+                    </ul>
+                </details>
+
+                @unless ($cerrada)
+                    <details class="mb-4" @if($errors->has('catalogo')) open @endif>
+                        <summary class="h5">Importar catálogo</summary>
+                        <form method="POST" enctype="multipart/form-data" action="{{ route('proyectos.licitaciones.ofertas.importar', $licitacion) }}">
+                            @csrf
+                            <p class="small mb-2">Usa la plantilla para importar hasta 1,000 conceptos en CSV o XLSX. Cada importación guarda una versión nueva.</p>
+                            <a href="{{ route('proyectos.licitaciones.ofertas.plantilla', $licitacion) }}" class="d-inline-block mb-2">Descargar plantilla CSV</a>
+                            <label for="catalogo" class="form-label d-block">Archivo de catálogo</label>
+                            <input type="file" id="catalogo" name="catalogo" class="form-control mb-2" accept=".csv,.xlsx" required>
+                            <label for="moneda_importacion" class="form-label">Moneda</label>
+                            <select id="moneda_importacion" name="moneda" class="form-select w-auto mb-2">
+                                @foreach (['MXN', 'USD', 'EUR'] as $moneda)
+                                    <option @selected(($seleccionada?->moneda ?? $licitacion->moneda) === $moneda)>{{ $moneda }}</option>
+                                @endforeach
+                            </select>
+                            <button class="btn btn-primary">Importar como nueva versión</button>
+                        </form>
+                    </details>
+                @endunless
+
                 @if ($ofertas->isNotEmpty())
                     <div class="table-responsive mb-3">
                         <table class="table table-sm align-middle">
@@ -113,7 +159,10 @@
                     @endunless
                 @endif
 
-                @unless ($cerrada)
+                @if (!$cerrada && count($seleccionada?->conceptos ?? []) > 90)
+                    <p>Para ajustar este catálogo, importa el archivo corregido como nueva versión.</p>
+                @endif
+                @unless ($cerrada || count($seleccionada?->conceptos ?? []) > 90)
                     @php
                         $conceptos = old('conceptos', $seleccionada?->conceptos ?? [[]]) ?: [[]];
                         $campos = [

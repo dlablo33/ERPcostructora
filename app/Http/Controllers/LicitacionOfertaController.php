@@ -7,7 +7,9 @@ use App\Models\Licitacion;
 use App\Models\LicitacionOferta;
 use App\Models\Proyecto;
 use App\Models\ProyectoPartida;
+use App\Services\Licitaciones\ImportarCatalogo;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -19,16 +21,45 @@ class LicitacionOfertaController extends Controller
         $licitacion = Licitacion::with('proyecto')->find($request->integer('licitacion'));
         $ofertas = $licitacion ? $this->ofertas($licitacion)->orderByDesc('version')->get() : collect();
         $seleccionada = $ofertas->firstWhere('id', $request->integer('version')) ?? $ofertas->first();
+        $tiposDocumento = LicitacionDocumentoController::TIPOS;
         $proyectos = Proyecto::orderBy('nombre')->get(['id', 'nombre', 'codigo']);
 
-        return view('proyectos.licitacion.presupuestos', compact('licitaciones', 'licitacion', 'ofertas', 'seleccionada', 'proyectos'));
+        return view('proyectos.licitacion.presupuestos', compact('licitaciones', 'licitacion', 'ofertas', 'seleccionada', 'proyectos', 'tiposDocumento'));
     }
 
     public function store(Request $request, Licitacion $licitacion)
     {
-        $data = $request->validate([
+        return $this->guardarVersion($licitacion, $request->only('moneda', 'conceptos'), 90);
+    }
+
+    public function importar(Request $request, Licitacion $licitacion, ImportarCatalogo $importador)
+    {
+        $request->validate([
+            'catalogo' => 'required|file|mimes:csv,txt,xlsx|max:4096',
             'moneda' => 'required|in:MXN,USD,EUR',
-            'conceptos' => 'required|array|min:1|max:90',
+        ]);
+
+        return $this->guardarVersion($licitacion, [
+            'moneda' => $request->input('moneda'),
+            'conceptos' => $importador->leer($request->file('catalogo')),
+        ], ImportarCatalogo::MAX_CONCEPTOS);
+    }
+
+    public function plantilla()
+    {
+        return response()->streamDownload(function () {
+            $archivo = fopen('php://output', 'wb');
+            fputcsv($archivo, ImportarCatalogo::COLUMNAS, ',', '"', '');
+            fclose($archivo);
+        }, 'plantilla-oferta.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function guardarVersion(Licitacion $licitacion, array $entrada, int $limite)
+    {
+        $data = Validator::make($entrada, [
+            'moneda' => 'required|in:MXN,USD,EUR',
+            'conceptos' => 'required|array|min:1|max:' . $limite,
+            'conceptos.*' => 'array:frente,partida,subpartida,codigo,nombre,categoria,unidad,cantidad,costo_unitario,precio_unitario',
             'conceptos.*.codigo' => 'required|string|max:50',
             'conceptos.*.nombre' => 'required|string|max:255',
             'conceptos.*.frente' => 'nullable|string|max:100',
@@ -39,7 +70,7 @@ class LicitacionOfertaController extends Controller
             'conceptos.*.cantidad' => 'required|numeric|decimal:0,2|min:0.01|max:9999999',
             'conceptos.*.costo_unitario' => 'required|numeric|decimal:0,2|min:0|max:9999999',
             'conceptos.*.precio_unitario' => 'required|numeric|decimal:0,2|min:0|max:9999999',
-        ]);
+        ])->validate();
 
         $conceptos = array_values($data['conceptos']);
         $costo = 0;
