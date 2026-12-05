@@ -2684,6 +2684,14 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                 <div class="flex items-center flex-1"><i class="fas fa-file-signature"></i><span>Ventas inmobiliarias</span></div>
                                 <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Ventas inmobiliarias', 'proyectos', 'fa-file-signature', this)"></i>
                             </div>
+                            <div class="sidebar-submenu-item" onclick="navigateTo('Tablero inmobiliario', 'proyectos', '{{ route('inmobiliaria.bi') }}', 'fa-chart-line')">
+                                <div class="flex items-center flex-1"><i class="fas fa-chart-line"></i><span>Tablero inmobiliario</span></div>
+                                <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Tablero inmobiliario', 'proyectos', 'fa-chart-line', this)"></i>
+                            </div>
+                            <div class="sidebar-submenu-item" onclick="navigateTo('Contabilidad inmobiliaria', 'proyectos', '{{ route('inmobiliaria.contabilidad') }}', 'fa-book')">
+                                <div class="flex items-center flex-1"><i class="fas fa-book"></i><span>Contabilidad inmobiliaria</span></div>
+                                <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Contabilidad inmobiliaria', 'proyectos', 'fa-book', this)"></i>
+                            </div>
                         @endif
                         @if($proyectosHitos)
                             <div class="sidebar-submenu-item" onclick="navigateTo('Cronograma y Hitos', 'proyectos', '{{route ('proyectos.hitos') }}', 'fa-calendar-alt')">

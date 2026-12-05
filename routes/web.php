@@ -1045,6 +1045,18 @@ Route::prefix('desarrollos')->name('desarrollos.')->middleware(['auth'])->group(
     Route::put('/{proyecto}/costos', [$c, 'clasificarCostos'])->whereNumber('proyecto')->name('costos');
 });
 
+// BI y contabilidad inmobiliaria: tablero de indicadores y cierre contable mensual de obra propia (fase 5 inmobiliaria)
+Route::prefix('inmobiliaria')->name('inmobiliaria.')->middleware(['auth'])->group(function () {
+    $c = App\Http\Controllers\InmobiliariaController::class;
+    Route::get('/tablero', [$c, 'bi'])->name('bi');
+    Route::get('/contabilidad', [$c, 'contabilidad'])->name('contabilidad');
+    Route::get('/contabilidad/vista', [$c, 'vistaPrevia'])->name('contabilidad.vista');
+    Route::put('/contabilidad/cuentas', [$c, 'guardarCuentas'])->name('contabilidad.cuentas');
+    Route::post('/contabilidad/cuentas/crear', [$c, 'crearCuentas'])->name('contabilidad.cuentas.crear');
+    Route::post('/contabilidad/generar', [$c, 'generar'])->name('contabilidad.generar');
+    Route::delete('/contabilidad/polizas/{poliza}', [$c, 'deshacer'])->whereNumber('poliza')->name('contabilidad.deshacer');
+});
+
 Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(function () {
 
 

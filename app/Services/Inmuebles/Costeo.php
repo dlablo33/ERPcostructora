@@ -27,12 +27,13 @@ class Costeo
 
     /** Tablas de costo de obra del proyecto y su columna de importe (sin IVA). */
     public const TABLAS = ['costos_directos' => 'subtotal', 'costos_indirectos' => 'subtotal', 'gastos_contratista' => 'monto'];
+    public const FECHAS = ['costos_directos' => 'fecha', 'costos_indirectos' => 'fecha', 'gastos_contratista' => 'fecha_gasto'];
 
     /** @return array<int, array{directos: float, indirectos: float, contratistas: float, total: float}> */
-    public static function obraPorProyecto(array $proyectoIds): array
+    public static function obraPorProyecto(array $proyectoIds, ?string $hasta = null): array
     {
         $res = [];
-        foreach (self::renglones($proyectoIds) as $id => $filas) {
+        foreach (self::renglones($proyectoIds, $hasta) as $id => $filas) {
             $t = fn ($tabla) => (float) collect($filas)->where('tabla', $tabla)->sum('monto');
             $d = $t('costos_directos'); $i = $t('costos_indirectos'); $c = $t('gastos_contratista');
             $res[$id] = ['directos' => $d, 'indirectos' => $i, 'contratistas' => $c, 'total' => $d + $i + $c];
@@ -41,13 +42,14 @@ class Costeo
     }
 
     /** Sumas por proyecto, tabla, destino e inmueble. @return array<int, array<int, array{tabla:string, destino:string, inmueble_id:?int, monto:float}>> */
-    public static function renglones(array $proyectoIds): array
+    public static function renglones(array $proyectoIds, ?string $hasta = null): array
     {
         $ids = array_values(array_unique(array_filter($proyectoIds)));
         $res = array_fill_keys($ids, []);
         if (!$ids) return [];
         foreach (self::TABLAS as $tabla => $campo) {
             $q = DB::table($tabla)->whereIn('proyecto_id', $ids)->whereNull('deleted_at')
+                ->when($hasta, fn ($q) => $q->where(self::FECHAS[$tabla], '<=', $hasta))
                 ->groupBy('proyecto_id', 'inmueble_id', 'destino_inm')
                 ->selectRaw("proyecto_id, inmueble_id, destino_inm, coalesce(sum($campo), 0) as total")->get();
             foreach ($q as $r) {
@@ -60,14 +62,15 @@ class Costeo
 
     /**
      * Calcula el costeo de una colección de inmuebles (sin consultas por cada uno).
+     * $hasta: fecha de corte (solo costos con fecha hasta ese día), para cierres contables.
      * @return array<int, array> por id de inmueble
      */
-    public static function calcular(Collection $inmuebles): array
+    public static function calcular(Collection $inmuebles, ?string $hasta = null): array
     {
         if ($inmuebles->isEmpty()) return [];
         $proyectoIds = $inmuebles->pluck('proyecto_id')->filter()->unique()->values()->all();
-        $renglones = self::renglones($proyectoIds);
-        $obra = self::obraPorProyecto($proyectoIds);
+        $renglones = self::renglones($proyectoIds, $hasta);
+        $obra = self::obraPorProyecto($proyectoIds, $hasta);
 
         // Todos los inmuebles de esos proyectos (no solo los filtrados) para repartir bien
         $hermanos = $proyectoIds ? Inmueble::whereIn('proyecto_id', $proyectoIds)->get(['id', 'proyecto_id', 'm2_terreno', 'm2_construccion'])->groupBy('proyecto_id') : collect();
@@ -79,6 +82,7 @@ class Costeo
         }
 
         $propios = DB::table('inmueble_costos')->whereIn('inmueble_id', $inmuebles->pluck('id'))->whereNull('deleted_at')
+            ->when($hasta, fn ($q) => $q->where(fn ($q) => $q->whereNull('fecha')->orWhere('fecha', '<=', $hasta)))
             ->groupBy('inmueble_id', 'categoria')->selectRaw('inmueble_id, categoria, sum(monto) as total')->get()->groupBy('inmueble_id');
         $prototipos = Prototipo::withTrashed()->whereIn('id', $inmuebles->pluck('prototipo_id')->filter()->unique())->get()->keyBy('id');
 
@@ -89,12 +93,13 @@ class Costeo
             $obraAsignada = round(array_sum($capas), 2);
             $porCategoria = collect($propios[$inm->id] ?? [])->mapWithKeys(fn ($r) => [$r->categoria => (float) $r->total])->all();
             $costosPropios = array_sum($porCategoria);
-            $total = (float) $inm->costo_adquisicion + $costosPropios + $obraAsignada;
+            $adquisicion = !$hasta || !$inm->fecha_adquisicion || $inm->fecha_adquisicion->toDateString() <= $hasta ? (float) $inm->costo_adquisicion : 0.0;
+            $total = $adquisicion + $costosPropios + $obraAsignada;
             $precio = (float) ($inm->precio_venta ?: $inm->precio_lista);
             $proto = $prototipos[$inm->prototipo_id] ?? null;
 
             $res[$inm->id] = [
-                'adquisicion' => (float) $inm->costo_adquisicion,
+                'adquisicion' => $adquisicion,
                 'propios' => $costosPropios,
                 'por_categoria' => $porCategoria,
                 'obra_proyecto' => $obraProyecto,
