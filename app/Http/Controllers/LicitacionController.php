@@ -580,17 +580,25 @@ class LicitacionController extends Controller
         Log::info('=== LICITACIONES: Marcar como Ganadora ID: ' . $id);
 
         try {
-            $licitacion = Licitacion::findOrFail($id);
-            $licitacion->estado = 'Adjudicada';
-            $licitacion->participa = true;
-            $licitacion->fecha_adjudicacion = now();
-            $licitacion->save();
+            return DB::transaction(function () use ($id) {
+                $licitacion = Licitacion::lockForUpdate()->findOrFail($id);
+                if (\App\Models\LicitacionOferta::where('licitacion_id', $id)->exists()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Registra la adjudicación desde la versión presentada en Ofertas.',
+                    ], 422);
+                }
+                $licitacion->estado = 'Adjudicada';
+                $licitacion->participa = true;
+                $licitacion->fecha_adjudicacion = now();
+                $licitacion->save();
 
-            return response()->json([
-                'success' => true,
-                'data' => $licitacion->fresh(['cliente', 'responsable']),
-                'message' => 'Licitación marcada como Adjudicada'
-            ]);
+                return response()->json([
+                    'success' => true,
+                    'data' => $licitacion->fresh(['cliente', 'responsable']),
+                    'message' => 'Licitación marcada como Adjudicada'
+                ]);
+            });
 
         } catch (\Exception $e) {
             return response()->json([

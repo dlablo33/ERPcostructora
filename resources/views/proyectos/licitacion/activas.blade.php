@@ -670,6 +670,12 @@
             `;
         }
 
+        acciones += `
+            <a href="/proyectos/cotizaciones?licitacion=${Number(licitacion.id)}" title="Abrir ofertas">
+                <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i>
+            </a>
+        `;
+
         if (puedeGanar) {
             acciones += `
                 <i class="fas fa-trophy" style="color: #ffc107; cursor: pointer; font-size: 14px;" title="Marcar como Ganadora" onclick="marcarGanadora(${licitacion.id})"></i>
@@ -940,29 +946,8 @@
         }
     };
 
-    window.marcarGanadora = async function(id) {
-        if (!confirm('¿Confirmas que esta licitación fue GANADA / ADJUDICADA?')) return;
-
-        try {
-            const response = await fetch(`${API_BASE}/${id}/ganar`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-                    'Accept': 'application/json'
-                }
-            });
-            const result = await response.json();
-
-            if (result.success) {
-                mostrarNotificacion(result.message || 'Licitación marcada como Adjudicada', 'success');
-                cargarLicitaciones();
-            } else {
-                mostrarNotificacion(result.message || 'Error al marcar', 'error');
-            }
-        } catch (error) {
-            mostrarNotificacion('Error al marcar como ganadora', 'error');
-        }
+    window.marcarGanadora = function(id) {
+        window.location.assign('/proyectos/cotizaciones?licitacion=' + encodeURIComponent(id));
     };
 
     window.abrirModalRechazar = function(id) {

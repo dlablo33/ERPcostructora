@@ -1274,7 +1274,12 @@ Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(func
         Route::get('/{id}', [LicitacionController::class, 'show'])->where('id','[0-9]+')->name('show');
     });
 
-    Route::get('/cotizaciones', function () { return view('proyectos.licitacion.presupuestos'); })->name('presupuestos_licitacion');
+    Route::get('/cotizaciones', [\App\Http\Controllers\LicitacionOfertaController::class, 'index'])->name('presupuestos_licitacion');
+    Route::prefix('licitaciones/{licitacion}/ofertas')->name('licitaciones.ofertas.')->controller(\App\Http\Controllers\LicitacionOfertaController::class)->group(function () {
+        Route::post('/', 'store')->name('store');
+        Route::post('/{oferta}/presentar', 'presentar')->whereNumber('oferta')->name('presentar');
+        Route::post('/{oferta}/adjudicar', 'adjudicar')->whereNumber('oferta')->name('adjudicar');
+    });
     Route::get('/analisis', [APUController::class, 'analisis'])->name('analisis');
 
     Route::prefix('apu')->name('apu.')->group(function () {
