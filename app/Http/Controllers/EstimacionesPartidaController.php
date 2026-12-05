@@ -6,7 +6,6 @@ namespace App\Http\Controllers;
 use App\Models\EstimacionesPartida;
 use App\Models\Proyecto;
 use App\Models\ProyectoPartida;
-use Illuminate\Validation\Rule;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -220,9 +219,7 @@ class EstimacionesPartidaController extends Controller
         try {
             $validated = $request->validate([
                 'proyecto_id' => 'required|exists:proyectos,id',
-                'partida_id' => ['required', Rule::exists('proyecto_partidas', 'id')
-                    ->where('proyecto_id', $request->input('proyecto_id'))
-                    ->whereNull('deleted_at')],
+                'partida_id' => 'required|exists:proyecto_partidas,id',
                 'fecha' => 'required|date',
                 'periodo_inicio' => 'nullable|date',
                 'periodo_fin' => 'nullable|date|after_or_equal:periodo_inicio',
@@ -298,9 +295,7 @@ class EstimacionesPartidaController extends Controller
             
             $validated = $request->validate([
                 'proyecto_id' => 'required|exists:proyectos,id',
-                'partida_id' => ['required', Rule::exists('proyecto_partidas', 'id')
-                    ->where('proyecto_id', $request->input('proyecto_id'))
-                    ->whereNull('deleted_at')],
+                'partida_id' => 'required|exists:proyecto_partidas,id',
                 'fecha' => 'required|date',
                 'periodo_inicio' => 'nullable|date',
                 'periodo_fin' => 'nullable|date|after_or_equal:periodo_inicio',
@@ -344,12 +339,6 @@ class EstimacionesPartidaController extends Controller
                 'message' => 'Estimación actualizada exitosamente'
             ]);
             
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error de validación',
-                'errors' => $e->errors(),
-            ], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error al actualizar estimación: ' . $e->getMessage());
