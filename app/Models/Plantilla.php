@@ -109,6 +109,8 @@ class Plantilla extends Model
         'pagar_por_liquidacion',
     ];
 
+    protected $hidden = ['password', '__userId__'];
+
     protected $casts = [
         'fecha_nacimiento' => 'date',
         'fecha_ingreso' => 'date',

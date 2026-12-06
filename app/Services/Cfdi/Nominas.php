@@ -49,22 +49,36 @@ class Nominas
         $e = Plantilla::where('plantilla_id', $n->empleado_id)->first();
         if (!$e) return ['El empleado de la nómina ya no existe'];
         if (!$n->detalle) $f[] = 'Recalcula la nómina: se calculó con el método anterior y no tiene el desglose fiscal';
-        $rfc = mb_strtoupper(trim((string) $e->rfc));
-        if (!preg_match('/^[A-ZÑ&]{4}\d{6}[A-Z\d]{3}$/u', $rfc) || in_array($rfc, ['XAXX010101000', 'XEXX010101000'], true)) {
-            $f[] = 'RFC del empleado (13 caracteres, persona física; no el genérico)';
-        }
-        if (!preg_match('/^[A-Z][AEIOUX][A-Z]{2}\d{6}[HM][A-Z]{5}[0-9A-Z]\d$/', strtoupper(trim((string) $e->curp)))) $f[] = 'CURP del empleado';
-        if (!preg_match('/^\d{5}$/', (string) $e->satcat_codigos_postales_codigo_postal)) $f[] = 'Código postal fiscal del empleado';
+        $f = array_merge($f, self::faltantesEmpleado($e));
         $regimen = $e->satcat_nomina_regimenes_clave ?: '02';
         $contrato = $e->satcat_nomina_contratos_clave ?: '01';
         if (self::conSeguridadSocial($regimen, $contrato)) {
-            if (!preg_match('/^\d{1,15}$/', (string) $e->numero_seguro_social)) $f[] = 'NSS del empleado';
-            if (!$e->fecha_ingreso) $f[] = 'Fecha de ingreso del empleado';
             $emisor ??= self::emisor($n);
             if (!self::registroPatronal($emisor)) $f[] = 'Registro patronal de la empresa (Configuración → Empresa → Facturación electrónica)';
         }
         if ((float) $n->neto_pagar < 0) $f[] = 'El neto a pagar no puede ser negativo';
         return $f;
+    }
+
+    public static function faltantesEmpleado(Plantilla $empleado): array
+    {
+        $faltantes = [];
+        $rfc = mb_strtoupper(trim((string) $empleado->rfc));
+        if (!preg_match('/^[A-ZÑ&]{4}\d{6}[A-Z\d]{3}$/u', $rfc) || in_array($rfc, ['XAXX010101000', 'XEXX010101000'], true)) {
+            $faltantes[] = 'RFC del empleado (13 caracteres, persona física; no el genérico)';
+        }
+        if (!preg_match('/^[A-Z][AEIOUX][A-Z]{2}\d{6}[HM][A-Z]{5}[0-9A-Z]\d$/', strtoupper(trim((string) $empleado->curp)))) {
+            $faltantes[] = 'CURP del empleado';
+        }
+        if (!preg_match('/^\d{5}$/', (string) $empleado->satcat_codigos_postales_codigo_postal)) {
+            $faltantes[] = 'Código postal fiscal del empleado';
+        }
+        if (self::conSeguridadSocial($empleado->satcat_nomina_regimenes_clave ?: '02', $empleado->satcat_nomina_contratos_clave ?: '01')) {
+            if (!preg_match('/^\d{1,15}$/', (string) $empleado->numero_seguro_social)) $faltantes[] = 'NSS del empleado';
+            if (!$empleado->fecha_ingreso) $faltantes[] = 'Fecha de ingreso del empleado';
+        }
+
+        return $faltantes;
     }
 
     private static function conSeguridadSocial(string $regimen, string $contrato): bool

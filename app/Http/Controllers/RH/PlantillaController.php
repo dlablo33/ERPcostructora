@@ -13,17 +13,23 @@ use App\Models\CatTipoCuenta;
 use App\Models\User;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\RH\PlantillaRequest;
-use App\Exports\PlantillaExport;
+use App\Exports\TablaExport;
+use App\Services\Cfdi\Nominas;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PlantillaController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('auth');
+    }
+
     /**
      * Display a listing of the resource.
      */
@@ -31,7 +37,7 @@ class PlantillaController extends Controller
     {
         try {
             // Obtener plantillas con el scope DataGrid
-            $plantillas = Plantilla::dataGrid()->get();
+            $plantillas = $this->consultaListado()->get();
             
             $totalPlantillas = $plantillas->count();
             $activos = $plantillas->whereIn('estatus', ['1', 'Activo'])->count();
@@ -282,11 +288,11 @@ class PlantillaController extends Controller
      */
     public function store(Request $request)
     {
+        $archivosNuevos = [];
         try {
             DB::beginTransaction();
             
             Log::info('=== INICIO CREACIÓN EMPLEADO ===');
-            Log::info('Datos recibidos:', $request->all());
             
             // Validar que coordinador_id exista en users si se proporciona
             if ($request->has('coordinador_id') && !empty($request->coordinador_id)) {
@@ -302,15 +308,15 @@ class PlantillaController extends Controller
             // Obtener datos del request
             $data = $this->prepareData($request);
             
-            Log::info('Datos preparados para guardar:', $data);
             
             // Crear empleado
             $plantilla = Plantilla::create($data);
             
             // Procesar documentos
-            $this->processDocuments($request, $plantilla);
+            $this->processDocuments($request, $plantilla, $archivosNuevos);
             
             DB::commit();
+            $archivosNuevos = [];
             
             Log::info('Empleado creado exitosamente:', ['id' => $plantilla->plantilla_id]);
             
@@ -338,7 +344,8 @@ class PlantillaController extends Controller
                 
         } catch (\Illuminate\Validation\ValidationException $e) {
             DB::rollBack();
-            Log::warning('Error de validación al crear empleado:', $e->errors());
+            Storage::disk('local')->delete($archivosNuevos);
+            Log::warning('Error de validación al crear empleado', ['campos' => array_keys($e->errors())]);
             
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
@@ -352,17 +359,17 @@ class PlantillaController extends Controller
             
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Error al crear empleado: ' . $e->getMessage());
-            Log::error($e->getTraceAsString());
+            Storage::disk('local')->delete($archivosNuevos);
+            Log::error('Error al crear empleado', ['tipo' => get_class($e)]);
             
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Error al crear el empleado: ' . $e->getMessage()
+                    'message' => 'No se pudo crear el empleado.'
                 ], 500);
             }
             
-            return back()->with('error', 'Error al crear el empleado: ' . $e->getMessage())
+            return back()->with('error', 'No se pudo crear el empleado.')
                 ->withInput();
         }
     }
@@ -422,7 +429,8 @@ class PlantillaController extends Controller
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => true,
-                    'data' => $plantilla
+                    'data' => $plantilla,
+                    'faltantes_nomina' => Nominas::faltantesEmpleado($plantilla),
                 ]);
             }
             
@@ -447,12 +455,12 @@ class PlantillaController extends Controller
      */
     public function update(Request $request, $id)
     {
+        $archivosNuevos = [];
         try {
             DB::beginTransaction();
             
             Log::info('=== INICIO ACTUALIZACIÓN EMPLEADO ===');
             Log::info('ID recibido: ' . $id);
-            Log::info('Datos recibidos:', $request->all());
             
             // Validar que coordinador_id exista en users si se proporciona
             if ($request->has('coordinador_id') && !empty($request->coordinador_id)) {
@@ -469,9 +477,10 @@ class PlantillaController extends Controller
                 $id = (int) $id;
             }
             
-            $plantilla = Plantilla::find($id);
+            $plantilla = Plantilla::lockForUpdate()->find($id);
             
             if (!$plantilla) {
+                DB::rollBack();
                 Log::error('Empleado no encontrado con ID: ' . $id);
                 
                 if ($request->wantsJson() || $request->is('api/*')) {
@@ -485,15 +494,16 @@ class PlantillaController extends Controller
             }
             
             // Preparar datos
-            $data = $this->prepareData($request);
+            $data = $this->prepareData($request, $plantilla);
             
             // Actualizar empleado
             $plantilla->update($data);
             
             // Procesar nuevos documentos
-            $this->processDocuments($request, $plantilla);
+            $this->processDocuments($request, $plantilla, $archivosNuevos);
             
             DB::commit();
+            $archivosNuevos = [];
             
             Log::info('Empleado actualizado exitosamente');
             
@@ -521,7 +531,8 @@ class PlantillaController extends Controller
                 
         } catch (\Illuminate\Validation\ValidationException $e) {
             DB::rollBack();
-            Log::warning('Error de validación al actualizar empleado:', $e->errors());
+            Storage::disk('local')->delete($archivosNuevos);
+            Log::warning('Error de validación al actualizar empleado', ['campos' => array_keys($e->errors())]);
             
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
@@ -535,17 +546,17 @@ class PlantillaController extends Controller
             
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Error al actualizar empleado: ' . $e->getMessage());
-            Log::error($e->getTraceAsString());
+            Storage::disk('local')->delete($archivosNuevos);
+            Log::error('Error al actualizar empleado', ['tipo' => get_class($e)]);
             
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Error al actualizar el empleado: ' . $e->getMessage()
+                    'message' => 'No se pudo actualizar el empleado.'
                 ], 500);
             }
             
-            return back()->with('error', 'Error al actualizar el empleado: ' . $e->getMessage())
+            return back()->with('error', 'No se pudo actualizar el empleado.')
                 ->withInput();
         }
     }
@@ -555,188 +566,140 @@ class PlantillaController extends Controller
      */
     public function destroy($id, Request $request)
     {
-        try {
-            Log::info('=== INICIO ELIMINACIÓN EMPLEADO ===');
-            Log::info('ID recibido: ' . $id);
-            
-            if (is_numeric($id)) {
-                $id = (int) $id;
-            }
-            
-            $plantilla = Plantilla::find($id);
-            
-            if (!$plantilla) {
-                Log::error('Empleado no encontrado con ID: ' . $id);
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Empleado no encontrado'
-                ], 404);
-            }
-            
-            // Eliminar documentos asociados y sus archivos físicos
-            $documentos = $plantilla->documentos;
-            foreach ($documentos as $documento) {
-                if ($documento->archivo && Storage::disk('public')->exists($documento->archivo)) {
-                    Storage::disk('public')->delete($documento->archivo);
-                }
-                $documento->delete();
-            }
-            
-            // Eliminar directorio del empleado si está vacío
-            $directorio = storage_path('app/public/documentos/empleados/' . $plantilla->plantilla_id);
-            if (File::exists($directorio) && File::isEmptyDirectory($directorio)) {
-                File::deleteDirectory($directorio);
-            }
-            
-            $plantilla->delete();
-            
-            Log::info('Empleado eliminado exitosamente');
-            
-            if ($request->wantsJson() || $request->is('api/*')) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Empleado eliminado exitosamente'
-                ]);
-            }
-            
-            return redirect()->route('plantilla.index')
-                ->with('success', 'Empleado eliminado exitosamente');
-            
-        } catch (\Exception $e) {
-            Log::error('Error al eliminar empleado: ' . $e->getMessage());
-            
-            if ($request->wantsJson() || $request->is('api/*')) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Error al eliminar el empleado: ' . $e->getMessage()
-                ], 500);
-            }
-            
-            return back()->with('error', 'Error al eliminar el empleado: ' . $e->getMessage());
+        $plantilla = Plantilla::findOrFail($id);
+        $plantilla->update(['estatus' => 'Baja']);
+
+        if ($request->wantsJson() || $request->is('api/*')) {
+            return response()->json(['success' => true, 'message' => 'Empleado dado de baja.']);
         }
+
+        return redirect()->route('plantilla.index')->with('success', 'Empleado dado de baja.');
     }
 
-    /**
-     * Prepare data from request for save/update
-     */
-    private function prepareData(Request $request)
+    private function prepareData(Request $request, ?Plantilla $actual = null): array
     {
-        $data = $request->all();
-        
-        // Convertir campos booleanos
-        $booleanFields = [
-            'operador', 'bono_asistencia', 'bono_productividad', 
-            'pension_alimenticia', 'reserva', 'bono_federal', 
-            'bono_administrativo', 'aplica_asistencia', 'fonacot', 
-            'pagar_por_liquidacion', 'borrado_logico'
+        $campos = [
+            'nombre', 'apellido_paterno', 'apellido_materno', 'estatus', 'numero_empleado_interno',
+            'fecha_ingreso', 'reclutador', 'rfc', 'curp', 'numero_seguro_social', 'alias', 'fecha_nacimiento',
+            'correo', 'celular', 'contacto_emergencia', 'numero_emergencia', 'calle', 'num_exterior', 'num_interior',
+            'satcat_codigos_postales_codigo_postal', 'satcat_paises_clave', 'estado', 'municipio',
+            'satcat_colonias_clave', 'satcat_localidades_clave', 'cat_area_id', 'cat_puesto_id', 'sueldo',
+            'coordinador_id', 'operador', 'cat_tipo_operador_id', 'cat_tipo_licencia_id', 'numero_licencia',
+            'vencimiento_licencia', 'satcat_nomina_contratos_clave', 'satcat_nomina_jornadas_clave',
+            'satcat_nomina_periodicidades_clave', 'satcat_nomina_regimenes_clave', 'cat_bancos_clave',
+            'cat_tipo_cuenta_id', 'cuenta', 'propietario', 'cuenta_sucursal', 'dias_vacaciones', 'prima_vacacional',
+            'aguinaldo', 'bono_asistencia', 'bono_productividad', 'aplica_asistencia', 'fonacot',
+            'pension_alimenticia', 'fecha_baja', 'motivo_baja_id', 'monto_mensual_infonavit', 'monto_diario_infonavit',
         ];
-        
-        foreach ($booleanFields as $field) {
-            if ($request->has($field)) {
-                $value = $request->$field;
-                if (is_string($value)) {
-                    $data[$field] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
-                } else {
-                    $data[$field] = (bool) $value;
-                }
-            } else {
-                $data[$field] = false;
+        $data = $request->only($campos);
+        $booleanos = ['operador', 'bono_asistencia', 'bono_productividad', 'aplica_asistencia', 'fonacot', 'pension_alimenticia'];
+        foreach (array_intersect_key($data, array_flip($booleanos)) as $campo => $valor) {
+            $data[$campo] = filter_var($valor, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $valor;
+        }
+        $data = array_map(fn ($valor) => is_string($valor) ? (trim($valor) === '' ? null : trim($valor)) : $valor, $data);
+
+        $reglas = array_fill_keys($campos, 'nullable|string|max:255');
+        $numeroEmpleado = Rule::unique('plantillas', 'numero_empleado_interno');
+        if ($actual) {
+            $numeroEmpleado->ignore($actual->getKey(), 'plantilla_id');
+        }
+        $reglas = array_replace($reglas, [
+            'nombre' => $actual ? 'sometimes|required|string|max:255' : 'required|string|max:255',
+            'estatus' => 'sometimes|required|in:1,0,Activo,Inactivo,Vacaciones,Baja',
+            'correo' => 'nullable|email|max:255',
+            'numero_empleado_interno' => ['nullable', 'string', 'max:50', $numeroEmpleado],
+            'cat_area_id' => 'nullable|integer|exists:areas,id',
+            'cat_puesto_id' => 'nullable|integer|exists:puestos,id',
+            'coordinador_id' => 'nullable|integer|exists:users,id',
+            'cat_tipo_operador_id' => 'nullable|integer',
+            'cat_tipo_licencia_id' => 'nullable|integer',
+            'cat_tipo_cuenta_id' => 'nullable|integer',
+            'motivo_baja_id' => 'nullable|integer',
+            'rfc' => 'nullable|string|max:20',
+            'curp' => 'nullable|string|max:20',
+            'satcat_codigos_postales_codigo_postal' => 'nullable|digits:5',
+            'satcat_nomina_contratos_clave' => 'nullable|exists:satcat_nomina_contratos,clave',
+            'satcat_nomina_jornadas_clave' => 'nullable|exists:satcat_nomina_jornadas,clave',
+            'satcat_nomina_periodicidades_clave' => 'nullable|exists:satcat_nomina_periodicidades,clave',
+            'satcat_nomina_regimenes_clave' => ['nullable', Rule::in(array_keys(\App\Models\SatcatNominaRegimen::DESCRIPCIONES))],
+            'dias_vacaciones' => 'nullable|integer|min:0',
+        ]);
+        foreach (['fecha_ingreso', 'fecha_nacimiento', 'fecha_baja', 'vencimiento_licencia'] as $campo) {
+            $reglas[$campo] = 'nullable|date';
+        }
+        foreach (['sueldo', 'prima_vacacional', 'aguinaldo', 'monto_mensual_infonavit', 'monto_diario_infonavit'] as $campo) {
+            $reglas[$campo] = 'nullable|numeric|min:0|max:99999999.99';
+        }
+        foreach ($booleanos as $campo) {
+            $reglas[$campo] = 'boolean';
+        }
+        $data = Validator::make($data, $reglas)->validate();
+
+        if (array_key_exists('cat_area_id', $data) || array_key_exists('cat_puesto_id', $data)) {
+            $area = array_key_exists('cat_area_id', $data) ? $data['cat_area_id'] : $actual?->cat_area_id;
+            $puesto = array_key_exists('cat_puesto_id', $data) ? $data['cat_puesto_id'] : $actual?->cat_puesto_id;
+            if ($puesto && !Puesto::whereKey($puesto)->where('area_id', $area)->exists()) {
+                throw ValidationException::withMessages(['cat_puesto_id' => 'El puesto debe pertenecer al área seleccionada.']);
             }
         }
-        
-        // Limpiar campos vacíos
-        foreach ($data as $key => $value) {
-            if ($value === '' || $value === null) {
-                $data[$key] = null;
-            }
-        }
-        
-        // Manejar arrays JSON (nomina_percepciones, nomina_deducciones, nomina_otros_pagos)
-        $jsonFields = ['nomina_percepciones', 'nomina_deducciones', 'nomina_otros_pagos'];
-        foreach ($jsonFields as $field) {
-            if ($request->has($field)) {
-                $value = $request->$field;
-                if (is_array($value)) {
-                    $data[$field] = json_encode($value);
-                }
-            }
-        }
-        
-        // Asegurar que los campos de texto estén en el formato correcto
-        if (isset($data['correo']) && $data['correo']) {
-            $data['correo'] = strtolower(trim($data['correo']));
-        }
-        
-        if (isset($data['rfc']) && $data['rfc']) {
-            $data['rfc'] = strtoupper(trim($data['rfc']));
-        }
-        
-        if (isset($data['curp']) && $data['curp']) {
-            $data['curp'] = strtoupper(trim($data['curp']));
-        }
-        
-        // Asegurar que coordinador_id sea null si está vacío
-        if (isset($data['coordinador_id']) && ($data['coordinador_id'] === '' || $data['coordinador_id'] === null)) {
-            $data['coordinador_id'] = null;
-        }
-        
+
         return $data;
     }
 
-    /**
-     * Process documents from request
-     */
-    private function processDocuments(Request $request, Plantilla $plantilla)
+    private function consultaListado()
     {
-        $documentos = [];
-        if ($request->has('documentos')) {
-            $documentos = is_string($request->documentos) ? json_decode($request->documentos, true) : $request->documentos;
+        return Plantilla::query()->leftJoin('areas', 'plantillas.cat_area_id', '=', 'areas.id')
+            ->leftJoin('puestos', 'plantillas.cat_puesto_id', '=', 'puestos.id')
+            ->leftJoin('users', 'plantillas.coordinador_id', '=', 'users.id')
+            ->select([
+                'plantillas.plantilla_id', 'plantillas.numero_empleado_interno', 'plantillas.nombre',
+                'plantillas.apellido_paterno', 'plantillas.apellido_materno', 'plantillas.estatus', 'plantillas.operador',
+                'areas.nombre as area_nombre', 'puestos.nombre as puesto_nombre', 'users.name as coordinador_nombre',
+            ])->orderBy('plantillas.nombre')->orderBy('plantillas.plantilla_id');
+    }
+
+    private function processDocuments(Request $request, Plantilla $plantilla, array &$archivosNuevos): void
+    {
+        $documentos = $request->input('documentos', []);
+        if (is_string($documentos)) {
+            $documentos = json_decode($documentos, true);
         }
-        
-        if (empty($documentos) || !is_array($documentos)) {
-            return;
-        }
-        
-        // Asegurar que el directorio existe
-        $directorio = storage_path('app/public/documentos/empleados/' . $plantilla->plantilla_id);
-        if (!File::exists($directorio)) {
-            File::makeDirectory($directorio, 0777, true);
-        }
-        
-        foreach ($documentos as $index => $doc) {
-            if (isset($doc['nombre']) && !empty($doc['nombre'])) {
-                // Verificar si ya existe un documento con ese nombre
-                $existe = EmpleadoDocumento::where('plantilla_id', $plantilla->plantilla_id)
-                                           ->where('nombre_documento', $doc['nombre'])
-                                           ->exists();
-                
-                if (!$existe) {
-                    $documentoCreado = EmpleadoDocumento::create([
-                        'plantilla_id' => $plantilla->plantilla_id,
-                        'nombre_documento' => $doc['nombre'],
-                        'archivo' => null,
-                        'tipo_archivo' => 'pending',
-                        'tamanio' => 0
-                    ]);
-                    
-                    // Subir archivo si existe
-                    if (isset($doc['tieneArchivo']) && $doc['tieneArchivo']) {
-                        foreach ($request->allFiles() as $key => $file) {
-                            if (strpos($key, 'documentos_archivo_') === 0 && $file) {
-                                $nombreArchivo = time() . '_' . $documentoCreado->id . '.' . $file->getClientOriginalExtension();
-                                $ruta = $file->storeAs('documentos/empleados/' . $plantilla->plantilla_id, $nombreArchivo, 'public');
-                                
-                                $documentoCreado->update([
-                                    'archivo' => $ruta,
-                                    'tipo_archivo' => $file->getClientOriginalExtension(),
-                                    'tamanio' => $file->getSize()
-                                ]);
-                                break;
-                            }
-                        }
-                    }
-                }
+        Validator::make(['documentos' => $documentos], [
+            'documentos' => 'array|list|max:20',
+            'documentos.*.nombre' => 'required|string|max:150|distinct',
+            'documentos.*.tieneArchivo' => 'required|boolean',
+        ])->validate();
+
+        foreach ($documentos as $indice => $datos) {
+            $nombre = trim($datos['nombre']);
+            if ($nombre === '') {
+                throw ValidationException::withMessages(['documentos' => 'Captura el nombre de cada documento.']);
             }
+            $documento = $plantilla->documentos()->firstOrNew(['nombre_documento' => $nombre]);
+            if ($datos['tieneArchivo']) {
+                $campo = 'documentos_archivo_' . $indice;
+                $archivo = $request->validate([$campo => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120'])[$campo];
+                $this->guardarDocumento($documento, $archivo, $plantilla->getKey(), $archivosNuevos);
+            } elseif (!$documento->exists) {
+                $documento->fill(['tipo_archivo' => 'pending', 'tamanio' => 0])->save();
+            }
+        }
+    }
+
+    private function guardarDocumento(EmpleadoDocumento $documento, $archivo, int $empleadoId, array &$archivosNuevos): void
+    {
+        $ruta = $archivo->store('documentos/empleados/' . $empleadoId, 'local');
+        if (!$ruta) {
+            throw ValidationException::withMessages(['archivo' => 'No se pudo guardar el documento.']);
+        }
+
+        $archivosNuevos[] = $ruta;
+        $anterior = $documento->archivo;
+        $documento->fill(['archivo' => $ruta, 'tipo_archivo' => $archivo->extension(), 'tamanio' => $archivo->getSize()])->save();
+        if ($anterior) {
+            DB::afterCommit(function () use ($anterior) {
+                Storage::disk('local')->delete($anterior);
+            });
         }
     }
 
@@ -746,7 +709,7 @@ class PlantillaController extends Controller
     public function getDataGrid(Request $request)
     {
         try {
-            $query = Plantilla::dataGrid();
+            $query = $this->consultaListado();
             
             // Aplicar filtros
             if ($request->has('buscar') && $request->buscar) {
@@ -755,9 +718,9 @@ class PlantillaController extends Controller
             
             if ($request->has('estatus') && $request->estatus !== '') {
                 if ($request->estatus === 'Activo') {
-                    $query->whereIn('estatus', ['1', 'Activo']);
+                    $query->whereIn('plantillas.estatus', ['1', 'Activo']);
                 } elseif ($request->estatus === 'Inactivo') {
-                    $query->whereIn('estatus', ['0', 'Inactivo', 'Baja']);
+                    $query->whereIn('plantillas.estatus', ['0', 'Inactivo', 'Baja']);
                 }
             }
             
@@ -765,7 +728,7 @@ class PlantillaController extends Controller
                 $query->where('operador', $request->operador === 'true');
             }
             
-            $plantillas = $query->get();
+            $plantillas = $query->get()->each->append(['nombre_completo', 'estatus_txt']);
             
             return response()->json([
                 'success' => true,
@@ -834,7 +797,6 @@ class PlantillaController extends Controller
         try {
             $buscar = $request->buscar;
             
-            Log::info('Exportando plantilla a Excel', ['buscar' => $buscar]);
             
             $nombreArchivo = 'plantilla_' . date('Y-m-d_His') . '.xlsx';
             
@@ -848,7 +810,7 @@ class PlantillaController extends Controller
             }
             
             // Para peticiones web, devolver el archivo directamente
-            return Excel::download(new PlantillaExport($buscar), $nombreArchivo);
+            return Excel::download($this->reportePlantilla($buscar), $nombreArchivo);
             
         } catch (\Exception $e) {
             Log::error('Error al exportar plantilla: ' . $e->getMessage());
@@ -873,7 +835,7 @@ class PlantillaController extends Controller
             $buscar = $request->buscar;
             $nombreArchivo = 'plantilla_' . date('Y-m-d_His') . '.xlsx';
             
-            return Excel::download(new PlantillaExport($buscar), $nombreArchivo);
+            return Excel::download($this->reportePlantilla($buscar), $nombreArchivo);
             
         } catch (\Exception $e) {
             Log::error('Error al descargar Excel: ' . $e->getMessage());
@@ -884,60 +846,45 @@ class PlantillaController extends Controller
     /**
      * Subir archivo físico de documento (endpoint separado)
      */
+    private function reportePlantilla(?string $buscar): TablaExport
+    {
+        $filas = $this->consultaListado()->buscar($buscar)->get()->map(fn ($empleado) => [
+            $empleado->numero_empleado_interno,
+            $empleado->nombre_completo,
+            $empleado->area_nombre,
+            $empleado->puesto_nombre,
+            $empleado->coordinador_nombre,
+            $empleado->estatus_txt,
+        ])->all();
+
+        return new TablaExport(['No. interno', 'Nombre', 'Área', 'Puesto', 'Coordinador', 'Estatus'], $filas, 'Plantilla');
+    }
+
     public function subirArchivoDocumento(Request $request, $id)
     {
+        $datos = $request->validate([
+            'documento_id' => 'required|integer',
+            'archivo' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+        ]);
+        $archivosNuevos = [];
         try {
-            $request->validate([
-                'documento_id' => 'required|exists:empleado_documentos,id',
-                'archivo' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120'
-            ]);
-            
-            $documento = EmpleadoDocumento::find($request->documento_id);
-            
-            if (!$documento || $documento->plantilla_id != $id) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Documento no encontrado'
-                ], 404);
-            }
-            
-            // Crear directorio si no existe
-            $directorio = storage_path('app/public/documentos/empleados/' . $id);
-            if (!File::exists($directorio)) {
-                File::makeDirectory($directorio, 0777, true);
-            }
-            
-            // Subir archivo
-            $archivo = $request->file('archivo');
-            $nombreArchivo = time() . '_' . $documento->id . '.' . $archivo->getClientOriginalExtension();
-            $ruta = $archivo->storeAs('documentos/empleados/' . $id, $nombreArchivo, 'public');
-            
-            // Actualizar registro
-            $documento->update([
-                'archivo' => $ruta,
-                'tipo_archivo' => $archivo->getClientOriginalExtension(),
-                'tamanio' => $archivo->getSize()
-            ]);
-            
-            return response()->json([
-                'success' => true,
-                'message' => 'Archivo subido correctamente',
-                'data' => [
-                    'id' => $documento->id,
-                    'ruta' => Storage::url($ruta)
-                ]
-            ]);
-            
-        } catch (\Exception $e) {
-            Log::error('Error al subir archivo: ' . $e->getMessage());
-            
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al subir archivo: ' . $e->getMessage()
-            ], 500);
+            $documento = DB::transaction(function () use ($datos, $id, &$archivosNuevos) {
+                $documento = EmpleadoDocumento::where('plantilla_id', $id)->lockForUpdate()->findOrFail($datos['documento_id']);
+                $this->guardarDocumento($documento, $datos['archivo'], (int) $id, $archivosNuevos);
+                return $documento;
+            });
+        } catch (\Throwable $error) {
+            Storage::disk('local')->delete($archivosNuevos);
+            throw $error;
         }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Archivo subido correctamente.',
+            'data' => ['id' => $documento->id, 'ruta' => url("/api/plantilla/{$id}/documentos/{$documento->id}/descargar")],
+        ]);
     }
-    
+
     /**
      * Obtener documentos de un empleado
      */
@@ -976,98 +923,32 @@ class PlantillaController extends Controller
      */
     public function eliminarDocumento($empleadoId, $documentoId)
     {
-        try {
-            $documento = EmpleadoDocumento::where('id', $documentoId)
-                                      ->where('plantilla_id', $empleadoId)
-                                      ->first();
-            
-            if (!$documento) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Documento no encontrado'
-                ], 404);
-            }
-            
-            // Eliminar archivo físico si existe
-            if ($documento->archivo && Storage::disk('public')->exists($documento->archivo)) {
-                Storage::disk('public')->delete($documento->archivo);
-            }
-            
-            $documento->delete();
-            
-            // Eliminar directorio si está vacío
-            $directorio = storage_path('app/public/documentos/empleados/' . $empleadoId);
-            if (File::exists($directorio) && File::isEmptyDirectory($directorio)) {
-                File::deleteDirectory($directorio);
-            }
-            
-            return response()->json([
-                'success' => true,
-                'message' => 'Documento eliminado correctamente'
-            ]);
-            
-        } catch (\Exception $e) {
-            Log::error('Error al eliminar documento: ' . $e->getMessage());
-            
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al eliminar documento: ' . $e->getMessage()
-            ], 500);
+        $documento = EmpleadoDocumento::where('plantilla_id', $empleadoId)->findOrFail($documentoId);
+        $documento->delete();
+        if ($documento->archivo) {
+            $this->discoDocumento($documento)->delete($documento->archivo);
         }
+
+        return response()->json(['success' => true, 'message' => 'Documento eliminado correctamente.']);
     }
-    
-    /**
-     * Descargar un documento
-     */
+
     public function descargarDocumento($empleadoId, $documentoId)
     {
-        try {
-            Log::info('Descargando documento', ['empleadoId' => $empleadoId, 'documentoId' => $documentoId]);
-            
-            $documento = EmpleadoDocumento::where('id', $documentoId)
-                                      ->where('plantilla_id', $empleadoId)
-                                      ->first();
-            
-            if (!$documento) {
-                Log::error('Documento no encontrado', ['empleadoId' => $empleadoId, 'documentoId' => $documentoId]);
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Documento no encontrado'
-                ], 404);
-            }
-            
-            if (!$documento->archivo) {
-                Log::error('Documento sin archivo', ['documento' => $documento]);
-                return response()->json([
-                    'success' => false,
-                    'message' => 'El documento no tiene archivo asociado'
-                ], 404);
-            }
-            
-            $rutaCompleta = storage_path('app/public/' . $documento->archivo);
-            
-            if (!file_exists($rutaCompleta)) {
-                Log::error('Archivo físico no existe', ['ruta' => $rutaCompleta]);
-                return response()->json([
-                    'success' => false,
-                    'message' => 'El archivo físico no existe'
-                ], 404);
-            }
-            
-            $nombreDescarga = $documento->nombre_documento . '.' . $documento->tipo_archivo;
-            
-            return response()->download($rutaCompleta, $nombreDescarga, [
-                'Content-Type' => mime_content_type($rutaCompleta),
-                'Content-Disposition' => 'attachment; filename="' . $nombreDescarga . '"'
-            ]);
-            
-        } catch (\Exception $e) {
-            Log::error('Error al descargar documento: ' . $e->getMessage());
-            
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al descargar documento: ' . $e->getMessage()
-            ], 500);
-        }
+        $documento = EmpleadoDocumento::where('plantilla_id', $empleadoId)->findOrFail($documentoId);
+        abort_unless($documento->archivo, 404);
+        $disco = $this->discoDocumento($documento);
+        abort_unless($disco->exists($documento->archivo), 404);
+
+        return $disco->download($documento->archivo, $documento->nombre_documento . '.' . $documento->tipo_archivo, [
+            'Content-Type' => 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    private function discoDocumento(EmpleadoDocumento $documento)
+    {
+        $privado = Storage::disk('local');
+        return $privado->exists($documento->archivo) ? $privado : Storage::disk('public');
     }
 }
