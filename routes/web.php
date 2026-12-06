@@ -1923,7 +1923,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/administracion/cuentascobrar/actualizar', [CuentasPorCobrarController::class, 'actualizar'])->name('cuentascobrar.actualizar');
 });
 
-Route::prefix('administracion/cuentaspago')->group(function () {
+Route::prefix('administracion/cuentaspago')->middleware('auth')->group(function () {
     Route::get('/pagos', [CuentasPorPagarController::class, 'index'])->name('cuentaspago.pagos');
     Route::get('/detalle/{id}', [CuentasPorPagarController::class, 'getDetallePago'])->where('id', '.*')->name('cuentaspago.detalle');
 });
