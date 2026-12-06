@@ -156,10 +156,10 @@
                         <div class="col-md-3 mb-3">
                             <label class="fw-bold">Periodicidad</label>
                             <select class="form-control" id="periodicidad">
-                                <option value="Mensual">Mensual</option>
-                                <option value="Trimestral">Trimestral</option>
-                                <option value="Semestral">Semestral</option>
-                                <option value="Anual">Anual</option>
+                                <option value="">Selecciona una opción</option>
+                                @foreach($periodicidades as $opcion)
+                                    <option value="{{ $opcion->clave }}">{{ $opcion->nombre }}</option>
+                                @endforeach
                             </select>
                         </div>
                     </div>
@@ -180,10 +180,10 @@
                         <div class="col-md-6 mb-3">
                             <label class="fw-bold">Cuenta Flujo Dinero</label>
                             <select class="form-control" id="cuenta_flujo_dinero">
-                                <option value="">-- Seleccione --</option>
-                                <option value="CFD-001">CFD-001 - Operación</option>
-                                <option value="CFD-002">CFD-002 - Inversión</option>
-                                <option value="CFD-003">CFD-003 - Financiamiento</option>
+                                <option value="">Selecciona una opción</option>
+                                @foreach($clasificacionesFlujo as $opcion)
+                                    <option value="{{ $opcion->clave }}">{{ $opcion->nombre }}</option>
+                                @endforeach
                             </select>
                         </div>
                     </div>
@@ -274,6 +274,17 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <script>
+function seleccionarCatalogoGasto(campo, valor) {
+    const selector = document.getElementById(campo);
+    selector.querySelector('option[data-historica]')?.remove();
+    if (valor && !Array.from(selector.options).some(opcion => opcion.value === valor)) {
+        const historica = new Option(valor + ' (histórico)', valor);
+        historica.dataset.historica = 'true';
+        selector.add(historica);
+    }
+    selector.value = valor || '';
+}
+
 $(document).ready(function() {
     console.log('Documento listo - Gastos Fijos');
     
@@ -402,6 +413,7 @@ $(document).ready(function() {
     }
     
     function limpiarFormulario() {
+        $('#formGastoFijo option[data-historica]').remove();
         $('#formGastoFijo')[0].reset();
         $('#gasto_fijo_id').val('');
         $('#fecha_inicio').val(new Date().toISOString().split('T')[0]);
@@ -548,10 +560,10 @@ $(document).ready(function() {
                 $('#fecha_inicio').val(g.fecha_inicio);
                 $('#fecha_fin').val(g.fecha_fin);
                 $('#importe').val(g.importe);
-                $('#periodicidad').val(g.periodicidad);
+                seleccionarCatalogoGasto('periodicidad', g.periodicidad);
                 $('#dia_cobro').val(g.dia_cobro);
                 $('#estatus').val(g.estatus);
-                $('#cuenta_flujo_dinero').val(g.cuenta_flujo_dinero);
+                seleccionarCatalogoGasto('cuenta_flujo_dinero', g.cuenta_flujo_dinero);
                 $('#uso_cfdi').val(g.satcat_uso_cfdi_clave);
                 $('#metodo_pago').val(g.satcat_metodos_pago_clave);
                 $('#forma_pago').val(g.satcat_formas_pago_clave);

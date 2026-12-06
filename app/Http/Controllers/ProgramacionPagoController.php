@@ -20,61 +20,9 @@ class ProgramacionPagoController extends Controller
         try {
             Log::info('=== INICIO INDEX PROGRAMACION PAGOS ===');
 
-            $totalProveedores = DB::table('proveedores')->count();
-            $totalProyectos = DB::table('proyectos')->count();
-
-            Log::info('Total proveedores en tabla: ' . $totalProveedores);
-            Log::info('Total proyectos en tabla: ' . $totalProyectos);
-
-            $proveedores = DB::table('proveedores')
-                ->select('id', 'nombre', 'rfc')
-                ->get();
-
-            Log::info('Proveedores encontrados (sin filtros): ' . $proveedores->count());
-
-            $proyectos = DB::table('proyectos')
-                ->select('id', 'codigo', 'nombre')
-                ->get();
-
-            Log::info('Proyectos encontrados (sin filtros): ' . $proyectos->count());
-
-            if ($proveedores->isEmpty()) {
-                Log::warning('No hay proveedores, creando uno de prueba...');
-                $proveedorId = DB::table('proveedores')->insertGetId([
-                    'nombre' => 'Proveedor de Prueba',
-                    'rfc' => 'PRUEBA01',
-                    'activo' => true,
-                    'created_at' => now(),
-                    'updated_at' => now()
-                ]);
-
-                $proveedores = DB::table('proveedores')
-                    ->select('id', 'nombre', 'rfc')
-                    ->get();
-
-                Log::info('Proveedor de prueba creado con ID: ' . $proveedorId);
-            }
-
-            if ($proyectos->isEmpty()) {
-                Log::warning('No hay proyectos, creando uno de prueba...');
-                $proyectoId = DB::table('proyectos')->insertGetId([
-                    'codigo' => 'PRO-001',
-                    'nombre' => 'Proyecto de Prueba',
-                    'status' => 'activo',
-                    'created_by' => 1,
-                    'created_at' => now(),
-                    'updated_at' => now()
-                ]);
-
-                $proyectos = DB::table('proyectos')
-                    ->select('id', 'codigo', 'nombre')
-                    ->get();
-
-                Log::info('Proyecto de prueba creado con ID: ' . $proyectoId);
-            }
-
-            $cuentasBancarias = DB::table('cuentas_bancarias')
-                ->where('activa', true)
+            $proveedores = Proveedor::activos()->orderBy('nombre')->get(['id', 'nombre', 'rfc']);
+            $proyectos = Proyecto::where('status', 'activo')->orderBy('codigo')->get(['id', 'codigo', 'nombre']);
+            $cuentasBancarias = CuentaBancaria::activas()->orderBy('numero_cuenta')
                 ->get(['id', 'banco_id', 'numero_cuenta']);
 
             return view('administracion.tesoreria.programacion', compact('proveedores', 'proyectos', 'cuentasBancarias'));

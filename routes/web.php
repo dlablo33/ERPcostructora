@@ -258,7 +258,9 @@ Route::prefix('admin')->middleware('auth')->group(function () {
     Route::get('/cuentasporpagar', [CuentasPorPagarController::class, 'index'])->name('admin.pagos');
     Route::get('/cfdi', function () { return view('administracion.facturacion.cfdi'); })->name('admin.cfdi');
     Route::get('/notadecredito', function () { return view('administracion.facturacion.nota'); })->name('admin.nota');
-    Route::get('/bitacora', function () { return view('administracion.facturacion.bitacora'); })->name('admin.bitacora');
+    Route::get('/bitacora', function () { return view('administracion.facturacion.bitacora', [
+        'tiposIncidencia' => App\Models\CatalogoAdministracion::opciones('incidencia'),
+    ]); })->name('admin.bitacora');
     Route::get('/comiciones', function () { return view('administracion.facturacion.comiciones'); })->name('admin.comiciones');
     Route::get('/contrarecibo', function () { return view('administracion.facturacion.contrarecibo'); })->name('admin.contrarecibo');
     Route::get('/factoraje', function () { return view('administracion.facturacion.factoraje'); })->name('admin.factoraje');
@@ -350,6 +352,12 @@ Route::prefix('admin')->middleware('auth')->group(function () {
     Route::get('/credito', function () { return view('administracion.operaciones.credito'); })->name('operaciones.credito');
     Route::get('/prepago', function () { return view('administracion.operaciones.prepago'); })->name('operaciones.prepago');
     Route::get('/cuentasavanzadas', function () { return view('administracion.cuentasavanzadas.cuentasavanzadas'); })->name('cuentasavanzadas.cuentasavanzadas');
+    Route::prefix('catalogos')->name('admin.catalogos.')->middleware('admin')->group(function () {
+        Route::get('/', fn () => view('administracion.cuentasavanzadas.cuentasavanzadas'))->name('index');
+        Route::get('/internos', [App\Http\Controllers\CatalogoAdministracionController::class, 'index'])->name('internos');
+        Route::post('/internos/{grupo}', [App\Http\Controllers\CatalogoAdministracionController::class, 'store'])->name('store');
+        Route::put('/internos/{opcion}', [App\Http\Controllers\CatalogoAdministracionController::class, 'update'])->name('update');
+    });
 
     Route::get('/api/clientes/{clienteId}/facturas-pendientes', [ChequeTransferenciaController::class, 'getFacturasCliente'])->name('api.clientes.facturas-pendientes');
     Route::get('/api/codigos-sat', [ChequeTransferenciaController::class, 'getCodigosSat'])->name('api.codigos-sat');
@@ -1621,24 +1629,24 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/monedas', [MonedaController::class, 'index'])->name('monedas.index');
     Route::get('/monedas/create', [MonedaController::class, 'create'])->name('monedas.create');
-    Route::post('/monedas', [MonedaController::class, 'store'])->name('monedas.store');
+    Route::post('/monedas', [MonedaController::class, 'store'])->middleware('admin')->name('monedas.store');
     Route::get('/monedas/{id}/edit', [MonedaController::class, 'edit'])->name('monedas.edit');
-    Route::put('/monedas/{id}', [MonedaController::class, 'update'])->name('monedas.update');
-    Route::delete('/monedas/{id}', [MonedaController::class, 'destroy'])->name('monedas.destroy');
+    Route::put('/monedas/{id}', [MonedaController::class, 'update'])->middleware('admin')->name('monedas.update');
+    Route::delete('/monedas/{id}', [MonedaController::class, 'destroy'])->middleware('admin')->name('monedas.destroy');
 
     Route::get('/tipos-cambio', [TipoCambioController::class, 'index'])->name('tipos-cambio.index');
     Route::get('/tipos-cambio/create', [TipoCambioController::class, 'create'])->name('tipos-cambio.create');
-    Route::post('/tipos-cambio', [TipoCambioController::class, 'store'])->name('tipos-cambio.store');
+    Route::post('/tipos-cambio', [TipoCambioController::class, 'store'])->middleware('admin')->name('tipos-cambio.store');
     Route::get('/tipos-cambio/{id}/edit', [TipoCambioController::class, 'edit'])->name('tipos-cambio.edit');
-    Route::put('/tipos-cambio/{id}', [TipoCambioController::class, 'update'])->name('tipos-cambio.update');
-    Route::delete('/tipos-cambio/{id}', [TipoCambioController::class, 'destroy'])->name('tipos-cambio.destroy');
+    Route::put('/tipos-cambio/{id}', [TipoCambioController::class, 'update'])->middleware('admin')->name('tipos-cambio.update');
+    Route::delete('/tipos-cambio/{id}', [TipoCambioController::class, 'destroy'])->middleware('admin')->name('tipos-cambio.destroy');
 
     Route::get('/bancos', [BancoController::class, 'index'])->name('bancos.index');
     Route::get('/bancos/create', [BancoController::class, 'create'])->name('bancos.create');
-    Route::post('/bancos', [BancoController::class, 'store'])->name('bancos.store');
+    Route::post('/bancos', [BancoController::class, 'store'])->middleware('admin')->name('bancos.store');
     Route::get('/bancos/{id}/edit', [BancoController::class, 'edit'])->name('bancos.edit');
-    Route::put('/bancos/{id}', [BancoController::class, 'update'])->name('bancos.update');
-    Route::delete('/bancos/{id}', [BancoController::class, 'destroy'])->name('bancos.destroy');
+    Route::put('/bancos/{id}', [BancoController::class, 'update'])->middleware('admin')->name('bancos.update');
+    Route::delete('/bancos/{id}', [BancoController::class, 'destroy'])->middleware('admin')->name('bancos.destroy');
 
     Route::get('/cuentas-bancarias', [CuentaBancariaController::class, 'index'])->name('cuentas-bancarias.index');
     Route::get('/cuentas-bancarias/create', [CuentaBancariaController::class, 'create'])->name('cuentas-bancarias.create');
@@ -1649,31 +1657,31 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/metodos-pago', [MetodoPagoController::class, 'index'])->name('metodos-pago.index');
     Route::get('/metodos-pago/create', [MetodoPagoController::class, 'create'])->name('metodos-pago.create');
-    Route::post('/metodos-pago', [MetodoPagoController::class, 'store'])->name('metodos-pago.store');
+    Route::post('/metodos-pago', [MetodoPagoController::class, 'store'])->middleware('admin')->name('metodos-pago.store');
     Route::get('/metodos-pago/{id}/edit', [MetodoPagoController::class, 'edit'])->name('metodos-pago.edit');
-    Route::put('/metodos-pago/{id}', [MetodoPagoController::class, 'update'])->name('metodos-pago.update');
-    Route::delete('/metodos-pago/{id}', [MetodoPagoController::class, 'destroy'])->name('metodos-pago.destroy');
+    Route::put('/metodos-pago/{id}', [MetodoPagoController::class, 'update'])->middleware('admin')->name('metodos-pago.update');
+    Route::delete('/metodos-pago/{id}', [MetodoPagoController::class, 'destroy'])->middleware('admin')->name('metodos-pago.destroy');
 
     Route::get('/tipos-ingreso', [TipoIngresoController::class, 'index'])->name('tipos-ingreso.index');
     Route::get('/tipos-ingreso/create', [TipoIngresoController::class, 'create'])->name('tipos-ingreso.create');
-    Route::post('/tipos-ingreso', [TipoIngresoController::class, 'store'])->name('tipos-ingreso.store');
+    Route::post('/tipos-ingreso', [TipoIngresoController::class, 'store'])->middleware('admin')->name('tipos-ingreso.store');
     Route::get('/tipos-ingreso/{id}/edit', [TipoIngresoController::class, 'edit'])->name('tipos-ingreso.edit');
-    Route::put('/tipos-ingreso/{id}', [TipoIngresoController::class, 'update'])->name('tipos-ingreso.update');
-    Route::delete('/tipos-ingreso/{id}', [TipoIngresoController::class, 'destroy'])->name('tipos-ingreso.destroy');
+    Route::put('/tipos-ingreso/{id}', [TipoIngresoController::class, 'update'])->middleware('admin')->name('tipos-ingreso.update');
+    Route::delete('/tipos-ingreso/{id}', [TipoIngresoController::class, 'destroy'])->middleware('admin')->name('tipos-ingreso.destroy');
 
     Route::get('/tipos-egreso', [TipoEgresoController::class, 'index'])->name('tipos-egreso.index');
     Route::get('/tipos-egreso/create', [TipoEgresoController::class, 'create'])->name('tipos-egreso.create');
-    Route::post('/tipos-egreso', [TipoEgresoController::class, 'store'])->name('tipos-egreso.store');
+    Route::post('/tipos-egreso', [TipoEgresoController::class, 'store'])->middleware('admin')->name('tipos-egreso.store');
     Route::get('/tipos-egreso/{id}/edit', [TipoEgresoController::class, 'edit'])->name('tipos-egreso.edit');
-    Route::put('/tipos-egreso/{id}', [TipoEgresoController::class, 'update'])->name('tipos-egreso.update');
-    Route::delete('/tipos-egreso/{id}', [TipoEgresoController::class, 'destroy'])->name('tipos-egreso.destroy');
+    Route::put('/tipos-egreso/{id}', [TipoEgresoController::class, 'update'])->middleware('admin')->name('tipos-egreso.update');
+    Route::delete('/tipos-egreso/{id}', [TipoEgresoController::class, 'destroy'])->middleware('admin')->name('tipos-egreso.destroy');
 
     Route::get('/categorias-gasto', [CategoriaGastoController::class, 'index'])->name('categorias-gasto.index');
     Route::get('/categorias-gasto/create', [CategoriaGastoController::class, 'create'])->name('categorias-gasto.create');
-    Route::post('/categorias-gasto', [CategoriaGastoController::class, 'store'])->name('categorias-gasto.store');
+    Route::post('/categorias-gasto', [CategoriaGastoController::class, 'store'])->middleware('admin')->name('categorias-gasto.store');
     Route::get('/categorias-gasto/{id}/edit', [CategoriaGastoController::class, 'edit'])->name('categorias-gasto.edit');
-    Route::put('/categorias-gasto/{id}', [CategoriaGastoController::class, 'update'])->name('categorias-gasto.update');
-    Route::delete('/categorias-gasto/{id}', [CategoriaGastoController::class, 'destroy'])->name('categorias-gasto.destroy');
+    Route::put('/categorias-gasto/{id}', [CategoriaGastoController::class, 'update'])->middleware('admin')->name('categorias-gasto.update');
+    Route::delete('/categorias-gasto/{id}', [CategoriaGastoController::class, 'destroy'])->middleware('admin')->name('categorias-gasto.destroy');
 
     Route::get('/movimientos', [MovimientoBancarioController::class, 'index'])->name('movimientos.index');
     Route::get('/movimientos/create', [MovimientoBancarioController::class, 'create'])->name('movimientos.create');

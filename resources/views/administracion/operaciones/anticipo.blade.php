@@ -766,7 +766,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 monedas.map(m => `<option value="${m.id}">${m.codigo} - ${m.nombre}</option>`).join('');
 
             const selForma = document.getElementById('formaPago');
-            selForma.innerHTML = formas_pago.map(f => `<option value="${f}">${f}</option>`).join('');
+            selForma.replaceChildren(new Option('Selecciona un medio de pago', ''));
+            formas_pago.forEach(forma => selForma.add(new Option(forma, forma)));
 
             const selEstatus = document.getElementById('estatus');
             selEstatus.innerHTML = estatus.map(e => `<option value="${e}">${e}</option>`).join('');
@@ -1138,6 +1139,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ============================
     const abrirModal = async (modo, id = null) => {
         await cargarCatalogos();
+        document.querySelector('#formaPago option[data-historica]')?.remove();
         formAnticipo.reset();
         anticipoIdInput.value = '';
 
@@ -1150,7 +1152,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 document.getElementById('proveedorId').value = d.proveedor_id || '';
                 document.getElementById('cuentaBancariaId').value = d.cuenta_bancaria_id || '';
                 document.getElementById('monedaId').value = d.moneda_id || '';
-                document.getElementById('formaPago').value = d.forma_pago || '';
+                const selectorForma = document.getElementById('formaPago');
+                if (d.forma_pago && !Array.from(selectorForma.options).some(opcion => opcion.value === d.forma_pago)) {
+                    const historica = new Option(d.forma_pago + ' (histórico)', d.forma_pago);
+                    historica.dataset.historica = 'true';
+                    selectorForma.add(historica);
+                }
+                selectorForma.value = d.forma_pago || '';
                 document.getElementById('fecha').value = d.fecha || '';
                 document.getElementById('referencia').value = d.referencia || '';
                 document.getElementById('referenciaBancaria').value = d.referencia_bancaria || '';

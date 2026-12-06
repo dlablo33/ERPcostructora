@@ -333,12 +333,10 @@
                 <div class="col-md-6">
                   <label class="form-label">Tipo de incidencia *</label>
                   <select class="form-select" name="tipo_incidencia" id="nuevoTipoInc">
-                    <option value="mecanica">Mecánica</option>
-                    <option value="personal">Personal</option>
-                    <option value="material">Material</option>
-                    <option value="seguridad">Seguridad</option>
-                    <option value="clima">Clima</option>
-                    <option value="otros">Otros</option>
+                    <option value="">Selecciona un tipo</option>
+                    @foreach($tiposIncidencia as $tipoIncidencia)
+                        <option value="{{ $tipoIncidencia->clave }}">{{ $tipoIncidencia->nombre }}</option>
+                    @endforeach
                   </select>
                 </div>
                 <div class="col-md-6">

@@ -220,14 +220,16 @@ class ProyeccionFlujoController extends Controller
             ->where('g.importe', '>', 0);
         if ($proyecto) $q->where('g.proyecto_id', $proyecto);
 
-        $pasos = ['semanal' => [7, 0], 'quincenal' => [15, 0], 'mensual' => [0, 1], 'bimestral' => [0, 2],
-            'trimestral' => [0, 3], 'semestral' => [0, 6], 'anual' => [0, 12]];
+        $pasos = \App\Models\CatalogoAdministracion::opciones('periodicidad', true)
+            ->keyBy(fn ($opcion) => mb_strtolower($opcion->clave));
         $hoy = now()->toDateString();
         $out = collect();
 
         foreach ($q->get(['g.descripcion', 'g.importe', 'g.fecha_inicio', 'g.fecha_fin', 'g.periodicidad', 'g.dia_cobro',
             'pr.nombre as proveedor', 'p.nombre as proyecto']) as $g) {
-            [$dias, $meses] = $pasos[mb_strtolower((string) $g->periodicidad)] ?? [0, 1];
+            $periodicidad = $pasos->get(mb_strtolower((string) $g->periodicidad));
+            $dias = $periodicidad?->unidad === 'dias' ? $periodicidad->intervalo : 0;
+            $meses = $dias ? 0 : ($periodicidad?->intervalo ?? 1);
             $limite = min($fin, $g->fecha_fin ?: $fin);
             $f = Carbon::parse($g->fecha_inicio ?: $inicio);
             if ($meses && $g->dia_cobro) $f->day(min((int) $g->dia_cobro, $f->daysInMonth));
@@ -237,7 +239,7 @@ class ProyeccionFlujoController extends Controller
                 if ($f->toDateString() >= $desde) {
                     $out->push($this->partida('egreso', 'Gastos fijos', $f->toDateString(), (float) $g->importe, [
                         'proyecto' => $g->proyecto, 'tercero' => $g->proveedor,
-                        'concepto' => $g->descripcion . ' (' . ($g->periodicidad ?: 'Mensual') . ')', 'estatus' => 'Recurrente',
+                        'concepto' => $g->descripcion . ' (' . ($periodicidad?->nombre ?? ($g->periodicidad ?: 'Mensual')) . ')', 'estatus' => 'Recurrente',
                     ]));
                 }
                 $dias ? $f->addDays($dias) : $f->addMonthsNoOverflow($meses);

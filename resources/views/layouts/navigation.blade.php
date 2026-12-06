@@ -2325,9 +2325,9 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                         @endphp
 
                         @if($adminCuentasAvanzadas)
-                            <div class="sidebar-submenu-item" onclick="navigateTo('Cuentas Avanzadas', 'administracion', '{{ route('cuentasavanzadas.cuentasavanzadas') }}', 'fa-cogs')">
-                                <div class="flex items-center flex-1"><i class="fas fa-cogs"></i><span>Cuentas Avanzadas</span></div>
-                                <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Cuentas Avanzadas', 'administracion', 'fa-cogs', this)"></i>
+                            <div class="sidebar-submenu-item" onclick="navigateTo('Catálogos de Administración', 'administracion', '{{ route('cuentasavanzadas.cuentasavanzadas') }}', 'fa-cogs')">
+                                <div class="flex items-center flex-1"><i class="fas fa-cogs"></i><span>Catálogos de Administración</span></div>
+                                <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Catálogos de Administración', 'administracion', 'fa-cogs', this)"></i>
                             </div>
                         @endif
                         @if($adminRegistroCuentas)

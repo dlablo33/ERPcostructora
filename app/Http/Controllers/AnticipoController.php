@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Moneda;
+use App\Models\MetodoPago;
+use Illuminate\Validation\Rule;
 
 class AnticipoController extends Controller
 {
@@ -106,7 +108,8 @@ class AnticipoController extends Controller
             'proveedor_id'        => 'required|exists:proveedores,id',
             'cuenta_bancaria_id'  => 'nullable|exists:cuentas_bancarias,id',
             'moneda_id'           => 'required|exists:monedas,id',
-            'forma_pago'          => 'required|string|max:50',
+            'forma_pago'          => ['required', 'string', 'max:50',
+                Rule::exists(MetodoPago::class, 'nombre')->where('activo', true)],
             'fecha'               => 'required|date',
             'referencia'          => 'required|string|max:100|unique:anticipos,referencia',
             'referencia_bancaria' => 'nullable|string|max:100',
@@ -205,11 +208,15 @@ class AnticipoController extends Controller
      */
     public function update(Request $request, $id)
     {
+        $formaActual = Anticipo::whereKey($id)->value('forma_pago');
+
         $validator = Validator::make($request->all(), [
             'proveedor_id'        => 'required|exists:proveedores,id',
             'cuenta_bancaria_id'  => 'nullable|exists:cuentas_bancarias,id',
             'moneda_id'           => 'required|exists:monedas,id',
-            'forma_pago'          => 'required|string|max:50',
+            'forma_pago'          => ['required', 'string', 'max:50', $request->input('forma_pago') === $formaActual
+                ? Rule::in([$formaActual])
+                : Rule::exists(MetodoPago::class, 'nombre')->where('activo', true)],
             'fecha'               => 'required|date',
             'referencia'          => 'required|string|max:100|unique:anticipos,referencia,' . $id,
             'referencia_bancaria' => 'nullable|string|max:100',
@@ -496,7 +503,7 @@ class AnticipoController extends Controller
             });
 
         // Monedas
-        $monedas = Moneda::select('id', 'codigo', 'nombre', 'simbolo')
+        $monedas = Moneda::where('activa', true)->select('id', 'codigo', 'nombre', 'simbolo')
             ->orderBy('codigo')
             ->get();
 
@@ -505,7 +512,7 @@ class AnticipoController extends Controller
             'proveedores' => $proveedores,
             'cuentas'     => $cuentas,
             'monedas'     => $monedas,
-            'formas_pago' => ['Transferencia', 'Cheque', 'Efectivo', 'Tarjeta', 'Otro'],
+            'formas_pago' => MetodoPago::activos()->orderBy('nombre')->distinct()->pluck('nombre'),
             'estatus'     => ['Pendiente', 'Aprobado', 'Rechazado', 'Liquidado', 'Cancelado'],
         ]);
     } catch (\Exception $e) {

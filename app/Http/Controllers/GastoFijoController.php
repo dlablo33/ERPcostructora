@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\GastoFijo;
+use App\Models\CatalogoAdministracion;
+use Illuminate\Validation\Rule;
 use App\Models\Proveedor;
 use App\Models\Proyecto;
 use App\Models\CuentaContable;
@@ -32,7 +34,13 @@ class GastoFijoController extends Controller
             ->orderBy('codigo')
             ->get(['id', 'codigo', 'nombre']);
         
-        return view('administracion.presupuestos.gastos', compact('proveedores', 'proyectos', 'cuentasContables'));
+        return view('administracion.presupuestos.gastos', [
+            'proveedores' => $proveedores,
+            'proyectos' => $proyectos,
+            'cuentasContables' => $cuentasContables,
+            'periodicidades' => CatalogoAdministracion::opciones('periodicidad'),
+            'clasificacionesFlujo' => CatalogoAdministracion::opciones('flujo'),
+        ]);
     }
     
     /**
@@ -126,12 +134,12 @@ class GastoFijoController extends Controller
                 'fecha_inicio' => 'required|date',
                 'fecha_fin' => 'nullable|date|after_or_equal:fecha_inicio',
                 'importe' => 'required|numeric|min:0',
-                'periodicidad' => 'nullable|string|in:Mensual,Trimestral,Semestral,Anual',
+                'periodicidad' => ['required', 'string', 'max:20', CatalogoAdministracion::claveActiva('periodicidad')],
                 'dia_cobro' => 'nullable|integer|min:1|max:31',
                 'dia_mes_cobro' => 'nullable|integer|min:1|max:31',
                 'mes_inicio_cobro' => 'nullable|integer|min:1|max:12',
                 'estatus' => 'nullable|string|in:Activo,Inactivo,Pendiente',
-                'cuenta_flujo_dinero' => 'nullable|string|max:50',
+                'cuenta_flujo_dinero' => ['nullable', 'string', 'max:50', CatalogoAdministracion::claveActiva('flujo')],
                 'uso_cfdi' => 'nullable|string|max:10',
                 'metodo_pago' => 'nullable|string|max:10',
                 'forma_pago' => 'nullable|string|max:10'
@@ -145,7 +153,7 @@ class GastoFijoController extends Controller
                 'fecha_inicio' => $request->fecha_inicio,
                 'fecha_fin' => $request->fecha_fin,
                 'importe' => floatval($request->importe),
-                'periodicidad' => $request->periodicidad ?? 'Mensual',
+                'periodicidad' => $validated['periodicidad'],
                 'dia_cobro' => $request->dia_cobro,
                 'dia_mes_cobro' => $request->dia_mes_cobro,
                 'mes_inicio_cobro' => $request->mes_inicio_cobro,
@@ -164,6 +172,8 @@ class GastoFijoController extends Controller
                 'gasto_fijo_id' => $gasto->gasto_fijo_id
             ]);
             
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => $e->validator->errors()->first()], 422);
         } catch (\Exception $e) {
             Log::error('Error al guardar: ' . $e->getMessage());
             return response()->json([
@@ -223,7 +233,10 @@ class GastoFijoController extends Controller
     {
         try {
             $gasto = GastoFijo::findOrFail($id);
-            
+            if (!$request->filled('periodicidad')) {
+                $request->merge(['periodicidad' => $gasto->periodicidad ?: 'Mensual']);
+            }
+
             $validated = $request->validate([
                 'proveedor_id' => 'required|exists:proveedores,id',
                 'proyecto_id' => 'nullable|exists:proyectos,id',
@@ -232,12 +245,16 @@ class GastoFijoController extends Controller
                 'fecha_inicio' => 'required|date',
                 'fecha_fin' => 'nullable|date|after_or_equal:fecha_inicio',
                 'importe' => 'required|numeric|min:0',
-                'periodicidad' => 'nullable|string|in:Mensual,Trimestral,Semestral,Anual',
+                'periodicidad' => ['required', 'string', 'max:20',
+                    $request->input('periodicidad') === $gasto->periodicidad
+                        ? Rule::in([$gasto->periodicidad]) : CatalogoAdministracion::claveActiva('periodicidad')],
                 'dia_cobro' => 'nullable|integer|min:1|max:31',
                 'dia_mes_cobro' => 'nullable|integer|min:1|max:31',
                 'mes_inicio_cobro' => 'nullable|integer|min:1|max:12',
                 'estatus' => 'nullable|string|in:Activo,Inactivo,Pendiente',
-                'cuenta_flujo_dinero' => 'nullable|string|max:50',
+                'cuenta_flujo_dinero' => ['nullable', 'string', 'max:50',
+                    $request->input('cuenta_flujo_dinero') === $gasto->cuenta_flujo_dinero
+                        ? Rule::in([$gasto->cuenta_flujo_dinero]) : CatalogoAdministracion::claveActiva('flujo')],
                 'uso_cfdi' => 'nullable|string|max:10',
                 'metodo_pago' => 'nullable|string|max:10',
                 'forma_pago' => 'nullable|string|max:10'
@@ -251,7 +268,7 @@ class GastoFijoController extends Controller
                 'fecha_inicio' => $request->fecha_inicio,
                 'fecha_fin' => $request->fecha_fin,
                 'importe' => floatval($request->importe),
-                'periodicidad' => $request->periodicidad ?? 'Mensual',
+                'periodicidad' => $validated['periodicidad'],
                 'dia_cobro' => $request->dia_cobro,
                 'dia_mes_cobro' => $request->dia_mes_cobro,
                 'mes_inicio_cobro' => $request->mes_inicio_cobro,
@@ -267,6 +284,8 @@ class GastoFijoController extends Controller
                 'message' => 'Gasto fijo actualizado correctamente'
             ]);
             
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => $e->validator->errors()->first()], 422);
         } catch (\Exception $e) {
             Log::error('Error en update: ' . $e->getMessage());
             return response()->json([

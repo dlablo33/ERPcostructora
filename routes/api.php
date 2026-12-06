@@ -93,69 +93,69 @@ Route::get('/movimientos-bancarios', [MovimientoBancarioController::class, 'getD
 // MONEDAS API
 // ==========================================
 Route::get('/monedas', [MonedaController::class, 'index']);
-Route::post('/monedas', [MonedaController::class, 'store']);
+Route::post('/monedas', [MonedaController::class, 'store'])->middleware(['web', 'auth', 'admin']);
 Route::get('/monedas/{id}', [MonedaController::class, 'show']);
-Route::put('/monedas/{id}', [MonedaController::class, 'update']);
-Route::delete('/monedas/{id}', [MonedaController::class, 'destroy']);
+Route::put('/monedas/{id}', [MonedaController::class, 'update'])->middleware(['web', 'auth', 'admin']);
+Route::delete('/monedas/{id}', [MonedaController::class, 'destroy'])->middleware(['web', 'auth', 'admin']);
 Route::get('/monedas-activas', [MonedaController::class, 'getActivas']);
 
 // ==========================================
 // BANCOS API
 // ==========================================
 Route::get('/bancos', [BancoController::class, 'index']);
-Route::post('/bancos', [BancoController::class, 'store']);
+Route::post('/bancos', [BancoController::class, 'store'])->middleware(['web', 'auth', 'admin']);
 Route::get('/bancos/{id}', [BancoController::class, 'show']);
-Route::put('/bancos/{id}', [BancoController::class, 'update']);
-Route::delete('/bancos/{id}', [BancoController::class, 'destroy']);
+Route::put('/bancos/{id}', [BancoController::class, 'update'])->middleware(['web', 'auth', 'admin']);
+Route::delete('/bancos/{id}', [BancoController::class, 'destroy'])->middleware(['web', 'auth', 'admin']);
 Route::get('/bancos-activos', [BancoController::class, 'getActivos']);
 
 // ==========================================
 // TIPOS DE INGRESO API
 // ==========================================
 Route::get('/tipos-ingreso', [TipoIngresoController::class, 'index']);
-Route::post('/tipos-ingreso', [TipoIngresoController::class, 'store']);
+Route::post('/tipos-ingreso', [TipoIngresoController::class, 'store'])->middleware(['web', 'auth', 'admin']);
 Route::get('/tipos-ingreso/{id}', [TipoIngresoController::class, 'show']);
-Route::put('/tipos-ingreso/{id}', [TipoIngresoController::class, 'update']);
-Route::delete('/tipos-ingreso/{id}', [TipoIngresoController::class, 'destroy']);
+Route::put('/tipos-ingreso/{id}', [TipoIngresoController::class, 'update'])->middleware(['web', 'auth', 'admin']);
+Route::delete('/tipos-ingreso/{id}', [TipoIngresoController::class, 'destroy'])->middleware(['web', 'auth', 'admin']);
 Route::get('/tipos-ingreso-activos', [TipoIngresoController::class, 'getActivos']);
 
 // ==========================================
 // TIPOS DE EGRESO API
 // ==========================================
 Route::get('/tipos-egreso', [TipoEgresoController::class, 'index']);
-Route::post('/tipos-egreso', [TipoEgresoController::class, 'store']);
+Route::post('/tipos-egreso', [TipoEgresoController::class, 'store'])->middleware(['web', 'auth', 'admin']);
 Route::get('/tipos-egreso/{id}', [TipoEgresoController::class, 'show']);
-Route::put('/tipos-egreso/{id}', [TipoEgresoController::class, 'update']);
-Route::delete('/tipos-egreso/{id}', [TipoEgresoController::class, 'destroy']);
+Route::put('/tipos-egreso/{id}', [TipoEgresoController::class, 'update'])->middleware(['web', 'auth', 'admin']);
+Route::delete('/tipos-egreso/{id}', [TipoEgresoController::class, 'destroy'])->middleware(['web', 'auth', 'admin']);
 Route::get('/tipos-egreso-activos', [TipoEgresoController::class, 'getActivos']);
 
 // ==========================================
 // MÉTODOS DE PAGO API
 // ==========================================
 Route::get('/metodos-pago', [MetodoPagoController::class, 'index']);
-Route::post('/metodos-pago', [MetodoPagoController::class, 'store']);
+Route::post('/metodos-pago', [MetodoPagoController::class, 'store'])->middleware(['web', 'auth', 'admin']);
 Route::get('/metodos-pago/{id}', [MetodoPagoController::class, 'show']);
-Route::put('/metodos-pago/{id}', [MetodoPagoController::class, 'update']);
-Route::delete('/metodos-pago/{id}', [MetodoPagoController::class, 'destroy']);
+Route::put('/metodos-pago/{id}', [MetodoPagoController::class, 'update'])->middleware(['web', 'auth', 'admin']);
+Route::delete('/metodos-pago/{id}', [MetodoPagoController::class, 'destroy'])->middleware(['web', 'auth', 'admin']);
 Route::get('/metodos-pago-activos', [MetodoPagoController::class, 'getActivos']);
 
 // ==========================================
 // TIPOS DE CAMBIO API
 // ==========================================
 Route::get('/tipos-cambio', [TipoCambioController::class, 'index']);
-Route::post('/tipos-cambio', [TipoCambioController::class, 'store']);
+Route::post('/tipos-cambio', [TipoCambioController::class, 'store'])->middleware(['web', 'auth', 'admin']);
 Route::get('/tipos-cambio/{id}', [TipoCambioController::class, 'show']);
-Route::put('/tipos-cambio/{id}', [TipoCambioController::class, 'update']);
-Route::delete('/tipos-cambio/{id}', [TipoCambioController::class, 'destroy']);
+Route::put('/tipos-cambio/{id}', [TipoCambioController::class, 'update'])->middleware(['web', 'auth', 'admin']);
+Route::delete('/tipos-cambio/{id}', [TipoCambioController::class, 'destroy'])->middleware(['web', 'auth', 'admin']);
 
 // ==========================================
 // CATEGORÍAS DE GASTO API
 // ==========================================
 Route::get('/categorias-gasto', [CategoriaGastoController::class, 'index']);
-Route::post('/categorias-gasto', [CategoriaGastoController::class, 'store']);
+Route::post('/categorias-gasto', [CategoriaGastoController::class, 'store'])->middleware(['web', 'auth', 'admin']);
 Route::get('/categorias-gasto/{id}', [CategoriaGastoController::class, 'show']);
-Route::put('/categorias-gasto/{id}', [CategoriaGastoController::class, 'update']);
-Route::delete('/categorias-gasto/{id}', [CategoriaGastoController::class, 'destroy']);
+Route::put('/categorias-gasto/{id}', [CategoriaGastoController::class, 'update'])->middleware(['web', 'auth', 'admin']);
+Route::delete('/categorias-gasto/{id}', [CategoriaGastoController::class, 'destroy'])->middleware(['web', 'auth', 'admin']);
 
 // ==========================================
 // ROLES Y PUESTOS API

@@ -339,13 +339,11 @@
                     <div>
                         <label style="display: block; margin-bottom: 5px; font-weight: 600;">Tipo de Incidencia</label>
                         <select name="tipo_incidencia" style="width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
-                            <option value="mecanica">Mecánica</option>
-                            <option value="personal">Personal</option>
-                            <option value="material">Material</option>
-                            <option value="seguridad">Seguridad</option>
-                            <option value="clima">Clima</option>
-                            <option value="otros">Otros</option>
-                        </select>
+                    <option value="">Selecciona un tipo</option>
+                    @foreach($tiposIncidencia as $tipoIncidencia)
+                        <option value="{{ $tipoIncidencia->clave }}">{{ $tipoIncidencia->nombre }}</option>
+                    @endforeach
+                  </select>
                     </div>
                     <div>
                         <label style="display: block; margin-bottom: 5px; font-weight: 600;">Prioridad</label>

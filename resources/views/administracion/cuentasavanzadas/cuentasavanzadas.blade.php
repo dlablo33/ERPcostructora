@@ -6,12 +6,22 @@
         <div class="card mt-2">
             <div class="card-header" style="background-color: #ffffff; border-bottom: 2px solid #083CAE; padding: 15px 20px;">
                 <h1 style="color: #083CAE !important; font-weight: bold; margin: 0; font-size: 28px; text-align: center;">
-                    <i class="fas fa-cogs"></i> Catálogos Adminitracion
+                    <i class="fas fa-cogs"></i> Catálogos de Administración
                 </h1>
                 <p style="text-align: center; color: #f4f6f9; margin-top: 5px;">Administración de monedas, tipos de cambio, bancos, métodos de pago, tipos de ingreso/egreso y categorías de gastos</p>
             </div>
 
             <div class="card-body p-4">
+                <div class="d-flex flex-wrap mb-3" style="gap: .5rem;">
+                    @if(in_array(auth()->user()?->rol, ['Administrador', 'admin', 'super_admin'], true))
+                        @foreach(\App\Models\CatalogoAdministracion::GRUPOS as $grupo => $nombre)
+                            <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.catalogos.internos', compact('grupo')) }}">{{ $nombre }}</a>
+                        @endforeach
+                    @endif
+                    <a class="btn btn-outline-primary btn-sm" href="{{ route('proveedores.index') }}">Proveedores</a>
+                    <a class="btn btn-outline-primary btn-sm" href="{{ route('registro.cuentas') }}">Cuentas contables</a>
+                    <a class="btn btn-outline-primary btn-sm" href="{{ route('cuentas-bancarias.index') }}">Cuentas bancarias</a>
+                </div>
                 <!-- Pestañas de navegación -->
                 <ul class="nav nav-tabs" id="catalogosTab" role="tablist" style="border-bottom: 2px solid #083CAE; margin-bottom: 20px;">
                     <li class="nav-item" role="presentation">
@@ -618,13 +628,19 @@
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
 // ==================== FUNCIONES GENERALES ====================
+function catalogoTexto(valor) {
+    const elemento = document.createElement('span');
+    elemento.textContent = valor ?? '';
+    return elemento.innerHTML;
+}
+
 function mostrarNotificacion(mensaje, tipo) {
     const alertDiv = document.createElement('div');
     alertDiv.className = `alert alert-${tipo} alert-dismissible fade show position-fixed top-0 end-0 m-3`;
     alertDiv.style.zIndex = '9999';
     alertDiv.style.minWidth = '300px';
     alertDiv.innerHTML = `
-        ${mensaje}
+        ${catalogoTexto(mensaje)}
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     `;
     document.body.appendChild(alertDiv);
@@ -643,9 +659,9 @@ function cargarMonedas() {
             }
             tbody.innerHTML = data.map(moneda => `
                 <tr>
-                    <td>${moneda.codigo}</td>
-                    <td>${moneda.nombre}</td>
-                    <td>${moneda.simbolo}</td>
+                    <td>${catalogoTexto(moneda.codigo)}</td>
+                    <td>${catalogoTexto(moneda.nombre)}</td>
+                    <td>${catalogoTexto(moneda.simbolo)}</td>
                     <td><span class="badge ${moneda.activa ? 'badge-active' : 'badge-inactive'}">${moneda.activa ? 'Activa' : 'Inactiva'}</span></td>
                     <td class="action-icons">
                         <i class="fas fa-edit" onclick="editarMoneda(${moneda.id})" title="Editar"></i>
@@ -741,7 +757,7 @@ function cargarSelectMonedas(selectId) {
         .then(monedas => {
             const select = document.getElementById(selectId);
             select.innerHTML = '<option value="">Seleccionar...</option>' + 
-                monedas.filter(m => m.activa).map(m => `<option value="${m.id}">${m.nombre} (${m.codigo})</option>`).join('');
+                monedas.filter(m => m.activa).map(m => `<option value="${m.id}">${catalogoTexto(m.nombre)} (${catalogoTexto(m.codigo)})</option>`).join('');
         });
 }
 
@@ -760,10 +776,10 @@ function cargarTiposCambio() {
             }
             tbody.innerHTML = data.map(tc => `
                 <tr>
-                    <td>${tc.moneda_origen?.nombre || '-'} (${tc.moneda_origen?.codigo || '-'})</td>
-                    <td>${tc.moneda_destino?.nombre || '-'} (${tc.moneda_destino?.codigo || '-'})</td>
+                    <td>${catalogoTexto(tc.moneda_origen?.nombre || '-')} (${catalogoTexto(tc.moneda_origen?.codigo || '-')})</td>
+                    <td>${catalogoTexto(tc.moneda_destino?.nombre || '-')} (${catalogoTexto(tc.moneda_destino?.codigo || '-')})</td>
                     <td>${parseFloat(tc.tasa).toFixed(4)}</td>
-                    <td>${tc.fecha}</td>
+                    <td>${catalogoTexto(tc.fecha)}</td>
                     <td class="action-icons">
                         <i class="fas fa-edit" onclick="editarTipoCambio(${tc.id})" title="Editar"></i>
                         <i class="fas fa-trash-alt" onclick="eliminarTipoCambio(${tc.id})" title="Eliminar"></i>
@@ -861,8 +877,8 @@ function cargarBancos() {
             }
             tbody.innerHTML = data.map(banco => `
                 <tr>
-                    <td>${banco.nombre}</td>
-                    <td>${banco.codigo || '-'}</td>
+                    <td>${catalogoTexto(banco.nombre)}</td>
+                    <td>${catalogoTexto(banco.codigo || '-')}</td>
                     <td><span class="badge ${banco.activo ? 'badge-active' : 'badge-inactive'}">${banco.activo ? 'Activo' : 'Inactivo'}</span></td>
                     <td class="action-icons">
                         <i class="fas fa-edit" onclick="editarBanco(${banco.id})" title="Editar"></i>
@@ -954,8 +970,8 @@ function cargarMetodosPago() {
             }
             tbody.innerHTML = data.map(mp => `
                 <tr>
-                    <td>${mp.nombre}</td>
-                    <td>${mp.descripcion || '-'}</td>
+                    <td>${catalogoTexto(mp.nombre)}</td>
+                    <td>${catalogoTexto(mp.descripcion || '-')}</td>
                     <td><span class="badge ${mp.activo ? 'badge-active' : 'badge-inactive'}">${mp.activo ? 'Activo' : 'Inactivo'}</span></td>
                     <td class="action-icons">
                         <i class="fas fa-edit" onclick="editarMetodoPago(${mp.id})" title="Editar"></i>
@@ -1047,8 +1063,8 @@ function cargarTiposIngreso() {
             }
             tbody.innerHTML = data.map(ti => `
                 <tr>
-                    <td>${ti.nombre}</td>
-                    <td>${ti.descripcion || '-'}</td>
+                    <td>${catalogoTexto(ti.nombre)}</td>
+                    <td>${catalogoTexto(ti.descripcion || '-')}</td>
                     <td><span class="badge ${ti.activo ? 'badge-active' : 'badge-inactive'}">${ti.activo ? 'Activo' : 'Inactivo'}</span></td>
                     <td class="action-icons">
                         <i class="fas fa-edit" onclick="editarTipoIngreso(${ti.id})" title="Editar"></i>
@@ -1140,8 +1156,8 @@ function cargarTiposEgreso() {
             }
             tbody.innerHTML = data.map(te => `
                 <tr>
-                    <td>${te.nombre}</td>
-                    <td>${te.descripcion || '-'}</td>
+                    <td>${catalogoTexto(te.nombre)}</td>
+                    <td>${catalogoTexto(te.descripcion || '-')}</td>
                     <td><span class="badge ${te.activo ? 'badge-active' : 'badge-inactive'}">${te.activo ? 'Activo' : 'Inactivo'}</span></td>
                     <td class="action-icons">
                         <i class="fas fa-edit" onclick="editarTipoEgreso(${te.id})" title="Editar"></i>
@@ -1230,12 +1246,12 @@ function cargarSelectTiposEgreso() {
         .then(tipos => {
             const select = document.getElementById('categoriagasto_tipo_egreso_id');
             select.innerHTML = '<option value="">Seleccionar...</option>' + 
-                tipos.filter(t => t.activo).map(t => `<option value="${t.id}">${t.nombre}</option>`).join('');
+                tipos.filter(t => t.activo).map(t => `<option value="${t.id}">${catalogoTexto(t.nombre)}</option>`).join('');
             
             // También cargar el filtro
             const filtro = document.getElementById('filtroTipoEgreso');
             filtro.innerHTML = '<option value="">Todos</option>' + 
-                tipos.map(t => `<option value="${t.id}">${t.nombre}</option>`).join('');
+                tipos.map(t => `<option value="${t.id}">${catalogoTexto(t.nombre)}</option>`).join('');
         });
 }
 
@@ -1254,9 +1270,9 @@ function cargarCategoriasGasto() {
             }
             tbody.innerHTML = data.map(cat => `
                 <tr>
-                    <td>${cat.nombre}</td>
-                    <td>${cat.descripcion || '-'}</td>
-                    <td>${cat.tipo_egreso?.nombre || '-'}</td>
+                    <td>${catalogoTexto(cat.nombre)}</td>
+                    <td>${catalogoTexto(cat.descripcion || '-')}</td>
+                    <td>${catalogoTexto(cat.tipo_egreso?.nombre || '-')}</td>
                     <td><span class="badge ${cat.activo ? 'badge-active' : 'badge-inactive'}">${cat.activo ? 'Activo' : 'Inactivo'}</span></td>
                     <td class="action-icons">
                         <i class="fas fa-edit" onclick="editarCategoriaGasto(${cat.id})" title="Editar"></i>

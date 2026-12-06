@@ -45,7 +45,10 @@ class BitacoraController extends Controller
             'pendientes'  => BitacoraEntry::where('estado', 'pendiente')->count(),
         ];
 
-        return view('proyectos.gestion.bitacora', compact('proyectos', 'resumen'));
+        return view('proyectos.gestion.bitacora', [
+            'proyectos' => $proyectos, 'resumen' => $resumen,
+            'tiposIncidencia' => \App\Models\CatalogoAdministracion::opciones('incidencia'),
+        ]);
     }
 
     /* =========================================================
@@ -173,6 +176,8 @@ class BitacoraController extends Controller
         $validator = Validator::make($request->all(), [
             'proyecto_id'    => 'required|string|max:50',
             'tipo'           => 'required|in:actividad,incidencia,acuerdo,nota',
+            'tipo_incidencia' => ['exclude_unless:tipo,incidencia', 'required', 'string', 'max:50',
+                \App\Models\CatalogoAdministracion::claveActiva('incidencia')],
             'titulo'         => 'required|string|max:255',
             'descripcion'    => 'required|string',
             'fecha'          => 'required|date',
