@@ -1619,6 +1619,7 @@ function renderizarTablaAsignaciones(data) {
                     <div style="display:flex; gap:5px; justify-content:center;">
                         <button onclick="abrirModalGastoConAsignacion(${a.id})" style="background:#28a745; color:white; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Registrar Gasto"><i class="fas fa-plus-circle"></i></button>
                         <button onclick="verAsignacion(${a.id})" style="background:#083CAE; color:white; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Ver"><i class="fas fa-eye"></i></button>
+                        <a href="/proyectos/contratistas/asignaciones/${a.id}/contrato" style="background:#6f42c1; color:white; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Contrato, estimaciones y pagos"><i class="fas fa-file-signature"></i></a>
                     </div>
                 </td>
             </tr>

@@ -1101,12 +1101,28 @@ Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(func
         Route::get('/contratistas/{id}/documentos', [App\Http\Controllers\ContratistaController::class, 'getDocumentos'])->where('id', '[0-9]+')->name('api.contratistas.documentos');
         Route::delete('/documentos-contratista/{id}', [App\Http\Controllers\ContratistaController::class, 'eliminarDocumento'])->where('id', '[0-9]+')->name('api.documentos-contratista.eliminar');
         Route::get('/documentos-contratista/{id}/descargar', [App\Http\Controllers\ContratistaController::class, 'descargarDocumento'])->where('id', '[0-9]+')->name('api.documentos-contratista.descargar');
+        // Subcontratos: contrato, catálogo, convenios, estimaciones y pagos
+        Route::get('/asignaciones/{id}/subcontrato', [App\Http\Controllers\SubcontratoController::class, 'estado'])->where('id', '[0-9]+')->name('api.subcontratos.estado');
+        Route::post('/asignaciones/{id}/subcontrato', [App\Http\Controllers\SubcontratoController::class, 'crear'])->where('id', '[0-9]+')->name('api.subcontratos.crear');
+        Route::put('/subcontratos/{id}', [App\Http\Controllers\SubcontratoController::class, 'actualizar'])->where('id', '[0-9]+')->name('api.subcontratos.actualizar');
+        Route::put('/subcontratos/{id}/conceptos', [App\Http\Controllers\SubcontratoController::class, 'conceptos'])->where('id', '[0-9]+')->name('api.subcontratos.conceptos');
+        Route::post('/subcontratos/{id}/activar', [App\Http\Controllers\SubcontratoController::class, 'activar'])->where('id', '[0-9]+')->name('api.subcontratos.activar');
+        Route::post('/subcontratos/{id}/estatus', [App\Http\Controllers\SubcontratoController::class, 'estatus'])->where('id', '[0-9]+')->name('api.subcontratos.estatus');
+        Route::post('/subcontratos/{id}/convenios', [App\Http\Controllers\SubcontratoController::class, 'convenio'])->where('id', '[0-9]+')->name('api.subcontratos.convenio');
+        Route::post('/subcontratos/{id}/estimaciones/preview', [App\Http\Controllers\SubcontratoController::class, 'previsualizar'])->where('id', '[0-9]+')->name('api.subcontratos.preview');
+        Route::post('/subcontratos/{id}/estimaciones', [App\Http\Controllers\SubcontratoController::class, 'guardarEstimacion'])->where('id', '[0-9]+')->name('api.subcontratos.estimaciones.store');
+        Route::post('/subcontratos/{id}/pagos', [App\Http\Controllers\SubcontratoController::class, 'pago'])->where('id', '[0-9]+')->name('api.subcontratos.pagos.store');
+        Route::put('/estimaciones-subcontrato/{estimacion}', [App\Http\Controllers\SubcontratoController::class, 'actualizarEstimacion'])->where('estimacion', '[0-9]+')->name('api.estimaciones-subcontrato.update');
+        Route::get('/estimaciones-subcontrato/{estimacion}/pdf', [App\Http\Controllers\SubcontratoController::class, 'pdfEstimacion'])->where('estimacion', '[0-9]+')->name('api.estimaciones-subcontrato.pdf');
+        Route::post('/estimaciones-subcontrato/{estimacion}/{accion}', [App\Http\Controllers\SubcontratoController::class, 'accionEstimacion'])->where(['estimacion' => '[0-9]+', 'accion' => 'revisar|autorizar|rechazar|cancelar'])->name('api.estimaciones-subcontrato.accion');
+        Route::delete('/pagos-subcontrato/{id}', [App\Http\Controllers\SubcontratoController::class, 'eliminarPago'])->where('id', '[0-9]+')->name('api.pagos-subcontrato.destroy');
     });
 
     Route::get('/contratistas', [App\Http\Controllers\ContratistaController::class, 'indexContratistasView'])->name('contratistas.index');
     Route::get('/contratistas/create', [App\Http\Controllers\ContratistaController::class, 'create'])->name('contratistas.create');
     Route::get('/contratistas/{id}/edit', [App\Http\Controllers\ContratistaController::class, 'edit'])->where('id', '[0-9]+')->name('contratistas.edit');
     Route::get('/contratistas/{id}', [App\Http\Controllers\ContratistaController::class, 'showContratistaView'])->where('id', '[0-9]+')->name('contratistas.show');
+    Route::get('/contratistas/asignaciones/{id}/contrato', [App\Http\Controllers\SubcontratoController::class, 'vista'])->where('id', '[0-9]+')->name('contratistas.contrato');
 
     Route::get('/cartera', [ProyectoController::class, 'index'])->name('cartera');
     Route::get('/dashboard', [ProyectoController::class, 'dashboard'])->name('dashboard');

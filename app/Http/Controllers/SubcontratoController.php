@@ -1,0 +1,198 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AsignacionContratista;
+use App\Services\Contratistas\Subcontratos;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
+
+/**
+ * Contrato del contratista (subcontrato a precios unitarios), convenios, estimaciones y pagos.
+ * Vista: /proyectos/contratistas/asignaciones/{id}/contrato
+ */
+class SubcontratoController extends Controller
+{
+    public function vista($asignacionId)
+    {
+        $a = AsignacionContratista::with(['contratista.proveedor', 'proyecto', 'partida'])->findOrFail($asignacionId);
+        return view('proyectos.contratistas.contrato', ['asignacion' => $a]);
+    }
+
+    /** Todo lo del contrato de una asignación (o null si aún no tiene). */
+    public function estado($asignacionId)
+    {
+        $a = AsignacionContratista::with(['contratista.proveedor', 'proyecto', 'partida'])->findOrFail($asignacionId);
+        $sc = DB::table('subcontratos')->where('asignacion_id', $a->id)->whereNull('deleted_at')->first();
+        $base = [
+            'asignacion' => [
+                'id' => $a->id, 'proyecto' => $a->proyecto?->nombre, 'proyecto_id' => $a->proyecto_id, 'partida' => $a->partida?->nombre,
+                'partida_id' => $a->partida_id, 'seccion' => $a->seccion, 'fecha_inicio' => $a->fecha_inicio?->toDateString(),
+                'fecha_fin' => $a->fecha_fin?->toDateString(), 'presupuesto' => (float) $a->presupuesto_asignado,
+                'avance' => (float) $a->avance_porcentaje, 'status' => $a->status,
+            ],
+            'contratista' => ['id' => $a->contratista_id, 'nombre' => $a->contratista?->nombre_comercial, 'codigo' => $a->contratista?->codigo,
+                'rfc' => $a->contratista?->proveedor?->rfc, 'especialidad' => $a->contratista?->especialidad],
+            'partidas' => DB::table('proyecto_partidas')->where('proyecto_id', $a->proyecto_id)->whereNull('deleted_at')
+                ->orderBy('orden')->get(['id', 'codigo', 'nombre', 'descripcion', 'seccion', 'unidad', 'cantidad', 'precio_unitario']),
+        ];
+        if (!$sc) return response()->json(['success' => true, 'subcontrato' => null] + $base);
+
+        $acum = Subcontratos::acumulados($sc->id);
+        $firmes = DB::table('subcontrato_estimacion_conceptos as l')->join('subcontrato_estimaciones as e', 'e.id', '=', 'l.estimacion_id')
+            ->where('e.subcontrato_id', $sc->id)->whereIn('e.estatus', ['autorizada', 'pagada'])->groupBy('l.concepto_id')
+            ->selectRaw('l.concepto_id, sum(l.cantidad) c')->pluck('c', 'concepto_id');
+        $conceptos = DB::table('subcontrato_conceptos')->where('subcontrato_id', $sc->id)->orderBy('orden')->get()->map(function ($c) use ($acum, $firmes) {
+            $c->cantidad = (float) $c->cantidad;
+            $c->cantidad_original = (float) $c->cantidad_original;
+            $c->precio_unitario = (float) $c->precio_unitario;
+            $c->importe = round($c->cantidad * $c->precio_unitario, 2);
+            $c->estimado = (float) ($acum[$c->id] ?? 0);
+            $c->autorizado = (float) ($firmes[$c->id] ?? 0);
+            $c->disponible = round($c->cantidad - $c->estimado, 4);
+            $c->avance = $c->cantidad > 0 ? round($c->autorizado / $c->cantidad * 100, 2) : 0;
+            return $c;
+        });
+        $usuarios = DB::table('users')->pluck('name', 'id');
+        $estimaciones = DB::table('subcontrato_estimaciones')->where('subcontrato_id', $sc->id)->orderBy('numero')->get()->map(function ($e) use ($usuarios) {
+            $e->pagado = round((float) DB::table('pagos_contratista')->where('estimacion_id', $e->id)->whereNull('deleted_at')->sum('monto'), 2);
+            $e->revisada_por_nombre = $usuarios[$e->revisada_por] ?? null;
+            $e->autorizada_por_nombre = $usuarios[$e->autorizada_por] ?? null;
+            $e->lineas = DB::table('subcontrato_estimacion_conceptos')->where('estimacion_id', $e->id)->get(['concepto_id', 'cantidad', 'importe', 'observaciones']);
+            return $e;
+        });
+        return response()->json(['success' => true, 'subcontrato' => $sc, 'conceptos' => $conceptos,
+            'convenios' => DB::table('subcontrato_convenios')->where('subcontrato_id', $sc->id)->orderBy('numero')->get(),
+            'estimaciones' => $estimaciones,
+            'pagos' => DB::table('pagos_contratista')->where('subcontrato_id', $sc->id)->whereNull('deleted_at')->orderBy('fecha_pago')->orderBy('id')
+                ->get(['id', 'folio', 'tipo', 'estimacion_id', 'fecha_pago', 'monto', 'forma_pago', 'referencia', 'observaciones']),
+            'estado_cuenta' => Subcontratos::estadoCuenta($sc->id)] + $base);
+    }
+
+    public function crear(Request $request, $asignacionId)
+    {
+        return $this->ejecutar(function () use ($request, $asignacionId) {
+            $a = AsignacionContratista::findOrFail($asignacionId);
+            $id = Subcontratos::crear($a, $request->all());
+            if ($request->filled('conceptos')) Subcontratos::guardarConceptos($id, $request->input('conceptos'));
+            return ['message' => 'Contrato creado en borrador', 'id' => $id];
+        });
+    }
+
+    public function actualizar(Request $request, $id)
+    {
+        return $this->ejecutar(fn () => Subcontratos::actualizar((int) $id, $request->all()) ?? ['message' => 'Contrato actualizado']);
+    }
+
+    public function conceptos(Request $request, $id)
+    {
+        return $this->ejecutar(fn () => Subcontratos::guardarConceptos((int) $id, (array) $request->input('conceptos', [])) ?? ['message' => 'Catálogo guardado']);
+    }
+
+    public function activar($id)
+    {
+        return $this->ejecutar(fn () => Subcontratos::activar((int) $id) ?? ['message' => 'Contrato vigente: ya se pueden registrar anticipo y estimaciones']);
+    }
+
+    public function estatus(Request $request, $id)
+    {
+        return $this->ejecutar(fn () => Subcontratos::cambiarEstatus((int) $id, (string) $request->input('estatus')) ?? ['message' => 'Estatus actualizado']);
+    }
+
+    public function convenio(Request $request, $id)
+    {
+        return $this->ejecutar(fn () => ['message' => 'Convenio registrado', 'id' => Subcontratos::convenio((int) $id, $request->all())]);
+    }
+
+    public function previsualizar(Request $request, $id)
+    {
+        return $this->ejecutar(function () use ($request, $id) {
+            $lineas = [];
+            foreach ((array) $request->input('lineas', []) as $l) $lineas[(int) $l['concepto_id']] = ($lineas[(int) $l['concepto_id']] ?? 0) + (float) $l['cantidad'];
+            $pena = $request->input('pena_manual');
+            return ['calculo' => Subcontratos::calcular((int) $id, $lineas, (string) $request->input('periodo_inicio'), (string) $request->input('periodo_fin'),
+                $request->integer('estimacion_id') ?: null, $pena === null || $pena === '' ? null : (float) $pena)];
+        });
+    }
+
+    public function guardarEstimacion(Request $request, $id, $estimacionId = null)
+    {
+        $request->validate(['periodo_inicio' => 'required|date', 'periodo_fin' => 'required|date', 'lineas' => 'required|array|min:1']);
+        return $this->ejecutar(fn () => ['message' => $estimacionId ? 'Estimación actualizada' : 'Estimación registrada en borrador',
+            'id' => Subcontratos::guardarEstimacion((int) $id, $request->all(), $estimacionId ? (int) $estimacionId : null)]);
+    }
+
+    public function actualizarEstimacion(Request $request, $estimacion)
+    {
+        $scId = DB::table('subcontrato_estimaciones')->where('id', $estimacion)->value('subcontrato_id');
+        abort_unless($scId, 404);
+        return $this->guardarEstimacion($request, $scId, $estimacion);
+    }
+
+    public function accionEstimacion(Request $request, $estimacionId, $accion)
+    {
+        $mensajes = ['revisar' => 'Estimación revisada', 'autorizar' => 'Estimación autorizada', 'rechazar' => 'Estimación regresada a borrador', 'cancelar' => 'Estimación cancelada'];
+        return $this->ejecutar(fn () => Subcontratos::transicion((int) $estimacionId, $accion, $request->input('motivo')) ?? ['message' => $mensajes[$accion] ?? 'Listo']);
+    }
+
+    public function pago(Request $request, $id)
+    {
+        $request->validate(['tipo' => 'required|in:anticipo,estimacion,devolucion_fondo', 'monto' => 'required|numeric|min:0.01',
+            'fecha_pago' => 'required|date', 'forma_pago' => 'required|in:transferencia,cheque,efectivo']);
+        return $this->ejecutar(fn () => ['message' => 'Pago registrado', 'id' => Subcontratos::registrarPago((int) $id, $request->all())]);
+    }
+
+    public function eliminarPago($pagoId)
+    {
+        return $this->ejecutar(fn () => Subcontratos::eliminarPago((int) $pagoId) ?? ['message' => 'Pago eliminado']);
+    }
+
+    /** Carátula y generador de la estimación. */
+    public function pdfEstimacion($estimacionId)
+    {
+        $e = DB::table('subcontrato_estimaciones')->where('id', $estimacionId)->first();
+        abort_unless($e, 404);
+        $sc = Subcontratos::sc($e->subcontrato_id);
+        $a = AsignacionContratista::with(['contratista.proveedor', 'proyecto', 'partida'])->findOrFail($sc->asignacion_id);
+        $lineas = DB::table('subcontrato_estimacion_conceptos as l')->join('subcontrato_conceptos as c', 'c.id', '=', 'l.concepto_id')
+            ->where('l.estimacion_id', $e->id)->orderBy('c.orden')->get(['c.id', 'c.clave', 'c.descripcion', 'c.unidad', 'c.cantidad as contratado',
+                'l.cantidad', 'l.precio_unitario', 'l.importe', 'l.observaciones']);
+        // Acumulado anterior por concepto (estimaciones previas no canceladas)
+        $previas = DB::table('subcontrato_estimacion_conceptos as l')->join('subcontrato_estimaciones as x', 'x.id', '=', 'l.estimacion_id')
+            ->where('x.subcontrato_id', $sc->id)->where('x.numero', '<', $e->numero)->where('x.estatus', '!=', 'cancelada')
+            ->groupBy('l.concepto_id')->selectRaw('l.concepto_id, sum(l.cantidad) c')->pluck('c', 'concepto_id');
+        $usuarios = DB::table('users')->whereIn('id', array_filter([$e->created_by, $e->revisada_por, $e->autorizada_por]))->pluck('name', 'id');
+        $empresa = \App\Models\Config\CompanyInfo::first();
+        $logo = null;
+        if ($empresa?->logo_path && \Storage::disk('public')->exists($empresa->logo_path)) {
+            $ruta = \Storage::disk('public')->path($empresa->logo_path);
+            $mime = mime_content_type($ruta) ?: 'image/png';
+            if (str_starts_with($mime, 'image/') && $mime !== 'image/svg+xml') $logo = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($ruta));
+        }
+        return Pdf::loadView('pdfs.estimacion-subcontrato', [
+            'e' => $e, 'sc' => $sc, 'a' => $a, 'lineas' => $lineas, 'previas' => $previas, 'usuarios' => $usuarios,
+            'edo' => Subcontratos::estadoCuenta($sc->id), 'empresa' => $empresa, 'logo' => $logo,
+        ])->setPaper('letter', 'landscape')->stream("Estimacion_{$sc->folio}_{$e->numero}.pdf");
+    }
+
+    private function ejecutar(callable $fn)
+    {
+        try {
+            $r = $fn();
+            return response()->json(['success' => true] + (is_array($r) ? $r : []));
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'message' => 'No encontrado'], 404);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Subcontratos: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Error de base de datos al guardar'], 500);
+        } catch (RuntimeException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Log::error('Subcontratos: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Error inesperado'], 500);
+        }
+    }
+}

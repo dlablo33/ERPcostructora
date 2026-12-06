@@ -544,6 +544,7 @@ class ContratistaController extends Controller
 
             $contratista = Contratista::findOrFail($request->contratista_id);
             if (!$contratista->activo) {
+                DB::rollBack();
                 return response()->json(['message' => 'El contratista no está activo'], 400);
             }
 
@@ -784,6 +785,12 @@ class ContratistaController extends Controller
     public function destroyAsignacion($id)
     {
         $asignacion = AsignacionContratista::findOrFail($id);
+
+        if (DB::table('subcontratos')->where('asignacion_id', $id)->whereNull('deleted_at')->exists()) {
+            return response()->json([
+                'message' => 'No se puede eliminar la asignación porque tiene contrato; cancela el contrato en su lugar'
+            ], 400);
+        }
 
         if ($asignacion->gastos()->count() > 0) {
             return response()->json([
@@ -1182,7 +1189,7 @@ class ContratistaController extends Controller
             $gasto->save();
 
             // Generar folio
-            $folio = 'PAG-' . strtoupper(uniqid());
+            $folio = \App\Services\Contratistas\Subcontratos::folioPago();
 
             $pagoData = [
                 'contratista_id' => $gasto->contratista_id,
@@ -1373,14 +1380,16 @@ class ContratistaController extends Controller
         try {
             DB::beginTransaction();
 
-            $asignacion = AsignacionContratista::findOrFail($request->asignacion_id);
+            $asignacion = AsignacionContratista::lockForUpdate()->findOrFail($request->asignacion_id);
 
-            // Validar monto contra gasto acumulado
-            if ($request->monto > $asignacion->gasto_acumulado) {
+            // Validar monto contra lo que falta pagar del gasto acumulado (los pagos del contrato van por su propio flujo)
+            $pagadoGastos = (float) PagoContratista::where('asignacion_id', $asignacion->id)->whereNull('subcontrato_id')->sum('monto');
+            $pendiente = round((float) $asignacion->gasto_acumulado - $pagadoGastos, 2);
+            if (round((float) $request->monto, 2) > $pendiente) {
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'El monto del pago excede el gasto acumulado',
+                    'message' => 'El monto del pago excede lo pendiente de pagar ($' . number_format(max(0, $pendiente), 2) . ')',
                     'gasto_acumulado' => $asignacion->gasto_acumulado,
                     'monto_solicitado' => $request->monto
                 ], 400);
@@ -1393,7 +1402,7 @@ class ContratistaController extends Controller
                 $comprobantePath = $file->storeAs('contratistas/pagos', $fileName, 'public');
             }
 
-            $folio = 'PAG-' . strtoupper(uniqid());
+            $folio = \App\Services\Contratistas\Subcontratos::folioPago();
 
             $pagoData = [
                 'contratista_id' => $request->contratista_id,
@@ -1471,9 +1480,14 @@ class ContratistaController extends Controller
     public function destroyPago($id)
     {
         try {
-            DB::beginTransaction();
-
             $pago = PagoContratista::findOrFail($id);
+            if ($pago->subcontrato_id) {
+                // Pagos de anticipo/estimación/fondo: su baja revierte el estatus de la estimación
+                \App\Services\Contratistas\Subcontratos::eliminarPago((int) $pago->id);
+                return response()->json(['success' => true, 'message' => 'Pago eliminado exitosamente']);
+            }
+
+            DB::beginTransaction();
 
             if ($pago->gasto_id) {
                 $gasto = GastoContratista::find($pago->gasto_id);
@@ -1497,6 +1511,10 @@ class ContratistaController extends Controller
                 'message' => 'Pago eliminado exitosamente'
             ]);
 
+        } catch (\RuntimeException $e) {
+            DB::rollBack();
+            if ($e instanceof \Illuminate\Database\QueryException) throw $e;
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json([

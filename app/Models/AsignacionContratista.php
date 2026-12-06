@@ -199,6 +199,10 @@ class AsignacionContratista extends Model
      */
     public function calcularAvance(): void
     {
+        // Con contrato (subcontrato) el avance es físico: lo calcula Subcontratos a partir de las estimaciones autorizadas
+        if (\Illuminate\Support\Facades\DB::table('subcontratos')->where('asignacion_id', $this->id)->whereNull('deleted_at')->exists()) {
+            return;
+        }
         if ($this->presupuesto_asignado > 0) {
             $avance = ($this->gasto_acumulado / $this->presupuesto_asignado) * 100;
             $this->avance_porcentaje = min(100, $avance);
