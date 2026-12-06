@@ -131,14 +131,8 @@ class ContrareciboController extends Controller
                     'c.rfc as cliente_rfc',
                     's.serie'
                 )
-                ->where(function ($q) {
-                    $q->where('f.tipo_comprobante', 'I')
-                      ->orWhereNull('f.tipo_comprobante');
-                })
-                ->where(function ($q) {
-                    $q->where('f.estatus', 19)
-                      ->orWhereNull('f.estatus');
-                })
+                ->where('f.tipo_comprobante', 'I')->where('f.tipo_factura', 'cliente')
+                ->where('f.estatus', 19)->whereNull('f.deleted_at')
                 ->where(function ($q) {
                     $q->where('f.saldo_disponible', '>', 0)
                       ->orWhereNull('f.saldo_disponible');
@@ -150,27 +144,12 @@ class ContrareciboController extends Controller
 
             $facturas = $query->orderBy('f.fecha', 'desc')->get();
 
-            $facturas = $facturas->map(function ($f) {
-                $saldo = $f->saldo_disponible;
-                if ($saldo === null) {
-                    $notas = DB::table('facturas')
-                        ->where('factura_relacionada_id', $f->factura_id)
-                        ->where('tipo_comprobante', 'E')
-                        ->where('estatus', 19)
-                        ->sum('total');
-
-                    $pagos = DB::table('contrarecibo_facturas as cf')
-                        ->join('contrarecibos as cr', 'cf.contrarecibo_id', '=', 'cr.contrarecibo_id')
-                        ->where('cf.factura_id', $f->factura_id)
-                        ->where('cr.estatus', 19)
-                        ->whereNull('cr.deleted_at')
-                        ->sum('cf.monto_aplicado');
-
-                    $saldo = max(0, $f->total - abs($notas) - $pagos);
-                }
-
-                $f->saldo_disponible = (float) $saldo;
-                $f->saldo_restante = (float) $saldo;
+            $saldos = app(\App\Services\Cobranza\SaldoFactura::class);
+            $movimientos = $saldos->movimientos($facturas->pluck('factura_id')->all());
+            $facturas = $facturas->map(function ($f) use ($saldos, $movimientos) {
+                $saldo = $saldos->calcular($f, $movimientos->get($f->factura_id, collect()));
+                $f->saldo_disponible = $saldo['saldo_pendiente'];
+                $f->saldo_restante = $saldo['saldo_pendiente'];
                 $f->total = (float) $f->total;
                 return $f;
             })->filter(function ($f) {
@@ -202,9 +181,40 @@ class ContrareciboController extends Controller
                 'observaciones' => 'nullable|string',
                 'codigo_sat_id' => 'required|exists:codigos_sat,id',
                 'facturas' => 'required|array|min:1',
-                'facturas.*.factura_id' => 'required|exists:facturas,factura_id',
+                'facturas.*.factura_id' => 'required|integer|distinct|exists:facturas,factura_id',
                 'facturas.*.monto' => 'required|numeric|min:0.01',
             ]);
+
+            $montos = collect($validated['facturas'])->mapWithKeys(fn ($factura) => [
+                (int) $factura['factura_id'] => (int) round($factura['monto'] * 100),
+            ]);
+            if ($montos->sum() > (int) round($validated['monto'] * 100)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'facturas' => 'El importe aplicado supera el monto del contrarrecibo.',
+                ]);
+            }
+            $facturas = DB::table('facturas')->whereIntegerInRaw('factura_id', $montos->keys()->all())
+                ->where('contacto_id', $validated['contacto_id'])->where('tipo_factura', 'cliente')
+                ->where('tipo_comprobante', 'I')->where('estatus', 19)->whereNull('deleted_at')
+                ->orderBy('factura_id')->lockForUpdate()->get()->keyBy('factura_id');
+            if ($facturas->count() !== $montos->count() || $facturas->pluck('cat_monedas_clave')->unique()->count() > 1) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'facturas' => 'Selecciona facturas vigentes del cliente y de una sola moneda.',
+                ]);
+            }
+            $saldos = app(\App\Services\Cobranza\SaldoFactura::class);
+            $movimientos = $saldos->movimientos($facturas->keys()->all());
+            $nuevosSaldos = [];
+            foreach ($facturas as $id => $factura) {
+                $saldo = $saldos->calcular($factura, $movimientos->get($id, collect()));
+                $disponible = (int) round($saldo['saldo_pendiente'] * 100);
+                if ($montos[$id] > $disponible) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'facturas' => 'El importe aplicado supera el saldo de una de las facturas.',
+                    ]);
+                }
+                $nuevosSaldos[$id] = ($disponible - $montos[$id]) / 100;
+            }
 
             $ultimo = DB::table('contrarecibos')->max('contrarecibo_id') ?? 0;
             $folio = 'CR-' . str_pad($ultimo + 1, 6, '0', STR_PAD_LEFT);
@@ -215,7 +225,7 @@ class ContrareciboController extends Controller
                 'fecha_pago' => $request->fecha_pago,
                 'contacto_id' => $request->contacto_id,
                 'monto' => $request->monto,
-                'saldo_aplicado' => $request->monto,
+                'saldo_aplicado' => $montos->sum() / 100,
                 'forma_pago' => $request->forma_pago,
                 'referencia_bancaria' => $request->referencia_bancaria,
                 'observaciones' => $request->observaciones,
@@ -226,39 +236,16 @@ class ContrareciboController extends Controller
                 'updated_at' => now(),
             ], 'contrarecibo_id');
 
-            foreach ($request->facturas as $factura) {
+            foreach ($montos as $facturaId => $monto) {
                 DB::table('contrarecibo_facturas')->insert([
                     'contrarecibo_id' => $contrareciboId,
-                    'factura_id' => $factura['factura_id'],
-                    'monto_aplicado' => $factura['monto'],
+                    'factura_id' => $facturaId,
+                    'monto_aplicado' => $monto / 100,
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-
-                $facturaData = DB::table('facturas')->where('factura_id', $factura['factura_id'])->first();
-                if (!$facturaData) {
-                    continue;
-                }
-
-                $notasAplicadas = DB::table('facturas')
-                    ->where('factura_relacionada_id', $factura['factura_id'])
-                    ->where('tipo_comprobante', 'E')
-                    ->where('estatus', 19)
-                    ->sum('total');
-
-                $pagosAplicados = DB::table('contrarecibo_facturas as cf')
-                    ->join('contrarecibos as cr', 'cf.contrarecibo_id', '=', 'cr.contrarecibo_id')
-                    ->where('cf.factura_id', $factura['factura_id'])
-                    ->where('cr.estatus', 19)
-                    ->whereNull('cr.deleted_at')
-                    ->sum('cf.monto_aplicado');
-
-                $totalAplicado = abs($notasAplicadas) + $pagosAplicados;
-                $nuevoSaldo = max(0, $facturaData->total - $totalAplicado);
-
-                DB::table('facturas')
-                    ->where('factura_id', $factura['factura_id'])
-                    ->update(['saldo_disponible' => $nuevoSaldo]);
+                DB::table('facturas')->where('factura_id', $facturaId)
+                    ->update(['saldo_disponible' => $nuevosSaldos[$facturaId]]);
             }
 
             DB::commit();
@@ -271,9 +258,10 @@ class ContrareciboController extends Controller
             ]);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
             return response()->json([
                 'success' => false,
-                'message' => 'Error de validación',
+                'message' => $e->validator->errors()->first(),
                 'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {

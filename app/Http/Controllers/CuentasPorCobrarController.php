@@ -2,498 +2,198 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Cobranza\SaldoFactura;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-use Carbon\Carbon;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class CuentasPorCobrarController extends Controller
 {
-    /**
-     * Constantes de tipo de factura (deben coincidir con la migración)
-     */
-    private const TIPO_FACTURA_CLIENTE   = 'cliente';
-    private const TIPO_FACTURA_PROVEEDOR = 'proveedor';
+    public const RANGOS = [
+        'corriente' => 'Corriente',
+        'vence_hoy' => 'Vence hoy',
+        'de_1_a_30' => '1 a 30 días',
+        'de_31_a_60' => '31 a 60 días',
+        'de_61_a_90' => '61 a 90 días',
+        'de_91_a_120' => '91 a 120 días',
+        'mas_120' => 'Más de 120 días',
+        'sin_vencimiento' => 'Sin vencimiento',
+    ];
 
-    /**
-     * Vista principal de antigüedad de cuentas por cobrar
-     */
+    public function __construct(private SaldoFactura $saldos) {}
+
+    public function index(Request $request)
+    {
+        if ($request->expectsJson()) {
+            return $this->actualizar($request);
+        }
+
+        return redirect()->route('admin.saldos', $request->only('cliente', 'moneda'));
+    }
+
     public function saldos(Request $request)
     {
-        $clientes = DB::table('contactos')
-            ->select('contacto_id', 'razon_social', 'rfc')
-            ->whereNull('deleted_at')
-            ->orderBy('razon_social')
-            ->get();
+        return view('administracion.cuentascobrar.saldos', $this->cartera($request));
+    }
 
-        $clienteFiltro = $request->get('cliente', 0);
+    public function actualizar(Request $request)
+    {
+        return response()->json(['success' => true, 'timestamp' => now()->toIso8601String()] + $this->cartera($request));
+    }
 
-        // ============================================================
-        // FIX TICKET: "CXC está trayendo facturas de proveedor"
-        // Solo se consideran facturas de tipo 'cliente' (emitidas).
-        // ============================================================
-        $query = DB::table('facturas as f')
-            ->leftJoin('contactos as c', 'f.contacto_id', '=', 'c.contacto_id')
-            ->select(
-                'f.factura_id',
-                'f.folio',
-                'f.fecha',
-                'f.fecha_vencimiento',
-                'f.total',
-                'f.saldo_disponible',
-                'f.tipo_comprobante',
-                'c.contacto_id as cliente_id',
-                'c.razon_social as cliente_nombre',
-                'c.rfc'
-            )
-            ->whereNull('f.deleted_at')
-            ->where('f.total', '>', 0)
-            ->where('f.saldo_disponible', '>', 0);
+    public function registrarPago(Request $request, int $factura, ContrareciboController $contrarecibos)
+    {
+        $documento = $this->facturas()->where('f.factura_id', $factura)->where('f.estatus', 19)
+            ->first(['f.contacto_id']);
+        abort_unless($documento?->contacto_id, 404);
 
-        $this->aplicarFiltroSoloClientes($query);
+        $request->merge([
+            'contacto_id' => $documento->contacto_id,
+            'facturas' => [['factura_id' => $factura, 'monto' => $request->input('monto')]],
+        ]);
 
-        if ($clienteFiltro != 0 && $clienteFiltro != '0') {
-            $query->where('c.contacto_id', $clienteFiltro);
+        return $contrarecibos->store($request);
+    }
+
+    private function cartera(Request $request): array
+    {
+        $clienteFiltro = $request->integer('cliente');
+        $query = $this->facturas()->where('f.estatus', 19)->where('f.total', '>', 0)
+            ->where(fn ($q) => $q->whereNull('f.saldo_disponible')->orWhere('f.saldo_disponible', '>', 0));
+        $clientes = (clone $query)->whereNotNull('c.contacto_id')->distinct()
+            ->orderBy('c.razon_social')->get(['c.contacto_id', 'c.razon_social']);
+
+        if ($clienteFiltro > 0) {
+            $query->where('f.contacto_id', $clienteFiltro);
         }
-
-        $facturas = $query->get();
-
-        $today = Carbon::now();
+        $facturas = $query->select('f.factura_id', 'f.folio', 'f.fecha_vencimiento', 'f.total', 'f.saldo_disponible',
+            'f.cat_monedas_clave', 'f.contacto_id', 'c.razon_social', 'c.rfc')->orderBy('c.razon_social')
+            ->orderBy('f.fecha_vencimiento')->orderBy('f.factura_id')->get();
+        $monedas = $facturas->map(fn ($f) => ($f->cat_monedas_clave ?: 'Sin moneda'))->unique()->sort()->values();
+        $moneda = $request->query('moneda');
+        if (!is_string($moneda) || !$monedas->contains($moneda)) {
+            $moneda = $monedas->contains('MXN') ? 'MXN' : ($monedas->first() ?? 'MXN');
+        }
+        $facturas = $facturas->filter(fn ($f) => ($f->cat_monedas_clave ?: 'Sin moneda') === $moneda);
+        $movimientos = $this->saldos->movimientos($facturas->pluck('factura_id')->all());
         $cuentasPorCliente = [];
-        $totales = [
-            'corriente'      => 0,
-            'de_1_a_30'      => 0,
-            'de_31_a_60'     => 0,
-            'de_61_a_90'     => 0,
-            'de_91_a_120'    => 0,
-            'mas_120'        => 0,
-            'anticipo'       => 0,
-            'total_general'  => 0,
-        ];
+        $totales = array_fill_keys([...array_keys(self::RANGOS), 'total_general'], 0.0);
+        $hoy = CarbonImmutable::today('America/Mexico_City');
+        $porConciliar = [];
 
         foreach ($facturas as $factura) {
-            $saldoPendiente = (float) $factura->saldo_disponible;
-
-            $columnaCorriente = 0;
-            $columna1_30      = 0;
-            $columna31_60     = 0;
-            $columna61_90     = 0;
-            $columna91_120    = 0;
-            $columnaMas120    = 0;
-
-            $fechaMostrar = null;
-            $textoDias    = '';
-
-            if ($factura->fecha_vencimiento) {
-                $fechaVenc = $this->parseFecha($factura->fecha_vencimiento);
-
-                if ($fechaVenc) {
-                    $fechaMostrar = $fechaVenc->format('d/m/Y');
-
-                    if ($fechaVenc->isFuture()) {
-                        $dias = $today->diffInDays($fechaVenc);
-                        $textoDias = "Vence en {$dias} días";
-                        $columnaCorriente = $saldoPendiente;
-                        $totales['corriente'] += $saldoPendiente;
-                    } else {
-                        $dias = $fechaVenc->diffInDays($today);
-                        $textoDias = "Vencido hace {$dias} días";
-
-                        if ($dias <= 30) {
-                            $columna1_30 = $saldoPendiente;
-                            $totales['de_1_a_30'] += $saldoPendiente;
-                        } elseif ($dias <= 60) {
-                            $columna31_60 = $saldoPendiente;
-                            $totales['de_31_a_60'] += $saldoPendiente;
-                        } elseif ($dias <= 90) {
-                            $columna61_90 = $saldoPendiente;
-                            $totales['de_61_a_90'] += $saldoPendiente;
-                        } elseif ($dias <= 120) {
-                            $columna91_120 = $saldoPendiente;
-                            $totales['de_91_a_120'] += $saldoPendiente;
-                        } else {
-                            $columnaMas120 = $saldoPendiente;
-                            $totales['mas_120'] += $saldoPendiente;
-                        }
-                    }
-                } else {
-                    $textoDias = 'Fecha inválida';
-                    $columnaCorriente = $saldoPendiente;
-                    $totales['corriente'] += $saldoPendiente;
-                }
-            } else {
-                $textoDias = 'Sin fecha';
-                $columnaCorriente = $saldoPendiente;
-                $totales['corriente'] += $saldoPendiente;
+            $saldo = $this->saldos->calcular($factura, $movimientos->get($factura->factura_id, collect()));
+            if ($saldo['diferencia_por_conciliar'] != 0) {
+                $porConciliar[] = [
+                    'factura_id' => $factura->factura_id,
+                    'folio' => $factura->folio,
+                    'cliente' => $factura->razon_social ?? 'Sin cliente',
+                ] + $saldo;
+            }
+            if ($saldo['saldo_pendiente'] <= 0) {
+                continue;
             }
 
-            $totales['total_general'] += $saldoPendiente;
-
-            $clienteId     = $factura->cliente_id ?? 0;
-            $clienteNombre = $factura->cliente_nombre ?? 'SIN CLIENTE';
-
-            if (!isset($cuentasPorCliente[$clienteId])) {
-                $cuentasPorCliente[$clienteId] = [
-                    'cliente' => (object) [
-                        'contacto_id'  => $clienteId,
-                        'razon_social' => $clienteNombre,
-                        'rfc'          => $factura->rfc ?? 'N/A',
-                    ],
-                    'facturas' => [],
-                    'rangos' => [
-                        'corriente' => 0, '1_30' => 0, '31_60' => 0,
-                        '61_90' => 0, '91_120' => 0, 'mas_120' => 0,
-                    ],
-                    'totales' => ['total' => 0],
-                ];
-            }
-
-            $cuentasPorCliente[$clienteId]['facturas'][] = [
-                'factura_id'       => $factura->factura_id,
-                'folio'            => $factura->folio,
-                'fecha_vencimiento'=> $fechaMostrar,
-                'texto_dias'       => $textoDias,
-                'saldo_pendiente'  => $saldoPendiente,
-                'corriente'        => $columnaCorriente,
-                'rango_1_30'       => $columna1_30,
-                'rango_31_60'      => $columna31_60,
-                'rango_61_90'      => $columna61_90,
-                'rango_91_120'     => $columna91_120,
-                'mas_120'          => $columnaMas120,
+            $fecha = $factura->fecha_vencimiento
+                ? CarbonImmutable::parse($factura->fecha_vencimiento, $hoy->timezone)->startOfDay() : null;
+            [$rango, $etiqueta] = $this->antiguedad($fecha, $hoy);
+            $id = $factura->contacto_id ?? 0;
+            $cuentasPorCliente[$id] ??= [
+                'cliente' => (object) ['razon_social' => $factura->razon_social ?? 'Sin cliente', 'rfc' => $factura->rfc],
+                'facturas' => [], 'rangos' => array_fill_keys(array_keys(self::RANGOS), 0.0), 'totales' => ['total' => 0.0],
             ];
-
-            $cuentasPorCliente[$clienteId]['rangos']['corriente'] += $columnaCorriente;
-            $cuentasPorCliente[$clienteId]['rangos']['1_30']      += $columna1_30;
-            $cuentasPorCliente[$clienteId]['rangos']['31_60']     += $columna31_60;
-            $cuentasPorCliente[$clienteId]['rangos']['61_90']     += $columna61_90;
-            $cuentasPorCliente[$clienteId]['rangos']['91_120']    += $columna91_120;
-            $cuentasPorCliente[$clienteId]['rangos']['mas_120']   += $columnaMas120;
-            $cuentasPorCliente[$clienteId]['totales']['total']    += $saldoPendiente;
+            $importe = $saldo['saldo_pendiente'];
+            $cuentasPorCliente[$id]['facturas'][] = [
+                'factura_id' => $factura->factura_id, 'folio' => $factura->folio, 'fecha_vencimiento' => $fecha?->format('d/m/Y'),
+                'texto_dias' => $etiqueta, 'rango' => $rango,
+            ] + $saldo;
+            $cuentasPorCliente[$id]['rangos'][$rango] += $importe;
+            $cuentasPorCliente[$id]['totales']['total'] += $importe;
+            $totales[$rango] += $importe;
+            $totales['total_general'] += $importe;
         }
 
-        uasort($cuentasPorCliente, function ($a, $b) {
-            return strcasecmp($a['cliente']->razon_social, $b['cliente']->razon_social);
+        $totales = array_map(fn ($total) => round($total, 2), $totales);
+
+        return compact('clientes', 'clienteFiltro', 'monedas', 'moneda', 'cuentasPorCliente', 'totales', 'porConciliar')
+            + ['rangos' => self::RANGOS];
+    }
+
+    private function antiguedad(?CarbonImmutable $fecha, CarbonImmutable $hoy): array
+    {
+        if (!$fecha) {
+            return ['sin_vencimiento', 'Sin vencimiento'];
+        }
+
+        $dias = (int) $fecha->diffInDays($hoy);
+        return match (true) {
+            $dias < 0 => ['corriente', 'Vence en ' . abs($dias) . ' días'],
+            $dias === 0 => ['vence_hoy', 'Vence hoy'],
+            $dias <= 30 => ['de_1_a_30', "Vencida hace $dias días"],
+            $dias <= 60 => ['de_31_a_60', "Vencida hace $dias días"],
+            $dias <= 90 => ['de_61_a_90', "Vencida hace $dias días"],
+            $dias <= 120 => ['de_91_a_120', "Vencida hace $dias días"],
+            default => ['mas_120', "Vencida hace $dias días"],
+        };
+    }
+
+    public function getDetalleFactura($facturaId)
+    {
+        abort_unless(ctype_digit((string) $facturaId), 404);
+        $factura = $this->facturas()->where('f.factura_id', $facturaId)->whereIn('f.estatus', [19, 10])
+            ->first(['f.factura_id', 'f.folio', 'f.estatus', 'f.fecha', 'f.fecha_vencimiento', 'f.cat_monedas_clave',
+                'f.subtotal', 'f.iva', 'f.total', 'f.saldo_disponible', 'c.razon_social as cliente', 'c.rfc']);
+        abort_unless($factura, 404);
+
+        $movimientos = $this->saldos->movimientos([(int) $facturaId])->get($facturaId, collect());
+        $saldo = $this->saldos->calcular($factura, $movimientos);
+        $factura->fecha_formateada = $factura->fecha ? CarbonImmutable::parse($factura->fecha)->format('d/m/Y') : null;
+        $factura->fecha_vencimiento_formateada = $factura->fecha_vencimiento ? CarbonImmutable::parse($factura->fecha_vencimiento)->format('d/m/Y') : null;
+        $historial = $movimientos->sortByDesc('fecha')->values()->map(function ($movimiento) {
+            $movimiento->fecha = $movimiento->fecha ? CarbonImmutable::parse($movimiento->fecha)->format('d/m/Y') : null;
+            return $movimiento;
         });
 
-        return view('administracion.cuentascobrar.saldos', [
-            'cuentasPorCliente' => $cuentasPorCliente,
-            'totales'           => $totales,
-            'clientes'          => $clientes,
-            'clienteFiltro'     => $clienteFiltro,
+        return response()->json(['success' => true, 'factura' => $factura, 'pagos' => $historial] + $saldo);
+    }
+
+    public function exportarExcel(Request $request)
+    {
+        $cartera = $this->cartera($request);
+        $libro = new Spreadsheet();
+        $hoja = $libro->getActiveSheet();
+        $hoja->setTitle('Cuentas por cobrar');
+        $hoja->fromArray(['Cliente', 'Folio', 'Moneda', 'Vencimiento', 'Antigüedad', 'Saldo', 'Diferencia por conciliar'], null, 'A1');
+        $fila = 2;
+        foreach ($cartera['cuentasPorCliente'] as $grupo) {
+            foreach ($grupo['facturas'] as $factura) {
+                $hoja->setCellValueExplicit("A$fila", $grupo['cliente']->razon_social, DataType::TYPE_STRING);
+                $hoja->setCellValueExplicit("B$fila", (string) $factura['folio'], DataType::TYPE_STRING);
+                $hoja->fromArray([$cartera['moneda'], $factura['fecha_vencimiento'], self::RANGOS[$factura['rango']],
+                    $factura['saldo_pendiente'], $factura['diferencia_por_conciliar']], null, "C$fila", true);
+                $fila++;
+            }
+        }
+        $hoja->setCellValue("E$fila", 'Total');
+        $hoja->setCellValue("F$fila", $cartera['totales']['total_general']);
+        $hoja->getStyle("F2:G$fila")->getNumberFormat()->setFormatCode('#,##0.00');
+        $hoja->getStyle('A1:G1')->getFont()->setBold(true);
+        $hoja->freezePane('A2');
+        foreach (range('A', 'G') as $columna) {
+            $hoja->getColumnDimension($columna)->setAutoSize(true);
+        }
+
+        return response()->streamDownload(fn () => (new Xlsx($libro))->save('php://output'), 'cuentas-por-cobrar.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }
 
-    /**
-     * Detalle de una factura (para el modal del blade)
-     */
-    public function getDetalleFactura($facturaId)
+    private function facturas()
     {
-        try {
-            if (!is_numeric($facturaId)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'ID de factura inválido',
-                ], 400);
-            }
-
-            $query = DB::table('facturas as f')
-                ->leftJoin('contactos as c', 'f.contacto_id', '=', 'c.contacto_id')
-                ->where('f.factura_id', $facturaId)
-                ->select('f.*', 'c.razon_social as cliente', 'c.rfc');
-
-            // Solo facturas de cliente
-            $this->aplicarFiltroSoloClientes($query);
-
-            $factura = $query->first();
-
-            if (!$factura) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Factura no encontrada',
-                ], 404);
-            }
-
-            $pagos = DB::table('contrarecibo_facturas as cf')
-                ->leftJoin('contrarecibos as cr', 'cf.contrarecibo_id', '=', 'cr.contrarecibo_id')
-                ->where('cf.factura_id', $facturaId)
-                ->select(
-                    'cr.folio',
-                    'cr.fecha_pago as fecha',
-                    'cf.monto_aplicado as monto',
-                    'cr.forma_pago'
-                )
-                ->orderBy('cr.fecha_pago', 'desc')
-                ->get();
-
-            $factura->fecha_vencimiento_formateada = $this->formatearFechaParaVista($factura->fecha_vencimiento ?? null);
-            $factura->fecha_formateada             = $this->formatearFechaParaVista($factura->fecha ?? null);
-
-            $pagos = $pagos->map(function ($pago) {
-                $fechaPago = $this->parseFecha($pago->fecha ?? null);
-                $pago->fecha = $fechaPago
-                    ? $fechaPago->format('d/m/Y')
-                    : ($pago->fecha ?? 'N/A');
-                return $pago;
-            });
-
-            return response()->json([
-                'success'         => true,
-                'factura'         => $factura,
-                'saldo_pendiente' => (float) ($factura->saldo_disponible ?? 0),
-                'pagos'           => $pagos,
-            ]);
-        } catch (\Throwable $e) {
-            \Log::error('Error en getDetalleFactura: ' . $e->getMessage(), [
-                'factura_id' => $facturaId,
-                'trace'      => $e->getTraceAsString(),
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Error interno al obtener el detalle de la factura',
-                'error'   => config('app.debug') ? $e->getMessage() : null,
-            ], 500);
-        }
-    }
-
-    /**
-     * Endpoint para refrescar la vista sin recargar (botón Actualizar)
-     */
-    public function actualizar(Request $request)
-    {
-        try {
-            $clienteFiltro = $request->get('cliente', 0);
-
-            $query = DB::table('facturas as f')
-                ->leftJoin('contactos as c', 'f.contacto_id', '=', 'c.contacto_id')
-                ->select(
-                    'f.factura_id',
-                    'f.folio',
-                    'f.fecha',
-                    'f.fecha_vencimiento',
-                    'f.total',
-                    'f.saldo_disponible',
-                    'f.tipo_comprobante',
-                    'c.contacto_id as cliente_id',
-                    'c.razon_social as cliente_nombre',
-                    'c.rfc'
-                )
-                ->whereNull('f.deleted_at')
-                ->where('f.total', '>', 0)
-                ->where('f.saldo_disponible', '>', 0);
-
-            $this->aplicarFiltroSoloClientes($query);
-
-            if ($clienteFiltro != 0 && $clienteFiltro != '0') {
-                $query->where('c.contacto_id', $clienteFiltro);
-            }
-
-            $facturas = $query->get();
-            $today    = Carbon::now();
-
-            $cuentasPorCliente = [];
-            $totales = [
-                'corriente'     => 0,
-                'de_1_a_30'     => 0,
-                'de_31_a_60'    => 0,
-                'de_61_a_90'    => 0,
-                'de_91_a_120'   => 0,
-                'mas_120'       => 0,
-                'anticipo'      => 0,
-                'total_general' => 0,
-            ];
-
-            foreach ($facturas as $factura) {
-                $saldoPendiente   = (float) $factura->saldo_disponible;
-                $columnaCorriente = $columna1_30 = $columna31_60 = 0;
-                $columna61_90     = $columna91_120 = $columnaMas120 = 0;
-                $fechaMostrar     = null;
-                $textoDias        = '';
-
-                if ($factura->fecha_vencimiento) {
-                    $fechaVenc = $this->parseFecha($factura->fecha_vencimiento);
-                    if ($fechaVenc) {
-                        $fechaMostrar = $fechaVenc->format('d/m/Y');
-                        if ($fechaVenc->isFuture()) {
-                            $dias = $today->diffInDays($fechaVenc);
-                            $textoDias = "Vence en {$dias} días";
-                            $columnaCorriente = $saldoPendiente;
-                            $totales['corriente'] += $saldoPendiente;
-                        } else {
-                            $dias = $fechaVenc->diffInDays($today);
-                            $textoDias = "Vencido hace {$dias} días";
-                            if ($dias <= 30) {
-                                $columna1_30 = $saldoPendiente;
-                                $totales['de_1_a_30'] += $saldoPendiente;
-                            } elseif ($dias <= 60) {
-                                $columna31_60 = $saldoPendiente;
-                                $totales['de_31_a_60'] += $saldoPendiente;
-                            } elseif ($dias <= 90) {
-                                $columna61_90 = $saldoPendiente;
-                                $totales['de_61_a_90'] += $saldoPendiente;
-                            } elseif ($dias <= 120) {
-                                $columna91_120 = $saldoPendiente;
-                                $totales['de_91_a_120'] += $saldoPendiente;
-                            } else {
-                                $columnaMas120 = $saldoPendiente;
-                                $totales['mas_120'] += $saldoPendiente;
-                            }
-                        }
-                    } else {
-                        $textoDias = 'Fecha inválida';
-                        $columnaCorriente = $saldoPendiente;
-                        $totales['corriente'] += $saldoPendiente;
-                    }
-                } else {
-                    $textoDias = 'Sin fecha';
-                    $columnaCorriente = $saldoPendiente;
-                    $totales['corriente'] += $saldoPendiente;
-                }
-
-                $totales['total_general'] += $saldoPendiente;
-
-                $clienteId     = $factura->cliente_id ?? 0;
-                $clienteNombre = $factura->cliente_nombre ?? 'SIN CLIENTE';
-
-                if (!isset($cuentasPorCliente[$clienteId])) {
-                    $cuentasPorCliente[$clienteId] = [
-                        'cliente' => [
-                            'contacto_id'  => $clienteId,
-                            'razon_social' => $clienteNombre,
-                            'rfc'          => $factura->rfc ?? 'N/A',
-                        ],
-                        'facturas' => [],
-                        'rangos' => [
-                            'corriente' => 0, '1_30' => 0, '31_60' => 0,
-                            '61_90' => 0, '91_120' => 0, 'mas_120' => 0,
-                        ],
-                        'totales' => ['total' => 0],
-                    ];
-                }
-
-                $cuentasPorCliente[$clienteId]['facturas'][] = [
-                    'factura_id'        => $factura->factura_id,
-                    'folio'             => $factura->folio,
-                    'fecha_vencimiento' => $fechaMostrar,
-                    'texto_dias'        => $textoDias,
-                    'saldo_pendiente'   => $saldoPendiente,
-                    'corriente'         => $columnaCorriente,
-                    'rango_1_30'        => $columna1_30,
-                    'rango_31_60'       => $columna31_60,
-                    'rango_61_90'       => $columna61_90,
-                    'rango_91_120'      => $columna91_120,
-                    'mas_120'           => $columnaMas120,
-                ];
-
-                $cuentasPorCliente[$clienteId]['rangos']['corriente'] += $columnaCorriente;
-                $cuentasPorCliente[$clienteId]['rangos']['1_30']      += $columna1_30;
-                $cuentasPorCliente[$clienteId]['rangos']['31_60']     += $columna31_60;
-                $cuentasPorCliente[$clienteId]['rangos']['61_90']     += $columna61_90;
-                $cuentasPorCliente[$clienteId]['rangos']['91_120']    += $columna91_120;
-                $cuentasPorCliente[$clienteId]['rangos']['mas_120']   += $columnaMas120;
-                $cuentasPorCliente[$clienteId]['totales']['total']    += $saldoPendiente;
-            }
-
-            uasort($cuentasPorCliente, function ($a, $b) {
-                return strcasecmp($a['cliente']['razon_social'], $b['cliente']['razon_social']);
-            });
-
-            return response()->json([
-                'success'           => true,
-                'cuentasPorCliente' => $cuentasPorCliente,
-                'totales'           => $totales,
-                'timestamp'         => now()->format('d/m/Y H:i:s'),
-            ]);
-        } catch (\Throwable $e) {
-            \Log::error('Error en actualizar CXC: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString(),
-            ]);
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al actualizar los datos',
-                'error'   => config('app.debug') ? $e->getMessage() : null,
-            ], 500);
-        }
-    }
-
-    /**
-     * ============================================================
-     * HELPER CENTRALIZADO: aplicar filtro para que SOLO se incluyan
-     * facturas de cliente (CXC), nunca de proveedor (CXP).
-     * ============================================================
-     */
-    private function aplicarFiltroSoloClientes($query): void
-    {
-        if (Schema::hasColumn('facturas', 'tipo_factura')) {
-            // Nuevo esquema (fix del ticket de facturas proveedor):
-            // solo 'cliente' son cuentas por cobrar.
-            $query->where('f.tipo_factura', '=', self::TIPO_FACTURA_CLIENTE);
-            return;
-        }
-
-        if (Schema::hasColumn('facturas', 'tipo')) {
-            $query->whereIn('f.tipo', ['emitida', 'CXC', 'cxc', 'venta', 'Venta']);
-            return;
-        }
-
-        if (Schema::hasColumn('facturas', 'es_proveedor')) {
-            $query->where('f.es_proveedor', 0);
-            return;
-        }
-
-        if (Schema::hasColumn('facturas', 'tipo_movimiento')) {
-            $query->whereIn('f.tipo_movimiento', ['CXC', 'cxc', 'Cobrar', 'cobrar']);
-            return;
-        }
-
-        // Sin columna de clasificación → se asume que la tabla ya contiene solo CXC.
-    }
-
-    /**
-     * Formatea fecha para mostrar en la vista (modal detalle).
-     */
-    private function formatearFechaParaVista($fecha): ?string
-    {
-        if (empty($fecha)) {
-            return null;
-        }
-        $parsed = $this->parseFecha($fecha);
-        return $parsed ? $parsed->format('d/m/Y') : $fecha;
-    }
-
-    /**
-     * Helper para parsear fechas en distintos formatos.
-     */
-    private function parseFecha($fecha)
-    {
-        if (empty($fecha)) {
-            return null;
-        }
-
-        $formatos = [
-            'd/m/Y',
-            'd/m/Y H:i:s',
-            'Y-m-d',
-            'Y-m-d H:i:s',
-            'd-m-Y',
-            'm/d/Y',
-        ];
-
-        foreach ($formatos as $formato) {
-            try {
-                $fechaParsed = Carbon::createFromFormat($formato, $fecha);
-                if ($fechaParsed && $fechaParsed->format($formato) === $fecha) {
-                    return $fechaParsed;
-                }
-            } catch (\Exception $e) {
-                continue;
-            }
-        }
-
-        try {
-            return Carbon::parse($fecha);
-        } catch (\Exception $e) {
-            return null;
-        }
+        return DB::table('facturas as f')->leftJoin('contactos as c', 'f.contacto_id', '=', 'c.contacto_id')
+            ->whereNull('f.deleted_at')->where('f.tipo_factura', 'cliente')->where('f.tipo_comprobante', 'I');
     }
 }

@@ -1173,6 +1173,7 @@ class FacturaController extends Controller
                 ->leftJoin('cat_series as cs', 'f.cat_serie_id', '=', 'cs.cat_serie_id')
                 ->where('f.estatus', self::ESTATUS_TIMBRADA)
                 ->where('f.tipo_comprobante', 'I')
+                ->where('f.tipo_factura', 'cliente')
                 ->whereNull('f.deleted_at')
                 ->select('f.factura_id', 'f.folio', 'f.fecha', 'f.total', 'f.subtotal', 'f.saldo_disponible',
                          'cs.serie', 'c.razon_social as cliente_nombre', 'c.rfc as cliente_rfc', 'c.contacto_id');
@@ -1180,33 +1181,21 @@ class FacturaController extends Controller
             if ($request->cliente_id) $query->where('f.contacto_id', $request->cliente_id);
 
             $facturas = $query->orderBy('f.fecha', 'desc')->get();
+            $saldos = app(\App\Services\Cobranza\SaldoFactura::class);
+            $movimientos = $saldos->movimientos($facturas->pluck('factura_id')->all());
             $disponibles = [];
-
             foreach ($facturas as $factura) {
-                $notasAplicadas = DB::table('facturas')
-                    ->where('factura_relacionada_id', $factura->factura_id)
-                    ->where('tipo_comprobante', 'E')->where('estatus', self::ESTATUS_TIMBRADA)->sum('total');
-
-                $pagosAplicados = DB::table('contrarecibo_facturas as cf')
-                    ->join('contrarecibos as cr', 'cf.contrarecibo_id', '=', 'cr.contrarecibo_id')
-                    ->where('cf.factura_id', $factura->factura_id)
-                    ->where('cr.estatus', self::ESTATUS_TIMBRADA)->sum('cf.monto_aplicado');
-
-                $totalAplicado = abs($notasAplicadas) + $pagosAplicados;
-                $saldoRestante = $factura->total - $totalAplicado;
-
-                if ($factura->saldo_disponible != $saldoRestante) {
-                    DB::table('facturas')->where('factura_id', $factura->factura_id)
-                        ->update(['saldo_disponible' => max(0, $saldoRestante)]);
+                $saldo = $saldos->calcular($factura, $movimientos->get($factura->factura_id, collect()));
+                if ($saldo['saldo_pendiente'] <= 0) {
+                    continue;
                 }
 
-                if ($saldoRestante > 0) {
-                    $factura->saldo_restante        = $saldoRestante;
-                    $factura->total_notas_aplicadas = $notasAplicadas;
-                    $factura->total_pagos_aplicados = $pagosAplicados;
-                    $factura->total_aplicado        = $totalAplicado;
-                    $disponibles[] = $factura;
-                }
+                $factura->saldo_restante = $saldo['saldo_pendiente'];
+                $factura->saldo_disponible = $saldo['saldo_pendiente'];
+                $factura->total_notas_aplicadas = $saldo['notas_credito'];
+                $factura->total_pagos_aplicados = $saldo['cobros_aplicados'];
+                $factura->total_aplicado = $saldo['notas_credito'] + $saldo['cobros_aplicados'];
+                $disponibles[] = $factura;
             }
 
             return response()->json($disponibles);
