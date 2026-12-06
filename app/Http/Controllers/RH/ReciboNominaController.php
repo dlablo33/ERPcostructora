@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
 use App\Services\Cfdi\Nominas;
@@ -132,15 +133,16 @@ class ReciboNominaController extends Controller
     {
         try {
             $query = Nomina::query()
-                ->whereDoesntHave('reciboNomina')
-                ->where('estatus', 'Pagada');
+                ->with('empleado')
+                ->whereDoesntHave('recibo')
+                ->where('estatus', Nomina::ESTATUS_PAGADA);
 
             if ($request->filled('buscar')) {
                 $buscar = $request->buscar;
                 $query->where(function ($q) use ($buscar) {
                     $q->where('folio', 'like', "%{$buscar}%")
                       ->orWhere('empleado_nombre', 'like', "%{$buscar}%")
-                      ->orWhere('rfc', 'like', "%{$buscar}%");
+                      ->orWhereHas('empleado', fn ($empleado) => $empleado->where('rfc', 'like', "%{$buscar}%"));
                 });
             }
 
@@ -175,7 +177,7 @@ class ReciboNominaController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'nomina_ids'   => 'required|array|min:1',
-            'nomina_ids.*' => 'integer|exists:nominas,id',
+            'nomina_ids.*' => ['integer', Rule::exists(Nomina::class, 'id')->where('estatus', Nomina::ESTATUS_PAGADA)],
         ]);
 
         if ($validator->fails()) {
@@ -191,14 +193,14 @@ class ReciboNominaController extends Controller
             $errores   = [];
 
             foreach ($request->nomina_ids as $nominaId) {
-                $nomina = Nomina::with('empleado')->find($nominaId);
+                $nomina = Nomina::with('empleado')->where('estatus', Nomina::ESTATUS_PAGADA)->lockForUpdate()->find($nominaId);
 
                 if (!$nomina) {
-                    $errores[] = "Nómina ID {$nominaId} no encontrada";
+                    $errores[] = "Nómina pagada ID {$nominaId} no encontrada";
                     continue;
                 }
 
-                if ($nomina->reciboNomina) {
+                if ($nomina->tieneRecibo()) {
                     $errores[] = "Nómina {$nomina->folio} ya tiene recibo";
                     continue;
                 }
