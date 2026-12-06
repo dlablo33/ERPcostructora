@@ -6,7 +6,7 @@
         <div class="semaforo card mt-2">
             <div class="semaforo card-header" style="background-color: #f4f6f9; border-bottom: 2px solid #083CAE; padding: 15px 20px;">
                 <h1 style="color: #083CAE; font-weight: bold; margin: 0 0 15px 0; font-size: 28px; text-align: center; display: flex; align-items: center; justify-content: center; gap: 10px;">
-                    Antigüedad de cuentas por cobrar
+                    Antiguedad de Cuentas Por Cobrar
                     <i class="fa-solid fa-arrow-trend-up" style="color: #16a34a; font-size: 26px;"></i>
                 </h1>
 
@@ -26,22 +26,22 @@
                             @endif
                         </select>
                     </div>
-                    <div class="col-md-3">
-                        <label for="moneda_cxc" style="color:#083CAE;font-weight:500;">Moneda</label>
-                        <select id="moneda_cxc" class="form-control form-control-sm" style="width:auto;display:inline-block;">
-                            @forelse ($monedas as $clave)
-                                <option value="{{ $clave }}" @selected($moneda === $clave)>{{ $clave }}</option>
-                            @empty
-                                <option value="{{ $moneda }}">{{ $moneda }}</option>
-                            @endforelse
-                        </select>
+                    <div class="col-md-5">
+                        @if ($monedas->count() > 1 || $moneda !== 'MXN')
+                            <label for="moneda_cxc" style="color: #083CAE; font-weight: 500; margin-right: 10px;">Moneda</label>
+                            <select id="moneda_cxc" class="form-control form-control-sm" style="width: auto; display: inline-block; border: 1px solid #083CAE; border-radius: 4px; padding: 5px 10px;">
+                                @foreach ($monedas as $clave)
+                                    <option value="{{ $clave }}" @selected($moneda === $clave)>{{ $clave }}</option>
+                                @endforeach
+                            </select>
+                        @endif
                     </div>
-                    <div class="col-md-6 text-right">
+                    <div class="col-md-4 text-right">
                         <button type="button" class="btn btn-sm" id="buttonActualizar" style="background-color: #083CAE; color: white; border: none; padding: 5px 15px; border-radius: 4px; margin-right: 5px;">
                             <i class="fas fa-sync-alt mr-1"></i> Actualizar
                         </button>
-                        <a class="btn btn-sm" href="{{ route('cuentas-por-cobrar.export', ['cliente' => $clienteFiltro, 'moneda' => $moneda]) }}" style="background:#267847;color:#fff;padding:5px 15px;border-radius:4px;">
-                            <i class="fas fa-file-excel mr-1" aria-hidden="true"></i> Descargar Excel
+                        <a class="btn btn-sm" href="{{ route('cuentas-por-cobrar.export', ['cliente' => $clienteFiltro, 'moneda' => $moneda]) }}" id="buttonExcel" style="background-color: #28a745; color: white; border: none; padding: 5px 15px; border-radius: 4px; margin-right: 5px;">
+                            <i class="fas fa-file-excel mr-1"></i> Descarga Excel
                         </a>
                         <button type="button" class="btn btn-sm" id="buttonVerPDF" style="background-color: #28a745; color: white; border: none; padding: 5px 15px; border-radius: 4px; margin-right: 5px;">
                             <i class="fas fa-file-pdf mr-1"></i> Descarga PDF
@@ -51,18 +51,107 @@
             </div>
 
             <div class="card-body p-4">
-                @php
-                    $colores = ['corriente' => '#267847', 'vence_hoy' => '#835910', 'de_1_a_30' => '#996421',
-                        'de_31_a_60' => '#ad4b19', 'de_61_a_90' => '#a43a2a', 'de_91_a_120' => '#982e3b',
-                        'mas_120' => '#812635', 'sin_vencimiento' => '#52657b'];
-                @endphp
-                <div class="cxc-indicadores">
-                    @foreach (['total_general' => 'Total por cobrar'] + $rangos as $clave => $etiqueta)
-                        <div class="cxc-indicador" style="--tono:{{ $colores[$clave] ?? '#083CAE' }}">
-                            <span>{{ $etiqueta }}</span>
-                            <strong>{{ number_format($totales[$clave], 2) }} <small>{{ $moneda }}</small></strong>
+                <!-- PRIMERA FILA: 4 CUADROS -->
+                <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 15px;">
+                    <div style="flex: 1 1 calc(12.5% - 15px); min-width: 130px;">
+                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px; display: flex; align-items: center; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%;">
+                            <div style="background-color: #28a745; width: 50px; height: 50px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 10px; flex-shrink: 0;">
+                                <i class="fas fa-search-dollar" style="color: white; font-size: 24px;"></i>
+                            </div>
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="color: #6c757d; font-size: 11px; font-weight: 600; text-transform: uppercase; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Total CXC{{ $moneda === 'MXN' ? '' : ' · ' . $moneda }}</div>
+                                <div style="color: #083CAE; font-size: 16px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${{ number_format($totales['total_general'] ?? 0, 2) }}</div>
+                            </div>
                         </div>
-                    @endforeach
+                    </div>
+
+                    <div style="flex: 1 1 calc(12.5% - 15px); min-width: 130px;">
+                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px; display: flex; align-items: center; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%;">
+                            <div style="background-color: #28a745; width: 50px; height: 50px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 10px; flex-shrink: 0;">
+                                <i class="fas fa-calendar-check" style="color: white; font-size: 24px;"></i>
+                            </div>
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="color: #6c757d; font-size: 11px; font-weight: 600; text-transform: uppercase; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Corriente</div>
+                                <div style="color: #083CAE; font-size: 16px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${{ number_format($totales['corriente'] ?? 0, 2) }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="flex: 1 1 calc(12.5% - 15px); min-width: 130px;">
+                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px; display: flex; align-items: center; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%;">
+                            <div style="background-color: #ffc107; width: 50px; height: 50px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 10px; flex-shrink: 0;">
+                                <i class="fas fa-clock" style="color: white; font-size: 24px;"></i>
+                            </div>
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="color: #6c757d; font-size: 11px; font-weight: 600; text-transform: uppercase; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">De 1 a 30 Días</div>
+                                <div style="color: #083CAE; font-size: 16px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${{ number_format($totales['de_1_a_30'] ?? 0, 2) }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="flex: 1 1 calc(12.5% - 15px); min-width: 130px;">
+                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px; display: flex; align-items: center; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%;">
+                            <div style="background-color: #ff9800; width: 50px; height: 50px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 10px; flex-shrink: 0;">
+                                <i class="fas fa-hourglass-half" style="color: white; font-size: 24px;"></i>
+                            </div>
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="color: #6c757d; font-size: 11px; font-weight: 600; text-transform: uppercase; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">31 a 60 Días</div>
+                                <div style="color: #083CAE; font-size: 16px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${{ number_format($totales['de_31_a_60'] ?? 0, 2) }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SEGUNDA FILA: 4 CUADROS -->
+                <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px;">
+                    <div style="flex: 1 1 calc(12.5% - 15px); min-width: 130px;">
+                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px; display: flex; align-items: center; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%;">
+                            <div style="background-color: #fd7e14; width: 50px; height: 50px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 10px; flex-shrink: 0;">
+                                <i class="fas fa-hourglass-start" style="color: white; font-size: 24px;"></i>
+                            </div>
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="color: #6c757d; font-size: 11px; font-weight: 600; text-transform: uppercase; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">61 a 90 Días</div>
+                                <div style="color: #083CAE; font-size: 16px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${{ number_format($totales['de_61_a_90'] ?? 0, 2) }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="flex: 1 1 calc(12.5% - 15px); min-width: 130px;">
+                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px; display: flex; align-items: center; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%;">
+                            <div style="background-color: #dc3545; width: 50px; height: 50px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 10px; flex-shrink: 0;">
+                                <i class="fas fa-hourglass-end" style="color: white; font-size: 24px;"></i>
+                            </div>
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="color: #6c757d; font-size: 11px; font-weight: 600; text-transform: uppercase; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">91 a 120 Días</div>
+                                <div style="color: #083CAE; font-size: 16px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${{ number_format($totales['de_91_a_120'] ?? 0, 2) }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="flex: 1 1 calc(12.5% - 15px); min-width: 130px;">
+                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px; display: flex; align-items: center; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%;">
+                            <div style="background-color: #c82333; width: 50px; height: 50px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 10px; flex-shrink: 0;">
+                                <i class="fas fa-skull-crosswalk" style="color: white; font-size: 24px;"></i>
+                            </div>
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="color: #6c757d; font-size: 11px; font-weight: 600; text-transform: uppercase; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Mas de 120 Días</div>
+                                <div style="color: #083CAE; font-size: 16px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${{ number_format($totales['mas_120'] ?? 0, 2) }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="flex: 1 1 calc(12.5% - 15px); min-width: 130px;">
+                        <div class="custom-card" style="border: 2px solid #083CAE; border-radius: 10px; padding: 12px; display: flex; align-items: center; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: 100%;">
+                            <div style="background-color: #6c757d; width: 50px; height: 50px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 10px; flex-shrink: 0;">
+                                <i class="fas fa-hand-holding-heart" style="color: white; font-size: 24px;"></i>
+                            </div>
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="color: #6c757d; font-size: 11px; font-weight: 600; text-transform: uppercase; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Sin vencimiento</div>
+                                <div style="color: #083CAE; font-size: 16px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${{ number_format($totales['sin_vencimiento'] ?? 0, 2) }}</div>
+                                <div style="color: #6c757d; font-size: 11px;">Vence hoy <strong style="color: #083CAE;">${{ number_format($totales['vence_hoy'] ?? 0, 2) }}</strong></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 @if ($porConciliar)
@@ -70,8 +159,7 @@
                         <summary>{{ count($porConciliar) }} factura(s) por conciliar</summary>
                         <ul class="mb-0">
                             @foreach ($porConciliar as $diferencia)
-                                <li>
-                                    <a href="#" onclick="verDetalleFactura({{ $diferencia['factura_id'] }}); return false;">{{ $diferencia['folio'] }}</a>
+                                <li><a href="#" onclick="verDetalleFactura({{ $diferencia['factura_id'] }}); return false;">{{ $diferencia['folio'] }}</a>
                                     · {{ $diferencia['cliente'] }}
                                     · registrado {{ number_format($diferencia['saldo_registrado'], 2) }}
                                     · según movimientos {{ number_format($diferencia['saldo_reconstruido'], 2) }} {{ $moneda }}
@@ -81,60 +169,100 @@
                     </details>
                 @endif
 
-                <div class="table-responsive" style="margin-top:20px;border:1px solid #dee2e6;border-radius:8px;max-height:550px;overflow:auto;">
-                    <table class="table table-bordered table-striped" id="semaforoCXC" style="width:100%;margin:0;font-size:12px;min-width:1200px;">
-                        <thead style="position:sticky;top:0;z-index:10;background:#16437f;color:white;">
-                            <tr>
-                                <th aria-label="Expandir"></th>
-                                <th>Cliente / Factura</th>
-                                <th>Vencimiento</th>
-                                @foreach ($rangos as $etiqueta)
-                                    <th>{{ $etiqueta }}</th>
-                                @endforeach
-                                <th>Total {{ $moneda }}</th>
+                <!-- Tabla de antigüedad -->
+                <div class="table-responsive" style="margin-top: 20px; border: 1px solid #dee2e6; border-radius: 8px; max-height: 550px; overflow-y: auto; overflow-x: auto;">
+                    <table class="table table-bordered table-striped" id="semaforoCXC" style="width: 100%; margin-bottom: 0; font-size: 12px; min-width: 1200px;">
+                        <thead style="position: sticky; top: 0; z-index: 10;">
+                            <tr style="background-color: #e9ecef;">
+                                <th style="width: 30px; text-align: center; background-color: #6B8ACE !important; color: white;"></th>
+                                <th style="min-width: 220px; background-color: #6B8ACE !important; color: white;">Cliente / Factura</th>
+                                <th style="min-width: 140px; text-align: center; background-color: #6B8ACE !important; color: white;">Fecha Venc.</th>
+                                <th style="width: 110px; background-color: #28a745 !important; color: white; text-align: center;">Corriente</th>
+                                <th style="width: 90px; background-color: #ffc107 !important; color: #000; text-align: center;">1-30</th>
+                                <th style="width: 90px; background-color: #ff9800 !important; color: white; text-align: center;">31-60</th>
+                                <th style="width: 90px; background-color: #fd7e14 !important; color: white; text-align: center;">61-90</th>
+                                <th style="width: 90px; background-color: #dc3545 !important; color: white; text-align: center;">91-120</th>
+                                <th style="width: 90px; background-color: #c82333 !important; color: white; text-align: center;">+120</th>
+                                <th style="width: 110px; background-color: #6B8ACE !important; color: white; text-align: center;">Total</th>
                             </tr>
                         </thead>
                         <tbody id="tbodySemaforoCXC">
-                            @forelse ($cuentasPorCliente as $clienteId => $clienteData)
-                                <tr class="parent-row" data-cliente="{{ $clienteId }}" style="background:#eaf0fa;font-weight:bold;cursor:pointer;">
-                                    <td><i class="fas fa-chevron-right toggle-icon" style="color:#083CAE;"></i></td>
-                                    <td colspan="2">{{ $clienteData['cliente']->razon_social }}
-                                        @if ($clienteData['cliente']->rfc)
-                                            <br><small class="text-muted">{{ $clienteData['cliente']->rfc }}</small>
-                                        @endif
-                                    </td>
-                                    @foreach ($rangos as $clave => $etiqueta)
-                                        <td style="text-align:right;">{{ number_format($clienteData['rangos'][$clave], 2) }}</td>
-                                    @endforeach
-                                    <td style="text-align:right;">{{ number_format($clienteData['totales']['total'], 2) }}</td>
-                                </tr>
-                                @foreach ($clienteData['facturas'] as $factura)
-                                    <tr class="child-row" data-parent="{{ $clienteId }}" style="display:none;">
-                                        <td></td>
-                                        <td style="padding-left:26px;">
-                                            <a href="#" onclick="verDetalleFactura({{ $factura['factura_id'] }}); return false;">{{ $factura['folio'] }}</a>
-                                            @if ($factura['diferencia_por_conciliar'] != 0)
-                                                <br><small style="color:#8b5400;">Por conciliar</small>
+                            @if(isset($cuentasPorCliente) && count($cuentasPorCliente) > 0)
+                                @foreach($cuentasPorCliente as $clienteId => $clienteData)
+                                    @php $totalCliente = $clienteData['totales']['total']; @endphp
+                                    <!-- FILA DEL CLIENTE (PADRE) -->
+                                    <tr class="parent-row" data-cliente="{{ $clienteId }}" style="background-color: #e9ecef; font-weight: bold; cursor: pointer;">
+                                        <td style="text-align: center;">
+                                            <i class="fas fa-chevron-right toggle-icon" style="color: #083CAE;"></i>
+                                        </td>
+                                        <td colspan="2">
+                                            <i class="fas fa-building"></i> {{ $clienteData['cliente']->razon_social ?? 'SIN CLIENTE' }}
+                                            @if(($clienteData['cliente']->rfc ?? 'N/A') && ($clienteData['cliente']->rfc ?? 'N/A') != 'N/A')
+                                                <br><small class="text-muted">{{ $clienteData['cliente']->rfc }}</small>
                                             @endif
                                         </td>
-                                        <td>{{ $factura['fecha_vencimiento'] }}<br><small>{{ $factura['texto_dias'] }}</small></td>
-                                        @foreach ($rangos as $clave => $etiqueta)
-                                            <td style="text-align:right;">{{ $factura['rango'] === $clave ? number_format($factura['saldo_pendiente'], 2) : '—' }}</td>
-                                        @endforeach
-                                        <td style="text-align:right;font-weight:bold;">{{ number_format($factura['saldo_pendiente'], 2) }}</td>
+                                        <td style="text-align: right; background-color: #d4edda; font-weight: bold;">{{ number_format($clienteData['rangos']['corriente'] ?? 0, 2) }}</td>
+                                        <td style="text-align: right; background-color: #fff3cd;">{{ number_format($clienteData['rangos']['de_1_a_30'] ?? 0, 2) }}</td>
+                                        <td style="text-align: right; background-color: #ffe0b3;">{{ number_format($clienteData['rangos']['de_31_a_60'] ?? 0, 2) }}</td>
+                                        <td style="text-align: right; background-color: #ffd699; font-weight: bold;">{{ number_format($clienteData['rangos']['de_61_a_90'] ?? 0, 2) }}</td>
+                                        <td style="text-align: right; background-color: #f8d7da;">{{ number_format($clienteData['rangos']['de_91_a_120'] ?? 0, 2) }}</td>
+                                        <td style="text-align: right; background-color: #f5c6cb;">{{ number_format($clienteData['rangos']['mas_120'] ?? 0, 2) }}</td>
+                                        <td style="text-align: right; font-weight: bold; background-color: #e7f1ff;">{{ number_format($totalCliente, 2) }}</td>
                                     </tr>
+
+                                    <!-- FILAS DE FACTURAS (HIJOS) -->
+                                    @foreach($clienteData['facturas'] as $factura)
+                                    <tr class="child-row" data-parent="{{ $clienteId }}" style="background-color: #ffffff; display: none;">
+                                        <td style="text-align: center;"></td>
+                                        <td style="padding-left: 35px;">
+                                            <i class="fas fa-file-invoice"></i>
+                                            <a href="#" onclick="verDetalleFactura({{ $factura['factura_id'] }}); return false;" style="text-decoration: underline; color: #0000ee; cursor: pointer;">
+                                                {{ $factura['folio'] }}
+                                            </a>
+                                            @if ($factura['diferencia_por_conciliar'] != 0)
+                                                <br><small class="text-warning">Por conciliar</small>
+                                            @endif
+                                        </td>
+                                        <td style="text-align: center;">
+                                            @if($factura['fecha_vencimiento'])
+                                                {{ $factura['fecha_vencimiento'] }}
+                                                <br>
+                                                <small class="{{ str_contains($factura['texto_dias'] ?? '', 'Vence') ? 'text-success' : 'text-danger' }}">
+                                                    {{ $factura['texto_dias'] ?? 'Sin información' }}
+                                                </small>
+                                            @else
+                                                <span class="text-muted">Sin vencimiento</span>
+                                            @endif
+                                        </td>
+                                        <td style="text-align: right;">{{ number_format($factura['rango'] === 'corriente' ? $factura['saldo_pendiente'] : 0, 2) }}</td>
+                                        <td style="text-align: right;">{{ number_format($factura['rango'] === 'de_1_a_30' ? $factura['saldo_pendiente'] : 0, 2) }}</td>
+                                        <td style="text-align: right;">{{ number_format($factura['rango'] === 'de_31_a_60' ? $factura['saldo_pendiente'] : 0, 2) }}</td>
+                                        <td style="text-align: right; font-weight: bold; {{ $factura['rango'] === 'de_61_a_90' ? 'color: #dc3545;' : '' }}">{{ number_format($factura['rango'] === 'de_61_a_90' ? $factura['saldo_pendiente'] : 0, 2) }}</td>
+                                        <td style="text-align: right;">{{ number_format($factura['rango'] === 'de_91_a_120' ? $factura['saldo_pendiente'] : 0, 2) }}</td>
+                                        <td style="text-align: right;">{{ number_format($factura['rango'] === 'mas_120' ? $factura['saldo_pendiente'] : 0, 2) }}</td>
+                                        <td style="text-align: right; font-weight: bold;">{{ number_format($factura['saldo_pendiente'], 2) }}</td>
+                                    </tr>
+                                    @endforeach
                                 @endforeach
-                            @empty
-                                <tr><td colspan="{{ count($rangos) + 4 }}" class="text-center py-4">No hay cuentas por cobrar con estos filtros.</td></tr>
-                            @endforelse
+                            @else
+                                <tr>
+                                    <td colspan="10" class="text-center text-muted py-4">
+                                        <i class="fas fa-inbox fa-2x mb-2"></i><br>
+                                        No hay cuentas por cobrar pendientes.
+                                    </td>
+                                </tr>
+                            @endif
                         </tbody>
-                        <tfoot style="background:#eaf0fa;font-weight:bold;border-top:2px solid #083CAE;">
+                        <tfoot style="background-color: #e9ecef; font-weight: bold; border-top: 2px solid #083CAE;">
                             <tr>
-                                <td colspan="3" style="text-align:right;">Total {{ $moneda }}</td>
-                                @foreach ($rangos as $clave => $etiqueta)
-                                    <td style="text-align:right;">{{ number_format($totales[$clave], 2) }}</td>
-                                @endforeach
-                                <td style="text-align:right;">{{ number_format($totales['total_general'], 2) }}</td>
+                                <td colspan="3" style="text-align: right; font-size: 13px;">TOTAL GENERAL{{ $moneda === 'MXN' ? '' : ' · ' . $moneda }}:</td>
+                                <td style="text-align: right; background-color: #d4edda;">{{ number_format($totales['corriente'] ?? 0, 2) }}</td>
+                                <td style="text-align: right; background-color: #fff3cd;">{{ number_format($totales['de_1_a_30'] ?? 0, 2) }}</td>
+                                <td style="text-align: right; background-color: #ffe0b3;">{{ number_format($totales['de_31_a_60'] ?? 0, 2) }}</td>
+                                <td style="text-align: right; background-color: #ffd699; font-weight: bold;">{{ number_format($totales['de_61_a_90'] ?? 0, 2) }}</td>
+                                <td style="text-align: right; background-color: #f8d7da;">{{ number_format($totales['de_91_a_120'] ?? 0, 2) }}</td>
+                                <td style="text-align: right; background-color: #f5c6cb;">{{ number_format($totales['mas_120'] ?? 0, 2) }}</td>
+                                <td style="text-align: right; background-color: #e7f1ff; font-weight: bold;">{{ number_format($totales['total_general'] ?? 0, 2) }}</td>
                             </tr>
                         </tfoot>
                     </table>
@@ -145,11 +273,6 @@
 </div>
 
 <style>
-    .cxc-indicadores { display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:16px; }
-    .cxc-indicador { display:grid;gap:5px;padding:12px;border:1px solid #dce6f2;border-left:4px solid var(--tono);border-radius:8px;background:#f8fbff; }
-    .cxc-indicador span,.cxc-indicador small { color:#52657b;font-size:12px; }
-    .cxc-indicador strong { color:#163965;font-size:16px; }
-
     /* ============================================================
        ESTILOS GENERALES
        ============================================================ */
@@ -402,6 +525,7 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 const URL_DETALLE_FACTURA = "{{ route('cuentascobrar.factura.detalle', ['facturaId' => '__ID__']) }}";
+const URL_ACTUALIZAR      = "{{ route('cuentascobrar.actualizar') }}";
 
 document.addEventListener('DOMContentLoaded', function() {
 
@@ -449,15 +573,68 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // ============================================================
-    // Actualiza la página conservando el filtro de cliente y moneda.
-    ['contacto_id', 'moneda_cxc'].forEach(id => {
-        document.getElementById(id)?.addEventListener('change', function () {
-            const url = new URL(window.location.href);
-            url.searchParams.set(id === 'contacto_id' ? 'cliente' : 'moneda', this.value);
-            window.location.assign(url);
-        });
+    // Filtro por cliente
+    // ============================================================
+    document.getElementById('contacto_id')?.addEventListener('change', function() {
+        var url = new URL(window.location.href);
+        if (this.value === '0') {
+            url.searchParams.delete('cliente');
+        } else {
+            url.searchParams.set('cliente', this.value);
+        }
+        window.location.href = url.toString();
     });
-    document.getElementById('buttonActualizar')?.addEventListener('click', () => window.location.reload());
+
+    document.getElementById('moneda_cxc')?.addEventListener('change', function () {
+        const url = new URL(window.location.href);
+        url.searchParams.set('moneda', this.value);
+        window.location.assign(url);
+    });
+
+    // ============================================================
+    // Botón Actualizar
+    // ============================================================
+    document.getElementById('buttonActualizar')?.addEventListener('click', async function() {
+        const btn = this;
+        const originalHtml = btn.innerHTML;
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Actualizando...';
+
+        try {
+            const cliente = document.getElementById('contacto_id')?.value || 0;
+            const url = new URL(URL_ACTUALIZAR, window.location.origin);
+            url.searchParams.set('cliente', cliente);
+            const moneda = new URLSearchParams(window.location.search).get('moneda');
+            if (moneda) url.searchParams.set('moneda', moneda);
+            url.searchParams.set('_t', Date.now());
+
+            const response = await fetch(url.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const data = await response.json();
+
+            if (data.success) {
+                const toast = Swal.mixin({
+                    toast: true, position: 'top-end', showConfirmButton: false,
+                    timer: 1200, timerProgressBar: true
+                });
+                await toast.fire({ icon: 'success', title: 'Datos actualizados' });
+                window.location.reload();
+            } else {
+                Swal.fire('Error', data.message || 'No se pudo actualizar', 'error');
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        } catch (e) {
+            console.error('Error al actualizar:', e);
+            Swal.fire('Error de conexión', 'No se pudo contactar al servidor para actualizar.', 'error');
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    });
 
     // ============================================================
     // Exportar PDF
@@ -481,7 +658,7 @@ document.addEventListener('DOMContentLoaded', function() {
 // ============================================================
 function fmtMoney(value, moneda) {
     const num = Number(value || 0);
-    return num.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (moneda ? ' ' + escapeHtml(moneda) : '');
+    return '$' + num.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (moneda && moneda !== 'MXN' ? ' ' + escapeHtml(moneda) : '');
 }
 
 function escapeHtml(str) {
@@ -555,6 +732,7 @@ async function verDetalleFactura(facturaId) {
                 const estatusClase = saldo > 0 ? 'estatus-activa' : 'estatus-pagada';
                 const estatusTexto = saldo > 0 ? 'Timbrada' : 'Sin saldo pendiente';
 
+                // Historial de pagos
                 const pagos = Array.isArray(data.pagos) ? data.pagos : [];
                 const pagosHtml = pagos.length > 0
                     ? `
@@ -634,8 +812,7 @@ async function verDetalleFactura(facturaId) {
                                 </div>
                             </div>
 
-                            ${diferencia ? `<p class="alert alert-warning">Saldo registrado: ${fmtMoney(data.saldo_registrado, moneda)} · saldo según movimientos: ${fmtMoney(data.saldo_reconstruido, moneda)}</p>` : ''}
-                            <!-- COBRANZA Y SALDO -->
+                            <!-- PAGADO / SALDO -->
                             <div class="pagos-grid">
                                 <div class="pago-box pagado">
                                     <div>
@@ -643,12 +820,6 @@ async function verDetalleFactura(facturaId) {
                                         <div class="amount">${fmtMoney(pagado, moneda)}</div>
                                     </div>
                                     <i class="fas fa-check-circle icon"></i>
-                                </div>
-                                <div class="pago-box subtotal">
-                                    <div>
-                                        <div class="label">Notas de crédito</div>
-                                        <div class="amount">${fmtMoney(ajustes, moneda)}</div>
-                                    </div>
                                 </div>
                                 <div class="pago-box saldo">
                                     <div>
@@ -658,6 +829,9 @@ async function verDetalleFactura(facturaId) {
                                     <i class="fas fa-exclamation-circle icon"></i>
                                 </div>
                             </div>
+
+                            <p style="margin: 10px 0;">Notas de crédito <strong>${fmtMoney(ajustes, moneda)}</strong></p>
+                            ${diferencia ? `<p class="alert alert-warning">Saldo registrado: ${fmtMoney(data.saldo_registrado, moneda)} · saldo según movimientos: ${fmtMoney(data.saldo_reconstruido, moneda)}</p>` : ''}
 
                             <!-- HISTORIAL -->
                             <div class="historial-section">
