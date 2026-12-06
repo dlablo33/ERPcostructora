@@ -597,7 +597,7 @@ class PlantillaController extends Controller
                 'plantillas.plantilla_id', 'plantillas.numero_empleado_interno', 'plantillas.nombre',
                 'plantillas.apellido_paterno', 'plantillas.apellido_materno', 'plantillas.estatus', 'plantillas.operador',
                 'areas.nombre as area_nombre', 'puestos.nombre as puesto_nombre',
-                        ])->selectRaw("NULLIF(TRIM(CONCAT(supervisores.nombre, ' ', supervisores.apellido_paterno, ' ', supervisores.apellido_materno)), '') AS coordinador_nombre")
+            ])->selectRaw("NULLIF(TRIM(CONCAT(supervisores.nombre, ' ', supervisores.apellido_paterno, ' ', supervisores.apellido_materno)), '') AS coordinador_nombre")
             ->orderBy('plantillas.nombre')->orderBy('plantillas.plantilla_id');
     }
 
@@ -668,7 +668,7 @@ class PlantillaController extends Controller
             }
             
             if ($request->has('operador') && $request->operador !== '') {
-                $query->where('operador', $request->operador === 'true');
+                $query->where('plantillas.operador', $request->operador === 'true');
             }
             
             $plantillas = $query->get()->each->append(['nombre_completo', 'estatus_txt']);

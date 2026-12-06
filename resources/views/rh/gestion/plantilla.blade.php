@@ -244,7 +244,7 @@
                                 <input type="number" id="modalSueldo" style="width:100%; padding:8px; border:1px solid #ced4da; border-radius:4px;" step="0.01" min="0">
                             </div>
                             <div><label style="font-size: 12px; font-weight: 600;">Superior</label>
-                                <select id="modalCoordinadorId" name="coordinador_id" style="width:100%; padding:8px; border:1px solid #ced4da; border-radius:4px;">
+                                <select id="modalCoordinadorId" name="coordinador_plantilla_id" style="width:100%; padding:8px; border:1px solid #ced4da; border-radius:4px;">
                                     <option value="">-- Seleccionar superior --</option>
                                     @if(isset($coordinadores) && $coordinadores->count() > 0)
                                         @foreach($coordinadores as $coordinador)
@@ -636,7 +636,6 @@
 let areasCache = null;
 let documentosLista = [];
 let todosLosPuestos = [];
-let coordinadoresLista = [];
 
 function textoSeguro(valor) {
     return String(valor ?? '').replace(/[&<>"']/g, caracter => ({
@@ -716,23 +715,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     else { const fallback = [{ id: 1, nombre: 'Administración' }, { id: 2, nombre: 'Recursos Humanos' }, { id: 3, nombre: 'Operaciones' }, { id: 4, nombre: 'Ventas' }, { id: 5, nombre: 'Finanzas' }]; llenarSelectAreas(fallback); resolve(fallback); }
                 }).catch(() => { const fallback = [{ id: 1, nombre: 'Administración' }, { id: 2, nombre: 'Recursos Humanos' }, { id: 3, nombre: 'Operaciones' }, { id: 4, nombre: 'Ventas' }, { id: 5, nombre: 'Finanzas' }]; llenarSelectAreas(fallback); resolve(fallback); });
         });
-    }
-
-    function cargarCoordinadores() {
-        return fetch('/api/plantilla/coordinadores', { headers: { 'Accept': 'application/json' } })
-            .then(r => r.json()).then(data => {
-                if (data.success && data.data) {
-                    coordinadoresLista = data.data;
-                    const select = document.getElementById('modalCoordinadorId');
-                    select.innerHTML = '<option value="">-- Seleccionar coordinador --</option>';
-                    coordinadoresLista.forEach(c => {
-                        const option = document.createElement('option');
-                        option.value = c.id;
-                        option.textContent = c.nombre_completo;
-                        select.appendChild(option);
-                    });
-                }
-            }).catch(() => console.log('Error cargando coordinadores'));
     }
 
     function llenarSelectAreas(areas) {
@@ -939,7 +921,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('modalEmpleado').style.display = 'flex';
         document.body.style.overflow = 'hidden';
         try {
-            await Promise.all([cargarAreasDesdeAPI(), cargarCoordinadores()]);
+            await cargarAreasDesdeAPI();
             if (id) await cargarDatosEmpleadoParaEdicion(id);
         } finally {
             delete formulario.dataset.cargando;
@@ -980,7 +962,13 @@ document.addEventListener('DOMContentLoaded', function() {
                     await window.cargarPuestosPorArea();
                     document.getElementById('modalCatPuestoId').value = e.cat_puesto_id ?? '';
                     document.getElementById('modalSueldo').value = e.sueldo ?? '';
-                    document.getElementById('modalCoordinadorId').value = e.coordinador_plantilla_id ?? '';
+                    const coordinador = document.getElementById('modalCoordinadorId');
+                    const coordinadorId = String(e.coordinador_plantilla_id ?? '');
+                    if (coordinadorId && !Array.from(coordinador.options).some(opcion => opcion.value === coordinadorId)) {
+                        const nombre = [e.coordinador?.nombre, e.coordinador?.apellido_paterno, e.coordinador?.apellido_materno].filter(Boolean).join(' ');
+                        coordinador.add(new Option(nombre || 'Coordinador registrado', coordinadorId));
+                    }
+                    coordinador.value = coordinadorId;
 
                     document.getElementById('modalOperador').checked = e.operador || false;
                     toggleCamposOperador();
