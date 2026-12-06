@@ -37,22 +37,22 @@
 
             <h2 class="mb-2 text-lg font-bold text-[#083CAE]">Tus contratos</h2>
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <template x-for="c in r.contratos || []" :key="c.id">
-                    <button @click="abrirContrato(c.id)" class="rounded-lg border bg-white p-4 text-left shadow-sm hover:border-[#083CAE]">
+                <template x-for="ct in r.contratos || []" :key="ct.id">
+                    <button @click="abrirContrato(ct.id)" class="rounded-lg border bg-white p-4 text-left shadow-sm hover:border-[#083CAE]">
                         <div class="flex items-start justify-between gap-2">
-                            <div><div class="font-bold text-[#083CAE]" x-text="c.folio"></div><div class="text-sm text-gray-600" x-text="c.proyecto"></div></div>
-                            <span class="rounded px-2 py-0.5 text-xs font-bold uppercase" :class="c.estatus === 'vigente' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'" x-text="c.estatus"></span>
+                            <div><div class="font-bold text-[#083CAE]" x-text="ct.folio"></div><div class="text-sm text-gray-600" x-text="ct.proyecto"></div></div>
+                            <span class="rounded px-2 py-0.5 text-xs font-bold uppercase" :class="ct.estatus === 'vigente' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'" x-text="ct.estatus"></span>
                         </div>
-                        <div class="mt-1 text-sm" x-text="c.objeto"></div>
-                        <div class="mt-2 h-2 rounded bg-gray-200"><div class="h-2 rounded bg-[#083CAE]" :style="'width:' + Math.min(100, c.avance) + '%'"></div></div>
+                        <div class="mt-1 text-sm" x-text="ct.objeto"></div>
+                        <div class="mt-2 h-2 rounded bg-gray-200"><div class="h-2 rounded bg-[#083CAE]" :style="'width:' + Math.min(100, ct.avance) + '%'"></div></div>
                         <div class="mt-2 grid grid-cols-3 gap-2 text-xs">
-                            <div><div class="text-gray-500">Monto</div><b x-text="money(c.monto)"></b></div>
-                            <div><div class="text-gray-500">Avance</div><b x-text="num(c.avance, 2) + '%'"></b></div>
-                            <div><div class="text-gray-500">Por cobrar</div><b class="text-red-700" x-text="money(c.por_pagar)"></b></div>
+                            <div><div class="text-gray-500">Monto</div><b x-text="money(ct.monto)"></b></div>
+                            <div><div class="text-gray-500">Avance</div><b x-text="num(ct.avance, 2) + '%'"></b></div>
+                            <div><div class="text-gray-500">Por cobrar</div><b class="text-red-700" x-text="money(ct.por_pagar)"></b></div>
                         </div>
-                        <div class="mt-2 text-xs text-gray-500"><span x-text="'Plazo al ' + fecha(c.fin_vigente)"></span>
-                            <span x-show="c.en_tesoreria > 0" class="ml-2 font-semibold text-amber-700" x-text="money(c.en_tesoreria) + ' en proceso de pago'"></span>
-                            <span x-show="c.ot_pendientes" class="ml-2 rounded bg-red-600 px-1.5 font-semibold text-white" x-text="c.ot_pendientes + ' orden(es) por responder'"></span></div>
+                        <div class="mt-2 text-xs text-gray-500"><span x-text="'Plazo al ' + fecha(ct.fin_vigente)"></span>
+                            <span x-show="ct.en_tesoreria > 0" class="ml-2 font-semibold text-amber-700" x-text="money(ct.en_tesoreria) + ' en proceso de pago'"></span>
+                            <span x-show="ct.ot_pendientes" class="ml-2 rounded bg-red-600 px-1.5 font-semibold text-white" x-text="ct.ot_pendientes + ' orden(es) por responder'"></span></div>
                     </button>
                 </template>
             </div>
@@ -191,6 +191,7 @@
                             </div>
                             <div x-show="o.descripcion" class="mt-1 whitespace-pre-line text-sm" x-text="o.descripcion"></div>
                             <div x-show="o.atrasada" class="mt-1 text-xs font-bold text-red-600">Fecha compromiso vencida</div>
+                            <div x-show="o.status === 'rechazada' && o.motivo_rechazo" class="mt-1 rounded bg-gray-50 p-2 text-xs text-gray-700" x-text="'Rechazaste esta orden: ' + o.motivo_rechazo + '. El residente puede corregirla y volver a enviarla.'"></div>
                             <div x-show="o.observaciones_verificacion" class="mt-1 rounded bg-amber-50 p-2 text-xs text-amber-800" x-text="'Observaciones del residente: ' + o.observaciones_verificacion"></div>
                             <div x-show="['aceptada', 'en_proceso', 'terminada', 'verificada'].includes(o.status)" class="mt-2 flex items-center gap-2 text-xs"><div class="h-2 w-40 rounded bg-gray-200"><div class="h-2 rounded bg-[#083CAE]" :style="'width:' + o.avance + '%'"></div></div><span x-text="o.avance + '%'"></span></div>
                             <div class="mt-2 flex flex-wrap gap-2">
@@ -327,6 +328,7 @@ function portalApp() {
             this.cargando = false;
         },
         async abrirContrato(id, mantenerTab = false) {
+            if (!id) return;
             try {
                 this.c = await this.api('GET', `/portal-contratista/api/contratos/${id}`);
                 this.vista = 'contrato';

@@ -595,7 +595,7 @@
                                         <div class="mt-1 whitespace-pre-line text-sm" x-text="n.descripcion"></div>
                                         <div class="mt-1 text-xs text-gray-500" x-show="n.personal || n.maquinaria || n.materiales" x-text="[n.personal && 'Personal: ' + n.personal, n.maquinaria && 'Maquinaria: ' + n.maquinaria, n.materiales && 'Materiales: ' + n.materiales].filter(Boolean).join(' · ')"></div>
                                         <div class="mt-2 flex flex-wrap gap-2" x-show="n.fotos.length">
-                                            <template x-for="f in n.fotos" :key="f.id"><a :href="f.url" target="_blank"><img :src="f.url" :alt="f.nombre" class="h-20 w-20 rounded border object-cover"></a></template>
+                                            <template x-for="foto in n.fotos" :key="foto.id"><a :href="foto.url" target="_blank"><img :src="foto.url" :alt="foto.nombre" class="h-20 w-20 rounded border object-cover"></a></template>
                                         </div>
                                     </div>
                                 </template>
