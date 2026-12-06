@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use App\Services\FacturasPorPagar;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Carbon\Carbon;
 
 class CuentasPorPagarController extends Controller
@@ -17,40 +20,87 @@ class CuentasPorPagarController extends Controller
             ->orderBy('nombre')
             ->get();
         
-        $proveedorFiltro = $request->get('proveedor', 0);
-        $today = Carbon::now();
-        
+        $proveedorFiltro = $request->integer('proveedor');
+        $origen = in_array($request->query('origen'), ['gastos', 'prevision'], true)
+            ? $request->query('origen') : 'facturas';
+        $facturas = FacturasPorPagar::query()->where('f.saldo_disponible', '>', 0);
+        $monedas = (clone $facturas)->distinct()->orderBy('f.cat_monedas_clave')
+            ->pluck('f.cat_monedas_clave')->filter()->prepend('MXN')->unique();
+        $moneda = $origen === 'facturas' && $monedas->containsStrict($request->query('moneda'))
+            ? $request->query('moneda') : 'MXN';
+        $today = Carbon::today('America/Mexico_City');
+
         $cuentasPorProveedor = [];
         $totales = [
             'corriente' => 0, 'de_1_a_30' => 0, 'de_31_a_60' => 0,
             'de_61_a_90' => 0, 'de_91_a_120' => 0, 'mas_120' => 0,
-            'total_general' => 0
+            'total_general' => 0, 'sin_vencimiento' => 0,
         ];
-        
-        // ============================================
-        // 1. GASTOS FIJOS (recurrentes activos)
-        // ============================================
-        $this->cargarGastosFijos($proveedorFiltro, $today, $cuentasPorProveedor, $totales);
-        
-        // ============================================
-        // 2. GASTOS PROYECTO (pendientes de pago)
-        // ============================================
-        $this->cargarGastosProyecto($proveedorFiltro, $today, $cuentasPorProveedor, $totales);
-        
-        // ============================================
-        // 3. GASTOS INDIRECTOS (pendientes de pago)
-        // ============================================
-        $this->cargarGastosIndirectos($proveedorFiltro, $today, $cuentasPorProveedor, $totales);
-        
-        // Ordenar por nombre de proveedor
-        uasort($cuentasPorProveedor, function($a, $b) {
-            return strcmp($a['proveedor']->nombre, $b['proveedor']->nombre);
-        });
-        
+
+        if ($origen === 'facturas') {
+            if ($proveedorFiltro) {
+                FacturasPorPagar::proveedor($facturas, $proveedorFiltro);
+            }
+
+            $proveedoresPorRfc = $proveedores->filter(fn ($p) => trim($p->rfc ?? '') !== '')
+                ->groupBy(fn ($p) => strtoupper(trim($p->rfc)));
+            foreach ($facturas->where('f.cat_monedas_clave', $moneda)
+                ->orderBy('f.fecha_vencimiento')->orderBy('f.factura_id')
+                ->get(['f.*', 'c.razon_social', 'c.rfc']) as $factura) {
+                $coincidencias = $proveedoresPorRfc->get(strtoupper(trim($factura->rfc ?? '')), collect());
+                $proveedor = $proveedorFiltro
+                    ? $coincidencias->firstWhere('id', $proveedorFiltro)
+                    : ($coincidencias->count() === 1 ? $coincidencias->first() : null);
+                $saldo = (float) $factura->saldo_disponible;
+                $rangos = $this->calcularRango(
+                    $factura->fecha_vencimiento ? Carbon::parse($factura->fecha_vencimiento, $today->timezone) : null,
+                    $today,
+                    $saldo
+                );
+                $this->agregarDocumento(
+                    $cuentasPorProveedor, $totales,
+                    $proveedor->id ?? ('contacto-' . $factura->contacto_id),
+                    $proveedor->nombre ?? $factura->razon_social ?? 'Sin proveedor',
+                    $factura->rfc ?? 'N/A',
+                    [
+                        'pago_id' => 'FP-' . $factura->factura_id,
+                        'folio' => $factura->folio,
+                        'fecha_pago' => $factura->fecha ? Carbon::parse($factura->fecha)->format('d/m/Y') : 'Sin fecha',
+                        'fecha_vencimiento' => $rangos['fecha_vencimiento'],
+                        'texto_dias' => $rangos['texto_dias'],
+                        'saldo_pendiente' => $saldo,
+                        'corriente' => $rangos['corriente'],
+                        'rango_1_30' => $rangos['1_30'],
+                        'rango_31_60' => $rangos['31_60'],
+                        'rango_61_90' => $rangos['61_90'],
+                        'rango_91_120' => $rangos['91_120'],
+                        'mas_120' => $rangos['mas_120'],
+                        'concepto' => $factura->observaciones,
+                        'tipo' => 'factura',
+                        'origen' => 'Factura de proveedor',
+                    ]
+                );
+            }
+        } elseif ($origen === 'gastos') {
+            $this->cargarGastosProyecto($proveedorFiltro, $today, $cuentasPorProveedor, $totales);
+            $this->cargarGastosIndirectos($proveedorFiltro, $today, $cuentasPorProveedor, $totales);
+        } else {
+            $this->cargarGastosFijos($proveedorFiltro, $today, $cuentasPorProveedor, $totales);
+        }
+
+        uasort($cuentasPorProveedor, fn ($a, $b) => strcmp($a['proveedor']->nombre, $b['proveedor']->nombre));
+
+        if ($request->query('exportar') === 'xlsx') {
+            return $this->exportar($cuentasPorProveedor, $moneda);
+        }
+
         return view('administracion.cuentaspago.pagos', [
             'cuentasPorProveedor' => $cuentasPorProveedor,
             'totales' => $totales,
             'proveedores' => $proveedores,
+            'origen' => $origen,
+            'moneda' => $moneda,
+            'monedas' => $monedas,
         ]);
     }
     
@@ -63,71 +113,61 @@ class CuentasPorPagarController extends Controller
         array &$cuentasPorProveedor,
         array &$totales
     ): void {
-        try {
-            $query = DB::table('gastos_fijos as g')
-                ->leftJoin('proveedores as p', 'g.proveedor_id', '=', 'p.id')
-                ->select(
-                    'g.gasto_fijo_id as id',
-                    'g.descripcion as folio',
-                    'g.descripcion as concepto',
-                    'g.fecha_inicio',
-                    'g.fecha_fin',
-                    'g.importe as monto',
-                    'g.estatus',
-                    'g.proveedor_id',
-                    'p.nombre as proveedor_nombre',
-                    'p.rfc as proveedor_rfc'
-                )
-                ->whereNull('g.deleted_at')
-                ->whereIn('g.estatus', ['Activo', 'activo', 'ACTIVO']);
+        $query = DB::table('gastos_fijos as g')
+            ->leftJoin('proveedores as p', 'g.proveedor_id', '=', 'p.id')
+            ->select(
+                'g.gasto_fijo_id as id',
+                'g.descripcion as folio',
+                'g.descripcion as concepto',
+                'g.fecha_inicio',
+                'g.fecha_fin',
+                'g.importe as monto',
+                'g.estatus',
+                'g.proveedor_id',
+                'p.nombre as proveedor_nombre',
+                'p.rfc as proveedor_rfc'
+            )
+            ->whereNull('g.deleted_at')
+            ->whereIn('g.estatus', ['Activo', 'activo', 'ACTIVO']);
+
+        if ($proveedorFiltro != 0 && $proveedorFiltro != '0') {
+            $query->where('g.proveedor_id', $proveedorFiltro);
+        }
+
+        foreach ($query->get() as $gasto) {
+            $saldo = floatval($gasto->monto);
+            if ($saldo <= 0) continue;
             
-            if ($proveedorFiltro != 0 && $proveedorFiltro != '0') {
-                $query->where('g.proveedor_id', $proveedorFiltro);
-            }
+            $fechaVenc = null;
+
+            $rangos = $this->calcularRango($fechaVenc, $today, $saldo);
             
-            foreach ($query->get() as $gasto) {
-                $saldo = floatval($gasto->monto);
-                if ($saldo <= 0) continue;
-                
-                // Vencimiento: fecha_fin o fecha_inicio + 30 días
-                $fechaVenc = null;
-                if (!empty($gasto->fecha_fin)) {
-                    $fechaVenc = Carbon::parse($gasto->fecha_fin);
-                } elseif (!empty($gasto->fecha_inicio)) {
-                    $fechaVenc = Carbon::parse($gasto->fecha_inicio)->addDays(30);
-                }
-                
-                $rangos = $this->calcularRango($fechaVenc, $today, $saldo);
-                
-                $this->agregarDocumento(
-                    $cuentasPorProveedor, $totales,
-                    $gasto->proveedor_id,
-                    $gasto->proveedor_nombre ?? 'SIN PROVEEDOR',
-                    $gasto->proveedor_rfc ?? 'N/A',
-                    [
-                        'pago_id' => 'GF-' . $gasto->id,
-                        'folio' => 'GF-' . $gasto->id,
-                        'fecha_pago' => $gasto->fecha_inicio
-                            ? Carbon::parse($gasto->fecha_inicio)->format('d/m/Y')
-                            : 'Sin fecha',
-                        'fecha_vencimiento' => $rangos['fecha_vencimiento'],
-                        'texto_dias' => $rangos['texto_dias'],
-                        'saldo_pendiente' => $saldo,
-                        'corriente' => $rangos['corriente'],
-                        'rango_1_30' => $rangos['1_30'],
-                        'rango_31_60' => $rangos['31_60'],
-                        'rango_61_90' => $rangos['61_90'],
-                        'rango_91_120' => $rangos['91_120'],
-                        'mas_120' => $rangos['mas_120'],
-                        'concepto' => $gasto->concepto ?? 'Gasto fijo',
-                        'tipo' => 'gasto_fijo',
-                        'origen' => 'Gasto Fijo',
-                        'estatus' => $gasto->estatus,
-                    ]
-                );
-            }
-        } catch (\Exception $e) {
-            \Log::error('CXP - gastos_fijos: ' . $e->getMessage());
+            $this->agregarDocumento(
+                $cuentasPorProveedor, $totales,
+                $gasto->proveedor_id,
+                $gasto->proveedor_nombre ?? 'SIN PROVEEDOR',
+                $gasto->proveedor_rfc ?? 'N/A',
+                [
+                    'pago_id' => 'GF-' . $gasto->id,
+                    'folio' => 'GF-' . $gasto->id,
+                    'fecha_pago' => $gasto->fecha_inicio
+                        ? Carbon::parse($gasto->fecha_inicio)->format('d/m/Y')
+                        : 'Sin fecha',
+                    'fecha_vencimiento' => $rangos['fecha_vencimiento'],
+                    'texto_dias' => $rangos['texto_dias'],
+                    'saldo_pendiente' => $saldo,
+                    'corriente' => $rangos['corriente'],
+                    'rango_1_30' => $rangos['1_30'],
+                    'rango_31_60' => $rangos['31_60'],
+                    'rango_61_90' => $rangos['61_90'],
+                    'rango_91_120' => $rangos['91_120'],
+                    'mas_120' => $rangos['mas_120'],
+                    'concepto' => $gasto->concepto ?? 'Gasto fijo',
+                    'tipo' => 'gasto_fijo',
+                    'origen' => 'Gasto Fijo',
+                    'estatus' => $gasto->estatus,
+                ]
+            );
         }
     }
     
@@ -140,70 +180,60 @@ class CuentasPorPagarController extends Controller
         array &$cuentasPorProveedor,
         array &$totales
     ): void {
-        try {
-            $query = DB::table('gastos_proyecto as g')
-                ->leftJoin('proveedores as p', 'g.proveedor_id', '=', 'p.id')
-                ->select(
-                    'g.id',
-                    'g.folio',
-                    'g.fecha',
-                    'g.monto',
-                    'g.estatus',
-                    'g.notas as concepto',
-                    'g.proveedor_id',
-                    'p.nombre as proveedor_nombre',
-                    'p.rfc as proveedor_rfc'
-                )
-                ->whereNull('g.deleted_at')
-                ->whereNotIn('g.estatus', [
-                    'pagado', 'Pagado', 'PAGADO',
-                    'cancelado', 'Cancelado', 'CANCELADO',
-                    'pagada', 'Pagada', 'PAGADA',
-                ]);
+        $query = DB::table('gastos_proyecto as g')
+            ->leftJoin('proveedores as p', 'g.proveedor_id', '=', 'p.id')
+            ->select(
+                'g.id',
+                'g.folio',
+                'g.fecha',
+                'g.monto',
+                'g.estatus',
+                'g.notas as concepto',
+                'g.proveedor_id',
+                'p.nombre as proveedor_nombre',
+                'p.rfc as proveedor_rfc'
+            )
+            ->whereNull('g.deleted_at')
+            ->whereRaw("LOWER(TRIM(g.estatus)) = 'aprobado'");
+
+        if ($proveedorFiltro != 0 && $proveedorFiltro != '0') {
+            $query->where('g.proveedor_id', $proveedorFiltro);
+        }
+
+        foreach ($query->get() as $gasto) {
+            $saldo = floatval($gasto->monto);
+            if ($saldo <= 0) continue;
             
-            if ($proveedorFiltro != 0 && $proveedorFiltro != '0') {
-                $query->where('g.proveedor_id', $proveedorFiltro);
-            }
+            $fechaVenc = null;
             
-            foreach ($query->get() as $gasto) {
-                $saldo = floatval($gasto->monto);
-                if ($saldo <= 0) continue;
-                
-                $fechaVenc = $gasto->fecha
-                    ? Carbon::parse($gasto->fecha)->addDays(30)
-                    : null;
-                
-                $rangos = $this->calcularRango($fechaVenc, $today, $saldo);
-                
-                $this->agregarDocumento(
-                    $cuentasPorProveedor, $totales,
-                    $gasto->proveedor_id,
-                    $gasto->proveedor_nombre ?? 'SIN PROVEEDOR',
-                    $gasto->proveedor_rfc ?? 'N/A',
-                    [
-                        'pago_id' => 'GP-' . $gasto->id,
-                        'folio' => $gasto->folio ?? ('GP-' . $gasto->id),
-                        'fecha_pago' => $gasto->fecha
-                            ? Carbon::parse($gasto->fecha)->format('d/m/Y')
-                            : 'Sin fecha',
-                        'fecha_vencimiento' => $rangos['fecha_vencimiento'],
-                        'texto_dias' => $rangos['texto_dias'],
-                        'saldo_pendiente' => $saldo,
-                        'corriente' => $rangos['corriente'],
-                        'rango_1_30' => $rangos['1_30'],
-                        'rango_31_60' => $rangos['31_60'],
-                        'rango_61_90' => $rangos['61_90'],
-                        'rango_91_120' => $rangos['91_120'],
-                        'mas_120' => $rangos['mas_120'],
-                        'concepto' => $gasto->concepto ?? 'Gasto proyecto',
-                        'tipo' => 'gasto_proyecto',
-                        'origen' => 'Gasto Proyecto',
-                        'estatus' => $gasto->estatus,
-                    ]
-                );
-            }
-        } catch (\Exception $e) {
-            \Log::error('CXP - gastos_proyecto: ' . $e->getMessage());
+            $rangos = $this->calcularRango($fechaVenc, $today, $saldo);
+
+            $this->agregarDocumento(
+                $cuentasPorProveedor, $totales,
+                $gasto->proveedor_id,
+                $gasto->proveedor_nombre ?? 'SIN PROVEEDOR',
+                $gasto->proveedor_rfc ?? 'N/A',
+                [
+                    'pago_id' => 'GP-' . $gasto->id,
+                    'folio' => $gasto->folio ?? ('GP-' . $gasto->id),
+                    'fecha_pago' => $gasto->fecha
+                        ? Carbon::parse($gasto->fecha)->format('d/m/Y')
+                        : 'Sin fecha',
+                    'fecha_vencimiento' => $rangos['fecha_vencimiento'],
+                    'texto_dias' => $rangos['texto_dias'],
+                    'saldo_pendiente' => $saldo,
+                    'corriente' => $rangos['corriente'],
+                    'rango_1_30' => $rangos['1_30'],
+                    'rango_31_60' => $rangos['31_60'],
+                    'rango_61_90' => $rangos['61_90'],
+                    'rango_91_120' => $rangos['91_120'],
+                    'mas_120' => $rangos['mas_120'],
+                    'concepto' => $gasto->concepto ?? 'Gasto proyecto',
+                    'tipo' => 'gasto_proyecto',
+                    'origen' => 'Gasto Proyecto',
+                    'estatus' => $gasto->estatus,
+                ]
+            );
         }
     }
     
@@ -216,70 +246,64 @@ class CuentasPorPagarController extends Controller
         array &$cuentasPorProveedor,
         array &$totales
     ): void {
-        try {
-            $query = DB::table('gastos_indirectos as g')
-                ->leftJoin('proveedores as p', 'g.proveedor_id', '=', 'p.id')
-                ->select(
-                    'g.id',
-                    'g.folio',
-                    'g.fecha',
-                    'g.monto',
-                    'g.estatus',
-                    'g.concepto',
-                    'g.proveedor_id',
-                    'p.nombre as proveedor_nombre',
-                    'p.rfc as proveedor_rfc'
-                )
-                ->whereNull('g.deleted_at')
-                ->whereNotIn('g.estatus', [
-                    'pagado', 'Pagado', 'PAGADO',
-                    'cancelado', 'Cancelado', 'CANCELADO',
-                    'pagada', 'Pagada', 'PAGADA',
-                ]);
+        $query = DB::table('gastos_indirectos as g')
+            ->leftJoin('proveedores as p', 'g.proveedor_id', '=', 'p.id')
+            ->select(
+                'g.id',
+                'g.folio',
+                'g.fecha',
+                'g.monto',
+                'g.estatus',
+                'g.concepto',
+                'g.proveedor_id',
+                'p.nombre as proveedor_nombre',
+                'p.rfc as proveedor_rfc'
+            )
+            ->whereNull('g.deleted_at')
+            ->whereNotIn('g.estatus', [
+                'pagado', 'Pagado', 'PAGADO',
+                'cancelado', 'Cancelado', 'CANCELADO',
+                'pagada', 'Pagada', 'PAGADA',
+            ]);
+
+        if ($proveedorFiltro != 0 && $proveedorFiltro != '0') {
+            $query->where('g.proveedor_id', $proveedorFiltro);
+        }
+
+        foreach ($query->get() as $gasto) {
+            $saldo = floatval($gasto->monto);
+            if ($saldo <= 0) continue;
             
-            if ($proveedorFiltro != 0 && $proveedorFiltro != '0') {
-                $query->where('g.proveedor_id', $proveedorFiltro);
-            }
+            $fechaVenc = null;
             
-            foreach ($query->get() as $gasto) {
-                $saldo = floatval($gasto->monto);
-                if ($saldo <= 0) continue;
-                
-                $fechaVenc = $gasto->fecha
-                    ? Carbon::parse($gasto->fecha)->addDays(30)
-                    : null;
-                
-                $rangos = $this->calcularRango($fechaVenc, $today, $saldo);
-                
-                $this->agregarDocumento(
-                    $cuentasPorProveedor, $totales,
-                    $gasto->proveedor_id,
-                    $gasto->proveedor_nombre ?? 'SIN PROVEEDOR',
-                    $gasto->proveedor_rfc ?? 'N/A',
-                    [
-                        'pago_id' => 'GI-' . $gasto->id,
-                        'folio' => $gasto->folio ?? ('GI-' . $gasto->id),
-                        'fecha_pago' => $gasto->fecha
-                            ? Carbon::parse($gasto->fecha)->format('d/m/Y')
-                            : 'Sin fecha',
-                        'fecha_vencimiento' => $rangos['fecha_vencimiento'],
-                        'texto_dias' => $rangos['texto_dias'],
-                        'saldo_pendiente' => $saldo,
-                        'corriente' => $rangos['corriente'],
-                        'rango_1_30' => $rangos['1_30'],
-                        'rango_31_60' => $rangos['31_60'],
-                        'rango_61_90' => $rangos['61_90'],
-                        'rango_91_120' => $rangos['91_120'],
-                        'mas_120' => $rangos['mas_120'],
-                        'concepto' => $gasto->concepto ?? 'Gasto indirecto',
-                        'tipo' => 'gasto_indirecto',
-                        'origen' => 'Gasto Indirecto',
-                        'estatus' => $gasto->estatus,
-                    ]
-                );
-            }
-        } catch (\Exception $e) {
-            \Log::error('CXP - gastos_indirectos: ' . $e->getMessage());
+            $rangos = $this->calcularRango($fechaVenc, $today, $saldo);
+
+            $this->agregarDocumento(
+                $cuentasPorProveedor, $totales,
+                $gasto->proveedor_id,
+                $gasto->proveedor_nombre ?? 'SIN PROVEEDOR',
+                $gasto->proveedor_rfc ?? 'N/A',
+                [
+                    'pago_id' => 'GI-' . $gasto->id,
+                    'folio' => $gasto->folio ?? ('GI-' . $gasto->id),
+                    'fecha_pago' => $gasto->fecha
+                        ? Carbon::parse($gasto->fecha)->format('d/m/Y')
+                        : 'Sin fecha',
+                    'fecha_vencimiento' => $rangos['fecha_vencimiento'],
+                    'texto_dias' => $rangos['texto_dias'],
+                    'saldo_pendiente' => $saldo,
+                    'corriente' => $rangos['corriente'],
+                    'rango_1_30' => $rangos['1_30'],
+                    'rango_31_60' => $rangos['31_60'],
+                    'rango_61_90' => $rangos['61_90'],
+                    'rango_91_120' => $rangos['91_120'],
+                    'mas_120' => $rangos['mas_120'],
+                    'concepto' => $gasto->concepto ?? 'Gasto indirecto',
+                    'tipo' => 'gasto_indirecto',
+                    'origen' => 'Gasto Indirecto',
+                    'estatus' => $gasto->estatus,
+                ]
+            );
         }
     }
     
@@ -318,6 +342,10 @@ class CuentasPorPagarController extends Controller
         $cuentas[$key]['rangos']['mas_120'] += $doc['mas_120'];
         $cuentas[$key]['totales']['total'] += $doc['saldo_pendiente'];
         
+        if (!$doc['fecha_vencimiento']) {
+            $totales['sin_vencimiento'] += $doc['saldo_pendiente'];
+        }
+
         $totales['corriente'] += $doc['corriente'];
         $totales['de_1_a_30'] += $doc['rango_1_30'];
         $totales['de_31_a_60'] += $doc['rango_31_60'];
@@ -331,24 +359,24 @@ class CuentasPorPagarController extends Controller
     {
         $r = [
             'fecha_vencimiento' => null,
-            'texto_dias' => 'Sin fecha',
+            'texto_dias' => 'Sin vencimiento',
             'corriente' => 0, '1_30' => 0, '31_60' => 0,
             '61_90' => 0, '91_120' => 0, 'mas_120' => 0,
         ];
         
         if (!$fechaVenc) {
-            $r['corriente'] = $saldo;
             return $r;
         }
         
         $r['fecha_vencimiento'] = $fechaVenc->format('d/m/Y');
         
-        if ($fechaVenc->isFuture() || $fechaVenc->isToday()) {
-            $dias = $today->diffInDays($fechaVenc);
-            $r['texto_dias'] = "Vence en {$dias} días";
+        $dias = (int) $today->diffInDays($fechaVenc->copy()->startOfDay(), false);
+
+        if ($dias >= 0) {
+            $r['texto_dias'] = $dias === 0 ? 'Vence hoy' : "Vence en {$dias} días";
             $r['corriente'] = $saldo;
         } else {
-            $dias = $fechaVenc->diffInDays($today);
+            $dias = abs($dias);
             $r['texto_dias'] = "Vencido hace {$dias} días";
             
             if ($dias <= 30) $r['1_30'] = $saldo;
@@ -366,33 +394,85 @@ class CuentasPorPagarController extends Controller
      */
     public function getDetallePago($pagoId)
     {
-        try {
-            if (is_string($pagoId)) {
-                if (str_starts_with($pagoId, 'GF-')) {
-                    return $this->detalleGastoFijo(str_replace('GF-', '', $pagoId));
-                }
-                if (str_starts_with($pagoId, 'GP-')) {
-                    return $this->detalleGastoProyecto(str_replace('GP-', '', $pagoId));
-                }
-                if (str_starts_with($pagoId, 'GI-')) {
-                    return $this->detalleGastoIndirecto(str_replace('GI-', '', $pagoId));
+        abort_unless(preg_match('/^(FP|GF|GP|GI)-(\d+)$/D', $pagoId, $partes), 404);
+
+        return match ($partes[1]) {
+            'FP' => $this->detalleFactura($partes[2]),
+            'GF' => $this->detalleGastoFijo($partes[2]),
+            'GP' => $this->detalleGastoProyecto($partes[2]),
+            'GI' => $this->detalleGastoIndirecto($partes[2]),
+        };
+    }
+
+    private function detalleFactura($id)
+    {
+        $factura = FacturasPorPagar::query()->where('f.factura_id', $id)
+            ->first(['f.*', 'c.razon_social', 'c.rfc']);
+        abort_unless($factura, 404);
+
+        $pagos = DB::table('pagos')->where('factura_proveedor_id', $id)
+            ->whereNull('deleted_at')->whereIn('estatus', ['completado', 'pendiente'])
+            ->orderBy('fecha_pago')->get(['folio', 'fecha_pago', 'monto', 'estatus']);
+
+        return response()->json([
+            'success' => true,
+            'tipo' => 'factura',
+            'pago' => [
+                'folio' => $factura->folio,
+                'fecha_pago' => $factura->fecha,
+                'fecha_vencimiento' => $factura->fecha_vencimiento,
+                'monto' => $factura->total,
+                'moneda' => $factura->cat_monedas_clave,
+                'concepto' => $factura->observaciones,
+                'estatus' => $factura->saldo_disponible > 0 ? 'Por pagar' : 'Liquidada',
+            ],
+            'proveedor_nombre' => $factura->razon_social,
+            'proveedor_rfc' => $factura->rfc,
+            'saldo_pendiente' => (float) $factura->saldo_disponible,
+            'pagos_aplicados' => $pagos,
+            'ajuste_sin_desglose' => round(max(0, $factura->total - $factura->saldo_disponible
+                - $pagos->where('estatus', 'completado')->sum('monto')), 2),
+        ]);
+    }
+
+    private function exportar(array $cuentas, string $moneda)
+    {
+        return response()->streamDownload(function () use ($cuentas, $moneda) {
+            $libro = new Spreadsheet();
+            $hoja = $libro->getActiveSheet();
+            $hoja->fromArray(['Proveedor', 'RFC', 'Folio', 'Origen', 'Fecha', 'Vencimiento',
+                'Antigüedad', 'Moneda', 'Saldo', 'Corriente', '1–30', '31–60', '61–90', '91–120', 'Más de 120']);
+            $hoja->getStyle('A1:O1')->getFont()->setBold(true);
+            $hoja->freezePane('A2');
+
+            $fila = 2;
+            foreach ($cuentas as $cuenta) {
+                foreach ($cuenta['pagos'] as $doc) {
+                    $textos = [$cuenta['proveedor']->nombre, $cuenta['proveedor']->rfc, $doc['folio'],
+                        $doc['origen'], $doc['fecha_pago'], $doc['fecha_vencimiento'], $doc['texto_dias'], $moneda];
+                    foreach ($textos as $columna => $valor) {
+                        $hoja->setCellValueExplicit(chr(65 + $columna) . $fila, (string) $valor, DataType::TYPE_STRING);
+                    }
+                    $hoja->fromArray([$doc['saldo_pendiente'], $doc['corriente'], $doc['rango_1_30'],
+                        $doc['rango_31_60'], $doc['rango_61_90'], $doc['rango_91_120'], $doc['mas_120']], null, "I{$fila}");
+                    $fila++;
                 }
             }
-            
-            return response()->json([
-                'success' => false,
-                'message' => 'Documento no reconocido: ' . $pagoId,
-            ]);
-        } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()]);
-        }
+
+            foreach (range('A', 'O') as $columna) {
+                $hoja->getColumnDimension($columna)->setAutoSize(true);
+            }
+
+            (new Xlsx($libro))->save('php://output');
+        }, 'CuentasPorPagar.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
-    
+
     private function detalleGastoFijo($id)
     {
         $g = DB::table('gastos_fijos as g')
             ->leftJoin('proveedores as p', 'g.proveedor_id', '=', 'p.id')
             ->select('g.*', 'p.nombre as proveedor_nombre_join', 'p.rfc as proveedor_rfc_join')
+            ->whereNull('g.deleted_at')
             ->where('g.gasto_fijo_id', $id)
             ->first();
         
@@ -405,7 +485,7 @@ class CuentasPorPagarController extends Controller
                 'id' => $g->gasto_fijo_id,
                 'folio' => 'GF-' . $g->gasto_fijo_id,
                 'fecha_pago' => $g->fecha_inicio,
-                'fecha_vencimiento' => $g->fecha_fin,
+                'fecha_vencimiento' => null,
                 'monto' => $g->importe,
                 'subtotal' => $g->importe,
                 'iva' => 0,
@@ -427,6 +507,7 @@ class CuentasPorPagarController extends Controller
         $g = DB::table('gastos_proyecto as g')
             ->leftJoin('proveedores as p', 'g.proveedor_id', '=', 'p.id')
             ->select('g.*', 'p.nombre as proveedor_nombre_join', 'p.rfc as proveedor_rfc_join')
+            ->whereNull('g.deleted_at')
             ->where('g.id', $id)
             ->first();
         
@@ -460,6 +541,7 @@ class CuentasPorPagarController extends Controller
         $g = DB::table('gastos_indirectos as g')
             ->leftJoin('proveedores as p', 'g.proveedor_id', '=', 'p.id')
             ->select('g.*', 'p.nombre as proveedor_nombre_join', 'p.rfc as proveedor_rfc_join')
+            ->whereNull('g.deleted_at')
             ->where('g.id', $id)
             ->first();
         

@@ -395,6 +395,9 @@ class ChequeTransferenciaController extends Controller
             ];
             
             $registro = ChequeTransferencia::create($createData);
+            if ($validated['aplicar_ahora'] ?? true) {
+                CuentaBancaria::lockForUpdate()->findOrFail($registro->cuenta_bancaria_id);
+            }
             
             if (!empty($facturasAplicadas)) {
                 $this->actualizarSaldosFacturasProveedor($facturasAplicadas);
@@ -725,7 +728,7 @@ class ChequeTransferenciaController extends Controller
         $tipoMovimiento = 'egreso';
         $signo = -1;
         
-        $cuenta = CuentaBancaria::find($registro->cuenta_bancaria_id);
+        $cuenta = CuentaBancaria::lockForUpdate()->find($registro->cuenta_bancaria_id);
         if ($cuenta) {
             $nuevoSaldo = $cuenta->saldo_actual + ($signo * $registro->monto);
             $cuenta->saldo_actual = $nuevoSaldo;
@@ -784,19 +787,19 @@ class ChequeTransferenciaController extends Controller
         
         foreach ($facturasAplicadas as $facturaId => $montoAplicado) {
             // Buscar la factura primero
-            $factura = DB::table('facturas')->where('factura_id', $facturaId)->first();
+            $factura = DB::table('facturas')->where('factura_id', $facturaId)->lockForUpdate()->first();
             
             if ($factura) {
-                // 🛡️ PROTECCIÓN: no tocar facturas canceladas
-                if ((int) $factura->estatus === $ESTATUS_CANCELADA) {
-                    Log::warning('Intento de aplicar pago a factura CANCELADA. ID: ' . $facturaId);
-                    continue;
+                if ($factura->tipo_factura !== 'proveedor' || $factura->tipo_comprobante !== 'I'
+                    || $factura->deleted_at || (int) $factura->estatus === $ESTATUS_CANCELADA
+                    || $montoAplicado > $factura->saldo_disponible) {
+                    throw new \RuntimeException('La factura de proveedor no está disponible por el importe indicado.');
                 }
-                
-                $nuevoSaldo = max(0, $factura->saldo_disponible - $montoAplicado);
-                
+
+                $nuevoSaldo = round($factura->saldo_disponible - $montoAplicado, 2);
+
                 // Determinar nuevo estatus según el saldo resultante
-                if ($nuevoSaldo <= 0.01) {
+                if ($nuevoSaldo <= 0) {
                     // Saldo llegó a 0 → PAGADA
                     $nuevoEstatus = $ESTATUS_PAGADA;
                 } else {

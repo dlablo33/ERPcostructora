@@ -340,20 +340,26 @@ class MovimientoBancarioController extends Controller
         }
     }
 
-    public function cancelar($id)
+    public function cancelar(Request $request, $id)
     {
         try {
             DB::beginTransaction();
-            $movimiento = MovimientoBancario::findOrFail($id);
+            $movimiento = MovimientoBancario::lockForUpdate()->findOrFail($id);
             
             if ($movimiento->status !== 'aplicado') {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'Solo se pueden cancelar movimientos aplicados'
                 ], 422);
             }
             
-            $movimiento->cancelar();
+            $pago = \App\Models\Pago::where('movimiento_cxp_id', $movimiento->id)->lockForUpdate()->first();
+            if ($pago) {
+                \App\Services\FacturasPorPagar::revertir($pago, $movimiento, $request->user()->id);
+            } else {
+                $movimiento->cancelar();
+            }
             DB::commit();
 
             return response()->json([
@@ -361,6 +367,9 @@ class MovimientoBancarioController extends Controller
                 'message' => 'Movimiento cancelado exitosamente'
             ]);
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->validator->errors()->first()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error al cancelar movimiento: ' . $e->getMessage());

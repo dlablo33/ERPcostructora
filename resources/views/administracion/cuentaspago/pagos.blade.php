@@ -26,7 +26,20 @@
                             @endif
                         </select>
                     </div>
-                    <div class="col-md-5"></div>
+                    <div class="col-md-5 d-flex align-items-center flex-wrap" style="gap: 8px;">
+                        <label for="origen" class="mb-0" style="color: #083CAE;">Origen</label>
+                        <select id="origen" class="form-control form-control-sm w-auto">
+                            <option value="facturas" @selected($origen === 'facturas')>Facturas por pagar</option>
+                            <option value="gastos" @selected($origen === 'gastos')>Gastos registrados</option>
+                            <option value="prevision" @selected($origen === 'prevision')>Previsión de gastos fijos</option>
+                        </select>
+                        <label for="moneda" class="mb-0" style="color: #083CAE;">Moneda</label>
+                        <select id="moneda" class="form-control form-control-sm w-auto" @disabled($origen !== 'facturas')>
+                            @foreach($monedas as $codigo)
+                                <option value="{{ $codigo }}" @selected($moneda === $codigo)>{{ $codigo }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     <div class="col-md-4 text-right">
                         <button type="button" class="btn btn-sm" id="buttonExcel" style="background-color: #28a745; color: white; border: none; padding: 5px 15px; border-radius: 4px; margin-right: 5px;">
                             <i class="fas fa-file-excel mr-1"></i> Descarga Excel
@@ -42,6 +55,12 @@
             </div>
 
             <div class="card-body p-4">
+                <p class="text-muted small mb-2">
+                    Importes en {{ $moneda }} · Sin vencimiento {{ number_format($totales['sin_vencimiento'], 2) }}
+                    @if($origen !== 'facturas')
+                        · Importes de referencia de gastos registrados. Consulta Facturas por pagar para el saldo de proveedores.
+                    @endif
+                </p>
                 <!-- PRIMERA FILA: 4 CUADROS -->
                 <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 15px;">
                     <div style="flex: 1 1 calc(14.28% - 15px); min-width: 130px;">
@@ -50,7 +69,7 @@
                                 <i class="fas fa-search-dollar" style="color: white; font-size: 24px;"></i>
                             </div>
                             <div style="flex: 1; min-width: 0;">
-                                <div style="color: #6c757d; font-size: 11px; font-weight: 600; text-transform: uppercase; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Total CXP</div>
+                                <div style="color: #6c757d; font-size: 11px; font-weight: 600; text-transform: uppercase; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ $origen === 'facturas' ? 'Total CXP' : 'Total de referencia' }}</div>
                                 <div style="color: #083CAE; font-size: 16px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${{ number_format($totales['total_general'] ?? 0, 2) }}</div>
                             </div>
                         </div>
@@ -205,7 +224,7 @@
                                                     {{ $pago['texto_dias'] }}
                                                 </small>
                                             @else
-                                                <span class="text-muted">Sin fecha</span>
+                                                <span class="text-muted">Sin vencimiento</span>
                                             @endif
                                         </td>
                                         <td style="text-align: right;">{{ number_format($pago['corriente'], 2) }}</td>
@@ -400,24 +419,19 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     
     document.getElementById('buttonExcel')?.addEventListener('click', function() {
-        var table = document.getElementById('semaforoCXP');
-        if (!table) return;
-        
-        var cloneTable = table.cloneNode(true);
-        cloneTable.querySelectorAll('.child-row').forEach(function(row) {
-            row.style.display = 'table-row';
-        });
-        
-        var html = cloneTable.outerHTML;
-        var blob = new Blob([html], { type: 'application/vnd.ms-excel' });
-        var link = document.createElement('a');
-        var url = URL.createObjectURL(blob);
-        link.href = url;
-        link.download = 'CuentasPorPagar_' + new Date().toISOString().slice(0,19) + '.xls';
-        link.click();
-        URL.revokeObjectURL(url);
+        const url = new URL(window.location.href);
+        url.searchParams.set('exportar', 'xlsx');
+        window.location.assign(url);
     });
-    
+
+    ['origen', 'moneda'].forEach(campo => {
+        document.getElementById(campo)?.addEventListener('change', function() {
+            const url = new URL(window.location.href);
+            url.searchParams.set(campo, this.value);
+            window.location.assign(url);
+        });
+    });
+
     document.getElementById('buttonVerPDF')?.addEventListener('click', function() {
         window.print();
     });
@@ -448,17 +462,17 @@ async function verDetallePago(pagoId) {
                         }).format(numero);
                     }
                     
-                    function formatearFecha(fecha) {
-                        if (!fecha) return 'N/A';
-                        try {
-                            const date = new Date(fecha);
-                            if (isNaN(date.getTime())) return fecha;
-                            return date.toLocaleDateString('es-MX');
-                        } catch (e) {
-                            return fecha;
-                        }
+                    function seguro(valor) {
+                        const elemento = document.createElement('span');
+                        elemento.textContent = valor ?? '';
+                        return elemento.innerHTML;
                     }
-                    
+
+                    function formatearFecha(fecha) {
+                        const partes = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha || '');
+                        return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : 'N/A';
+                    }
+
                     const tipo = data.tipo || 'pago';
                     let badge = '';
                     if (tipo === 'gasto_fijo') {
@@ -480,7 +494,7 @@ async function verDetallePago(pagoId) {
                                 <div class="col-md-12">
                                     <div class="alert alert-info mb-0 py-2">
                                         <small>Periodicidad</small><br>
-                                        <strong>${data.pago.periodicidad}</strong>
+                                        <strong>${seguro(data.pago.periodicidad)}</strong>
                                     </div>
                                 </div>
                             </div>
@@ -493,13 +507,13 @@ async function verDetallePago(pagoId) {
                                 <div class="text-center mb-3">${badge}</div>
                                 <div class="row">
                                     <div class="col-md-6">
-                                        <p><strong>Folio:</strong> ${data.pago.folio || 'N/A'}</p>
+                                        <p><strong>Folio:</strong> ${seguro(data.pago.folio || 'N/A')}</p>
                                         <p><strong>Fecha:</strong> ${formatearFecha(data.pago.fecha_pago)}</p>
                                         ${data.pago.fecha_vencimiento ? `<p><strong>Vencimiento:</strong> ${formatearFecha(data.pago.fecha_vencimiento)}</p>` : ''}
                                     </div>
                                     <div class="col-md-6">
-                                        <p><strong>Proveedor:</strong> ${data.proveedor_nombre || 'N/A'}</p>
-                                        <p><strong>RFC:</strong> ${data.proveedor_rfc || 'N/A'}</p>
+                                        <p><strong>Proveedor:</strong> ${seguro(data.proveedor_nombre || 'N/A')}</p>
+                                        <p><strong>RFC:</strong> ${seguro(data.proveedor_rfc || 'N/A')}</p>
                                     </div>
                                 </div>
                                 <div class="row mt-2">
@@ -517,11 +531,23 @@ async function verDetallePago(pagoId) {
                                     </div>
                                 </div>
                                 ${htmlExtra}
+                                ${tipo === 'factura' ? `
+                                    <div class="mt-3">
+                                        <strong>Pagos vinculados</strong>
+                                        ${Number(data.ajuste_sin_desglose) > 0 ? `<p class="text-muted mb-1">
+                                            Diferencia del saldo sin pago vinculado: ${formatearPesos(data.ajuste_sin_desglose)}
+                                            ${seguro(data.pago.moneda)}.</p>` : ''}
+                                        ${data.pagos_aplicados.length ? `<ul class="mb-0">${data.pagos_aplicados.map(pago => `
+                                            <li>${seguro(pago.folio)} · ${formatearFecha(pago.fecha_pago)} ·
+                                                ${formatearPesos(pago.monto)} ${seguro(data.pago.moneda)} ·
+                                                ${pago.estatus === 'completado' ? 'Aplicado' : 'Pendiente en Tesorería'}</li>
+                                        `).join('')}</ul>` : '<p class="text-muted mb-0">Sin pagos vinculados.</p>'}
+                                    </div>` : ''}
                                 <div class="row mt-2">
                                     <div class="col-md-12">
                                         <div class="alert alert-light mb-0 py-2 border">
                                             <small>Concepto</small><br>
-                                            <strong>${data.pago.concepto || 'Sin concepto'}</strong>
+                                            <strong>${seguro(data.pago.concepto || 'Sin concepto')}</strong>
                                         </div>
                                     </div>
                                 </div>
@@ -529,7 +555,7 @@ async function verDetallePago(pagoId) {
                                     <div class="col-md-12">
                                         <div class="alert alert-secondary mb-0 py-2">
                                             <small>Estatus</small><br>
-                                            <strong class="text-warning">${data.pago.estatus ? String(data.pago.estatus).toUpperCase() : 'PENDIENTE'}</strong>
+                                            <strong class="text-warning">${seguro(data.pago.estatus ? String(data.pago.estatus).toUpperCase() : 'PENDIENTE')}</strong>
                                         </div>
                                     </div>
                                 </div>
@@ -540,7 +566,7 @@ async function verDetallePago(pagoId) {
                     });
                 } else {
                     Swal.update({
-                        html: '<div class="alert alert-danger">Error: ' + (data.message || 'Desconocido') + '</div>',
+                        text: 'No se pudo consultar el documento.',
                         showConfirmButton: true,
                         confirmButtonText: 'Cerrar'
                     });

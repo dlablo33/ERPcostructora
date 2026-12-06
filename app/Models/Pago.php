@@ -30,6 +30,7 @@ class Pago extends Model
         'referencia',
         'referencia_bancaria',
         'factura',
+        'factura_proveedor_id',
         'factura_uuid',        // ← NUEVO (Ticket #5)
         'factura_monto',       // ← NUEVO (Ticket #5)
         'factura_fecha',       // ← NUEVO (Ticket #5)
@@ -206,42 +207,49 @@ class Pago extends Model
             throw new \Exception('El pago no tiene un código SAT asignado.');
         }
 
-        DB::beginTransaction();
-
-        try {
-            $cuenta = CuentaBancaria::find($this->cuenta_bancaria_id);
-            if ($cuenta) {
-                $cuenta->saldo_actual = $cuenta->saldo_actual - $this->monto;
-                $cuenta->save();
+        return DB::transaction(function () {
+            $pago = self::lockForUpdate()->findOrFail($this->id);
+            if ($pago->estatus !== 'pendiente') {
+                return false;
             }
 
-            $movimiento = MovimientoBancario::create([
-                'cuenta_bancaria_id' => $this->cuenta_bancaria_id,
-                'proyecto_id'        => $this->proyecto_id,
-                'tipo'               => 'egreso',
-                'tipo_egreso_id'     => $this->tipo_egreso_id,
-                'categoria_gasto_id' => $this->categoria_gasto_id,
-                'metodo_pago_id'     => $this->metodo_pago_id,
-                'monto'              => $this->monto,
-                'fecha'              => $this->fecha_pago,
-                'concepto'           => $this->concepto,
-                'referencia'         => $this->referencia,
-                'comprobante'        => $this->comprobante,
-                'status'             => 'aplicado',
-                'observaciones'      => 'Pago: ' . ($this->observaciones ?? ''),
-                'created_by'         => $this->created_by,
-                'codigo_sat_id'      => $this->codigo_sat_id,
-            ]);
-
-            $this->estatus = 'completado';
-            $this->save();
-
-            DB::commit();
+            $movimiento = $pago->registrarAplicacion();
+            $this->refresh();
 
             return $movimiento;
-        } catch (\Exception $e) {
-            DB::rollBack();
-            throw $e;
+        });
+    }
+
+    public function registrarAplicacion()
+    {
+        $cuenta = CuentaBancaria::lockForUpdate()->findOrFail($this->cuenta_bancaria_id);
+        \App\Services\FacturasPorPagar::validar($this, $cuenta, true);
+        $cuenta->decrement('saldo_actual', $this->monto);
+
+        $movimiento = MovimientoBancario::create([
+            'cuenta_bancaria_id' => $this->cuenta_bancaria_id,
+            'proyecto_id'        => $this->proyecto_id,
+            'tipo'               => 'egreso',
+            'tipo_egreso_id'     => $this->tipo_egreso_id,
+            'categoria_gasto_id' => $this->categoria_gasto_id,
+            'metodo_pago_id'     => $this->metodo_pago_id,
+            'monto'              => $this->monto,
+            'fecha'              => $this->fecha_pago,
+            'concepto'           => $this->concepto,
+            'referencia'         => $this->referencia,
+            'comprobante'        => $this->comprobante,
+            'status'             => 'aplicado',
+            'observaciones'      => 'Pago: ' . ($this->observaciones ?? ''),
+            'created_by'         => $this->created_by,
+            'codigo_sat_id'      => $this->codigo_sat_id,
+        ]);
+
+        if ($this->factura_proveedor_id) {
+            $this->movimiento_cxp_id = $movimiento->id;
         }
+        $this->estatus = 'completado';
+        $this->save();
+
+        return $movimiento;
     }
 }

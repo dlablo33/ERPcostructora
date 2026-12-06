@@ -389,6 +389,12 @@ class FacturaProveedorController extends Controller
                 ], 404);
             }
 
+            if (DB::table('pagos')->where('factura_proveedor_id', $id)->whereNull('deleted_at')
+                ->where('estatus', 'completado')->exists()) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'La factura tiene pagos aplicados.'], 422);
+            }
+
             if ($factura->requisicion_id && $factura->poliza_contable_id) {
                 DB::rollBack();
                 return response()->json(['success' => false, 'message' => 'La factura de compra tiene una póliza vinculada.'], 422);

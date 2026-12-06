@@ -381,6 +381,8 @@ Route::prefix('admin')->middleware('auth')->group(function () {
     Route::get('/pagos', [PagoController::class, 'index'])->name('pagos.index');
     Route::get('/api/pagos', [PagoController::class, 'getData']);
     Route::get('/api/pagos-estadisticas', [PagoController::class, 'getEstadisticas']);
+    Route::get('/api/pagos/proveedores/{proveedorId}/facturas', [PagoController::class, 'getFacturasProveedor'])
+        ->whereNumber('proveedorId')->name('pagos.facturas-proveedor');
     Route::get('/api/pagos/codigo-sat-sugerido/{proveedorId}', [PagoController::class, 'getCodigoSatSugerido'])->where('proveedorId', '[0-9]+');
     Route::get('/api/categorias-por-tipo-egreso/{tipoEgresoId}', [PagoController::class, 'getCategoriasPorTipoEgreso'])->where('tipoEgresoId', '[0-9]+');
     Route::post('/api/pagos', [PagoController::class, 'store']);

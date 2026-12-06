@@ -733,6 +733,7 @@ function cargarFacturasProveedor(preseleccionarId = null, folioBuscado = null) {
     const wrap = document.getElementById('factura_manual_wrap');
     if (!select) return;
 
+    select.dataset.facturaVinculada = preseleccionarId || '';
     // Reset
     select.innerHTML = '<option value="">Sin factura / Manual</option>';
     if (wrap) wrap.style.display = 'none';
@@ -746,12 +747,17 @@ function cargarFacturasProveedor(preseleccionarId = null, folioBuscado = null) {
 
     if (info) info.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Cargando facturas...';
 
-    fetch(`/admin/api/proveedores/${proveedorId}/facturas`, {
+    const url = "{{ route('pagos.facturas-proveedor', ['proveedorId' => '__ID__'], false) }}";
+    fetch(url.replace('__ID__', proveedorId), {
         headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
         credentials: 'same-origin'
     })
-    .then(r => r.json())
+    .then(r => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    })
     .then(res => {
+        if (document.getElementById('proveedor_id')?.value !== proveedorId) return;
         const facturas = res.data || [];
         let encontradaId = null;
 
@@ -762,13 +768,10 @@ function cargarFacturasProveedor(preseleccionarId = null, folioBuscado = null) {
             opt.setAttribute('data-uuid', f.uuid || '');
             opt.setAttribute('data-monto', f.monto || '');
             opt.setAttribute('data-fecha', f.fecha || '');
-            opt.textContent = `${f.folio} — $${Number(f.monto || 0).toFixed(2)} (${f.fecha || 'sin fecha'})`;
+            opt.textContent = `${f.folio} — Saldo $${Number(f.saldo || 0).toFixed(2)} ${f.moneda || ''} (${f.fecha || 'sin fecha'})`;
             select.appendChild(opt);
 
             if (preseleccionarId && String(preseleccionarId) === String(f.id)) {
-                encontradaId = f.id;
-            }
-            if (folioBuscado && f.folio === folioBuscado) {
                 encontradaId = f.id;
             }
         });
@@ -1080,7 +1083,7 @@ function editarPago(id) {
 
         // Cargar facturas del proveedor y preseleccionar por folio
         if (pago.proveedor_id) {
-            cargarFacturasProveedor(null, pago.factura);
+            cargarFacturasProveedor(pago.factura_proveedor_id, pago.factura);
         } else {
             const selFactura = document.getElementById('factura');
             if (selFactura) selFactura.innerHTML = '<option value="">Sin factura / Manual</option>';
@@ -1129,6 +1132,11 @@ function guardarPago() {
         }
     }
 
+    if (selFactura?.dataset.facturaVinculada && !/^\d+$/.test(selFactura.value)) {
+        mostrarNotificacion('La factura vinculada no tiene saldo disponible. Cancela este pago pendiente y registra uno nuevo si corresponde.', 'error');
+        return;
+    }
+
     const data = {
         fecha_pago: document.getElementById('fecha_pago').value,
         cuenta_bancaria_id: document.getElementById('cuenta_bancaria_id').value,
@@ -1143,6 +1151,7 @@ function guardarPago() {
         referencia: document.getElementById('referencia').value,
         referencia_bancaria: document.getElementById('referencia_bancaria').value,
         factura: valorFactura,
+        factura_proveedor_id: /^\d+$/.test(selFactura?.value || '') ? selFactura.value : null,
         factura_uuid: document.getElementById('factura_uuid').value || null,
         factura_monto: document.getElementById('factura_monto').value || null,
         factura_fecha: document.getElementById('factura_fecha').value || null,

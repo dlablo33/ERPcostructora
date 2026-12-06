@@ -217,35 +217,13 @@ class PagoController extends Controller
     public function getFacturasProveedor($proveedorId)
     {
         try {
-            // ---------- OPCIÓN A: usando Query Builder (recomendado si no tienes modelo) ----------
-            $facturas = DB::table('facturas_proveedor')
-                ->where('proveedor_id', $proveedorId)
-                ->whereNull('deleted_at')                       // quitar si no usas SoftDeletes
-                ->orderBy('fecha', 'desc')
-                ->get()
-                ->map(function ($f) {
-                    return [
-                        'id'    => $f->id,
-                        'folio' => $f->folio ?? $f->numero_factura ?? $f->id,
-                        'uuid'  => $f->uuid  ?? $f->uuid_cfdi ?? null,
-                        'monto' => (float) ($f->total ?? $f->monto ?? 0),
-                        'fecha' => $f->fecha ?? $f->fecha_emision ?? null,
-                    ];
-                });
-
-            // ---------- OPCIÓN B: usando un modelo Eloquent ----------
-            // $facturas = \App\Models\FacturaProveedor::where('proveedor_id', $proveedorId)
-            //     ->orderBy('fecha', 'desc')
-            //     ->get(['id', 'folio', 'uuid', 'total', 'fecha'])
-            //     ->map(function ($f) {
-            //         return [
-            //             'id'    => $f->id,
-            //             'folio' => $f->folio,
-            //             'uuid'  => $f->uuid,
-            //             'monto' => (float) $f->total,
-            //             'fecha' => $f->fecha,
-            //         ];
-            //     });
+            $facturas = \App\Services\FacturasPorPagar::proveedor(
+                \App\Services\FacturasPorPagar::query(),
+                $proveedorId
+            )->where('f.saldo_disponible', '>', 0)
+                ->orderByDesc('f.fecha')
+                ->get(['f.factura_id as id', 'f.folio', 'f.total as monto', 'f.fecha',
+                    'f.saldo_disponible as saldo', 'f.cat_monedas_clave as moneda']);
 
             return response()->json([
                 'success' => true,
@@ -269,8 +247,6 @@ class PagoController extends Controller
     public function store(Request $request)
     {
         try {
-            Log::info('Datos recibidos en store:', $request->all());
-
             $validator = Validator::make($request->all(), [
                 'fecha_pago'         => 'required|date',
                 'cuenta_bancaria_id' => 'required|exists:cuentas_bancarias,id',
@@ -287,6 +263,7 @@ class PagoController extends Controller
                 'referencia'         => 'nullable|string|max:100',
                 'referencia_bancaria'=> 'nullable|string|max:100',
                 'factura'            => 'nullable|string|max:50',
+                'factura_proveedor_id' => 'nullable|integer',
                 'factura_uuid'       => 'nullable|string|max:100',
                 'factura_monto'      => 'nullable|numeric|min:0',
                 'factura_fecha'      => 'nullable|date',
@@ -344,7 +321,11 @@ class PagoController extends Controller
             $validated['estatus']    = ($validated['aplicar_ahora'] ?? false) ? 'completado' : 'pendiente';
             $validated['created_by'] = auth()->id();
 
-            $pago = Pago::create($validated);
+            $pago = new Pago($validated);
+            if (!($validated['aplicar_ahora'] ?? false)) {
+                \App\Services\FacturasPorPagar::validar($pago, CuentaBancaria::find($pago->cuenta_bancaria_id));
+            }
+            $pago->save();
 
             if ($validated['aplicar_ahora'] ?? false) {
                 $this->aplicarPago($pago);
@@ -370,7 +351,7 @@ class PagoController extends Controller
             DB::rollBack();
             return response()->json([
                 'success' => false,
-                'message' => 'Error de validación',
+                'message' => $e->validator->errors()->first(),
                 'errors'  => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
@@ -419,9 +400,11 @@ class PagoController extends Controller
     public function update(Request $request, $id)
     {
         try {
-            $pago = Pago::findOrFail($id);
+            DB::beginTransaction();
+            $pago = Pago::lockForUpdate()->findOrFail($id);
 
             if ($pago->estatus !== 'pendiente') {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'Solo se pueden editar pagos pendientes',
@@ -444,6 +427,7 @@ class PagoController extends Controller
                 'referencia'         => 'nullable|string|max:100',
                 'referencia_bancaria'=> 'nullable|string|max:100',
                 'factura'            => 'nullable|string|max:50',
+                'factura_proveedor_id' => 'nullable|integer',
                 'factura_uuid'       => 'nullable|string|max:100',
                 'factura_monto'      => 'nullable|numeric|min:0',
                 'factura_fecha'      => 'nullable|date',
@@ -452,6 +436,7 @@ class PagoController extends Controller
             ]);
 
             if ($validator->fails()) {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'Error de validación',
@@ -461,8 +446,6 @@ class PagoController extends Controller
 
             $validated = $validator->validated();
 
-            DB::beginTransaction();
-
             if (!empty($validated['proveedor_id'])) {
                 $proveedor = Proveedor::find($validated['proveedor_id']);
                 if ($proveedor) {
@@ -471,7 +454,9 @@ class PagoController extends Controller
                 }
             }
 
-            $pago->update($validated);
+            $pago->fill($validated);
+            \App\Services\FacturasPorPagar::validar($pago, CuentaBancaria::find($pago->cuenta_bancaria_id));
+            $pago->save();
             DB::commit();
 
             return response()->json([
@@ -488,6 +473,9 @@ class PagoController extends Controller
                     'codigoSat',
                 ]),
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->validator->errors()->first()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json([
@@ -503,16 +491,17 @@ class PagoController extends Controller
     public function destroy($id)
     {
         try {
-            $pago = Pago::findOrFail($id);
+            DB::beginTransaction();
+            $pago = Pago::lockForUpdate()->findOrFail($id);
 
             if ($pago->estatus !== 'pendiente') {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'Solo se pueden eliminar pagos pendientes',
                 ], 422);
             }
 
-            DB::beginTransaction();
             $pago->delete();
             DB::commit();
 
@@ -574,6 +563,9 @@ class PagoController extends Controller
                     'codigoSat',
                 ]),
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->validator->errors()->first()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error al aplicar pago: ' . $e->getMessage());
@@ -590,41 +582,10 @@ class PagoController extends Controller
     private function aplicarPago($pago)
     {
         if (!$pago->codigo_sat_id) {
-            throw new \Exception('El pago no tiene un código SAT asignado.');
+            throw \Illuminate\Validation\ValidationException::withMessages(['codigo_sat_id' => 'El pago no tiene un código SAT asignado.']);
         }
 
-        $cuenta = CuentaBancaria::find($pago->cuenta_bancaria_id);
-        if ($cuenta) {
-            $cuenta->saldo_actual = $cuenta->saldo_actual - $pago->monto;
-            $cuenta->save();
-
-            Log::info('Saldo actualizado. Nuevo saldo cuenta ' . $cuenta->id . ': ' . $cuenta->saldo_actual);
-        }
-
-        $movimiento = MovimientoBancario::create([
-            'cuenta_bancaria_id' => $pago->cuenta_bancaria_id,
-            'proyecto_id'        => $pago->proyecto_id,
-            'tipo'               => 'egreso',
-            'tipo_egreso_id'     => $pago->tipo_egreso_id,
-            'categoria_gasto_id' => $pago->categoria_gasto_id,
-            'metodo_pago_id'     => $pago->metodo_pago_id,
-            'monto'              => $pago->monto,
-            'fecha'              => $pago->fecha_pago,
-            'concepto'           => $pago->concepto,
-            'referencia'         => $pago->referencia,
-            'comprobante'        => $pago->comprobante ?? null,
-            'status'             => 'aplicado',
-            'observaciones'      => 'Pago: ' . ($pago->observaciones ?? ''),
-            'created_by'         => $pago->created_by,
-            'codigo_sat_id'      => $pago->codigo_sat_id,
-        ]);
-
-        $pago->estatus = 'completado';
-        $pago->save();
-
-        Log::info('Movimiento creado ID: ' . $movimiento->id . ' con código SAT: ' . $pago->codigo_sat_id);
-
-        return $movimiento;
+        return $pago->registrarAplicacion();
     }
 
     /**
