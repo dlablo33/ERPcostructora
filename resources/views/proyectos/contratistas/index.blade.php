@@ -1066,6 +1066,7 @@ function renderizarTablaContratistas() {
                     <div style="display:flex; gap:5px; justify-content:center; flex-wrap:wrap;">
                         <button onclick="verContratista(${c.id})" style="background:#083CAE; color:white; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Ver"><i class="fas fa-eye"></i></button>
                         <button onclick="editarContratista(${c.id})" style="background:#ffc107; color:#212529; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Editar"><i class="fas fa-edit"></i></button>
+                        <a href="/proyectos/contratistas/${c.id}/estado-cuenta" style="background:#6f42c1; color:white; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Estado de cuenta"><i class="fas fa-file-invoice-dollar"></i></a>
                         <button onclick="abrirModalAsignacion(${c.id})" style="background:#17a2b8; color:white; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Asignar"><i class="fas fa-project-diagram"></i></button>
                         <button onclick="eliminarContratista(${c.id})" style="background:#dc3545; color:white; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Eliminar"><i class="fas fa-trash"></i></button>
                     </div>

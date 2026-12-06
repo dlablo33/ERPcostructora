@@ -81,7 +81,10 @@ class Subcontratos
             'pena_diaria_porcentaje' => $num('pena_diaria_porcentaje'), 'pena_tope_porcentaje' => $num('pena_tope_porcentaje', 10),
             'fianza_anticipo' => $d['fianza_anticipo'] ?? null, 'fianza_cumplimiento' => $d['fianza_cumplimiento'] ?? null,
             'fianza_vicios_ocultos' => $d['fianza_vicios_ocultos'] ?? null, 'observaciones' => $d['observaciones'] ?? null,
+            'garantia_meses' => isset($d['garantia_meses']) && $d['garantia_meses'] !== '' ? (int) $d['garantia_meses'] : 12,
+            'cuenta_bancaria_id' => ($d['cuenta_bancaria_id'] ?? null) ?: null, 'codigo_sat_id' => ($d['codigo_sat_id'] ?? null) ?: null,
         ];
+        if ($r['garantia_meses'] < 0 || $r['garantia_meses'] > 120) throw new RuntimeException('Periodo de garantía fuera de rango');
         foreach (['iva_tasa' => 100, 'anticipo_porcentaje' => 100, 'fondo_garantia_porcentaje' => 100, 'retencion_isr_porcentaje' => 35,
                   'retencion_iva_porcentaje' => 16, 'pena_diaria_porcentaje' => 100, 'pena_tope_porcentaje' => 100] as $k => $max) {
             if ($r[$k] < 0 || $r[$k] > $max) throw new RuntimeException("Valor fuera de rango: {$k}");
@@ -129,7 +132,7 @@ class Subcontratos
         DB::table('subcontratos')->where('id', $id)->update(['estatus' => 'vigente', 'updated_at' => now()]);
     }
 
-    public static function cambiarEstatus(int $id, string $estatus): void
+    public static function cambiarEstatus(int $id, string $estatus, ?string $fechaTerminacion = null): void
     {
         $sc = self::sc($id);
         if (!in_array($estatus, ['terminado', 'cancelado', 'vigente'], true)) throw new RuntimeException('Estatus inválido');
@@ -139,7 +142,15 @@ class Subcontratos
             throw new RuntimeException('El contrato tiene estimaciones autorizadas: termínalo en lugar de cancelarlo');
         }
         if ($estatus === 'vigente' && $sc->estatus !== 'terminado') throw new RuntimeException('Solo se reabre un contrato terminado');
-        DB::table('subcontratos')->where('id', $id)->update(['estatus' => $estatus, 'updated_at' => now()]);
+        if ($estatus === 'vigente' && DB::table('pagos_contratista')->where('subcontrato_id', $id)->where('tipo', 'devolucion_fondo')->whereNull('deleted_at')->exists()) {
+            throw new RuntimeException('Ya se devolvió fondo de garantía: el contrato no se puede reabrir');
+        }
+        if ($estatus === 'cancelado' && TesoreriaContratista::solicitado($id, 'anticipo') > 0) throw new RuntimeException('Hay solicitudes de anticipo pendientes en Tesorería');
+        $fecha = match ($estatus) {
+            'terminado' => $fechaTerminacion ?: now()->toDateString(),
+            default => null,
+        };
+        DB::table('subcontratos')->where('id', $id)->update(['estatus' => $estatus, 'fecha_terminacion' => $fecha, 'updated_at' => now()]);
     }
 
     // ------------------------------------------------------------------ convenios
@@ -326,7 +337,8 @@ class Subcontratos
             $e = DB::table('subcontrato_estimaciones')->where('id', $estimacionId)->lockForUpdate()->first();
             if (!$e) throw new RuntimeException('Estimación no encontrada');
             $sc = self::sc($e->subcontrato_id);
-            $pagado = (float) DB::table('pagos_contratista')->where('estimacion_id', $e->id)->whereNull('deleted_at')->sum('monto');
+            $pagado = (float) DB::table('pagos_contratista')->where('estimacion_id', $e->id)->whereNull('deleted_at')->sum('monto')
+                + TesoreriaContratista::solicitado($e->subcontrato_id, 'estimacion', $e->id);
             $upd = match ($accion) {
                 'revisar' => $e->estatus === 'borrador' ? ['estatus' => 'revisada', 'revisada_por' => auth()->id(), 'revisada_at' => now()]
                     : throw new RuntimeException('Solo se revisa una estimación en borrador'),
@@ -335,10 +347,10 @@ class Subcontratos
                 'rechazar' => in_array($e->estatus, ['revisada', 'autorizada'], true) && $pagado <= 0
                     ? ['estatus' => 'borrador', 'motivo_rechazo' => trim((string) $motivo) ?: 'Sin motivo', 'revisada_por' => null, 'revisada_at' => null,
                         'autorizada_por' => null, 'autorizada_at' => null]
-                    : throw new RuntimeException($pagado > 0 ? 'La estimación ya tiene pagos' : 'Solo se rechaza una estimación revisada o autorizada'),
+                    : throw new RuntimeException($pagado > 0 ? 'La estimación ya tiene pagos o solicitudes en Tesorería' : 'Solo se rechaza una estimación revisada o autorizada'),
                 'cancelar' => $e->estatus !== 'cancelada' && $e->estatus !== 'pagada' && $pagado <= 0
                     ? ['estatus' => 'cancelada', 'motivo_rechazo' => trim((string) $motivo) ?: null]
-                    : throw new RuntimeException($pagado > 0 || $e->estatus === 'pagada' ? 'La estimación ya tiene pagos' : 'La estimación ya está cancelada'),
+                    : throw new RuntimeException($pagado > 0 || $e->estatus === 'pagada' ? 'La estimación ya tiene pagos o solicitudes en Tesorería' : 'La estimación ya está cancelada'),
                 default => throw new RuntimeException('Acción inválida'),
             };
             if ($accion === 'cancelar' && $e->estatus !== 'cancelada') {
@@ -347,6 +359,11 @@ class Subcontratos
                     ->where('estatus', '!=', 'cancelada')->count();
                 if ($posteriores) throw new RuntimeException('Cancela primero las estimaciones posteriores');
             }
+            if (in_array($accion, ['rechazar', 'cancelar'], true)) {
+                // La factura ampara los importes autorizados; si la estimación cambia, el contratista refactura
+                DB::table('subcontrato_facturas')->where('estimacion_id', $e->id)->whereNull('deleted_at')->update(['deleted_at' => now(), 'updated_at' => now()]);
+                $upd['factura'] = null;
+            }
             DB::table('subcontrato_estimaciones')->where('id', $e->id)->update($upd + ['updated_at' => now()]);
             self::actualizarAvance($sc->asignacion_id);
         });
@@ -354,51 +371,103 @@ class Subcontratos
 
     // ------------------------------------------------------------------ pagos
 
-    /** tipo: anticipo | estimacion | devolucion_fondo */
-    public static function registrarPago(int $id, array $d): int
+    /**
+     * Pago al contratista por Tesorería. tipo: anticipo | estimacion | devolucion_fondo.
+     * Con aplicar=true sale de la cuenta en ese momento; si no, queda como solicitud pendiente en Tesorería.
+     */
+    public static function registrarPago(int $id, array $d): array
     {
         $sc = self::sc($id);
         $tipo = $d['tipo'] ?? '';
         $monto = round((float) ($d['monto'] ?? 0), 2);
         if ($monto <= 0) throw new RuntimeException('El monto debe ser mayor a cero');
-        if (!in_array($d['forma_pago'] ?? '', ['transferencia', 'cheque', 'efectivo'], true)) throw new RuntimeException('Forma de pago inválida');
+        if (!isset(TesoreriaContratista::FORMAS[$d['forma_pago'] ?? ''])) throw new RuntimeException('Forma de pago inválida');
+        $aplicar = filter_var($d['aplicar'] ?? true, FILTER_VALIDATE_BOOLEAN);
 
-        return DB::transaction(function () use ($sc, $tipo, $monto, $d) {
+        return DB::transaction(function () use ($sc, $tipo, $monto, $d, $aplicar) {
             DB::table('subcontratos')->where('id', $sc->id)->lockForUpdate()->first();
-            $estimacionId = null;
-            $edo = self::estadoCuenta($sc->id);
-            if ($tipo === 'anticipo') {
-                if ($sc->estatus !== 'vigente') throw new RuntimeException('El anticipo se paga con el contrato vigente');
-                $pend = round($edo['anticipo_total'] - $edo['anticipo_pagado'], 2);
-                if ($monto - $pend > 0.009) throw new RuntimeException('El anticipo pendiente es $' . number_format($pend, 2) . ' (con IVA)');
-            } elseif ($tipo === 'estimacion') {
+            $e = null;
+            if ($tipo === 'estimacion') {
                 $e = DB::table('subcontrato_estimaciones')->where('id', (int) ($d['estimacion_id'] ?? 0))->where('subcontrato_id', $sc->id)->lockForUpdate()->first();
-                if (!$e || $e->estatus !== 'autorizada') throw new RuntimeException('Solo se pagan estimaciones autorizadas');
-                $pagado = (float) DB::table('pagos_contratista')->where('estimacion_id', $e->id)->whereNull('deleted_at')->sum('monto');
-                $pend = round((float) $e->neto - $pagado, 2);
-                if ($monto - $pend > 0.009) throw new RuntimeException("La estimación {$e->numero} tiene pendiente $" . number_format($pend, 2));
-                $estimacionId = $e->id;
-            } elseif ($tipo === 'devolucion_fondo') {
-                $pend = round($edo['fondo_retenido'] - $edo['fondo_devuelto'], 2);
-                if ($monto - $pend > 0.009) throw new RuntimeException('El fondo de garantía por devolver es $' . number_format($pend, 2));
-            } else {
-                throw new RuntimeException('Tipo de pago inválido');
             }
-            $pid = DB::table('pagos_contratista')->insertGetId([
-                'contratista_id' => $sc->contratista_id, 'asignacion_id' => $sc->asignacion_id, 'subcontrato_id' => $sc->id,
-                'estimacion_id' => $estimacionId, 'tipo' => $tipo, 'folio' => self::folioPago(), 'fecha_pago' => $d['fecha_pago'] ?? now()->toDateString(),
-                'monto' => $monto, 'forma_pago' => $d['forma_pago'], 'referencia' => $d['referencia'] ?? null,
-                'observaciones' => $d['observaciones'] ?? null, 'created_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now(),
-            ]);
-            if ($estimacionId) self::marcarPagada($estimacionId);
-            return $pid;
+            if ($tipo === 'devolucion_fondo') self::validarLiberacionFondo($sc, $d);
+            self::validarMonto($sc, $tipo, $e, $monto);
+            if ($tipo === 'estimacion' && !DB::table('subcontrato_facturas')->where('estimacion_id', $e->id)->whereNull('deleted_at')->exists()) {
+                throw new RuntimeException("Carga el CFDI del contratista de la estimación {$e->numero} antes de pagarla");
+            }
+            $sol = TesoreriaContratista::solicitar($sc, $tipo, $e, $monto, $d);
+            if (!$aplicar) return ['solicitud_id' => $sol->id, 'aplicado' => false];
+            return ['solicitud_id' => $sol->id, 'aplicado' => true, 'id' => TesoreriaContratista::aplicar($sol->id)];
         });
+    }
+
+    /** Topes de cada tipo de pago contando lo pagado y lo que ya está solicitado en Tesorería. */
+    private static function validarMonto(object $sc, string $tipo, ?object $e, float $monto, ?int $excluirSolicitud = null): void
+    {
+        $edo = self::estadoCuenta($sc->id);
+        if ($tipo === 'anticipo') {
+            if ($sc->estatus !== 'vigente') throw new RuntimeException('El anticipo se paga con el contrato vigente');
+            $pend = round($edo['anticipo_total'] - $edo['anticipo_pagado'] - TesoreriaContratista::solicitado($sc->id, 'anticipo', null, $excluirSolicitud), 2);
+            if ($monto - $pend > 0.009) throw new RuntimeException('El anticipo pendiente es $' . number_format(max(0, $pend), 2) . ' (con IVA, descontando solicitudes en Tesorería)');
+        } elseif ($tipo === 'estimacion') {
+            if (!$e || $e->estatus !== 'autorizada') throw new RuntimeException('Solo se pagan estimaciones autorizadas');
+            $pagado = (float) DB::table('pagos_contratista')->where('estimacion_id', $e->id)->whereNull('deleted_at')->sum('monto');
+            $pend = round((float) $e->neto - $pagado - TesoreriaContratista::solicitado($sc->id, 'estimacion', $e->id, $excluirSolicitud), 2);
+            if ($monto - $pend > 0.009) throw new RuntimeException("La estimación {$e->numero} tiene pendiente $" . number_format(max(0, $pend), 2) . ' (descontando solicitudes en Tesorería)');
+        } elseif ($tipo === 'devolucion_fondo') {
+            $pend = round($edo['fondo_retenido'] - $edo['fondo_devuelto'] - TesoreriaContratista::solicitado($sc->id, 'devolucion_fondo', null, $excluirSolicitud), 2);
+            if ($monto - $pend > 0.009) throw new RuntimeException('El fondo de garantía por devolver es $' . number_format(max(0, $pend), 2));
+        } else {
+            throw new RuntimeException('Tipo de pago inválido');
+        }
+    }
+
+    /** El fondo se devuelve con el contrato terminado y vencida la garantía (o anticipado, con motivo). */
+    private static function validarLiberacionFondo(object $sc, array $d): void
+    {
+        if ($sc->estatus !== 'terminado') throw new RuntimeException('El fondo de garantía se devuelve con el contrato terminado');
+        $libera = self::fondoLiberableDesde($sc);
+        if ($libera && now()->startOfDay()->lt($libera)) {
+            $anticipada = filter_var($d['anticipada'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            if (!$anticipada || trim((string) ($d['observaciones'] ?? '')) === '') {
+                throw new RuntimeException('La garantía vence el ' . $libera->format('d/m/Y') . '. Para devolver antes marca la devolución como anticipada e indica el motivo');
+            }
+        }
+    }
+
+    public static function fondoLiberableDesde(object $sc): ?Carbon
+    {
+        return $sc->fecha_terminacion ? Carbon::parse($sc->fecha_terminacion)->addMonths((int) $sc->garantia_meses) : null;
+    }
+
+    /** Registra el pago del contratista a partir de un pago de Tesorería ya aplicado. Devuelve el id de pagos_contratista. */
+    public static function registrarAplicado(int $pagoTesoreriaId, ?int $movimientoId): int
+    {
+        $p = DB::table('pagos')->where('id', $pagoTesoreriaId)->first();
+        if (!$p || !$p->subcontrato_id) throw new RuntimeException('Pago de Tesorería no ligado a un contrato');
+        $ya = DB::table('pagos_contratista')->where('pago_tesoreria_id', $p->id)->whereNull('deleted_at')->value('id');
+        if ($ya) return (int) $ya;
+        $sc = self::sc($p->subcontrato_id);
+        DB::table('subcontratos')->where('id', $sc->id)->lockForUpdate()->first();
+        $e = $p->estimacion_subcontrato_id ? DB::table('subcontrato_estimaciones')->where('id', $p->estimacion_subcontrato_id)->lockForUpdate()->first() : null;
+        // Se revalida al aplicar: Tesorería pudo editar el monto o la estimación pudo cambiar
+        self::validarMonto($sc, $p->tipo_pago_contratista, $e, (float) $p->monto, $p->id);
+        $forma = strtolower((string) DB::table('metodos_pago')->where('id', $p->metodo_pago_id)->value('nombre'));
+        $pid = DB::table('pagos_contratista')->insertGetId([
+            'contratista_id' => $sc->contratista_id, 'asignacion_id' => $sc->asignacion_id, 'subcontrato_id' => $sc->id,
+            'estimacion_id' => $e->id ?? null, 'tipo' => $p->tipo_pago_contratista, 'folio' => self::folioPago(), 'fecha_pago' => $p->fecha_pago,
+            'monto' => $p->monto, 'forma_pago' => isset(TesoreriaContratista::FORMAS[$forma]) ? $forma : 'transferencia', 'referencia' => $p->referencia,
+            'observaciones' => $p->observaciones, 'pago_tesoreria_id' => $p->id, 'cuenta_bancaria_id' => $p->cuenta_bancaria_id,
+            'movimiento_bancario_id' => $movimientoId, 'created_by' => auth()->id() ?? $p->created_by, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        if ($e) self::marcarPagada($e->id);
+        return $pid;
     }
 
     public static function eliminarPago(int $pagoId): void
     {
         DB::transaction(function () use ($pagoId) {
-            $p = DB::table('pagos_contratista')->where('id', $pagoId)->whereNull('deleted_at')->first();
+            $p = DB::table('pagos_contratista')->where('id', $pagoId)->whereNull('deleted_at')->lockForUpdate()->first();
             if (!$p || !$p->subcontrato_id) throw new RuntimeException('Pago no encontrado');
             if ($p->tipo === 'anticipo') {
                 $edo = self::estadoCuenta($p->subcontrato_id);
@@ -407,6 +476,7 @@ class Subcontratos
                     throw new RuntimeException('Ese anticipo ya se amortizó en estimaciones; cancela esas estimaciones primero');
                 }
             }
+            if ($p->pago_tesoreria_id) TesoreriaContratista::reversar($p);
             DB::table('pagos_contratista')->where('id', $pagoId)->update(['deleted_at' => now(), 'updated_at' => now()]);
             if ($p->estimacion_id) self::marcarPagada($p->estimacion_id);
         });
@@ -503,6 +573,8 @@ class Subcontratos
             'pagado_estimaciones' => $pagadoEstimaciones,
             'por_pagar' => round($netoFirme - $pagadoEstimaciones, 2),
             'pagado_total' => round((float) (clone $pagos)->sum('monto'), 2),
+            'en_tesoreria' => round((float) DB::table('pagos')->where('subcontrato_id', $id)->where('estatus', 'pendiente')->whereNull('deleted_at')->sum('monto'), 2),
+            'fondo_liberable_desde' => self::fondoLiberableDesde($sc)?->toDateString(),
         ];
     }
 

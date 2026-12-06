@@ -536,9 +536,10 @@ class PagoController extends Controller
     {
         try {
             DB::beginTransaction();
-            $pago = Pago::findOrFail($id);
+            $pago = Pago::lockForUpdate()->findOrFail($id);
 
             if ($pago->estatus !== 'pendiente') {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'El pago ya fue ' . $pago->estatus,
@@ -546,13 +547,16 @@ class PagoController extends Controller
             }
 
             if (!$pago->codigo_sat_id) {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'El pago no tiene un código SAT asignado. Por favor edite el pago y asigne uno.',
                 ], 422);
             }
 
-            $this->aplicarPago($pago);
+            $movimiento = $this->aplicarPago($pago);
+            // Pago de contrato de contratista: registra el pago contra el anticipo, la estimación o el fondo
+            \App\Services\Contratistas\TesoreriaContratista::aplicadoEnTesoreria(DB::table('pagos')->find($pago->id), $movimiento->id);
 
             DB::commit();
 

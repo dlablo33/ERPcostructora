@@ -1116,6 +1116,13 @@ Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(func
         Route::get('/estimaciones-subcontrato/{estimacion}/pdf', [App\Http\Controllers\SubcontratoController::class, 'pdfEstimacion'])->where('estimacion', '[0-9]+')->name('api.estimaciones-subcontrato.pdf');
         Route::post('/estimaciones-subcontrato/{estimacion}/{accion}', [App\Http\Controllers\SubcontratoController::class, 'accionEstimacion'])->where(['estimacion' => '[0-9]+', 'accion' => 'revisar|autorizar|rechazar|cancelar'])->name('api.estimaciones-subcontrato.accion');
         Route::delete('/pagos-subcontrato/{id}', [App\Http\Controllers\SubcontratoController::class, 'eliminarPago'])->where('id', '[0-9]+')->name('api.pagos-subcontrato.destroy');
+        Route::post('/subcontratos/{id}/facturas', [App\Http\Controllers\SubcontratoController::class, 'cargarFactura'])->where('id', '[0-9]+')->name('api.subcontratos.facturas.store');
+        Route::delete('/facturas-subcontrato/{id}', [App\Http\Controllers\SubcontratoController::class, 'eliminarFactura'])->where('id', '[0-9]+')->name('api.facturas-subcontrato.destroy');
+        Route::post('/facturas-subcontrato/{id}/sat', [App\Http\Controllers\SubcontratoController::class, 'reconsultarFactura'])->where('id', '[0-9]+')->name('api.facturas-subcontrato.sat');
+        Route::get('/facturas-subcontrato/{id}/xml', [App\Http\Controllers\SubcontratoController::class, 'xmlFactura'])->where('id', '[0-9]+')->name('api.facturas-subcontrato.xml');
+        Route::delete('/solicitudes-subcontrato/{id}', [App\Http\Controllers\SubcontratoController::class, 'cancelarSolicitud'])->where('id', '[0-9]+')->name('api.solicitudes-subcontrato.destroy');
+        Route::post('/solicitudes-subcontrato/{id}/aplicar', [App\Http\Controllers\SubcontratoController::class, 'aplicarSolicitud'])->where('id', '[0-9]+')->name('api.solicitudes-subcontrato.aplicar');
+        Route::get('/subcontratos/{id}/finiquito', [App\Http\Controllers\SubcontratoController::class, 'finiquito'])->where('id', '[0-9]+')->name('api.subcontratos.finiquito');
     });
 
     Route::get('/contratistas', [App\Http\Controllers\ContratistaController::class, 'indexContratistasView'])->name('contratistas.index');
@@ -1123,6 +1130,7 @@ Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(func
     Route::get('/contratistas/{id}/edit', [App\Http\Controllers\ContratistaController::class, 'edit'])->where('id', '[0-9]+')->name('contratistas.edit');
     Route::get('/contratistas/{id}', [App\Http\Controllers\ContratistaController::class, 'showContratistaView'])->where('id', '[0-9]+')->name('contratistas.show');
     Route::get('/contratistas/asignaciones/{id}/contrato', [App\Http\Controllers\SubcontratoController::class, 'vista'])->where('id', '[0-9]+')->name('contratistas.contrato');
+    Route::get('/contratistas/{id}/estado-cuenta', [App\Http\Controllers\SubcontratoController::class, 'estadoCuenta'])->where('id', '[0-9]+')->name('contratistas.estado-cuenta');
 
     Route::get('/cartera', [ProyectoController::class, 'index'])->name('cartera');
     Route::get('/dashboard', [ProyectoController::class, 'dashboard'])->name('dashboard');

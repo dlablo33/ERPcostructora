@@ -21,6 +21,10 @@
                             <span x-show="d.asignacion?.partida" x-text="'· ' + d.asignacion?.partida"></span>
                         </div>
                     </div>
+                    <div class="flex flex-wrap gap-2" x-show="d.contratista">
+                        <a :href="'/proyectos/contratistas/' + d.contratista?.id + '/estado-cuenta'" class="rounded border border-[#083CAE] px-3 py-2 text-sm font-semibold text-[#083CAE] hover:bg-blue-50"><i class="fas fa-file-invoice-dollar"></i> Estado de cuenta</a>
+                        <a x-show="sc?.estatus === 'terminado'" :href="'/proyectos/api/subcontratos/' + sc?.id + '/finiquito'" target="_blank" class="rounded bg-gray-700 px-3 py-2 text-sm font-semibold text-white"><i class="fas fa-file-signature"></i> Finiquito</a>
+                    </div>
                     <div class="flex flex-wrap gap-2" x-show="sc">
                         <button x-show="sc?.estatus === 'borrador'" @click="activar()" class="rounded bg-green-600 px-3 py-2 text-sm font-semibold text-white hover:bg-green-700"><i class="fas fa-check"></i> Activar contrato</button>
                         <button x-show="sc?.estatus === 'vigente'" @click="cambiarEstatus('terminado')" class="rounded bg-gray-700 px-3 py-2 text-sm font-semibold text-white hover:bg-gray-800"><i class="fas fa-flag-checkered"></i> Terminar</button>
@@ -70,11 +74,13 @@
                                 <div class="text-xs text-gray-500">Fondo de garantía</div>
                                 <div class="text-lg font-bold text-purple-700" x-text="money(edo.fondo_retenido - edo.fondo_devuelto)"></div>
                                 <div class="text-xs text-gray-500" x-text="'Retenido ' + money(edo.fondo_retenido)"></div>
+                                <div class="text-xs text-gray-500" x-show="edo.fondo_liberable_desde" x-text="'Liberable desde ' + fecha(edo.fondo_liberable_desde)"></div>
                             </div>
                             <div class="rounded-lg border-2 border-red-600 bg-white p-3 text-center">
                                 <div class="text-xs text-gray-500">Por pagar</div>
                                 <div class="text-lg font-bold text-red-700" x-text="money(edo.por_pagar)"></div>
                                 <div class="text-xs text-gray-500" x-text="'Pagado total ' + money(edo.pagado_total)"></div>
+                                <div class="text-xs font-semibold text-amber-600" x-show="edo.en_tesoreria > 0" x-text="money(edo.en_tesoreria) + ' en Tesorería'"></div>
                             </div>
                         </div>
 
@@ -113,6 +119,20 @@
                                         <div class="text-[11px] text-gray-500" x-text="c.ayuda"></div>
                                     </div>
                                 </template>
+                            </div>
+                            <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+                                <div>
+                                    <label class="text-xs font-semibold text-gray-600">Garantía (vicios ocultos)</label>
+                                    <div class="flex items-center"><input type="number" min="0" max="120" x-model="f.garantia_meses" class="w-full rounded border-gray-300 text-right text-sm" :disabled="!editableContrato()"><span class="ml-1 text-sm">meses</span></div>
+                                    <div class="text-[11px] text-gray-500">El fondo de garantía se devuelve al vencer, contado desde la terminación</div>
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="text-xs font-semibold text-gray-600">Cuenta bancaria para pagos</label>
+                                    <select x-model="f.cuenta_bancaria_id" class="w-full rounded border-gray-300 text-sm" :disabled="!editableContrato()">
+                                        <option value="">— Elegir al pagar —</option>
+                                        <template x-for="c in d.cuentas" :key="c.id"><option :value="c.id" x-text="etiquetaCuenta(c)" :selected="String(c.id) === String(f.cuenta_bancaria_id)"></option></template>
+                                    </select>
+                                </div>
                             </div>
                             <h4 class="mb-2 mt-5 font-bold text-[#083CAE]">Fianzas</h4>
                             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -282,7 +302,7 @@
                                 <table class="w-full text-xs">
                                     <thead class="bg-[#083CAE] text-white"><tr>
                                         <th class="p-2">No.</th><th class="p-2">Periodo</th><th class="p-2 text-right">Importe</th><th class="p-2 text-right">Amortización</th><th class="p-2 text-right">Fondo</th>
-                                        <th class="p-2 text-right">Ret./Penas</th><th class="p-2 text-right">Neto</th><th class="p-2 text-right">Pagado</th><th class="p-2">Estatus</th><th class="p-2">Acciones</th>
+                                        <th class="p-2 text-right">Ret./Penas</th><th class="p-2 text-right">Neto</th><th class="p-2 text-right">Pagado</th><th class="p-2">Estatus</th><th class="p-2">CFDI contratista</th><th class="p-2">Acciones</th>
                                     </tr></thead>
                                     <tbody>
                                         <template x-for="e in d.estimaciones" :key="e.id">
@@ -300,6 +320,20 @@
                                                     <div class="text-[10px] text-gray-500" x-show="e.autorizada_por_nombre" x-text="'Aut. ' + e.autorizada_por_nombre"></div>
                                                     <div class="text-[10px] text-red-600" x-show="e.estatus === 'borrador' && e.motivo_rechazo" x-text="'Regresada: ' + e.motivo_rechazo"></div>
                                                 </td>
+                                                <td class="p-2 text-center">
+                                                    <template x-if="facturaDe(e)">
+                                                        <div>
+                                                            <div class="font-mono text-[10px]" :title="facturaDe(e).uuid" x-text="(facturaDe(e).serie || '') + ' ' + (facturaDe(e).folio || facturaDe(e).uuid.substring(0, 8))"></div>
+                                                            <span class="rounded px-1 text-[10px] font-bold" :class="badgeSat(facturaDe(e).estado_sat)" x-text="facturaDe(e).estado_sat"></span>
+                                                            <div class="mt-0.5 flex justify-center gap-2">
+                                                                <a :href="'/proyectos/api/facturas-subcontrato/' + facturaDe(e).id + '/xml'" class="text-gray-600" title="Descargar XML"><i class="fas fa-file-code"></i></a>
+                                                                <button @click="reconsultar(facturaDe(e))" class="text-cyan-700" title="Consultar SAT"><i class="fas fa-sync"></i></button>
+                                                                <button x-show="e.pagado <= 0" @click="quitarFactura(facturaDe(e))" class="text-red-600" title="Quitar"><i class="fas fa-times"></i></button>
+                                                            </div>
+                                                        </div>
+                                                    </template>
+                                                    <button x-show="!facturaDe(e) && ['revisada','autorizada'].includes(e.estatus)" @click="cargarFactura('estimacion', e)" class="rounded bg-teal-600 px-2 py-1 text-[10px] text-white"><i class="fas fa-upload"></i> Cargar XML</button>
+                                                </td>
                                                 <td class="p-2">
                                                     <div class="flex flex-wrap justify-center gap-1">
                                                         <a :href="'/proyectos/api/estimaciones-subcontrato/' + e.id + '/pdf'" target="_blank" class="rounded bg-gray-600 px-2 py-1 text-white" title="PDF"><i class="fas fa-file-pdf"></i></a>
@@ -307,7 +341,7 @@
                                                         <button x-show="e.estatus === 'borrador'" @click="accion(e, 'revisar')" class="rounded bg-cyan-600 px-2 py-1 text-white" title="Marcar revisada"><i class="fas fa-clipboard-check"></i></button>
                                                         <button x-show="e.estatus === 'revisada'" @click="accion(e, 'autorizar')" class="rounded bg-green-600 px-2 py-1 text-white" title="Autorizar"><i class="fas fa-check-double"></i></button>
                                                         <button x-show="['revisada','autorizada'].includes(e.estatus) && e.pagado <= 0" @click="accion(e, 'rechazar')" class="rounded bg-amber-500 px-2 py-1 text-white" title="Regresar a borrador"><i class="fas fa-reply"></i></button>
-                                                        <button x-show="e.estatus === 'autorizada'" @click="nuevoPago('estimacion', e)" class="rounded bg-[#083CAE] px-2 py-1 text-white" title="Pagar"><i class="fas fa-money-bill-wave"></i></button>
+                                                        <button x-show="e.estatus === 'autorizada' && facturaDe(e)" @click="nuevoPago('estimacion', e)" class="rounded bg-[#083CAE] px-2 py-1 text-white" title="Pagar"><i class="fas fa-money-bill-wave"></i></button>
                                                         <button x-show="!['cancelada','pagada'].includes(e.estatus) && e.pagado <= 0" @click="accion(e, 'cancelar')" class="rounded bg-red-600 px-2 py-1 text-white" title="Cancelar"><i class="fas fa-ban"></i></button>
                                                     </div>
                                                 </td>
@@ -377,11 +411,27 @@
                         {{-- ======================= PAGOS ======================= --}}
                         <div x-show="tab === 'pagos'">
                             <div class="mb-3 flex flex-wrap justify-end gap-2">
+                                <button x-show="sc.estatus !== 'borrador' && edo.anticipo_total > 0" @click="cargarFactura('anticipo')" class="rounded border border-amber-500 px-3 py-2 text-sm font-semibold text-amber-600"><i class="fas fa-upload"></i> CFDI de anticipo</button>
                                 <button x-show="sc.estatus === 'vigente' && edo.anticipo_total - edo.anticipo_pagado > 0.005" @click="nuevoPago('anticipo')" class="rounded bg-amber-500 px-3 py-2 text-sm font-semibold text-white"><i class="fas fa-hand-holding-usd"></i> Pagar anticipo</button>
-                                <button x-show="edo.fondo_retenido - edo.fondo_devuelto > 0.005" @click="nuevoPago('devolucion_fondo')" class="rounded bg-purple-600 px-3 py-2 text-sm font-semibold text-white"><i class="fas fa-undo"></i> Devolver fondo de garantía</button>
+                                <button x-show="sc.estatus === 'terminado' && edo.fondo_retenido - edo.fondo_devuelto > 0.005" @click="nuevoPago('devolucion_fondo')" class="rounded bg-purple-600 px-3 py-2 text-sm font-semibold text-white"><i class="fas fa-undo"></i> Devolver fondo de garantía</button>
                             </div>
                             <div x-show="pago.abierto" class="mb-5 rounded-lg border-2 border-[#083CAE] bg-white p-4">
                                 <h4 class="mb-3 font-bold text-[#083CAE]" x-text="tituloPago()"></h4>
+                                <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                                    <div class="md:col-span-2">
+                                        <label class="text-xs font-semibold text-gray-600">Cuenta bancaria</label>
+                                        <select x-model="pago.cuenta_bancaria_id" class="w-full rounded border-gray-300 text-sm">
+                                            <option value="">— Selecciona —</option>
+                                            <template x-for="c in d.cuentas" :key="c.id"><option :value="c.id" x-text="etiquetaCuenta(c)" :selected="String(c.id) === String(pago.cuenta_bancaria_id)"></option></template>
+                                        </select>
+                                    </div>
+                                    <div class="flex items-end"><label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="pago.aplicar"> Aplicar ahora (sale de la cuenta)</label></div>
+                                </div>
+                                <div class="mb-2 text-xs text-gray-500" x-show="!pago.aplicar">Se enviará como solicitud pendiente a Tesorería; el pago cuenta cuando Tesorería lo aplique.</div>
+                                <div class="mb-2 rounded bg-amber-50 p-2 text-xs text-amber-800" x-show="pago.tipo === 'devolucion_fondo' && fondoAnticipado()">
+                                    La garantía vence el <b x-text="fecha(edo.fondo_liberable_desde)"></b>.
+                                    <label class="ml-2 inline-flex items-center gap-1"><input type="checkbox" x-model="pago.anticipada"> Devolución anticipada (indica el motivo en observaciones)</label>
+                                </div>
                                 <div class="grid grid-cols-1 gap-3 md:grid-cols-5">
                                     <div><label class="text-xs font-semibold text-gray-600">Monto</label><input type="number" step="0.01" x-model="pago.monto" class="w-full rounded border-gray-300 text-right text-sm"><div class="text-[11px] text-gray-500" x-text="'Máximo ' + money(pago.maximo)"></div></div>
                                     <div><label class="text-xs font-semibold text-gray-600">Fecha</label><input type="date" x-model="pago.fecha_pago" class="w-full rounded border-gray-300 text-sm"></div>
@@ -391,13 +441,28 @@
                                 </div>
                                 <div class="mt-3 flex justify-end gap-2"><button @click="pago.abierto = false" class="rounded border border-gray-400 px-4 py-2 text-sm">Cerrar</button><button @click="guardarPago()" class="rounded bg-[#083CAE] px-4 py-2 text-sm font-semibold text-white"><i class="fas fa-save"></i> Registrar pago</button></div>
                             </div>
+                            <div x-show="d.solicitudes?.length" class="mb-4 rounded border border-amber-300 bg-amber-50 p-3">
+                                <h5 class="mb-2 text-sm font-bold text-amber-800"><i class="fas fa-hourglass-half"></i> Solicitudes pendientes en Tesorería</h5>
+                                <table class="w-full text-xs">
+                                    <template x-for="t in d.solicitudes" :key="t.id">
+                                        <tr class="border-b border-amber-200">
+                                            <td class="p-1.5" x-text="t.folio"></td><td class="p-1.5" x-text="fecha(t.fecha_pago)"></td><td class="p-1.5" x-text="conceptoPago(t)"></td>
+                                            <td class="p-1.5" x-text="(t.banco || '') + ' ' + ultimos(t.numero_cuenta)"></td><td class="p-1.5 text-right font-bold" x-text="money(t.monto)"></td>
+                                            <td class="p-1.5 text-right"><button @click="aplicarSolicitud(t)" class="rounded bg-green-600 px-2 py-1 text-white"><i class="fas fa-check"></i> Aplicar</button>
+                                                <button @click="cancelarSolicitud(t)" class="rounded bg-red-600 px-2 py-1 text-white"><i class="fas fa-times"></i></button></td>
+                                        </tr>
+                                    </template>
+                                </table>
+                            </div>
                             <table class="w-full text-xs">
-                                <thead class="bg-[#083CAE] text-white"><tr><th class="p-2">Folio</th><th class="p-2">Fecha</th><th class="p-2">Concepto</th><th class="p-2">Forma</th><th class="p-2">Referencia</th><th class="p-2 text-right">Monto</th><th class="p-2"></th></tr></thead>
+                                <thead class="bg-[#083CAE] text-white"><tr><th class="p-2">Folio</th><th class="p-2">Fecha</th><th class="p-2">Concepto</th><th class="p-2">Cuenta</th><th class="p-2">Forma</th><th class="p-2">Referencia</th><th class="p-2 text-right">Monto</th><th class="p-2"></th></tr></thead>
                                 <tbody>
                                     <template x-for="p in d.pagos" :key="p.id">
                                         <tr class="border-b">
                                             <td class="p-2" x-text="p.folio"></td><td class="p-2 text-center" x-text="fecha(p.fecha_pago)"></td>
-                                            <td class="p-2" x-text="conceptoPago(p)"></td><td class="p-2 text-center capitalize" x-text="p.forma_pago"></td><td class="p-2" x-text="p.referencia || ''"></td>
+                                            <td class="p-2" x-text="conceptoPago(p)"></td>
+                                            <td class="p-2"><span x-text="p.banco ? p.banco + ' ' + ultimos(p.numero_cuenta) : '—'"></span><div class="text-[10px] text-gray-500" x-show="p.folio_tesoreria" x-text="'Tesorería ' + p.folio_tesoreria"></div></td>
+                                            <td class="p-2 text-center capitalize" x-text="p.forma_pago"></td><td class="p-2" x-text="p.referencia || ''"></td>
                                             <td class="p-2 text-right font-bold" x-text="money(p.monto)"></td>
                                             <td class="p-2 text-center"><button @click="eliminarPago(p)" class="text-red-600" title="Eliminar"><i class="fas fa-trash"></i></button></td>
                                         </tr>
@@ -405,6 +470,17 @@
                                 </tbody>
                             </table>
                             <div x-show="!d.pagos?.length" class="py-6 text-center text-sm text-gray-500">Sin pagos.</div>
+                            <div x-show="facturasAnticipo().length" class="mt-4">
+                                <h5 class="mb-1 text-sm font-bold text-[#083CAE]">CFDI de anticipo</h5>
+                                <template x-for="fa in facturasAnticipo()" :key="fa.id">
+                                    <div class="flex items-center gap-3 border-b py-1 text-xs">
+                                        <span class="font-mono" x-text="fa.uuid"></span><span x-text="fecha(fa.fecha)"></span><b x-text="money(fa.total)"></b>
+                                        <span class="rounded px-1 text-[10px] font-bold" :class="badgeSat(fa.estado_sat)" x-text="fa.estado_sat"></span>
+                                        <a :href="'/proyectos/api/facturas-subcontrato/' + fa.id + '/xml'" class="text-gray-600"><i class="fas fa-file-code"></i></a>
+                                        <button @click="quitarFactura(fa)" class="text-red-600"><i class="fas fa-times"></i></button>
+                                    </div>
+                                </template>
+                            </div>
 
                             <h4 class="mb-2 mt-6 font-bold text-[#083CAE]">Estado de cuenta</h4>
                             <div class="grid grid-cols-1 gap-x-8 gap-y-1 text-sm md:grid-cols-2">
@@ -479,7 +555,8 @@ function contratoApp(asignacionId) {
                 if (this.sc) {
                     const s = this.sc;
                     this.f = { objeto: s.objeto, fecha_firma: s.fecha_firma, fecha_inicio: s.fecha_inicio, fecha_fin: s.fecha_fin, fianza_anticipo: s.fianza_anticipo,
-                        fianza_cumplimiento: s.fianza_cumplimiento, fianza_vicios_ocultos: s.fianza_vicios_ocultos, observaciones: s.observaciones };
+                        fianza_cumplimiento: s.fianza_cumplimiento, fianza_vicios_ocultos: s.fianza_vicios_ocultos, observaciones: s.observaciones,
+                        garantia_meses: s.garantia_meses, cuenta_bancaria_id: s.cuenta_bancaria_id || '' };
                     this.camposPct.forEach(c => this.f[c.k] = Number(s[c.k]));
                     this.catalogo = (j.conceptos || []).map(c => ({ _k: ++seq, partida_id: c.partida_id, clave: c.clave, descripcion: c.descripcion, unidad: c.unidad, cantidad: c.cantidad, precio_unitario: c.precio_unitario }));
                 }
@@ -505,8 +582,10 @@ function contratoApp(asignacionId) {
         },
         async cambiarEstatus(estatus) {
             const textos = { terminado: '¿Dar por terminado el contrato?', cancelado: '¿Cancelar el contrato?', vigente: '¿Reabrir el contrato?' };
-            const r = await Swal.fire({ icon: 'warning', title: textos[estatus], showCancelButton: true, confirmButtonText: 'Sí', cancelButtonText: 'No', confirmButtonColor: '#083CAE' });
-            if (r.isConfirmed) await this.ejecutar(() => this.api('POST', `/proyectos/api/subcontratos/${this.sc.id}/estatus`, { estatus }));
+            const term = estatus === 'terminado';
+            const r = await Swal.fire({ icon: 'warning', title: textos[estatus], text: term ? 'Fecha del acta de entrega-recepción (desde ella corre la garantía):' : undefined,
+                input: term ? 'date' : undefined, inputValue: term ? hoy() : undefined, showCancelButton: true, confirmButtonText: 'Sí', cancelButtonText: 'No', confirmButtonColor: '#083CAE' });
+            if (r.isConfirmed) await this.ejecutar(() => this.api('POST', `/proyectos/api/subcontratos/${this.sc.id}/estatus`, { estatus, fecha_terminacion: term ? r.value : null }));
         },
 
         // ---------------------------------------------------------- catálogo
@@ -617,18 +696,52 @@ function contratoApp(asignacionId) {
             const maximo = tipo === 'anticipo' ? this.edo.anticipo_total - this.edo.anticipo_pagado
                 : tipo === 'devolucion_fondo' ? this.edo.fondo_retenido - this.edo.fondo_devuelto : Number(e.neto) - Number(e.pagado);
             this.pago = { abierto: true, tipo, estimacion_id: e?.id || null, numero: e?.numero, maximo: Math.round(maximo * 100) / 100, monto: (Math.round(maximo * 100) / 100).toFixed(2),
-                fecha_pago: hoy(), forma_pago: 'transferencia', referencia: '', observaciones: '' };
+                fecha_pago: hoy(), forma_pago: 'transferencia', referencia: '', observaciones: '', cuenta_bancaria_id: this.sc.cuenta_bancaria_id || '', aplicar: true, anticipada: false };
             this.tab = 'pagos';
         },
         tituloPago() { return { anticipo: 'Pago de anticipo (con IVA)', devolucion_fondo: 'Devolución del fondo de garantía', estimacion: 'Pago de la estimación ' + this.pago.numero }[this.pago.tipo] || ''; },
         async guardarPago() {
             const { abierto, maximo, numero, ...body } = this.pago;
+            if (!body.cuenta_bancaria_id) return this.error('Selecciona la cuenta bancaria');
             const j = await this.ejecutar(() => this.api('POST', `/proyectos/api/subcontratos/${this.sc.id}/pagos`, body));
             if (j) this.pago.abierto = false;
         },
         async eliminarPago(p) {
             const r = await Swal.fire({ icon: 'warning', title: `¿Eliminar el pago ${p.folio}?`, showCancelButton: true, confirmButtonText: 'Eliminar', cancelButtonText: 'No', confirmButtonColor: '#dc3545' });
             if (r.isConfirmed) await this.ejecutar(() => this.api('DELETE', `/proyectos/api/pagos-subcontrato/${p.id}`));
+        },
+        etiquetaCuenta(c) { return `${c.banco || 'Cuenta'} ${this.ultimos(c.numero_cuenta)} · saldo ${this.money(c.saldo_actual)}`; },
+        ultimos(n) { return n ? '•••' + String(n).slice(-4) : ''; },
+        facturaDe(e) { return (this.d.facturas || []).find(f => f.estimacion_id === e.id) || null; },
+        facturasAnticipo() { return (this.d.facturas || []).filter(f => f.tipo === 'anticipo'); },
+        badgeSat(s) { return s === 'Vigente' ? 'bg-green-100 text-green-800' : (s === 'Cancelado' ? 'bg-red-100 text-red-800' : 'bg-gray-200 text-gray-700'); },
+        fondoAnticipado() { return this.edo.fondo_liberable_desde && hoy() < this.edo.fondo_liberable_desde; },
+        async cargarFactura(tipo, e = null) {
+            const r = await Swal.fire({ title: tipo === 'anticipo' ? 'CFDI del anticipo' : `CFDI de la estimación ${e.numero}`, input: 'file',
+                inputAttributes: { accept: '.xml,text/xml,application/xml' }, text: tipo === 'estimacion' ? `Debe amparar ${this.money(+e.importe + +e.iva - e.retencion_isr - e.retencion_iva)} (importe + IVA − retenciones).` : '',
+                showCancelButton: true, confirmButtonText: 'Validar y cargar', cancelButtonText: 'Cancelar', confirmButtonColor: '#083CAE', inputValidator: v => !v ? 'Selecciona el XML' : undefined });
+            if (!r.isConfirmed) return;
+            const fd = new FormData(); fd.append('xml', r.value); fd.append('tipo', tipo); if (e) fd.append('estimacion_id', e.id);
+            try {
+                const res = await fetch(`/proyectos/api/subcontratos/${this.sc.id}/facturas`, { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token }, body: fd });
+                const j = await res.json().catch(() => ({ success: false, message: 'Respuesta inválida' }));
+                if (!res.ok || !j.success) throw new Error(j.message || (j.errors ? Object.values(j.errors).flat().join('\n') : 'Error'));
+                await Swal.fire({ icon: j.avisos?.length ? 'warning' : 'success', title: j.message, html: (j.avisos || []).map(a => '• ' + a).join('<br>'), confirmButtonColor: '#083CAE' });
+                await this.cargar();
+            } catch (err) { this.error(err.message); }
+        },
+        async quitarFactura(f) {
+            const r = await Swal.fire({ icon: 'warning', title: '¿Quitar el CFDI?', text: f.uuid, showCancelButton: true, confirmButtonText: 'Quitar', cancelButtonText: 'No', confirmButtonColor: '#dc3545' });
+            if (r.isConfirmed) await this.ejecutar(() => this.api('DELETE', `/proyectos/api/facturas-subcontrato/${f.id}`));
+        },
+        reconsultar(f) { return this.ejecutar(() => this.api('POST', `/proyectos/api/facturas-subcontrato/${f.id}/sat`)); },
+        async aplicarSolicitud(t) {
+            const r = await Swal.fire({ icon: 'question', title: `¿Aplicar ${t.folio} por ${this.money(t.monto)}?`, text: 'Sale de la cuenta bancaria y se registra el pago.', showCancelButton: true, confirmButtonText: 'Aplicar', cancelButtonText: 'No', confirmButtonColor: '#083CAE' });
+            if (r.isConfirmed) await this.ejecutar(() => this.api('POST', `/proyectos/api/solicitudes-subcontrato/${t.id}/aplicar`));
+        },
+        async cancelarSolicitud(t) {
+            const r = await Swal.fire({ icon: 'warning', title: `¿Cancelar la solicitud ${t.folio}?`, showCancelButton: true, confirmButtonText: 'Cancelar solicitud', cancelButtonText: 'No', confirmButtonColor: '#dc3545' });
+            if (r.isConfirmed) await this.ejecutar(() => this.api('DELETE', `/proyectos/api/solicitudes-subcontrato/${t.id}`));
         },
         conceptoPago(p) {
             if (p.tipo === 'anticipo') return 'Anticipo';
@@ -642,7 +755,7 @@ function contratoApp(asignacionId) {
                 ['Monto original (sin IVA)', e.monto_original], ['Convenios', e.convenios], ['Monto vigente (sin IVA)', e.monto_vigente], ['Por estimar', e.por_estimar],
                 ['Estimado autorizado', e.estimado_autorizado], ['Neto autorizado', e.neto_autorizado], ['Pagado por estimaciones', e.pagado_estimaciones], ['Por pagar', e.por_pagar],
                 ['Anticipo total (con IVA)', e.anticipo_total], ['Anticipo pagado', e.anticipo_pagado], ['Anticipo amortizado (sin IVA)', e.anticipo_amortizado], ['Por amortizar', e.anticipo_por_amortizar],
-                ['Fondo de garantía retenido', e.fondo_retenido], ['Fondo devuelto', e.fondo_devuelto], ['Penas aplicadas', e.penas], ['Retenciones', e.retenciones],
+                ['Fondo de garantía retenido', e.fondo_retenido], ['Fondo devuelto', e.fondo_devuelto], ['Penas aplicadas', e.penas], ['Retenciones', e.retenciones], ['Solicitado en Tesorería', e.en_tesoreria],
             ];
         },
     };
