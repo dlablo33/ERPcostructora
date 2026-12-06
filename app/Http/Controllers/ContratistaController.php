@@ -1184,6 +1184,8 @@ class ContratistaController extends Controller
                 ], 400);
             }
 
+            $excepcion = \App\Services\Contratistas\Cumplimiento::exigir((int) $gasto->contratista_id, null, (float) $gasto->monto, 'gasto', $request->all());
+
             $gasto->status_pago = 'pagado';
             $gasto->fecha_pago = $request->fecha_pago;
             $gasto->save();
@@ -1210,6 +1212,7 @@ class ContratistaController extends Controller
             }
 
             $pago = PagoContratista::create($pagoData);
+            if ($excepcion) DB::table('cumplimiento_excepciones')->where('id', $excepcion)->update(['pago_contratista_id' => $pago->id]);
 
             DB::commit();
 
@@ -1227,6 +1230,13 @@ class ContratistaController extends Controller
                 ]
             ]);
 
+        } catch (\App\Services\Contratistas\CumplimientoPendiente $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->getMessage(), 'cumplimiento' => true, 'bloqueos' => $e->bloqueos], 422);
+        } catch (\RuntimeException $e) {
+            DB::rollBack();
+            if ($e instanceof \Illuminate\Database\QueryException) throw $e;
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error al marcar gasto como pagado: ' . $e->getMessage(), [
@@ -1395,6 +1405,9 @@ class ContratistaController extends Controller
                 ], 400);
             }
 
+            // Cumplimiento (REPSE, opiniones, cuotas): sin él solo un administrador autoriza el pago
+            $excepcion = \App\Services\Contratistas\Cumplimiento::exigir((int) $asignacion->contratista_id, null, (float) $request->monto, 'gasto', $request->all());
+
             $comprobantePath = null;
             if ($request->hasFile('comprobante')) {
                 $file = $request->file('comprobante');
@@ -1424,6 +1437,7 @@ class ContratistaController extends Controller
             }
 
             $pago = PagoContratista::create($pagoData);
+            if ($excepcion) DB::table('cumplimiento_excepciones')->where('id', $excepcion)->update(['pago_contratista_id' => $pago->id]);
 
             if ($request->gasto_id) {
                 $gasto = GastoContratista::find($request->gasto_id);
@@ -1444,6 +1458,13 @@ class ContratistaController extends Controller
                 'data' => $pago->load(['contratista', 'asignacion', 'gasto'])
             ], 201);
 
+        } catch (\App\Services\Contratistas\CumplimientoPendiente $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->getMessage(), 'cumplimiento' => true, 'bloqueos' => $e->bloqueos], 422);
+        } catch (\RuntimeException $e) {
+            DB::rollBack();
+            if ($e instanceof \Illuminate\Database\QueryException) throw $e;
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error al registrar pago: ' . $e->getMessage(), [

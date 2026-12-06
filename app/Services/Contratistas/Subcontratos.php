@@ -395,7 +395,9 @@ class Subcontratos
             if ($tipo === 'estimacion' && !DB::table('subcontrato_facturas')->where('estimacion_id', $e->id)->whereNull('deleted_at')->exists()) {
                 throw new RuntimeException("Carga el CFDI del contratista de la estimación {$e->numero} antes de pagarla");
             }
+            $excepcion = Cumplimiento::exigir($sc->contratista_id, $sc->id, $monto, 'contrato', $d);
             $sol = TesoreriaContratista::solicitar($sc, $tipo, $e, $monto, $d);
+            if ($excepcion) DB::table('cumplimiento_excepciones')->where('id', $excepcion)->update(['pago_tesoreria_id' => $sol->id]);
             if (!$aplicar) return ['solicitud_id' => $sol->id, 'aplicado' => false];
             return ['solicitud_id' => $sol->id, 'aplicado' => true, 'id' => TesoreriaContratista::aplicar($sol->id)];
         });
@@ -450,8 +452,9 @@ class Subcontratos
         $sc = self::sc($p->subcontrato_id);
         DB::table('subcontratos')->where('id', $sc->id)->lockForUpdate()->first();
         $e = $p->estimacion_subcontrato_id ? DB::table('subcontrato_estimaciones')->where('id', $p->estimacion_subcontrato_id)->lockForUpdate()->first() : null;
-        // Se revalida al aplicar: Tesorería pudo editar el monto o la estimación pudo cambiar
+        // Se revalida al aplicar: Tesorería pudo editar el monto, la estimación pudo cambiar o el cumplimiento vencer
         self::validarMonto($sc, $p->tipo_pago_contratista, $e, (float) $p->monto, $p->id);
+        Cumplimiento::exigir($sc->contratista_id, $sc->id, (float) $p->monto, 'contrato', [], $p->id);
         $forma = strtolower((string) DB::table('metodos_pago')->where('id', $p->metodo_pago_id)->value('nombre'));
         $pid = DB::table('pagos_contratista')->insertGetId([
             'contratista_id' => $sc->contratista_id, 'asignacion_id' => $sc->asignacion_id, 'subcontrato_id' => $sc->id,
@@ -461,6 +464,7 @@ class Subcontratos
             'movimiento_bancario_id' => $movimientoId, 'created_by' => auth()->id() ?? $p->created_by, 'created_at' => now(), 'updated_at' => now(),
         ]);
         if ($e) self::marcarPagada($e->id);
+        DB::table('cumplimiento_excepciones')->where('pago_tesoreria_id', $p->id)->update(['pago_contratista_id' => $pid, 'updated_at' => now()]);
         return $pid;
     }
 

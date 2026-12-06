@@ -258,6 +258,14 @@ class Catalogo
                 'variables' => ['documento', 'contratista', 'vence', 'dias'],
                 'regla' => ['roles' => $adminPm],
             ],
+            'contratista.cumplimiento_pendiente' => [
+                'nombre' => 'Contratista no está al corriente', 'modulo' => 'contratistas', 'tipo' => 'diario', 'nivel' => 'danger',
+                'descripcion' => 'Contratista con trabajo en curso al que le falta o se le venció un requisito (REPSE, opinión 32-D/IMSS/Infonavit, cuotas, ICSOE/SISUB, SIROC); sus pagos quedan bloqueados.',
+                'titulo' => '{contratista} no está al corriente',
+                'cuerpo' => '{pendientes}',
+                'variables' => ['contratista', 'pendientes', 'total'],
+                'regla' => ['roles' => $adminPm],
+            ],
             'tesoreria.saldo_negativo' => [
                 'nombre' => 'Cuenta bancaria en negativo', 'modulo' => 'tesoreria', 'tipo' => 'diario', 'nivel' => 'danger',
                 'descripcion' => 'Una cuenta bancaria tiene saldo actual negativo.',

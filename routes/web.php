@@ -1123,6 +1123,14 @@ Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(func
         Route::delete('/solicitudes-subcontrato/{id}', [App\Http\Controllers\SubcontratoController::class, 'cancelarSolicitud'])->where('id', '[0-9]+')->name('api.solicitudes-subcontrato.destroy');
         Route::post('/solicitudes-subcontrato/{id}/aplicar', [App\Http\Controllers\SubcontratoController::class, 'aplicarSolicitud'])->where('id', '[0-9]+')->name('api.solicitudes-subcontrato.aplicar');
         Route::get('/subcontratos/{id}/finiquito', [App\Http\Controllers\SubcontratoController::class, 'finiquito'])->where('id', '[0-9]+')->name('api.subcontratos.finiquito');
+        // Cumplimiento de contratistas (REPSE, opiniones, cuotas, SIROC)
+        Route::get('/cumplimiento/semaforos', [App\Http\Controllers\CumplimientoContratistaController::class, 'semaforos'])->name('api.cumplimiento.semaforos');
+        Route::get('/contratistas/{id}/cumplimiento', [App\Http\Controllers\CumplimientoContratistaController::class, 'estado'])->where('id', '[0-9]+')->name('api.cumplimiento.estado');
+        Route::put('/contratistas/{id}/cumplimiento', [App\Http\Controllers\CumplimientoContratistaController::class, 'configurar'])->where('id', '[0-9]+')->name('api.cumplimiento.configurar');
+        Route::post('/contratistas/{id}/cumplimiento/documentos', [App\Http\Controllers\CumplimientoContratistaController::class, 'subir'])->where('id', '[0-9]+')->name('api.cumplimiento.subir');
+        Route::get('/documentos-cumplimiento/{id}/archivo', [App\Http\Controllers\CumplimientoContratistaController::class, 'descargar'])->where('id', '[0-9]+')->name('api.cumplimiento.descargar');
+        Route::delete('/documentos-cumplimiento/{id}', [App\Http\Controllers\CumplimientoContratistaController::class, 'eliminar'])->where('id', '[0-9]+')->name('api.cumplimiento.eliminar');
+        Route::post('/documentos-cumplimiento/{id}/{accion}', [App\Http\Controllers\CumplimientoContratistaController::class, 'revisar'])->where(['id' => '[0-9]+', 'accion' => 'aprobar|rechazar'])->name('api.cumplimiento.revisar');
     });
 
     Route::get('/contratistas', [App\Http\Controllers\ContratistaController::class, 'indexContratistasView'])->name('contratistas.index');
@@ -1131,6 +1139,7 @@ Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(func
     Route::get('/contratistas/{id}', [App\Http\Controllers\ContratistaController::class, 'showContratistaView'])->where('id', '[0-9]+')->name('contratistas.show');
     Route::get('/contratistas/asignaciones/{id}/contrato', [App\Http\Controllers\SubcontratoController::class, 'vista'])->where('id', '[0-9]+')->name('contratistas.contrato');
     Route::get('/contratistas/{id}/estado-cuenta', [App\Http\Controllers\SubcontratoController::class, 'estadoCuenta'])->where('id', '[0-9]+')->name('contratistas.estado-cuenta');
+    Route::get('/contratistas/{id}/cumplimiento', [App\Http\Controllers\CumplimientoContratistaController::class, 'vista'])->where('id', '[0-9]+')->name('contratistas.cumplimiento');
 
     Route::get('/cartera', [ProyectoController::class, 'index'])->name('cartera');
     Route::get('/dashboard', [ProyectoController::class, 'dashboard'])->name('dashboard');

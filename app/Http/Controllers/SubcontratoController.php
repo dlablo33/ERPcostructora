@@ -44,6 +44,9 @@ class SubcontratoController extends Controller
             'cuentas' => DB::table('cuentas_bancarias as c')->leftJoin('bancos as b', 'b.id', '=', 'c.banco_id')->where('c.activa', true)->whereNull('c.deleted_at')
                 ->orderBy('b.nombre')->get(['c.id', 'b.nombre as banco', 'c.numero_cuenta', 'c.saldo_actual', 'c.proyecto_id']),
         ];
+        $ev = \App\Services\Contratistas\Cumplimiento::evaluar((int) $a->contratista_id);
+        $base['cumplimiento'] = ['semaforo' => $ev['semaforo'], 'bloquear_pagos' => $ev['bloquear_pagos'], 'es_admin' => (auth()->user()->rol ?? null) === 'Administrador',
+            'bloqueos' => \App\Services\Contratistas\Cumplimiento::bloqueos((int) $a->contratista_id, $sc->id ?? null)];
         if (!$sc) return response()->json(['success' => true, 'subcontrato' => null] + $base);
 
         $acum = Subcontratos::acumulados($sc->id);
@@ -171,9 +174,9 @@ class SubcontratoController extends Controller
         return $this->ejecutar(fn () => TesoreriaContratista::cancelarSolicitud((int) $pagoId) ?? ['message' => 'Solicitud cancelada']);
     }
 
-    public function aplicarSolicitud($pagoId)
+    public function aplicarSolicitud(Request $request, $pagoId)
     {
-        return $this->ejecutar(fn () => DB::transaction(fn () => ['message' => 'Pago aplicado', 'id' => TesoreriaContratista::aplicar((int) $pagoId)]));
+        return $this->ejecutar(fn () => DB::transaction(fn () => ['message' => 'Pago aplicado', 'id' => TesoreriaContratista::aplicar((int) $pagoId, $request->only('excepcion_motivo'))]));
     }
 
     // ------------------------------------------------------------------ CFDI del contratista
@@ -275,6 +278,8 @@ class SubcontratoController extends Controller
         } catch (\Illuminate\Database\QueryException $e) {
             Log::error('Subcontratos: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Error de base de datos al guardar'], 500);
+        } catch (\App\Services\Contratistas\CumplimientoPendiente $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage(), 'cumplimiento' => true, 'bloqueos' => $e->bloqueos], 422);
         } catch (RuntimeException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {

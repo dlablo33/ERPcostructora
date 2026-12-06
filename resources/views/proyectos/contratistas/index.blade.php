@@ -1066,6 +1066,7 @@ function renderizarTablaContratistas() {
                     <div style="display:flex; gap:5px; justify-content:center; flex-wrap:wrap;">
                         <button onclick="verContratista(${c.id})" style="background:#083CAE; color:white; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Ver"><i class="fas fa-eye"></i></button>
                         <button onclick="editarContratista(${c.id})" style="background:#ffc107; color:#212529; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Editar"><i class="fas fa-edit"></i></button>
+                        <a href="/proyectos/contratistas/${c.id}/cumplimiento" class="btn-cumplimiento" data-id="${c.id}" style="background:#6c757d; color:white; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Cumplimiento (REPSE, SAT, IMSS, Infonavit)"><i class="fas fa-user-shield"></i></a>
                         <a href="/proyectos/contratistas/${c.id}/estado-cuenta" style="background:#6f42c1; color:white; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Estado de cuenta"><i class="fas fa-file-invoice-dollar"></i></a>
                         <button onclick="abrirModalAsignacion(${c.id})" style="background:#17a2b8; color:white; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Asignar"><i class="fas fa-project-diagram"></i></button>
                         <button onclick="eliminarContratista(${c.id})" style="background:#dc3545; color:white; border:none; border-radius:4px; padding:4px 8px; cursor:pointer;" title="Eliminar"><i class="fas fa-trash"></i></button>
@@ -1076,6 +1077,7 @@ function renderizarTablaContratistas() {
     });
     
     tbody.innerHTML = html;
+    pintarSemaforosCumplimiento();
     actualizarPaginacionContratistas(contratistasFiltrados.length); // 👈 total filtrado
 }
 
@@ -2330,6 +2332,11 @@ function guardarPago() {
     formData.set('forma_pago', formaPago);
     formData.set('cuenta_bancaria', cuentaBancaria);
     
+    enviarPagoContratista(formData, form);
+}
+
+// Envía el pago; si el contratista no está al corriente (REPSE, opiniones, cuotas…) pide al administrador el motivo de la excepción
+function enviarPagoContratista(formData, form) {
     showLoading(true);
     const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
     
@@ -2354,6 +2361,12 @@ function guardarPago() {
             cargarGastos();
             cargarAsignaciones();
             cargarDashboard();
+        } else if (data.cumplimiento) {
+            pedirExcepcionCumplimiento(data.bloqueos).then(motivo => {
+                if (!motivo) return;
+                formData.set('excepcion_motivo', motivo);
+                enviarPagoContratista(formData, form);
+            });
         } else if (data.errors) {
             const errores = Object.values(data.errors).flat().join('\n');
             showError('Errores de validación:\n' + errores);
@@ -2365,6 +2378,30 @@ function guardarPago() {
         showLoading(false);
         showError('Error: ' + error.message);
     });
+}
+
+// Colorea el botón de cumplimiento de cada contratista (verde al corriente, ámbar con avisos, rojo con pagos bloqueados)
+let semaforosCumplimiento = null;
+function pintarSemaforosCumplimiento() {
+    const pintar = () => document.querySelectorAll('.btn-cumplimiento').forEach(b => {
+        const s = semaforosCumplimiento?.[b.dataset.id];
+        if (!s) return;
+        b.style.background = { verde: '#28a745', amarillo: '#f0ad4e', rojo: '#dc3545' }[s.semaforo] || '#6c757d';
+        b.title = s.semaforo === 'rojo' ? `No está al corriente (${s.bloqueos} pendiente(s)): pagos bloqueados` : (s.semaforo === 'amarillo' ? 'Cumplimiento con avisos' : 'Al corriente');
+    });
+    if (semaforosCumplimiento) return pintar();
+    fetch('/proyectos/api/cumplimiento/semaforos', { headers: { 'Accept': 'application/json' } })
+        .then(r => r.json()).then(j => { semaforosCumplimiento = j.semaforos || {}; pintar(); }).catch(() => {});
+}
+
+function pedirExcepcionCumplimiento(bloqueos) {
+    const lista = (bloqueos || []).map(b => '<li>' + String(b).replace(/</g, '&lt;') + '</li>').join('');
+    return Swal.fire({
+        icon: 'warning', title: 'Contratista no está al corriente',
+        html: '<div style="text-align:left;font-size:13px">Pendientes:<ul style="margin:6px 0 10px 18px;list-style:disc">' + lista + '</ul>Solo un administrador puede autorizar el pago. Indica el motivo (queda registrado):</div>',
+        input: 'textarea', inputPlaceholder: 'Motivo de la excepción', showCancelButton: true, confirmButtonText: 'Autorizar y pagar', cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#dc3545', inputValidator: v => !v || !v.trim() ? 'Indica el motivo' : undefined,
+    }).then(r => r.isConfirmed ? r.value.trim() : null);
 }
 
 function eliminarPago(id) {

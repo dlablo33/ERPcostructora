@@ -37,6 +37,7 @@ class NotificacionesDiarias extends Command
             'proyecto.atrasado' => 'proyectosAtrasados',
             'proyecto.sobre_presupuesto' => 'sobrePresupuesto',
             'contratista.documento_por_vencer' => 'documentosContratista',
+            'contratista.cumplimiento_pendiente' => 'cumplimientoContratistas',
             'tesoreria.saldo_negativo' => 'saldosNegativos',
             'tarea.por_vencer' => 'tareasPorVencer',
             'tarea.vencida' => 'tareasVencidas',
@@ -297,19 +298,43 @@ class NotificacionesDiarias extends Command
     private function documentosContratista(string $evento): int
     {
         $n = 0;
+        $requisitos = config('contratistas.requisitos', []);
         $filas = DB::table('documentos_contratista as d')
             ->join('contratistas as c', 'd.contratista_id', '=', 'c.id')
             ->whereNull('c.deleted_at')
+            ->where(fn ($q) => $q->whereNull('d.estatus')->orWhere('d.estatus', 'aprobado'))
             ->whereBetween('d.fecha_vencimiento', [$this->hoy->toDateString(), $this->hoy->copy()->addDays(15)->toDateString()])
-            ->get(['d.id', 'd.tipo_documento', 'd.nombre_original', 'd.fecha_vencimiento', 'd.subido_por', 'c.nombre_comercial']);
+            // Solo el documento más reciente de cada tipo: si ya se cargó el que lo reemplaza, no se avisa
+            ->whereNotExists(fn ($q) => $q->from('documentos_contratista as n')->whereColumn('n.contratista_id', 'd.contratista_id')
+                ->whereColumn('n.tipo_documento', 'd.tipo_documento')->whereRaw('coalesce(n.subcontrato_id, 0) = coalesce(d.subcontrato_id, 0)')
+                ->whereColumn('n.id', '>', 'd.id')->where('n.estatus', '!=', 'rechazado'))
+            ->get(['d.id', 'd.tipo_documento', 'd.nombre_original', 'd.fecha_vencimiento', 'd.subido_por', 'c.id as contratista_id', 'c.nombre_comercial']);
         foreach ($filas as $doc) {
             $d = $this->dias($doc->fecha_vencimiento);
             $n += $this->disparar($evento, [
-                'vars' => ['documento' => $doc->tipo_documento ?: $doc->nombre_original, 'contratista' => $doc->nombre_comercial,
+                'vars' => ['documento' => $requisitos[$doc->tipo_documento]['nombre'] ?? ($doc->tipo_documento ?: $doc->nombre_original), 'contratista' => $doc->nombre_comercial,
                     'vence' => N::fecha($doc->fecha_vencimiento), 'dias' => $d],
-                'url' => '/proyectos/contratistas',
+                'url' => isset($requisitos[$doc->tipo_documento]) ? "/proyectos/contratistas/{$doc->contratista_id}/cumplimiento" : '/proyectos/contratistas',
                 'involucrados' => [$doc->subido_por],
                 'clave' => "$evento:{$doc->id}:" . ($d <= 1 ? '1' : ($d <= 7 ? '7' : '15')),
+            ]);
+        }
+        return $n;
+    }
+
+    /** Contratistas con trabajo en curso que no están al corriente (un aviso por semana mientras siga así). */
+    private function cumplimientoContratistas(string $evento): int
+    {
+        $n = 0;
+        foreach (DB::table('contratistas')->whereNull('deleted_at')->where('activo', true)->pluck('id') as $id) {
+            if (!\App\Services\Contratistas\Cumplimiento::activo((int) $id)) continue;
+            $ev = \App\Services\Contratistas\Cumplimiento::evaluar((int) $id, $this->hoy);
+            if (!$ev['bloqueos']) continue;
+            $n += $this->disparar($evento, [
+                'vars' => ['contratista' => $ev['contratista']->nombre_comercial, 'pendientes' => implode('; ', array_slice($ev['bloqueos'], 0, 4))
+                    . (count($ev['bloqueos']) > 4 ? '…' : ''), 'total' => count($ev['bloqueos'])],
+                'url' => "/proyectos/contratistas/{$id}/cumplimiento",
+                'clave' => "$evento:{$id}:" . $this->hoy->format('o-W') . ':' . md5(implode('|', $ev['bloqueos'])),
             ]);
         }
         return $n;

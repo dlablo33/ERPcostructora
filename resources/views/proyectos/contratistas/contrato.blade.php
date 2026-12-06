@@ -46,6 +46,17 @@
                     </div>
                 </template>
 
+                <div x-show="!cargando && d.cumplimiento?.bloqueos?.length" class="mb-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <b><i class="fas fa-user-shield"></i> El contratista no está al corriente en su cumplimiento<span x-show="d.cumplimiento?.bloquear_pagos"> · pagos bloqueados</span></b>
+                        <a :href="'/proyectos/contratistas/' + d.contratista?.id + '/cumplimiento'" class="rounded bg-red-600 px-3 py-1 text-xs font-semibold text-white">Ver expediente</a>
+                    </div>
+                    <ul class="ml-5 mt-1 list-disc text-xs"><template x-for="b in d.cumplimiento?.bloqueos || []" :key="b"><li x-text="b"></li></template></ul>
+                </div>
+                <div x-show="!cargando && d.cumplimiento?.semaforo === 'amarillo' && !d.cumplimiento?.bloqueos?.length" class="mb-4 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800">
+                    <i class="fas fa-exclamation-triangle"></i> Hay documentos de cumplimiento por vencer. <a :href="'/proyectos/contratistas/' + d.contratista?.id + '/cumplimiento'" class="font-semibold underline">Ver expediente</a>
+                </div>
+
                 <template x-if="!cargando && sc">
                     <div>
                         {{-- ======================= KPIs ======================= --}}
@@ -538,7 +549,8 @@ function contratoApp(asignacionId) {
             try { j = await r.json(); } catch (e) { j = { success: false, message: 'Respuesta inválida del servidor (' + r.status + ')' }; }
             if (!r.ok || j.success === false) {
                 const msg = j.message || (j.errors ? Object.values(j.errors).flat().join('\n') : 'Error ' + r.status);
-                throw new Error(msg);
+                const err = new Error(msg); err.data = j;
+                throw err;
             }
             return j;
         },
@@ -703,8 +715,24 @@ function contratoApp(asignacionId) {
         async guardarPago() {
             const { abierto, maximo, numero, ...body } = this.pago;
             if (!body.cuenta_bancaria_id) return this.error('Selecciona la cuenta bancaria');
-            const j = await this.ejecutar(() => this.api('POST', `/proyectos/api/subcontratos/${this.sc.id}/pagos`, body));
+            const j = await this.conExcepcion(extra => this.api('POST', `/proyectos/api/subcontratos/${this.sc.id}/pagos`, { ...body, ...extra }));
             if (j) this.pago.abierto = false;
+        },
+        // Si el contratista no está al corriente, un administrador puede autorizar el pago con motivo
+        async conExcepcion(fn) {
+            try { const j = await fn({}); this.ok(j.message || 'Listo'); await this.cargar(); return j; }
+            catch (e) {
+                if (!e.data?.cumplimiento) { this.error(e.message); return null; }
+                if (!this.d.cumplimiento?.es_admin) { this.error(e.message); return null; }
+                const lista = (e.data.bloqueos || []).map(b => '<li>' + String(b).replace(/</g, '&lt;') + '</li>').join('');
+                const r = await Swal.fire({ icon: 'warning', title: 'Contratista no está al corriente',
+                    html: '<div style="text-align:left;font-size:13px">Pendientes:<ul style="margin:6px 0 10px 18px;list-style:disc">' + lista + '</ul>Como administrador puedes autorizar el pago. Indica el motivo (queda registrado):</div>',
+                    input: 'textarea', showCancelButton: true, confirmButtonText: 'Autorizar y pagar', cancelButtonText: 'Cancelar', confirmButtonColor: '#dc3545',
+                    inputValidator: v => !v || !v.trim() ? 'Indica el motivo' : undefined });
+                if (!r.isConfirmed) return null;
+                try { const j = await fn({ excepcion_motivo: r.value.trim() }); this.ok(j.message || 'Listo'); await this.cargar(); return j; }
+                catch (e2) { this.error(e2.message); return null; }
+            }
         },
         async eliminarPago(p) {
             const r = await Swal.fire({ icon: 'warning', title: `¿Eliminar el pago ${p.folio}?`, showCancelButton: true, confirmButtonText: 'Eliminar', cancelButtonText: 'No', confirmButtonColor: '#dc3545' });
@@ -737,7 +765,7 @@ function contratoApp(asignacionId) {
         reconsultar(f) { return this.ejecutar(() => this.api('POST', `/proyectos/api/facturas-subcontrato/${f.id}/sat`)); },
         async aplicarSolicitud(t) {
             const r = await Swal.fire({ icon: 'question', title: `¿Aplicar ${t.folio} por ${this.money(t.monto)}?`, text: 'Sale de la cuenta bancaria y se registra el pago.', showCancelButton: true, confirmButtonText: 'Aplicar', cancelButtonText: 'No', confirmButtonColor: '#083CAE' });
-            if (r.isConfirmed) await this.ejecutar(() => this.api('POST', `/proyectos/api/solicitudes-subcontrato/${t.id}/aplicar`));
+            if (r.isConfirmed) await this.conExcepcion(extra => this.api('POST', `/proyectos/api/solicitudes-subcontrato/${t.id}/aplicar`, extra));
         },
         async cancelarSolicitud(t) {
             const r = await Swal.fire({ icon: 'warning', title: `¿Cancelar la solicitud ${t.folio}?`, showCancelButton: true, confirmButtonText: 'Cancelar solicitud', cancelButtonText: 'No', confirmButtonColor: '#dc3545' });

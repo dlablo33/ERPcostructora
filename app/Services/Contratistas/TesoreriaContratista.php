@@ -57,11 +57,13 @@ class TesoreriaContratista
     }
 
     /** Aplica una solicitud pendiente: baja el saldo, crea el movimiento bancario y registra el pago del contratista. */
-    public static function aplicar(int $pagoTesoreriaId): int
+    public static function aplicar(int $pagoTesoreriaId, array $d = []): int
     {
         $p = DB::table('pagos')->where('id', $pagoTesoreriaId)->whereNull('deleted_at')->lockForUpdate()->first();
         if (!$p || !$p->subcontrato_id) throw new RuntimeException('Solicitud de pago no encontrada');
         if ($p->estatus !== 'pendiente') throw new RuntimeException('La solicitud ya está ' . $p->estatus);
+        $contratista = (int) DB::table('subcontratos')->where('id', $p->subcontrato_id)->value('contratista_id');
+        Cumplimiento::exigir($contratista, (int) $p->subcontrato_id, (float) $p->monto, 'contrato', $d, $p->id);
         $movId = self::movimiento($p);
         DB::table('pagos')->where('id', $p->id)->update(['estatus' => 'completado', 'updated_at' => now()]);
         return Subcontratos::registrarAplicado($p->id, $movId);
