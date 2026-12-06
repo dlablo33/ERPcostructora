@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\RH;
 
 use App\Http\Controllers\Controller;
+use App\Mail\ReciboNominaMail;
 use App\Models\ReciboNomina;
 use App\Models\Nomina;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
@@ -535,33 +537,59 @@ class ReciboNominaController extends Controller
     public function enviarCorreo($id)
     {
         try {
-            $recibo = ReciboNomina::with('empleado')->find($id);
+            $recibo = ReciboNomina::with(['empleado', 'nomina'])->find($id);
 
             if (!$recibo) {
                 return response()->json(['success' => false, 'message' => 'Recibo no encontrado'], 404);
             }
 
-            $email = $recibo->empleado->email_corporativo ?? $recibo->empleado->email ?? null;
-
-            if (!$email) {
+            $email = $recibo->empleado?->correo;
+            if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'El empleado no tiene correo registrado.',
+                    'message' => 'El empleado no tiene un correo válido en la plantilla.',
                 ], 422);
             }
 
-            // TODO: Integrar Mail real:
-            // Mail::to($email)->send(new ReciboNominaMail($recibo));
+            $nomina = $recibo->nomina;
+            if ($recibo->estatus_timbrado !== 'Timbrado' || !$recibo->uuid
+                || !$nomina?->xml || $nomina->uuid !== $recibo->uuid) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'El envío requiere un recibo timbrado con su XML asociado.',
+                ], 422);
+            }
+
+            $mailer = config('mail.default');
+            $configuracion = config("mail.mailers.{$mailer}", []);
+            $transportes = [$configuracion['transport'] ?? null];
+            foreach ($configuracion['mailers'] ?? [] as $alterno) {
+                $transportes[] = config("mail.mailers.{$alterno}.transport");
+            }
+            if (array_intersect($transportes, [null, 'log', 'array'])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Configura un transporte de correo real para enviar recibos de nómina.',
+                ], 503);
+            }
+
+            $pdf = Representacion::nomina($nomina)->getContent();
+            $folio = preg_replace('/[^\w-]/', '_', $recibo->folio);
+            $enviado = Mail::to($email)->send(new ReciboNominaMail($folio, $pdf, $nomina->xml));
+
+            if (!$enviado) {
+                return response()->json(['success' => false, 'message' => 'El transporte no confirmó el envío del recibo.'], 503);
+            }
 
             return response()->json([
                 'success' => true,
-                'message' => "Recibo enviado a {$email}.",
+                'message' => 'El recibo fue enviado al correo registrado del empleado.',
             ]);
         } catch (\Throwable $e) {
-            Log::error("ReciboNomina@enviarCorreo id={$id}: " . $e->getMessage());
+            Log::error("ReciboNomina@enviarCorreo id={$id}", ['tipo' => get_class($e)]);
             return response()->json([
                 'success' => false,
-                'message' => 'Error al enviar correo: ' . $e->getMessage(),
+                'message' => 'No se pudo enviar el recibo. Revisa la configuración del correo o vuelve a intentarlo.',
             ], 500);
         }
     }

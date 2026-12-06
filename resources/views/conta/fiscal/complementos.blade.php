@@ -186,6 +186,12 @@
                             </select>
                         </div>
                     </div>
+                    <div class="form-group">
+                        <label for="fNumOperacion">Número de operación <span class="hint">(opcional)</span></label>
+                        <input type="text" id="fNumOperacion" name="num_operacion" class="form-control" maxlength="100"
+                               aria-describedby="fNumOperacionAyuda">
+                        <small id="fNumOperacionAyuda" class="hint">Referencia bancaria, número de cheque o clave de rastreo.</small>
+                    </div>
                 </form>
             </div>
             <div class="modal-footer">
@@ -633,6 +639,7 @@ async function verComplemento(id) {
             '<dt>Fecha de pago</dt><dd>' + escapeHtml(d.fecha_formateada || d.fecha_pago || '-') + '</dd>' +
             '<dt>Documento</dt><dd>' + escapeHtml(d.documento_relacionado || '-') + '</dd>' +
             '<dt>Forma de pago</dt><dd>' + escapeHtml(d.forma_pago || '-') + '</dd>' +
+            '<dt>Número de operación</dt><dd>' + escapeHtml(d.num_operacion ?? '-') + '</dd>' +
             '<dt>Cuenta de banco</dt><dd>' + escapeHtml(d.cuenta_banco || '-') + '</dd>' +
             '<dt>Estatus</dt><dd><span class="badge badge-' + (d.estatus || '').toLowerCase() + '">' + escapeHtml(d.estatus || '-') + '</span></dd>' +
             '<dt>UUID</dt><dd style="font-size:11px;">' + escapeHtml(d.uuid || 'Sin timbrar') + '</dd>' +
@@ -693,6 +700,7 @@ async function editarComplemento(id) {
         $('fFecha').value = d.fecha_pago || new Date().toISOString().split('T')[0];
         $('fMonto').value = d.monto || '';
         $('fDocumento').value = d.documento_relacionado || '';
+        $('fNumOperacion').value = d.num_operacion ?? '';
         $('fFormaPago').value = d.forma_pago || 'Transferencia';
 
         var selCuenta = $('fCuentaBanco');
@@ -727,6 +735,7 @@ if ($('btnNuevo')) {
         $('fFecha').value = new Date().toISOString().split('T')[0];
         $('fMonto').value = '';
         $('fDocumento').value = '';
+        $('fNumOperacion').value = '';
         $('fFormaPago').value = 'Transferencia';
         $('fCuentaBanco').innerHTML = '<option value="">Cargando cuentas...</option>';
 
@@ -870,6 +879,7 @@ async function guardarComplemento() {
         monto: monto,
         documento_relacionado: documento || null,
         forma_pago: formaPago || null,
+        num_operacion: $('fNumOperacion').value.trim() || null,
         cuenta_banco: cuentaBanco || null,
         factura_id: facturasSel.length === 1 ? facturasSel[0] : null
     };

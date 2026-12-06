@@ -224,7 +224,7 @@ class Pagos
             'FechaPago' => Carbon::parse($cp->fecha_pago)->format('Y-m-d') . 'T12:00:00',
             'FormaDePagoP' => $forma, 'MonedaP' => 'MXN', 'TipoCambioP' => '1',
             'Monto' => number_format(array_sum(array_column($calculo, 'pagado')), 2, '.', ''),
-            'NumOperacion' => $cp->num_operacion ? mb_substr($cp->num_operacion, 0, 100) : null,
+            'NumOperacion' => $cp->num_operacion,
         ], fn ($v) => $v !== null && $v !== ''));
 
         foreach ($calculo as $k) {

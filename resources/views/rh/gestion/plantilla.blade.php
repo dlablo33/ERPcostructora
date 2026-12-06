@@ -330,10 +330,9 @@
                             <div><label style="font-size: 12px; font-weight: 600;">Régimen</label>
                                 <select id="modalSatcatNominaRegimenesClave" style="width:100%; padding:8px; border:1px solid #ced4da; border-radius:4px;">
                                     <option value="">Seleccionar</option>
-                                    <option value="02">Sueldos</option>
-                                    <option value="05">Asimilados</option>
-                                    <option value="06">Alimentación</option>
-                                    <option value="07">Habitación</option>
+                                    @foreach (\App\Models\SatcatNominaRegimen::DESCRIPCIONES as $clave => $descripcion)
+                                        <option value="{{ $clave }}">{{ $clave }} · {{ $descripcion }}</option>
+                                    @endforeach
                                 </select>
                             </div>
                         </div>

@@ -181,6 +181,7 @@ class ComplementoPagoController extends Controller
                 'monto'                 => 'required|numeric|min:0.01',
                 'documento_relacionado' => 'nullable|string|max:50',
                 'forma_pago'            => 'nullable|string|max:50',
+                'num_operacion'         => ['nullable', 'string', 'max:100', 'not_regex:/[|\x00-\x1F]/'],
                 'cuenta_banco'          => 'nullable|string|max:100',
                 'factura_id'            => 'nullable|integer|min:1',
                 'facturas_ids'          => 'nullable|array',
@@ -236,7 +237,7 @@ class ComplementoPagoController extends Controller
             }
 
             $facturaIds = $validated['facturas_ids'] ?? ($facturaId ? [$facturaId] : []);
-            $payload['num_operacion'] = $request->input('num_operacion') ?: null;
+            $payload['num_operacion'] = $validated['num_operacion'] ?? null;
             $payload['forma_pago_sat'] = Pagos::claveForma($payload['forma_pago']);
             try {
                 $complemento = DB::transaction(function () use ($payload, $facturaIds) {
@@ -330,7 +331,7 @@ class ComplementoPagoController extends Controller
             'monto'                 => 'sometimes|required|numeric|min:0.01',
             'documento_relacionado' => 'nullable|string|max:50',
             'forma_pago'            => 'nullable|string|max:50',
-            'num_operacion'         => 'nullable|string|max:100',
+            'num_operacion'         => ['nullable', 'string', 'max:100', 'not_regex:/[|\x00-\x1F]/'],
             'factura_id'            => 'nullable|integer|min:1',
             'facturas_ids'          => 'nullable|array',
             'facturas_ids.*'        => 'integer|min:1',
