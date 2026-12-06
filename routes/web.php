@@ -2353,8 +2353,8 @@ require __DIR__.'/auth.php';
 
 // Portal del contratista: acceso por enlace personal, sin usuario del ERP
 Route::prefix('portal-contratista')->name('portal-contratista.')->group(function () {
-    Route::get('/acceso/{token}', [App\Http\Controllers\PortalContratistaController::class, 'entrar'])->middleware('throttle:10,1')->name('entrar');
-    Route::middleware([App\Http\Middleware\PortalContratista::class, 'throttle:120,1'])->group(function () {
+    Route::get('/acceso/{token}', [App\Http\Controllers\PortalContratistaController::class, 'entrar'])->middleware('throttle:10,1,portal-acceso')->name('entrar');
+    Route::middleware([App\Http\Middleware\PortalContratista::class, 'throttle:120,1,portal-api'])->group(function () {
         Route::get('/', [App\Http\Controllers\PortalContratistaController::class, 'inicio'])->name('inicio');
         Route::post('/salir', [App\Http\Controllers\PortalContratistaController::class, 'salir'])->name('salir');
         Route::get('/api/resumen', [App\Http\Controllers\PortalContratistaController::class, 'resumen'])->name('resumen');
