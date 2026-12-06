@@ -8,16 +8,26 @@ use Illuminate\Validation\Rule;
 
 class CatalogoAdministracionController extends Controller
 {
+    public function pantalla(Request $request)
+    {
+        $administrador = in_array($request->user()?->rol, ['Administrador', 'admin', 'super_admin'], true);
+        $grupos = $administrador ? CatalogoAdministracion::GRUPOS : [];
+        $grupo = $request->query('grupo');
+        $catalogos = $grupos ? CatalogoAdministracion::query()->orderBy('nombre')->get()->groupBy('grupo') : collect();
+
+        return view('administracion.cuentasavanzadas.cuentasavanzadas', [
+            'gruposInternos' => $grupos,
+            'catalogosInternos' => $catalogos,
+            'grupoActivo' => is_string($grupo) && isset($grupos[$grupo]) ? $grupo : null,
+        ]);
+    }
+
     public function index(Request $request)
     {
         $grupo = $request->query('grupo', 'periodicidad');
         abort_unless(is_string($grupo) && isset(CatalogoAdministracion::GRUPOS[$grupo]), 404);
 
-        return view('administracion.cuentasavanzadas.catalogos-internos', [
-            'grupo' => $grupo,
-            'grupos' => CatalogoAdministracion::GRUPOS,
-            'opciones' => CatalogoAdministracion::opciones($grupo, true),
-        ]);
+        return redirect()->route('admin.catalogos.index', compact('grupo'));
     }
 
     public function store(Request $request, string $grupo)
@@ -46,7 +56,7 @@ class CatalogoAdministracionController extends Controller
 
         CatalogoAdministracion::create(array_merge($datos, ['grupo' => $grupo, 'activo' => true]));
 
-        return redirect()->route('admin.catalogos.internos', compact('grupo'))->with('catalogo_status', 'Opción registrada.');
+        return $this->respuesta($request, $grupo, 'Opción registrada.');
     }
 
     public function update(Request $request, CatalogoAdministracion $opcion)
@@ -57,7 +67,17 @@ class CatalogoAdministracionController extends Controller
 
         $opcion->update($datos);
 
-        return redirect()->route('admin.catalogos.internos', compact('grupo'))->with('catalogo_status', 'Opción actualizada.');
+        return $this->respuesta($request, $grupo, 'Opción actualizada.');
+    }
+
+    private function respuesta(Request $request, string $grupo, string $mensaje)
+    {
+        $request->session()->flash('catalogo_status', $mensaje);
+        $url = route('admin.catalogos.index', compact('grupo'), false);
+
+        return $request->expectsJson()
+            ? response()->json(['url' => $url])
+            : redirect($url);
     }
 
     private function validar(Request $request, string $grupo, ?array $reglasClave = null): array

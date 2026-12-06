@@ -351,9 +351,9 @@ Route::prefix('admin')->middleware('auth')->group(function () {
     Route::get('/anticipo', function () { return view('administracion.operaciones.anticipo'); })->name('operaciones.anticipo');
     Route::get('/credito', function () { return view('administracion.operaciones.credito'); })->name('operaciones.credito');
     Route::get('/prepago', function () { return view('administracion.operaciones.prepago'); })->name('operaciones.prepago');
-    Route::get('/cuentasavanzadas', function () { return view('administracion.cuentasavanzadas.cuentasavanzadas'); })->name('cuentasavanzadas.cuentasavanzadas');
+    Route::get('/cuentasavanzadas', [App\Http\Controllers\CatalogoAdministracionController::class, 'pantalla'])->name('cuentasavanzadas.cuentasavanzadas');
     Route::prefix('catalogos')->name('admin.catalogos.')->middleware('admin')->group(function () {
-        Route::get('/', fn () => view('administracion.cuentasavanzadas.cuentasavanzadas'))->name('index');
+        Route::get('/', [App\Http\Controllers\CatalogoAdministracionController::class, 'pantalla'])->name('index');
         Route::get('/internos', [App\Http\Controllers\CatalogoAdministracionController::class, 'index'])->name('internos');
         Route::post('/internos/{grupo}', [App\Http\Controllers\CatalogoAdministracionController::class, 'store'])->name('store');
         Route::put('/internos/{opcion}', [App\Http\Controllers\CatalogoAdministracionController::class, 'update'])->name('update');
@@ -1623,9 +1623,7 @@ Route::middleware('auth:sanctum')->group(function () {
 // RUTAS PARA CATÁLOGOS
 // ============================================
 Route::middleware(['auth'])->group(function () {
-    Route::get('/administracion/cuentasavanzadas', function () {
-        return view('administracion.cuentasavanzadas.cuentasavanzadas');
-    })->name('cuentasavanzadas');
+    Route::get('/administracion/cuentasavanzadas', [App\Http\Controllers\CatalogoAdministracionController::class, 'pantalla'])->name('cuentasavanzadas');
 
     Route::get('/monedas', [MonedaController::class, 'index'])->name('monedas.index');
     Route::get('/monedas/create', [MonedaController::class, 'create'])->name('monedas.create');

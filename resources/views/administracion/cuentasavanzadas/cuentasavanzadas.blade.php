@@ -8,24 +8,19 @@
                 <h1 style="color: #083CAE !important; font-weight: bold; margin: 0; font-size: 28px; text-align: center;">
                     <i class="fas fa-cogs"></i> Catálogos de Administración
                 </h1>
-                <p style="text-align: center; color: #f4f6f9; margin-top: 5px;">Administración de monedas, tipos de cambio, bancos, métodos de pago, tipos de ingreso/egreso y categorías de gastos</p>
             </div>
 
             <div class="card-body p-4">
-                <div class="d-flex flex-wrap mb-3" style="gap: .5rem;">
-                    @if(in_array(auth()->user()?->rol, ['Administrador', 'admin', 'super_admin'], true))
-                        @foreach(\App\Models\CatalogoAdministracion::GRUPOS as $grupo => $nombre)
-                            <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.catalogos.internos', compact('grupo')) }}">{{ $nombre }}</a>
-                        @endforeach
-                    @endif
-                    <a class="btn btn-outline-primary btn-sm" href="{{ route('proveedores.index') }}">Proveedores</a>
-                    <a class="btn btn-outline-primary btn-sm" href="{{ route('registro.cuentas') }}">Cuentas contables</a>
-                    <a class="btn btn-outline-primary btn-sm" href="{{ route('cuentas.bancarias') }}">Cuentas bancarias</a>
-                </div>
+                @if(session('catalogo_status'))
+                    <div class="alert alert-success alert-dismissible fade show" role="status">
+                        {{ session('catalogo_status') }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button>
+                    </div>
+                @endif
                 <!-- Pestañas de navegación -->
                 <ul class="nav nav-tabs" id="catalogosTab" role="tablist" style="border-bottom: 2px solid #083CAE; margin-bottom: 20px;">
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link active" id="monedas-tab" data-bs-toggle="tab" data-bs-target="#monedas" type="button" role="tab" style="color: #083CAE; font-weight: 600;">
+                        <button class="nav-link {{ $grupoActivo ? '' : 'active' }}" id="monedas-tab" data-bs-toggle="tab" data-bs-target="#monedas" type="button" role="tab" style="color: #083CAE; font-weight: 600;">
                             <i class="fas fa-coins"></i> Monedas
                         </button>
                     </li>
@@ -59,13 +54,24 @@
                             <i class="fas fa-tags"></i> Categorías de Gasto
                         </button>
                     </li>
+                    @foreach($gruposInternos as $grupo => $nombre)
+                        <li class="nav-item" role="presentation">
+                            <button type="button" class="nav-link {{ $grupoActivo === $grupo ? 'active' : '' }}"
+                                    id="catalogo-{{ $grupo }}-tab" data-bs-toggle="tab" data-bs-target="#catalogo-{{ $grupo }}"
+                                    role="tab" aria-controls="catalogo-{{ $grupo }}" aria-selected="{{ $grupoActivo === $grupo ? 'true' : 'false' }}"
+                                    style="color: #083CAE; font-weight: 600;">
+                                <i class="fas {{ ['periodicidad' => 'fa-calendar-alt', 'flujo' => 'fa-chart-line', 'incidencia' => 'fa-exclamation-circle'][$grupo] }}" aria-hidden="true"></i>
+                                {{ $nombre }}
+                            </button>
+                        </li>
+                    @endforeach
                 </ul>
 
                 <!-- Contenido de las pestañas -->
                 <div class="tab-content" id="catalogosTabContent">
                     
                     <!-- ==================== MONEDAS ==================== -->
-                    <div class="tab-pane fade show active" id="monedas" role="tabpanel">
+                    <div class="tab-pane fade {{ $grupoActivo ? '' : 'show active' }}" id="monedas" role="tabpanel">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                             <h3 style="color: #083CAE; margin: 0;"><i class="fas fa-coins"></i> Monedas</h3>
                             <button class="btn btn-primary" onclick="abrirModalMoneda()" style="background-color: #083CAE; border: none;">
@@ -273,11 +279,20 @@
                             </table>
                         </div>
                     </div>
+                    @foreach($gruposInternos as $grupo => $nombre)
+                        @include('administracion.cuentasavanzadas.catalogos-internos', [
+                            'opciones' => $catalogosInternos->get($grupo, collect()),
+                        ])
+                    @endforeach
                 </div>
             </div>
         </div>
     </section>
 </div>
+
+@if($gruposInternos)
+    @include('administracion.cuentasavanzadas.campos-catalogo')
+@endif
 
 <!-- Modal para Monedas -->
 <div class="modal fade" id="modalMoneda" tabindex="-1">
@@ -1360,6 +1375,73 @@ function eliminarCategoriaGasto(id) {
             }
         });
     }
+}
+
+const modalCatalogoInterno = document.getElementById('modalCatalogoInterno');
+if (modalCatalogoInterno) {
+    const formCatalogo = modalCatalogoInterno.querySelector('form');
+    const alertaCatalogo = formCatalogo.querySelector('[role="alert"]');
+    const botonGuardarCatalogo = formCatalogo.querySelector('button[type="submit"]');
+    const campos = formCatalogo.elements;
+
+    modalCatalogoInterno.addEventListener('show.bs.modal', event => {
+        const boton = event.relatedTarget;
+        const edicion = Boolean(boton.dataset.nombre);
+        const periodicidad = boton.dataset.grupo === 'periodicidad';
+
+        formCatalogo.reset();
+        formCatalogo.action = boton.dataset.url;
+        campos.namedItem('_method').disabled = !edicion;
+        campos.namedItem('clave').readOnly = edicion;
+        campos.namedItem('clave').value = boton.dataset.clave || '';
+        campos.namedItem('clave').maxLength = periodicidad ? 20 : 50;
+        campos.namedItem('nombre').value = boton.dataset.nombre || '';
+        campos.namedItem('intervalo').value = boton.dataset.intervalo || '1';
+        campos.namedItem('unidad').value = boton.dataset.unidad || 'meses';
+        formCatalogo.querySelector('[data-intervalo-catalogo]').hidden = !periodicidad;
+        campos.namedItem('intervalo').disabled = !periodicidad;
+        campos.namedItem('unidad').disabled = !periodicidad;
+        formCatalogo.querySelector('[data-estado-catalogo]').hidden = !edicion;
+        campos.namedItem('activo').checked = boton.dataset.activo === '1';
+        alertaCatalogo.hidden = true;
+        modalCatalogoInterno.querySelector('[data-titulo-catalogo]').textContent = boton.dataset.titulo;
+    });
+
+    modalCatalogoInterno.addEventListener('shown.bs.modal', () => {
+        const campo = campos.namedItem('clave').readOnly ? 'nombre' : 'clave';
+        campos.namedItem(campo).focus();
+    });
+
+    formCatalogo.addEventListener('submit', async event => {
+        event.preventDefault();
+        const datos = new FormData(formCatalogo);
+        datos.set('activo', campos.namedItem('activo').checked ? '1' : '0');
+        const accion = formCatalogo.action;
+        botonGuardarCatalogo.disabled = true;
+        alertaCatalogo.hidden = true;
+
+        try {
+            const respuesta = await fetch(accion, {
+                method: 'POST',
+                headers: { Accept: 'application/json' },
+                body: datos,
+            });
+            const resultado = await respuesta.json();
+            if (!respuesta.ok) {
+                const mensajes = Object.values(resultado.errors || {}).flat();
+                throw new Error(mensajes.join(' ') || resultado.message || 'No se pudo guardar la opción.');
+            }
+
+            window.location.assign(resultado.url);
+        } catch (error) {
+            alertaCatalogo.textContent = error instanceof SyntaxError
+                ? 'No se pudo guardar la opción. Recarga la pantalla e intenta de nuevo.'
+                : error.message;
+            alertaCatalogo.hidden = false;
+        } finally {
+            botonGuardarCatalogo.disabled = false;
+        }
+    });
 }
 
 // ==================== INICIALIZACIÓN ====================
