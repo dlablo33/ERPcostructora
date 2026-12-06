@@ -1365,6 +1365,32 @@ Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(func
         Route::put('/{recurso}/{id}', 'guardar')->whereIn('recurso', ['eventos', 'aclaraciones', 'requisitos', 'garantias', 'participantes'])->whereNumber('id')->name('editar');
         Route::delete('/{recurso}/{id}', 'eliminar')->whereIn('recurso', ['eventos', 'aclaraciones', 'requisitos', 'garantias', 'participantes'])->whereNumber('id')->name('eliminar');
     });
+    // Precios unitarios (propuesta económica): insumos, FSR, costo horario, matrices, sobrecosto, explosión, programa y formatos
+    Route::prefix('precios-unitarios')->name('precios_unitarios.')->controller(\App\Http\Controllers\PreciosUnitariosController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/lista', 'lista')->name('lista');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{presupuesto}', 'show')->whereNumber('presupuesto')->name('show');
+        Route::get('/{presupuesto}/datos', 'datos')->whereNumber('presupuesto')->name('datos');
+        Route::get('/{presupuesto}/formato', 'formato')->whereNumber('presupuesto')->name('formato');
+        Route::put('/{presupuesto}', 'update')->whereNumber('presupuesto')->name('update');
+        Route::delete('/{presupuesto}', 'destroy')->whereNumber('presupuesto')->name('destroy');
+        Route::post('/{presupuesto}/insumos', 'guardarInsumo')->whereNumber('presupuesto')->name('insumos.store');
+        Route::post('/{presupuesto}/insumos/pegar', 'pegarInsumos')->whereNumber('presupuesto')->name('insumos.pegar');
+        Route::post('/{presupuesto}/insumos/copiar', 'copiarInsumos')->whereNumber('presupuesto')->name('insumos.copiar');
+        Route::put('/{presupuesto}/insumos/{insumo}', 'guardarInsumo')->whereNumber(['presupuesto', 'insumo'])->name('insumos.update');
+        Route::delete('/{presupuesto}/insumos/{insumo}', 'eliminarInsumo')->whereNumber(['presupuesto', 'insumo'])->name('insumos.destroy');
+        Route::post('/{presupuesto}/conceptos', 'guardarConcepto')->whereNumber('presupuesto')->name('conceptos.store');
+        Route::post('/{presupuesto}/conceptos/pegar', 'pegarConceptos')->whereNumber('presupuesto')->name('conceptos.pegar');
+        Route::post('/{presupuesto}/conceptos/importar-oferta', 'importarOferta')->whereNumber('presupuesto')->name('conceptos.importar');
+        Route::put('/{presupuesto}/conceptos/{concepto}', 'guardarConcepto')->whereNumber(['presupuesto', 'concepto'])->name('conceptos.update');
+        Route::delete('/{presupuesto}/conceptos/{concepto}', 'eliminarConcepto')->whereNumber(['presupuesto', 'concepto'])->name('conceptos.destroy');
+        Route::put('/{presupuesto}/conceptos/{concepto}/matriz', 'guardarMatriz')->whereNumber(['presupuesto', 'concepto'])->name('matriz.update');
+        Route::post('/{presupuesto}/conceptos/{concepto}/copiar-matriz', 'copiarMatriz')->whereNumber(['presupuesto', 'concepto'])->name('matriz.copiar');
+        Route::put('/{presupuesto}/programa', 'guardarPrograma')->whereNumber('presupuesto')->name('programa.update');
+        Route::post('/{presupuesto}/programa/uniforme', 'programaUniforme')->whereNumber('presupuesto')->name('programa.uniforme');
+        Route::post('/{presupuesto}/generar-oferta', 'generarOferta')->whereNumber('presupuesto')->name('oferta');
+    });
     Route::get('/analisis', [APUController::class, 'analisis'])->name('analisis');
 
     Route::prefix('apu')->name('apu.')->group(function () {
