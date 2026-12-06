@@ -26,22 +26,22 @@
 
         {{-- ============================ INICIO ============================ --}}
         <div x-show="!cargando && vista === 'inicio'">
-            <div class="mb-4 flex items-start gap-3 rounded-lg border-2 bg-white p-4" :class="claseSemaforo(r.cumplimiento?.semaforo)">
-                <i class="fas fa-circle mt-1 text-2xl"></i>
+            <div class="erp-kpi mb-5 flex items-start gap-3" style="text-align:left" :class="{ verde: 'c-verde', amarillo: 'c-ambar', rojo: 'c-rojo' }[r.cumplimiento?.semaforo]">
+                <i class="fas fa-circle mt-1 text-2xl" style="color:var(--c)"></i>
                 <div class="flex-1">
-                    <div class="font-bold" x-text="{ verde: 'Tus documentos están al corriente', amarillo: 'Tienes documentos por vencer o en revisión', rojo: 'Te faltan documentos: tus pagos están detenidos' }[r.cumplimiento?.semaforo]"></div>
-                    <ul x-show="r.cumplimiento?.bloqueos?.length" class="ml-5 mt-1 list-disc text-sm"><template x-for="b in r.cumplimiento?.bloqueos || []" :key="b"><li x-text="b"></li></template></ul>
+                    <div class="font-bold" style="color:var(--c)" x-text="{ verde: 'Tus documentos están al corriente', amarillo: 'Tienes documentos por vencer o en revisión', rojo: 'Te faltan documentos: tus pagos están detenidos' }[r.cumplimiento?.semaforo]"></div>
+                    <ul x-show="r.cumplimiento?.bloqueos?.length" class="ml-5 mt-1 list-disc text-sm text-red-700"><template x-for="b in r.cumplimiento?.bloqueos || []" :key="b"><li x-text="b"></li></template></ul>
                 </div>
-                <button @click="vista = 'cumplimiento'" class="rounded bg-[#083CAE] px-3 py-1.5 text-sm text-white">Ver documentos</button>
+                <button @click="vista = 'cumplimiento'" class="erp-btn">Ver documentos</button>
             </div>
 
-            <h2 class="mb-2 text-lg font-bold text-[#083CAE]">Tus contratos</h2>
+            <h4 class="erp-h4"><i class="fas fa-file-contract"></i> Tus contratos</h4>
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <template x-for="ct in r.contratos || []" :key="ct.id">
-                    <button @click="abrirContrato(ct.id)" class="rounded-lg border bg-white p-4 text-left shadow-sm hover:border-[#083CAE]">
+                    <button @click="abrirContrato(ct.id)" class="erp-panel !mb-0 text-left transition hover:border-[#083CAE] hover:shadow-md">
                         <div class="flex items-start justify-between gap-2">
                             <div><div class="font-bold text-[#083CAE]" x-text="ct.folio"></div><div class="text-sm text-gray-600" x-text="ct.proyecto"></div></div>
-                            <span class="rounded px-2 py-0.5 text-xs font-bold uppercase" :class="ct.estatus === 'vigente' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'" x-text="ct.estatus"></span>
+                            <span class="erp-badge " :class="ct.estatus === 'vigente' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'" x-text="ct.estatus"></span>
                         </div>
                         <div class="mt-1 text-sm" x-text="ct.objeto"></div>
                         <div class="mt-2 h-2 rounded bg-gray-200"><div class="h-2 rounded bg-[#083CAE]" :style="'width:' + Math.min(100, ct.avance) + '%'"></div></div>
@@ -52,47 +52,48 @@
                         </div>
                         <div class="mt-2 text-xs text-gray-500"><span x-text="'Plazo al ' + fecha(ct.fin_vigente)"></span>
                             <span x-show="ct.en_tesoreria > 0" class="ml-2 font-semibold text-amber-700" x-text="money(ct.en_tesoreria) + ' en proceso de pago'"></span>
-                            <span x-show="ct.ot_pendientes" class="ml-2 rounded bg-red-600 px-1.5 font-semibold text-white" x-text="ct.ot_pendientes + ' orden(es) por responder'"></span></div>
+                            <span x-show="ct.ot_pendientes" class="erp-badge ml-2 bg-red-600 text-white" x-text="ct.ot_pendientes + ' orden(es) por responder'"></span></div>
                     </button>
                 </template>
             </div>
-            <div x-show="!(r.contratos || []).length" class="rounded bg-white p-6 text-center text-gray-500">No tienes contratos vigentes.</div>
+            <div x-show="!(r.contratos || []).length" class="erp-panel text-center text-gray-500">No tienes contratos vigentes.</div>
         </div>
 
         {{-- ============================ CONTRATO ============================ --}}
         <div x-show="!cargando && vista === 'contrato' && c.contrato">
-            <button @click="vista = 'inicio'" class="mb-2 text-sm text-blue-700"><i class="fas fa-arrow-left"></i> Mis contratos</button>
-            <div class="mb-3 rounded-lg bg-white p-4 shadow-sm">
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                    <div><div class="text-xl font-bold text-[#083CAE]" x-text="c.contrato?.folio"></div><div class="text-sm text-gray-600" x-text="c.contrato?.proyecto + ' · ' + (c.contrato?.objeto || '')"></div></div>
-                    <div class="text-right text-xs text-gray-600"><div x-text="'Plazo: ' + fecha(c.contrato?.fecha_inicio) + ' al ' + fecha(c.estado_cuenta?.fin_vigente)"></div>
-                        <div x-text="'Anticipo ' + c.contrato?.anticipo_porcentaje + '% · Fondo de garantía ' + c.contrato?.fondo_garantia_porcentaje + '% · IVA ' + c.contrato?.iva_tasa + '%'"></div></div>
+            <div class="erp-toolbar"><button @click="vista = 'inicio'" class="erp-btn b-gris"><i class="fas fa-arrow-left"></i> Mis contratos</button></div>
+            <div class="card mb-4 overflow-hidden rounded-lg bg-white shadow-sm">
+                <div class="erp-head">
+                    <h2><i class="fas fa-file-signature"></i> <span x-text="c.contrato?.folio"></span>
+                        <span class="erp-badge align-middle" :class="c.contrato?.estatus === 'vigente' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'" x-text="c.contrato?.estatus"></span></h2>
+                    <div class="erp-sub" x-text="c.contrato?.proyecto + ' · ' + (c.contrato?.objeto || '')"></div>
+                    <div class="erp-sub" style="font-size:12px" x-text="'Plazo: ' + fecha(c.contrato?.fecha_inicio) + ' al ' + fecha(c.estado_cuenta?.fin_vigente) + ' · Anticipo ' + c.contrato?.anticipo_porcentaje + '% · Fondo de garantía ' + c.contrato?.fondo_garantia_porcentaje + '% · IVA ' + c.contrato?.iva_tasa + '%'"></div>
                 </div>
-                <div class="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-5">
-                    <div class="rounded bg-gray-50 p-2"><div class="text-xs text-gray-500">Monto vigente</div><b x-text="money(c.estado_cuenta?.monto_vigente)"></b></div>
-                    <div class="rounded bg-gray-50 p-2"><div class="text-xs text-gray-500">Estimado autorizado</div><b x-text="money(c.estado_cuenta?.estimado_autorizado)"></b><div class="text-xs" x-text="num(c.estado_cuenta?.avance_fisico, 2) + '%'"></div></div>
-                    <div class="rounded bg-gray-50 p-2"><div class="text-xs text-gray-500">Por estimar</div><b x-text="money(c.estado_cuenta?.por_estimar)"></b></div>
-                    <div class="rounded bg-gray-50 p-2"><div class="text-xs text-gray-500">Fondo retenido</div><b x-text="money((c.estado_cuenta?.fondo_retenido || 0) - (c.estado_cuenta?.fondo_devuelto || 0))"></b></div>
-                    <div class="rounded border-2 border-red-500 p-2"><div class="text-xs text-gray-500">Por cobrar</div><b class="text-red-700" x-text="money(c.estado_cuenta?.por_pagar)"></b>
-                        <div class="text-xs text-amber-700" x-show="c.estado_cuenta?.en_tesoreria > 0" x-text="money(c.estado_cuenta?.en_tesoreria) + ' en proceso'"></div></div>
+                <div class="erp-kpis p-4" style="margin:0">
+                    <div class="erp-kpi"><div class="k-label"><i class="fas fa-file-contract"></i> Monto vigente</div><div class="k-valor" x-text="money(c.estado_cuenta?.monto_vigente)"></div></div>
+                    <div class="erp-kpi c-verde"><div class="k-label"><i class="fas fa-check-circle"></i> Estimado autorizado</div><div class="k-valor" x-text="money(c.estado_cuenta?.estimado_autorizado)"></div><div class="k-nota" x-text="'Avance ' + num(c.estado_cuenta?.avance_fisico, 2) + '%'"></div></div>
+                    <div class="erp-kpi c-info"><div class="k-label"><i class="fas fa-ruler-combined"></i> Por estimar</div><div class="k-valor" x-text="money(c.estado_cuenta?.por_estimar)"></div></div>
+                    <div class="erp-kpi c-morado"><div class="k-label"><i class="fas fa-piggy-bank"></i> Fondo retenido</div><div class="k-valor" x-text="money((c.estado_cuenta?.fondo_retenido || 0) - (c.estado_cuenta?.fondo_devuelto || 0))"></div></div>
+                    <div class="erp-kpi c-rojo"><div class="k-label"><i class="fas fa-money-bill-wave"></i> Por cobrar</div><div class="k-valor" x-text="money(c.estado_cuenta?.por_pagar)"></div>
+                        <div class="k-nota font-semibold" style="color:#e0a800" x-show="c.estado_cuenta?.en_tesoreria > 0" x-text="money(c.estado_cuenta?.en_tesoreria) + ' en proceso de pago'"></div></div>
                 </div>
             </div>
 
-            <div class="mb-3 flex flex-wrap gap-2">
+            <div class="erp-nav">
                 <template x-for="t in pestanas()" :key="t.id">
-                    <button @click="tab = t.id" class="rounded px-3 py-2 text-sm font-semibold" :class="tab === t.id ? 'bg-[#083CAE] text-white' : 'bg-white text-gray-700 shadow-sm'">
+                    <button @click="tab = t.id" :class="tab === t.id && 'activo'">
                         <i :class="t.icon"></i> <span x-text="t.label"></span>
-                        <span x-show="t.n" class="ml-1 rounded-full bg-red-600 px-1.5 text-xs text-white" x-text="t.n"></span>
+                        <span x-show="t.n" class="cuenta" style="background:#dc3545" x-text="t.n"></span>
                     </button>
                 </template>
             </div>
 
             {{-- Estimaciones --}}
             <div x-show="tab === 'estimaciones'">
-                <div class="mb-2 flex justify-end"><button x-show="c.contrato?.estatus === 'vigente' && !est.abierto" @click="nuevaEstimacion()" class="rounded bg-[#083CAE] px-4 py-2 text-sm font-semibold text-white"><i class="fas fa-plus"></i> Capturar estimación</button></div>
+                <div class="mb-2 flex justify-end"><button x-show="c.contrato?.estatus === 'vigente' && !est.abierto" @click="nuevaEstimacion()" class="erp-btn"><i class="fas fa-plus"></i> Capturar estimación</button></div>
 
-                <div x-show="est.abierto" class="mb-4 rounded-lg border-2 border-[#083CAE] bg-white p-4">
-                    <div class="mb-2 font-bold" x-text="est.id ? 'Corregir estimación ' + est.numero : 'Nueva estimación'"></div>
+                <div x-show="est.abierto" class="erp-panel" style="border:2px solid #083CAE">
+                    <div class="erp-h4" x-text="est.id ? 'Corregir estimación ' + est.numero : 'Nueva estimación'"></div>
                     <div x-show="est.motivo_rechazo" class="mb-2 rounded bg-red-50 p-2 text-sm text-red-700" x-text="'Te la regresaron: ' + est.motivo_rechazo"></div>
                     <div class="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
                         <div><label class="text-xs font-semibold text-gray-600">Periodo del</label><input type="date" x-model="est.periodo_inicio" class="w-full rounded border-gray-300 text-sm"></div>
@@ -101,7 +102,7 @@
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-xs">
-                            <thead class="bg-gray-700 text-white"><tr><th class="p-2 text-left">Concepto</th><th class="p-2 text-right">Contratado</th><th class="p-2 text-right">Disponible</th><th class="p-2 text-right">P.U.</th><th class="w-28 p-2 text-right">Cantidad</th><th class="p-2 text-right">Importe</th></tr></thead>
+                            <thead><tr><th class="p-2 text-left">Concepto</th><th class="p-2 text-right">Contratado</th><th class="p-2 text-right">Disponible</th><th class="p-2 text-right">P.U.</th><th class="w-28 p-2 text-right">Cantidad</th><th class="p-2 text-right">Importe</th></tr></thead>
                             <tbody>
                                 <template x-for="k in c.conceptos" :key="k.id">
                                     <tr class="border-b" x-show="!est.soloDisponibles || disponible(k) > 0 || est.cant[k.id]">
@@ -124,15 +125,15 @@
                         <div class="col-span-full text-xs text-gray-600" x-text="'Tu factura de esta estimación deberá ser por ' + money(est.calculo?.factura_total) + ' (subtotal ' + money(est.calculo?.importe) + ' + IVA − retenciones)'"></div>
                     </div>
                     <div class="mt-3 flex flex-wrap justify-end gap-2">
-                        <button @click="est.abierto = false" class="rounded border border-gray-400 px-4 py-2 text-sm">Cerrar</button>
-                        <button @click="calcular()" class="rounded border border-[#083CAE] px-4 py-2 text-sm font-semibold text-[#083CAE]"><i class="fas fa-calculator"></i> Calcular</button>
-                        <button @click="guardarEstimacion()" :disabled="!est.calculo" class="rounded bg-[#083CAE] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"><i class="fas fa-paper-plane"></i> Enviar a revisión</button>
+                        <button @click="est.abierto = false" class="erp-btn b-gris">Cerrar</button>
+                        <button @click="calcular()" class="erp-btn b-info"><i class="fas fa-calculator"></i> Calcular</button>
+                        <button @click="guardarEstimacion()" :disabled="!est.calculo" class="erp-btn"><i class="fas fa-paper-plane"></i> Enviar a revisión</button>
                     </div>
                 </div>
 
-                <div class="overflow-x-auto rounded bg-white shadow-sm">
+                <div class="overflow-x-auto">
                     <table class="w-full text-sm">
-                        <thead class="bg-[#083CAE] text-xs text-white"><tr><th class="p-2">No.</th><th class="p-2">Periodo</th><th class="p-2 text-right">Importe</th><th class="p-2 text-right">Neto a pagar</th><th class="p-2 text-right">Pagado</th><th class="p-2">Estatus</th><th class="p-2">Factura</th><th class="p-2"></th></tr></thead>
+                        <thead><tr><th class="p-2">No.</th><th class="p-2">Periodo</th><th class="p-2 text-right">Importe</th><th class="p-2 text-right">Neto a pagar</th><th class="p-2 text-right">Pagado</th><th class="p-2">Estatus</th><th class="p-2">Factura</th><th class="p-2"></th></tr></thead>
                         <tbody>
                             <template x-for="e in c.estimaciones" :key="e.id">
                                 <tr class="border-b" :class="e.estatus === 'cancelada' ? 'text-gray-400 line-through' : ''">
@@ -141,14 +142,14 @@
                                     <td class="p-2 text-right" x-text="money(e.importe)"></td>
                                     <td class="p-2 text-right font-semibold" x-text="money(e.neto)"></td>
                                     <td class="p-2 text-right" x-text="money(e.pagado)"></td>
-                                    <td class="p-2 text-center"><span class="rounded px-2 py-0.5 text-xs font-bold uppercase" :class="badgeEst(e.estatus)" x-text="textoEst(e.estatus)"></span>
+                                    <td class="p-2 text-center"><span class="erp-badge " :class="badgeEst(e.estatus)" x-text="textoEst(e.estatus)"></span>
                                         <div x-show="e.estatus === 'borrador' && e.motivo_rechazo" class="text-[10px] text-red-600" x-text="'Regresada: ' + e.motivo_rechazo"></div></td>
                                     <td class="p-2 text-center text-xs"><span x-show="e.factura" x-text="e.factura"></span>
-                                        <button x-show="!e.factura && ['revisada', 'autorizada'].includes(e.estatus)" @click="subirFactura('estimacion', e)" class="rounded bg-amber-500 px-2 py-1 font-semibold text-white"><i class="fas fa-upload"></i> XML</button>
+                                        <button x-show="!e.factura && ['revisada', 'autorizada'].includes(e.estatus)" @click="subirFactura('estimacion', e)" class="erp-ico b-ambar"><i class="fas fa-upload"></i> XML</button>
                                         <span x-show="!e.factura && e.estatus === 'borrador'" class="text-gray-400">al revisarse</span></td>
                                     <td class="whitespace-nowrap p-2 text-right">
-                                        <a :href="'/portal-contratista/estimaciones/' + e.id + '/pdf'" target="_blank" class="rounded border px-2 py-1 text-gray-700"><i class="fas fa-file-pdf"></i></a>
-                                        <button x-show="e.estatus === 'borrador' && c.contrato?.estatus === 'vigente'" @click="editarEstimacion(e)" class="rounded border px-2 py-1 text-blue-700"><i class="fas fa-edit"></i></button>
+                                        <a :href="'/portal-contratista/estimaciones/' + e.id + '/pdf'" target="_blank" class="erp-ico b-oscuro"><i class="fas fa-file-pdf"></i></a>
+                                        <button x-show="e.estatus === 'borrador' && c.contrato?.estatus === 'vigente'" @click="editarEstimacion(e)" class="erp-ico b-ambar"><i class="fas fa-edit"></i></button>
                                     </td>
                                 </tr>
                             </template>
@@ -161,15 +162,15 @@
 
             {{-- Facturas --}}
             <div x-show="tab === 'facturas'">
-                <div class="mb-2 flex justify-end"><button x-show="c.anticipo_por_facturar > 0" @click="subirFactura('anticipo')" class="rounded bg-amber-500 px-4 py-2 text-sm font-semibold text-white"><i class="fas fa-upload"></i> Factura del anticipo (<span x-text="money(c.anticipo_por_facturar)"></span>)</button></div>
-                <div class="overflow-x-auto rounded bg-white shadow-sm">
+                <div class="mb-2 flex justify-end"><button x-show="c.anticipo_por_facturar > 0" @click="subirFactura('anticipo')" class="erp-btn b-ambar"><i class="fas fa-upload"></i> Factura del anticipo (<span x-text="money(c.anticipo_por_facturar)"></span>)</button></div>
+                <div class="overflow-x-auto">
                     <table class="w-full text-sm">
-                        <thead class="bg-[#083CAE] text-xs text-white"><tr><th class="p-2">Tipo</th><th class="p-2">Serie / folio</th><th class="p-2">UUID</th><th class="p-2">Fecha</th><th class="p-2 text-right">Total</th><th class="p-2">SAT</th></tr></thead>
+                        <thead><tr><th class="p-2">Tipo</th><th class="p-2">Serie / folio</th><th class="p-2">UUID</th><th class="p-2">Fecha</th><th class="p-2 text-right">Total</th><th class="p-2">SAT</th></tr></thead>
                         <tbody>
                             <template x-for="f in c.facturas" :key="f.id">
                                 <tr class="border-b"><td class="p-2 text-center" x-text="f.tipo === 'anticipo' ? 'Anticipo' : 'Estimación ' + numeroEst(f.estimacion_id)"></td><td class="p-2 text-center" x-text="((f.serie || '') + ' ' + (f.folio || '')).trim() || '—'"></td>
                                     <td class="p-2 font-mono text-[10px]" x-text="f.uuid"></td><td class="p-2 text-center" x-text="fecha(f.fecha)"></td><td class="p-2 text-right" x-text="money(f.total)"></td>
-                                    <td class="p-2 text-center"><span class="rounded px-2 py-0.5 text-xs font-semibold" :class="f.estado_sat === 'Vigente' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'" x-text="f.estado_sat || 'Sin verificar'"></span></td></tr>
+                                    <td class="p-2 text-center"><span class="erp-badge " :class="f.estado_sat === 'Vigente' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'" x-text="f.estado_sat || 'Sin verificar'"></span></td></tr>
                             </template>
                         </tbody>
                     </table>
@@ -182,12 +183,12 @@
             <div x-show="tab === 'ordenes'">
                 <div class="space-y-2">
                     <template x-for="o in c.ordenes" :key="o.id">
-                        <div class="rounded-lg border bg-white p-3 shadow-sm" :class="o.status === 'emitida' ? 'border-l-4 border-l-red-500' : ''">
+                        <div class="erp-panel !mb-0" :class="o.status === 'emitida' ? 'border-l-4 border-l-red-500' : ''">
                             <div class="flex flex-wrap items-start justify-between gap-2">
                                 <div><b x-text="o.folio"></b> · <span class="font-semibold" x-text="o.titulo"></span>
-                                    <span class="ml-1 rounded px-1.5 text-xs font-semibold" :class="{ urgente: 'bg-red-100 text-red-800', alta: 'bg-amber-100 text-amber-800' }[o.prioridad] || 'bg-gray-100 text-gray-600'" x-text="o.prioridad"></span>
+                                    <span class="erp-badge ml-1 " :class="{ urgente: 'bg-red-100 text-red-800', alta: 'bg-amber-100 text-amber-800' }[o.prioridad] || 'bg-gray-100 text-gray-600'" x-text="o.prioridad"></span>
                                     <div class="text-xs text-gray-600" x-text="[o.ubicacion, o.fecha_inicio && 'Inicio ' + fecha(o.fecha_inicio), o.fecha_fin && 'Compromiso ' + fecha(o.fecha_fin)].filter(Boolean).join(' · ')"></div></div>
-                                <span class="rounded px-2 py-0.5 text-xs font-bold uppercase" :class="badgeOt(o.status)" x-text="o.status.replace('_', ' ')"></span>
+                                <span class="erp-badge " :class="badgeOt(o.status)" x-text="o.status.replace('_', ' ')"></span>
                             </div>
                             <div x-show="o.descripcion" class="mt-1 whitespace-pre-line text-sm" x-text="o.descripcion"></div>
                             <div x-show="o.atrasada" class="mt-1 text-xs font-bold text-red-600">Fecha compromiso vencida</div>
@@ -195,21 +196,21 @@
                             <div x-show="o.observaciones_verificacion" class="mt-1 rounded bg-amber-50 p-2 text-xs text-amber-800" x-text="'Observaciones del residente: ' + o.observaciones_verificacion"></div>
                             <div x-show="['aceptada', 'en_proceso', 'terminada', 'verificada'].includes(o.status)" class="mt-2 flex items-center gap-2 text-xs"><div class="h-2 w-40 rounded bg-gray-200"><div class="h-2 rounded bg-[#083CAE]" :style="'width:' + o.avance + '%'"></div></div><span x-text="o.avance + '%'"></span></div>
                             <div class="mt-2 flex flex-wrap gap-2">
-                                <button x-show="o.status === 'emitida'" @click="accionOrden(o, 'aceptar')" class="rounded bg-green-600 px-3 py-1.5 text-sm font-semibold text-white"><i class="fas fa-check"></i> Aceptar</button>
-                                <button x-show="o.status === 'emitida'" @click="accionOrden(o, 'rechazar')" class="rounded border border-red-500 px-3 py-1.5 text-sm text-red-600"><i class="fas fa-times"></i> Rechazar</button>
-                                <button x-show="['aceptada', 'en_proceso'].includes(o.status)" @click="accionOrden(o, 'avance')" class="rounded border border-[#083CAE] px-3 py-1.5 text-sm text-[#083CAE]"><i class="fas fa-percent"></i> Reportar avance</button>
-                                <button x-show="['aceptada', 'en_proceso'].includes(o.status)" @click="accionOrden(o, 'terminar')" class="rounded bg-[#083CAE] px-3 py-1.5 text-sm font-semibold text-white"><i class="fas fa-flag-checkered"></i> Terminé</button>
+                                <button x-show="o.status === 'emitida'" @click="accionOrden(o, 'aceptar')" class="erp-btn b-verde"><i class="fas fa-check"></i> Aceptar</button>
+                                <button x-show="o.status === 'emitida'" @click="accionOrden(o, 'rechazar')" class="erp-btn b-rojo"><i class="fas fa-times"></i> Rechazar</button>
+                                <button x-show="['aceptada', 'en_proceso'].includes(o.status)" @click="accionOrden(o, 'avance')" class="erp-btn b-info"><i class="fas fa-percent"></i> Reportar avance</button>
+                                <button x-show="['aceptada', 'en_proceso'].includes(o.status)" @click="accionOrden(o, 'terminar')" class="erp-btn"><i class="fas fa-flag-checkered"></i> Terminé</button>
                             </div>
                         </div>
                     </template>
                 </div>
-                <div x-show="!c.ordenes?.length" class="rounded bg-white p-6 text-center text-sm text-gray-500">Sin órdenes de trabajo.</div>
+                <div x-show="!c.ordenes?.length" class="erp-panel text-center text-sm text-gray-500">Sin órdenes de trabajo.</div>
             </div>
 
             {{-- Bitácora --}}
             <div x-show="tab === 'bitacora'">
-                <div class="mb-3 rounded-lg bg-white p-4 shadow-sm">
-                    <div class="mb-2 font-bold">Nueva nota</div>
+                <div class="erp-panel">
+                    <div class="erp-h4"><i class="fas fa-pen"></i> Nueva nota</div>
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
                         <div><label class="text-xs font-semibold text-gray-600">Tipo</label><select x-model="bit.tipo" class="w-full rounded border-gray-300 text-sm"><option value="actividad">Actividad</option><option value="incidencia">Incidencia</option><option value="nota">Nota</option></select></div>
                         <div><label class="text-xs font-semibold text-gray-600">Fecha</label><input type="date" x-model="bit.fecha" class="w-full rounded border-gray-300 text-sm"></div>
@@ -219,26 +220,26 @@
                         <div><label class="text-xs font-semibold text-gray-600">Maquinaria</label><input x-model="bit.maquinaria" class="w-full rounded border-gray-300 text-sm"></div>
                         <div class="md:col-span-2"><label class="text-xs font-semibold text-gray-600">Fotos (máx. 6)</label><input type="file" accept="image/*" multiple x-ref="fotos" class="w-full text-sm"></div>
                     </div>
-                    <div class="mt-3 text-right"><button @click="guardarNota()" :disabled="enviando" class="rounded bg-[#083CAE] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><i class="fas fa-save"></i> Registrar en bitácora</button></div>
+                    <div class="mt-3 text-right"><button @click="guardarNota()" :disabled="enviando" class="erp-btn"><i class="fas fa-save"></i> Registrar en bitácora</button></div>
                 </div>
                 <div class="space-y-2">
                     <template x-for="n in c.bitacora" :key="n.id">
-                        <div class="rounded border bg-white p-3" :class="n.tipo === 'incidencia' ? 'border-l-4 border-l-red-500' : (n.tipo === 'acuerdo' ? 'border-l-4 border-l-amber-500' : '')">
-                            <div class="flex flex-wrap justify-between gap-2"><div><span class="mr-1 rounded bg-gray-100 px-2 py-0.5 text-xs font-bold uppercase" x-text="c.tipos_bitacora?.[n.tipo] || n.tipo"></span><b x-text="n.titulo"></b></div>
+                        <div class="erp-panel !mb-0" :class="n.tipo === 'incidencia' ? 'border-l-4 border-l-red-500' : (n.tipo === 'acuerdo' ? 'border-l-4 border-l-amber-500' : '')">
+                            <div class="flex flex-wrap justify-between gap-2"><div><span class="erp-badge mr-1 bg-gray-100 " x-text="c.tipos_bitacora?.[n.tipo] || n.tipo"></span><b x-text="n.titulo"></b></div>
                                 <div class="text-xs text-gray-500" x-text="fecha(n.fecha) + ' ' + n.hora + ' · ' + n.responsable + (['incidencia', 'acuerdo'].includes(n.tipo) ? ' · ' + n.estado.replace('_', ' ') : '')"></div></div>
                             <div class="mt-1 whitespace-pre-line text-sm" x-text="n.descripcion"></div>
                             <div class="mt-2 flex flex-wrap gap-2" x-show="n.fotos.length"><template x-for="f in n.fotos" :key="f.id"><a :href="f.url" target="_blank"><img :src="f.url" class="h-20 w-20 rounded border object-cover"></a></template></div>
                         </div>
                     </template>
                 </div>
-                <div x-show="!c.bitacora?.length" class="rounded bg-white p-6 text-center text-sm text-gray-500">Sin notas.</div>
+                <div x-show="!c.bitacora?.length" class="erp-panel text-center text-sm text-gray-500">Sin notas.</div>
             </div>
 
             {{-- Pagos --}}
             <div x-show="tab === 'pagos'">
-                <div class="overflow-x-auto rounded bg-white shadow-sm">
+                <div class="overflow-x-auto">
                     <table class="w-full text-sm">
-                        <thead class="bg-[#083CAE] text-xs text-white"><tr><th class="p-2">Fecha</th><th class="p-2 text-left">Concepto</th><th class="p-2">Forma</th><th class="p-2">Referencia</th><th class="p-2 text-right">Monto</th></tr></thead>
+                        <thead><tr><th class="p-2">Fecha</th><th class="p-2 text-left">Concepto</th><th class="p-2">Forma</th><th class="p-2">Referencia</th><th class="p-2 text-right">Monto</th></tr></thead>
                         <tbody>
                             <template x-for="p in c.pagos" :key="p.id">
                                 <tr class="border-b"><td class="p-2 text-center" x-text="fecha(p.fecha_pago)"></td><td class="p-2" x-text="{ anticipo: 'Anticipo', devolucion_fondo: 'Devolución de fondo de garantía' }[p.tipo] || 'Estimación ' + numeroEst(p.estimacion_id)"></td>
@@ -253,11 +254,11 @@
 
         {{-- ============================ CUMPLIMIENTO ============================ --}}
         <div x-show="!cargando && vista === 'cumplimiento'">
-            <h2 class="mb-1 text-lg font-bold text-[#083CAE]">Documentos de cumplimiento</h2>
+            <h4 class="erp-h4" style="margin-bottom:4px"><i class="fas fa-user-shield"></i> Documentos de cumplimiento</h4>
             <p class="mb-3 text-sm text-gray-600">Lo que exige la ley para subcontratar obra: REPSE, opiniones de cumplimiento (SAT, IMSS, Infonavit), pago de cuotas, ICSOE/SISUB y SIROC. Lo que subes queda en revisión hasta que la empresa lo apruebe.</p>
 
-            <div x-show="doc.abierto" class="mb-4 rounded-lg border-2 border-[#083CAE] bg-white p-4">
-                <div class="mb-2 font-bold" x-text="'Subir: ' + (doc.req?.nombre || '') + (doc.req?.contrato ? ' · contrato ' + doc.req.contrato : '')"></div>
+            <div x-show="doc.abierto" class="erp-panel" style="border:2px solid #083CAE">
+                <div class="erp-h4" x-text="'Subir: ' + (doc.req?.nombre || '') + (doc.req?.contrato ? ' · contrato ' + doc.req.contrato : '')"></div>
                 <div class="mb-2 text-xs text-gray-600" x-show="doc.req?.ayuda" x-text="doc.req?.ayuda"></div>
                 <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
                     <div x-show="doc.req?.periodicidad === 'vigencia'"><label class="text-xs font-semibold text-gray-600">Fecha de emisión</label><input type="date" x-model="doc.fecha_emision" class="w-full rounded border-gray-300 text-sm"></div>
@@ -267,26 +268,26 @@
                     <div x-show="doc.req?.pide_resultado"><label class="text-xs font-semibold text-gray-600">Resultado</label><select x-model="doc.resultado" class="w-full rounded border-gray-300 text-sm"><option value="positiva">Positiva</option><option value="negativa">Negativa</option></select></div>
                     <div class="md:col-span-2"><label class="text-xs font-semibold text-gray-600">Archivo (PDF, imagen, XML o ZIP; máx. 10 MB)</label><input type="file" x-ref="archivoDoc" class="w-full text-sm"></div>
                 </div>
-                <div class="mt-3 flex justify-end gap-2"><button @click="doc.abierto = false" class="rounded border border-gray-400 px-4 py-2 text-sm">Cerrar</button>
-                    <button @click="subirDocumento()" :disabled="enviando" class="rounded bg-[#083CAE] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><i class="fas fa-upload"></i> Enviar</button></div>
+                <div class="mt-3 flex justify-end gap-2"><button @click="doc.abierto = false" class="erp-btn b-gris">Cerrar</button>
+                    <button @click="subirDocumento()" :disabled="enviando" class="erp-btn"><i class="fas fa-upload"></i> Enviar</button></div>
             </div>
 
-            <div class="overflow-x-auto rounded bg-white shadow-sm">
+            <div class="overflow-x-auto">
                 <table class="w-full text-sm">
-                    <thead class="bg-[#083CAE] text-xs text-white"><tr><th class="p-2 text-left">Requisito</th><th class="p-2">Periodo</th><th class="p-2">Estado</th><th class="p-2 text-left">Documento</th><th class="p-2"></th></tr></thead>
+                    <thead><tr><th class="p-2 text-left">Requisito</th><th class="p-2">Periodo</th><th class="p-2">Estado</th><th class="p-2 text-left">Documento</th><th class="p-2"></th></tr></thead>
                     <tbody>
                         <template x-for="q in (r.cumplimiento?.requisitos || []).filter(x => x.estado !== 'no_aplica')" :key="q.clave + (q.subcontrato_id || '')">
                             <tr class="border-b align-top">
                                 <td class="p-2"><b x-text="q.nombre"></b> <i x-show="q.bloquea" class="fas fa-lock text-xs text-red-500" title="Sin él no se te puede pagar"></i>
                                     <div class="text-xs text-gray-500" x-show="q.contrato" x-text="'Contrato ' + q.contrato"></div></td>
                                 <td class="p-2 text-center text-xs" x-text="q.periodo || (q.vence ? 'Vence ' + fecha(q.vence) : '—')"></td>
-                                <td class="p-2 text-center"><span class="rounded px-2 py-0.5 text-xs font-semibold" :class="claseEstado(q.estado)" x-text="r.etiquetas?.[q.estado] || q.estado"></span></td>
+                                <td class="p-2 text-center"><span class="erp-badge " :class="claseEstado(q.estado)" x-text="r.etiquetas?.[q.estado] || q.estado"></span></td>
                                 <td class="p-2 text-xs">
                                     <template x-if="q.documento"><div><a :href="'/portal-contratista/documentos/' + q.documento.id" target="_blank" class="text-blue-700" x-text="q.documento.nombre_original"></a>
                                         <div x-show="q.documento.estatus === 'rechazado'" class="text-red-600" x-text="'Rechazado: ' + (q.documento.motivo_rechazo || '')"></div></div></template>
                                     <template x-if="q.pendiente"><div class="text-blue-700" x-text="'En revisión: ' + q.pendiente.nombre_original"></div></template>
                                 </td>
-                                <td class="p-2 text-right"><button @click="abrirDocumento(q)" class="rounded bg-[#083CAE] px-3 py-1 text-xs font-semibold text-white"><i class="fas fa-upload"></i> Subir</button></td>
+                                <td class="p-2 text-right"><button @click="abrirDocumento(q)" class="erp-ico"><i class="fas fa-upload"></i> Subir</button></td>
                             </tr>
                         </template>
                     </tbody>
@@ -352,7 +353,8 @@ function portalApp() {
             const ultima = [...(this.c.estimaciones || [])].filter(e => e.estatus !== 'cancelada').pop();
             let ini = ultima ? new Date(ultima.periodo_fin + 'T12:00:00') : null;
             if (ini) ini.setDate(ini.getDate() + 1);
-            this.est = { abierto: true, id: null, cant: {}, propias: {}, periodo_inicio: ini ? ini.toISOString().slice(0, 10) : (this.c.contrato.fecha_inicio || hoy()), periodo_fin: hoy(), observaciones: '', calculo: null, soloDisponibles: true };
+            const desde = ini ? ini.toISOString().slice(0, 10) : (this.c.contrato.fecha_inicio || hoy());
+            this.est = { abierto: true, id: null, cant: {}, propias: {}, periodo_inicio: desde, periodo_fin: hoy() < desde ? desde : hoy(), observaciones: '', calculo: null, soloDisponibles: true };
         },
         editarEstimacion(e) {
             const cant = {}, propias = {};

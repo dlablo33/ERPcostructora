@@ -2,28 +2,28 @@
 @extends('layouts.navigation')
 
 @section('content')
-<div class="min-h-screen bg-gray-50 text-gray-800" x-data="cumplimientoApp({{ $contratista->id }})" x-init="cargar()">
+@include('proyectos.contratistas.partials.erp-ui')
+<div class="erp-ui min-h-screen bg-gray-50 text-gray-800" x-data="cumplimientoApp({{ $contratista->id }})" x-init="cargar()">
     <section class="content container-fluid py-3">
         <div class="card mt-2">
-            <div class="card-header" style="background-color:#f4f6f9; border-bottom:2px solid #083CAE; padding:15px 20px;">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <a href="{{ route('proyectos.contratistas.index') }}" class="text-sm text-blue-700 hover:underline"><i class="fas fa-arrow-left"></i> Contratistas</a>
-                        <h2 style="color:#083CAE; font-weight:bold; margin:0; font-size:22px;"><i class="fas fa-user-shield"></i> Cumplimiento · {{ $contratista->nombre_comercial }}</h2>
-                        <div class="text-sm text-gray-600">{{ $contratista->codigo }} @if($contratista->rfc) · RFC {{ $contratista->rfc }} @else · <span class="text-red-600">sin RFC</span> @endif</div>
-                        <a href="{{ route('proyectos.contratistas.desempeno', $contratista->id) }}" class="text-sm text-blue-700 hover:underline"><i class="fas fa-star-half-alt"></i> Desempeño y evaluaciones</a>
-                    </div>
-                    <div x-show="d.semaforo" class="flex items-center gap-3 rounded-lg border-2 px-4 py-2" :class="claseSemaforo(d.semaforo)">
-                        <i class="fas fa-circle text-2xl"></i>
-                        <div>
-                            <div class="font-bold" x-text="{ verde: 'Al corriente', amarillo: 'Con avisos', rojo: 'No está al corriente' }[d.semaforo]"></div>
-                            <div class="text-xs" x-text="d.semaforo === 'rojo' ? (d.bloquear_pagos ? 'Pagos bloqueados' : 'Bloqueo de pagos desactivado') : (d.activo ? 'Con trabajo en curso' : 'Sin trabajo en curso')"></div>
-                        </div>
-                    </div>
-                </div>
+            <div class="card-header erp-head">
+                <h2><i class="fas fa-user-shield"></i> Cumplimiento · {{ $contratista->nombre_comercial }}</h2>
+                <div class="erp-sub">{{ $contratista->codigo }} @if($contratista->rfc) · RFC {{ $contratista->rfc }} @else · <span class="text-red-600">sin RFC</span> @endif</div>
             </div>
 
             <div class="card-body p-4">
+                <div class="erp-toolbar">
+                    <a href="{{ route('proyectos.contratistas.index') }}" class="erp-btn b-gris"><i class="fas fa-arrow-left"></i> Contratistas</a>
+                    <a href="{{ route('proyectos.contratistas.desempeno', $contratista->id) }}" class="erp-btn b-ambar"><i class="fas fa-star-half-alt"></i> Desempeño y evaluaciones</a>
+                    <a href="{{ route('proyectos.contratistas.estado-cuenta', $contratista->id) }}" class="erp-btn b-info"><i class="fas fa-file-invoice-dollar"></i> Estado de cuenta</a>
+                    <div x-show="d.semaforo" class="ml-auto erp-kpi flex items-center gap-3" style="text-align:left; padding:6px 16px" :class="{ verde: 'c-verde', amarillo: 'c-ambar', rojo: 'c-rojo' }[d.semaforo]">
+                        <i class="fas fa-circle text-xl" style="color:var(--c)"></i>
+                        <div>
+                            <div class="font-bold" style="color:var(--c)" x-text="{ verde: 'Al corriente', amarillo: 'Con avisos', rojo: 'No está al corriente' }[d.semaforo]"></div>
+                            <div class="k-nota" x-text="d.semaforo === 'rojo' ? (d.bloquear_pagos ? 'Pagos bloqueados' : 'Bloqueo de pagos desactivado') : (d.activo ? 'Con trabajo en curso' : 'Sin trabajo en curso')"></div>
+                        </div>
+                    </div>
+                </div>
                 <div x-show="cargando" class="py-10 text-center text-gray-500"><i class="fas fa-spinner fa-spin"></i> Cargando…</div>
                 <div x-show="!cargando">
                     <div x-show="d.bloqueos?.length" class="mb-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
@@ -31,7 +31,7 @@
                         <ul class="ml-5 mt-1 list-disc"><template x-for="b in d.bloqueos" :key="b"><li x-text="b"></li></template></ul>
                     </div>
 
-                    <div class="mb-4 flex flex-wrap items-end gap-4 rounded border border-gray-200 bg-white p-3">
+                    <div class="erp-panel flex flex-wrap items-end gap-4">
                         <div>
                             <label class="text-xs font-semibold text-gray-600">Tipo de persona</label>
                             <select x-model="cfg.tipo_persona" class="rounded border-gray-300 text-sm">
@@ -40,11 +40,11 @@
                             </select>
                         </div>
                         <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="cfg.requiere_repse"> Presta servicios u obras especializadas (REPSE, ICSOE, SISUB)</label>
-                        <button @click="guardarCfg()" class="rounded bg-gray-700 px-3 py-1.5 text-sm text-white"><i class="fas fa-save"></i> Guardar</button>
+                        <button @click="guardarCfg()" class="erp-btn"><i class="fas fa-save"></i> Guardar</button>
                     </div>
 
                     {{-- Subir documento --}}
-                    <div x-show="form.abierto" class="mb-4 rounded-lg border-2 border-[#083CAE] bg-white p-4">
+                    <div x-show="form.abierto" class="erp-panel" style="border:2px solid #083CAE">
                         <div class="mb-2 flex justify-between"><h4 class="font-bold text-[#083CAE]" x-text="'Cargar: ' + (req()?.nombre || '')"></h4><button @click="form.abierto = false" class="text-gray-500"><i class="fas fa-times"></i></button></div>
                         <div class="mb-2 text-xs text-gray-500" x-text="req()?.ayuda"></div>
                         <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
@@ -64,7 +64,7 @@
                         </div>
                         <div class="mt-3 flex items-center justify-between">
                             <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="form.aprobar"> Revisado y aprobado (si no, queda en revisión)</label>
-                            <button @click="subir()" :disabled="subiendo" class="rounded bg-[#083CAE] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><i class="fas fa-upload"></i> Cargar</button>
+                            <button @click="subir()" :disabled="subiendo" class="erp-btn"><i class="fas fa-upload"></i> Cargar</button>
                         </div>
                     </div>
 
@@ -87,7 +87,7 @@
                                                         <a :href="'/proyectos/api/documentos-cumplimiento/' + h.id + '/archivo'" target="_blank" class="text-blue-700"><i class="fas fa-file"></i></a>
                                                         <span x-text="fecha(h.subido)"></span><span x-show="h.periodo" x-text="etiquetaPeriodo(h.periodo)"></span>
                                                         <span x-show="h.folio" x-text="'#' + h.folio"></span><span x-show="h.resultado" x-text="h.resultado"></span>
-                                                        <span class="rounded px-1" :class="{ aprobado: 'bg-green-100', pendiente: 'bg-amber-100', rechazado: 'bg-red-100' }[h.estatus]" x-text="h.estatus"></span>
+                                                        <span class="erp-badge" :class="{ aprobado: 'bg-green-100', pendiente: 'bg-amber-100', rechazado: 'bg-red-100' }[h.estatus]" x-text="h.estatus"></span>
                                                         <span x-show="h.motivo_rechazo" class="text-red-600" x-text="h.motivo_rechazo"></span>
                                                         <button x-show="h.estatus === 'aprobado'" @click="revisar(h, 'rechazar')" class="text-red-600" title="Rechazar"><i class="fas fa-times-circle"></i></button>
                                                         <button x-show="h.estatus !== 'aprobado'" @click="eliminar(h)" class="text-gray-500" title="Borrar"><i class="fas fa-trash"></i></button>
@@ -95,7 +95,7 @@
                                                 </template>
                                             </div>
                                         </td>
-                                        <td class="p-2 text-center"><span class="rounded px-2 py-0.5 text-[10px] font-bold uppercase" :class="claseEstado(r.estado)" x-text="d.etiquetas?.[r.estado]"></span></td>
+                                        <td class="p-2 text-center"><span class="erp-badge" :class="claseEstado(r.estado)" x-text="d.etiquetas?.[r.estado]"></span></td>
                                         <td class="p-2">
                                             <template x-if="r.documento">
                                                 <div>
@@ -113,25 +113,25 @@
                                         <td class="p-2">
                                             <template x-if="r.pendiente">
                                                 <div>
-                                                    <a :href="'/proyectos/api/documentos-cumplimiento/' + r.pendiente.id + '/archivo'" target="_blank" class="text-blue-700" x-text="r.pendiente.nombre_original"></a><span x-show="r.pendiente.origen === 'portal'" class="ml-1 rounded bg-purple-100 px-1 text-[10px] font-semibold text-purple-700">PORTAL</span>
+                                                    <a :href="'/proyectos/api/documentos-cumplimiento/' + r.pendiente.id + '/archivo'" target="_blank" class="text-blue-700" x-text="r.pendiente.nombre_original"></a><span x-show="r.pendiente.origen === 'portal'" class="erp-badge ml-1 bg-purple-100 text-[10px] font-semibold text-purple-700">PORTAL</span>
                                                     <div class="mt-1 flex gap-1">
-                                                        <button @click="revisar(r.pendiente, 'aprobar')" class="rounded bg-green-600 px-2 py-0.5 text-white"><i class="fas fa-check"></i> Aprobar</button>
-                                                        <button @click="revisar(r.pendiente, 'rechazar')" class="rounded bg-red-600 px-2 py-0.5 text-white"><i class="fas fa-times"></i></button>
+                                                        <button @click="revisar(r.pendiente, 'aprobar')" class="erp-ico b-verde"><i class="fas fa-check"></i> Aprobar</button>
+                                                        <button @click="revisar(r.pendiente, 'rechazar')" class="erp-ico b-rojo" title="Rechazar"><i class="fas fa-times"></i></button>
                                                     </div>
                                                 </div>
                                             </template>
                                         </td>
-                                        <td class="p-2 text-center"><button x-show="r.estado !== 'no_aplica'" @click="abrir(r)" class="rounded bg-[#083CAE] px-2 py-1 text-white"><i class="fas fa-upload"></i> Cargar</button></td>
+                                        <td class="p-2 text-center"><button x-show="r.estado !== 'no_aplica'" @click="abrir(r)" class="erp-ico"><i class="fas fa-upload"></i> Cargar</button></td>
                                     </tr>
                                 </template>
                             </tbody>
                         </table>
-                        <p class="mt-1 text-[11px] text-gray-500"><i class="fas fa-lock text-red-500"></i> Requisitos que bloquean pagos. Los de ámbito contrato (SIROC) solo bloquean los pagos de ese contrato.</p>
                     </div>
+                    <p class="mt-1 text-[11px] text-gray-500"><i class="fas fa-lock text-red-500"></i> Requisitos que bloquean pagos. Los de ámbito contrato (SIROC) solo bloquean los pagos de ese contrato.</p>
 
-                    <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                        <div>
-                            <h4 class="mb-2 font-bold text-[#083CAE]">Pagos autorizados por excepción</h4>
+                    <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+                        <div class="erp-panel">
+                            <h4 class="erp-h4"><i class="fas fa-unlock-alt"></i> Pagos autorizados por excepción</h4>
                             <template x-for="x in d.excepciones" :key="x.id">
                                 <div class="mb-2 rounded border border-amber-200 bg-amber-50 p-2 text-xs">
                                     <div class="flex justify-between"><b x-text="money(x.monto) + (x.contrato ? ' · ' + x.contrato : ' · gastos')"></b><span x-text="fecha(x.created_at) + ' · ' + (x.autorizo || '')"></span></div>
@@ -141,8 +141,8 @@
                             </template>
                             <div x-show="!d.excepciones?.length" class="text-sm text-gray-500">Ninguno.</div>
                         </div>
-                        <div>
-                            <h4 class="mb-2 font-bold text-[#083CAE]">Otros documentos del contratista</h4>
+                        <div class="erp-panel">
+                            <h4 class="erp-h4"><i class="fas fa-folder-open"></i> Otros documentos del contratista</h4>
                             <template x-for="o in d.otros" :key="o.id">
                                 <div class="flex justify-between border-b py-1 text-xs"><a :href="'/proyectos/api/documentos-cumplimiento/' + o.id + '/archivo'" target="_blank" class="text-blue-700" x-text="o.nombre_original"></a><span class="text-gray-500" x-text="o.tipo_documento + ' · ' + fecha(o.fecha_subida)"></span></div>
                             </template>
@@ -151,23 +151,24 @@
                     </div>
 
                     {{-- Portal del contratista --}}
-                    <div class="mt-6 rounded border border-purple-200 bg-white p-4">
+                    <div class="erp-panel">
                         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                             <div>
-                                <h4 class="font-bold text-[#083CAE]"><i class="fas fa-door-open"></i> Portal del contratista</h4>
+                                <h4 class="erp-h4" style="margin-bottom:4px"><i class="fas fa-door-open"></i> Portal del contratista</h4>
                                 <div class="text-xs text-gray-600">Enlace personal para que el contratista capture estimaciones, cargue sus CFDI y documentos (quedan pendientes de revisión), atienda órdenes de trabajo y escriba en la bitácora. No necesita usuario del ERP.</div>
                             </div>
-                            <button @click="acc.abierto = !acc.abierto" class="rounded bg-purple-700 px-3 py-2 text-sm font-semibold text-white"><i class="fas fa-link"></i> Generar enlace</button>
+                            <button @click="acc.abierto = !acc.abierto" class="erp-btn b-morado"><i class="fas fa-link"></i> Generar enlace</button>
                         </div>
                         <div x-show="acc.abierto" class="mb-3 grid grid-cols-1 items-end gap-3 rounded bg-purple-50 p-3 md:grid-cols-6">
                             <div class="md:col-span-2"><label class="text-xs font-semibold text-gray-600">Persona del contratista *</label><input x-model="acc.nombre" class="w-full rounded border-gray-300 text-sm" placeholder="Nombre de quien lo usará"></div>
                             <div class="md:col-span-2"><label class="text-xs font-semibold text-gray-600">Correo</label><input type="email" x-model="acc.email" class="w-full rounded border-gray-300 text-sm"></div>
                             <div><label class="text-xs font-semibold text-gray-600">Vigencia (días)</label><input type="number" min="1" max="365" x-model.number="acc.dias" class="w-full rounded border-gray-300 text-right text-sm"></div>
                             <div><label class="flex items-center gap-1 text-xs"><input type="checkbox" x-model="acc.enviar" :disabled="!acc.email"> Enviar por correo</label>
-                                <button @click="generarAcceso()" class="mt-1 w-full rounded bg-purple-700 px-3 py-2 text-sm font-semibold text-white">Generar</button></div>
+                                <button @click="generarAcceso()" class="erp-btn b-morado mt-1 w-full justify-center">Generar</button></div>
                         </div>
+                        <div class="overflow-x-auto">
                         <table class="w-full text-xs">
-                            <thead class="bg-gray-100"><tr><th class="p-2 text-left">Persona</th><th class="p-2">Vence</th><th class="p-2">Último acceso</th><th class="p-2">Entradas</th><th class="p-2">Estado</th><th class="p-2"></th></tr></thead>
+                            <thead><tr><th class="p-2 text-left">Persona</th><th class="p-2">Vence</th><th class="p-2">Último acceso</th><th class="p-2">Entradas</th><th class="p-2">Estado</th><th class="p-2"></th></tr></thead>
                             <tbody>
                                 <template x-for="a in accesos" :key="a.id">
                                     <tr class="border-b">
@@ -175,12 +176,13 @@
                                         <td class="p-2 text-center" x-text="fecha(a.expira_at)"></td>
                                         <td class="p-2 text-center" x-text="a.ultimo_acceso_at ? fecha(a.ultimo_acceso_at) + ' ' + String(a.ultimo_acceso_at).slice(11, 16) : 'Nunca'"></td>
                                         <td class="p-2 text-center" x-text="a.accesos"></td>
-                                        <td class="p-2 text-center"><span class="rounded px-2 py-0.5 font-semibold" :class="a.vigente ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500'" x-text="a.revocado_at ? 'Revocado' : (a.vigente ? 'Vigente' : 'Vencido')"></span></td>
-                                        <td class="p-2 text-right"><button x-show="a.vigente" @click="revocarAcceso(a)" class="rounded border border-red-500 px-2 py-0.5 text-red-600">Revocar</button></td>
+                                        <td class="p-2 text-center"><span class="erp-badge" :class="a.vigente ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500'" x-text="a.revocado_at ? 'Revocado' : (a.vigente ? 'Vigente' : 'Vencido')"></span></td>
+                                        <td class="p-2 text-right"><button x-show="a.vigente" @click="revocarAcceso(a)" class="erp-ico b-rojo"><i class="fas fa-ban"></i> Revocar</button></td>
                                     </tr>
                                 </template>
                             </tbody>
                         </table>
+                        </div>
                         <div x-show="!accesos.length" class="py-3 text-center text-sm text-gray-500">Sin accesos generados.</div>
                     </div>
                 </div>
