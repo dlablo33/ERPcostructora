@@ -250,9 +250,6 @@
                                         @foreach($coordinadores as $coordinador)
                                             <option value="{{ $coordinador['id'] }}">
                                                 {{ $coordinador['nombre_completo'] }}
-                                                @if($coordinador['email'])
-                                                    ({{ $coordinador['email'] }})
-                                                @endif
                                             </option>
                                         @endforeach
                                     @endif
