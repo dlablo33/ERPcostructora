@@ -318,7 +318,7 @@
                                     <tbody>
                                         <template x-for="e in d.estimaciones" :key="e.id">
                                             <tr class="border-b hover:bg-gray-50" :class="e.estatus === 'cancelada' ? 'text-gray-400 line-through' : ''">
-                                                <td class="p-2 text-center font-bold" x-text="e.numero"></td>
+                                                <td class="p-2 text-center font-bold"><span x-text="e.numero"></span><div x-show="e.origen === 'portal'" class="text-[9px] font-semibold text-purple-700" title="Capturada por el contratista en su portal">PORTAL</div></td>
                                                 <td class="p-2" x-text="fecha(e.periodo_inicio) + ' – ' + fecha(e.periodo_fin)"></td>
                                                 <td class="p-2 text-right" x-text="money(e.importe)"></td>
                                                 <td class="p-2 text-right" x-text="money(+e.amortizacion_anticipo + +e.iva_amortizacion)"></td>
@@ -500,6 +500,108 @@
                                 </template>
                             </div>
                         </div>
+
+                        {{-- ======================= ÓRDENES DE TRABAJO ======================= --}}
+                        <div x-show="tab === 'ordenes'">
+                            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <div class="text-sm text-gray-600">Instrucciones concretas al contratista: las acepta o rechaza (aquí o en su portal), reporta avance y terminación, y el residente verifica.</div>
+                                <button x-show="sc.estatus === 'vigente'" @click="nuevaOrden()" class="rounded bg-[#083CAE] px-4 py-2 text-sm font-semibold text-white"><i class="fas fa-plus"></i> Nueva orden</button>
+                            </div>
+                            <div x-show="ot.abierto" class="mb-5 rounded-lg border-2 border-[#083CAE] bg-white p-4">
+                                <div class="grid grid-cols-1 gap-3 md:grid-cols-6">
+                                    <div class="md:col-span-4"><label class="text-xs font-semibold text-gray-600">Trabajo que se ordena *</label><input x-model="ot.titulo" maxlength="200" class="w-full rounded border-gray-300 text-sm"></div>
+                                    <div class="md:col-span-2"><label class="text-xs font-semibold text-gray-600">Prioridad</label>
+                                        <select x-model="ot.prioridad" class="w-full rounded border-gray-300 text-sm"><option value="baja">Baja</option><option value="normal">Normal</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></div>
+                                    <div class="md:col-span-6"><label class="text-xs font-semibold text-gray-600">Descripción e instrucciones</label><textarea x-model="ot.descripcion" rows="3" class="w-full rounded border-gray-300 text-sm"></textarea></div>
+                                    <div class="md:col-span-2"><label class="text-xs font-semibold text-gray-600">Ubicación (frente, nivel, eje)</label><input x-model="ot.ubicacion" class="w-full rounded border-gray-300 text-sm"></div>
+                                    <div><label class="text-xs font-semibold text-gray-600">Inicio</label><input type="date" x-model="ot.fecha_inicio" class="w-full rounded border-gray-300 text-sm"></div>
+                                    <div><label class="text-xs font-semibold text-gray-600">Fecha compromiso</label><input type="date" x-model="ot.fecha_fin" class="w-full rounded border-gray-300 text-sm"></div>
+                                    <div class="md:col-span-2"><label class="text-xs font-semibold text-gray-600">Monto estimado (sin IVA, informativo)</label><input type="number" step="0.01" x-model="ot.monto_estimado" class="w-full rounded border-gray-300 text-right text-sm"></div>
+                                    <div class="md:col-span-6"><label class="text-xs font-semibold text-gray-600">Observaciones</label><input x-model="ot.observaciones" class="w-full rounded border-gray-300 text-sm"></div>
+                                </div>
+                                <div class="mt-3 flex justify-end gap-2"><button @click="ot.abierto = false" class="rounded border border-gray-400 px-4 py-2 text-sm">Cerrar</button>
+                                    <button @click="guardarOrden()" class="rounded bg-[#083CAE] px-4 py-2 text-sm font-semibold text-white"><i class="fas fa-paper-plane"></i> <span x-text="ot.id ? 'Guardar y reemitir' : 'Emitir orden'"></span></button></div>
+                            </div>
+                            <table class="w-full text-xs">
+                                <thead class="bg-[#083CAE] text-white"><tr><th class="p-2">Folio</th><th class="p-2 text-left">Trabajo</th><th class="p-2">Prioridad</th><th class="p-2">Compromiso</th><th class="p-2">Avance</th><th class="p-2">Estatus</th><th class="p-2"></th></tr></thead>
+                                <tbody>
+                                    <template x-for="o in ordenes" :key="o.id">
+                                        <tr class="border-b align-top hover:bg-gray-50" :class="o.status === 'cancelada' ? 'text-gray-400' : ''">
+                                            <td class="p-2 font-bold" x-text="o.folio"></td>
+                                            <td class="p-2">
+                                                <div class="font-semibold" x-text="o.titulo"></div>
+                                                <div class="text-gray-500" x-show="o.ubicacion" x-text="o.ubicacion"></div>
+                                                <div class="text-red-600" x-show="o.motivo_rechazo && o.status === 'rechazada'" x-text="'Rechazo: ' + o.motivo_rechazo"></div>
+                                                <div class="text-gray-600" x-show="o.reporte_contratista" x-text="'Reporte: ' + o.reporte_contratista"></div>
+                                                <div class="text-amber-700" x-show="o.observaciones_verificacion" x-text="'Verificación: ' + o.observaciones_verificacion"></div>
+                                                <div class="text-[10px] text-gray-400" x-text="'Emitió ' + (o.emitio || '—') + ' · ' + fecha(o.fecha_emision) + (o.regresos ? ' · ' + o.regresos + ' retrabajo(s)' : '')"></div>
+                                            </td>
+                                            <td class="p-2 text-center"><span class="rounded px-2 py-0.5 font-semibold" :class="{ urgente: 'bg-red-100 text-red-800', alta: 'bg-amber-100 text-amber-800', normal: 'bg-gray-100 text-gray-700', baja: 'bg-gray-50 text-gray-500' }[o.prioridad]" x-text="o.prioridad"></span></td>
+                                            <td class="p-2 text-center"><span x-text="fecha(o.fecha_fin) || '—'"></span>
+                                                <div x-show="o.atrasada" class="font-bold text-red-600">Vencida</div>
+                                                <div x-show="o.a_tiempo === true" class="text-green-700">A tiempo</div>
+                                                <div x-show="o.a_tiempo === false" class="text-red-600" x-text="'Tarde (' + fecha(o.fecha_terminacion) + ')'"></div></td>
+                                            <td class="p-2 text-center"><div class="h-2 w-20 rounded bg-gray-200"><div class="h-2 rounded bg-[#083CAE]" :style="'width:' + o.avance + '%'"></div></div><span x-text="o.avance + '%'"></span></td>
+                                            <td class="p-2 text-center"><span class="rounded px-2 py-0.5 font-bold uppercase" :class="badgeOt(o.status)" x-text="o.status.replace('_', ' ')"></span></td>
+                                            <td class="whitespace-nowrap p-2 text-right">
+                                                <a :href="'/proyectos/api/ordenes-contratista/' + o.id + '/pdf'" target="_blank" class="rounded border px-2 py-1 text-gray-700" title="PDF"><i class="fas fa-file-pdf"></i></a>
+                                                <button x-show="['emitida', 'rechazada'].includes(o.status)" @click="editarOrden(o)" class="rounded border px-2 py-1 text-blue-700" title="Editar / reemitir"><i class="fas fa-edit"></i></button>
+                                                <button x-show="o.status === 'emitida'" @click="accionOrden(o, 'aceptar')" class="rounded border px-2 py-1 text-green-700" title="Registrar que el contratista la aceptó"><i class="fas fa-check"></i></button>
+                                                <button x-show="['aceptada', 'en_proceso'].includes(o.status)" @click="accionOrden(o, 'avance')" class="rounded border px-2 py-1 text-blue-700" title="Registrar avance"><i class="fas fa-percent"></i></button>
+                                                <button x-show="['aceptada', 'en_proceso'].includes(o.status)" @click="accionOrden(o, 'terminar')" class="rounded border px-2 py-1 text-indigo-700" title="Marcar terminada"><i class="fas fa-flag-checkered"></i></button>
+                                                <button x-show="o.status === 'terminada'" @click="accionOrden(o, 'verificar')" class="rounded bg-green-600 px-2 py-1 font-semibold text-white" title="Verificar"><i class="fas fa-clipboard-check"></i> Verificar</button>
+                                                <button x-show="o.status === 'terminada'" @click="accionOrden(o, 'regresar')" class="rounded border border-amber-500 px-2 py-1 text-amber-700" title="Regresar por retrabajo"><i class="fas fa-undo"></i></button>
+                                                <button x-show="['emitida', 'aceptada', 'rechazada', 'en_proceso'].includes(o.status)" @click="accionOrden(o, 'cancelar')" class="rounded border px-2 py-1 text-red-600" title="Cancelar"><i class="fas fa-ban"></i></button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                            <div x-show="!ordenes.length" class="py-6 text-center text-sm text-gray-500">Sin órdenes de trabajo.</div>
+                        </div>
+
+                        {{-- ======================= BITÁCORA ======================= --}}
+                        <div x-show="tab === 'bitacora'">
+                            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <div class="text-sm text-gray-600">Notas del residente y del contratista sobre este contrato. Se guardan también en la bitácora de obra del proyecto; no se editan ni se borran.</div>
+                                <button x-show="['vigente', 'terminado'].includes(sc.estatus)" @click="bit.abierto = !bit.abierto" class="rounded bg-[#083CAE] px-4 py-2 text-sm font-semibold text-white"><i class="fas fa-plus"></i> Nueva nota</button>
+                            </div>
+                            <div x-show="bit.abierto" class="mb-5 rounded-lg border-2 border-[#083CAE] bg-white p-4">
+                                <div class="grid grid-cols-1 gap-3 md:grid-cols-6">
+                                    <div><label class="text-xs font-semibold text-gray-600">Tipo</label>
+                                        <select x-model="bit.tipo" class="w-full rounded border-gray-300 text-sm"><template x-for="(l, k) in tiposBitacora" :key="k"><option :value="k" x-text="l"></option></template></select></div>
+                                    <div><label class="text-xs font-semibold text-gray-600">Fecha</label><input type="date" x-model="bit.fecha" class="w-full rounded border-gray-300 text-sm"></div>
+                                    <div class="md:col-span-4"><label class="text-xs font-semibold text-gray-600">Título *</label><input x-model="bit.titulo" maxlength="200" class="w-full rounded border-gray-300 text-sm"></div>
+                                    <div class="md:col-span-6"><label class="text-xs font-semibold text-gray-600">Descripción *</label><textarea x-model="bit.descripcion" rows="3" class="w-full rounded border-gray-300 text-sm"></textarea></div>
+                                    <div class="md:col-span-2"><label class="text-xs font-semibold text-gray-600">Personal</label><input x-model="bit.personal" class="w-full rounded border-gray-300 text-sm"></div>
+                                    <div class="md:col-span-2"><label class="text-xs font-semibold text-gray-600">Maquinaria</label><input x-model="bit.maquinaria" class="w-full rounded border-gray-300 text-sm"></div>
+                                    <div class="md:col-span-2"><label class="text-xs font-semibold text-gray-600">Materiales</label><input x-model="bit.materiales" class="w-full rounded border-gray-300 text-sm"></div>
+                                    <div class="md:col-span-6"><label class="text-xs font-semibold text-gray-600">Fotos (máx. 6)</label><input type="file" accept="image/*" multiple x-ref="fotosBitacora" class="w-full text-sm"></div>
+                                </div>
+                                <div class="mt-3 flex justify-end gap-2"><button @click="bit.abierto = false" class="rounded border border-gray-400 px-4 py-2 text-sm">Cerrar</button>
+                                    <button @click="guardarBitacora()" class="rounded bg-[#083CAE] px-4 py-2 text-sm font-semibold text-white"><i class="fas fa-save"></i> Registrar</button></div>
+                            </div>
+                            <div class="space-y-2">
+                                <template x-for="n in bitacora" :key="n.id">
+                                    <div class="rounded border bg-white p-3" :class="n.tipo === 'incidencia' ? 'border-l-4 border-l-red-500' : (n.tipo === 'acuerdo' ? 'border-l-4 border-l-amber-500' : '')">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <div><span class="mr-1 rounded bg-gray-100 px-2 py-0.5 text-xs font-bold uppercase" x-text="tiposBitacora[n.tipo] || n.tipo"></span>
+                                                <b x-text="n.titulo"></b>
+                                                <span x-show="n.origen === 'portal'" class="ml-1 rounded bg-purple-100 px-1.5 text-[10px] font-semibold text-purple-700">CONTRATISTA</span></div>
+                                            <div class="text-xs text-gray-500"><span x-text="fecha(n.fecha) + ' ' + n.hora + ' · ' + n.responsable"></span>
+                                                <span x-show="['incidencia', 'acuerdo'].includes(n.tipo)" class="ml-2 rounded px-1.5 font-semibold" :class="['pendiente', 'en_proceso'].includes(n.estado) ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800'" x-text="n.estado.replace('_', ' ')"></span>
+                                                <button x-show="['incidencia', 'acuerdo'].includes(n.tipo) && ['pendiente', 'en_proceso'].includes(n.estado)" @click="cerrarNota(n)" class="ml-1 rounded border border-green-600 px-2 text-green-700">Cerrar</button></div>
+                                        </div>
+                                        <div class="mt-1 whitespace-pre-line text-sm" x-text="n.descripcion"></div>
+                                        <div class="mt-1 text-xs text-gray-500" x-show="n.personal || n.maquinaria || n.materiales" x-text="[n.personal && 'Personal: ' + n.personal, n.maquinaria && 'Maquinaria: ' + n.maquinaria, n.materiales && 'Materiales: ' + n.materiales].filter(Boolean).join(' · ')"></div>
+                                        <div class="mt-2 flex flex-wrap gap-2" x-show="n.fotos.length">
+                                            <template x-for="f in n.fotos" :key="f.id"><a :href="f.url" target="_blank"><img :src="f.url" :alt="f.nombre" class="h-20 w-20 rounded border object-cover"></a></template>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                            <div x-show="!bitacora.length" class="py-6 text-center text-sm text-gray-500">Sin notas en la bitácora del contrato.</div>
+                        </div>
                     </div>
                 </template>
             </div>
@@ -516,6 +618,7 @@ function contratoApp(asignacionId) {
     return {
         asignacionId, cargando: true, d: {}, sc: null, edo: {}, tab: 'contrato', f: {}, catalogo: [], panel: null, pegado: '', partidasSel: [],
         est: { abierto: false }, conv: { abierto: false }, pago: { abierto: false },
+        ordenes: [], ot: { abierto: false }, bitacora: [], tiposBitacora: {}, bit: { abierto: false, tipo: 'nota', fecha: new Date().toISOString().slice(0, 10) },
         camposPct: [
             { k: 'anticipo_porcentaje', label: 'Anticipo', ayuda: 'Sobre el monto original; se amortiza en cada estimación', fijo: true },
             { k: 'fondo_garantia_porcentaje', label: 'Fondo de garantía', ayuda: 'Se retiene de cada estimación', fijo: true },
@@ -532,7 +635,9 @@ function contratoApp(asignacionId) {
                 { id: 'estimaciones', label: 'Estimaciones', icon: 'fas fa-ruler-combined', count: () => (this.d.estimaciones || []).filter(e => ['borrador', 'revisada'].includes(e.estatus)).length },
                 { id: 'convenios', label: 'Convenios', icon: 'fas fa-handshake', count: () => (this.d.convenios || []).length },
                 { id: 'pagos', label: 'Pagos', icon: 'fas fa-money-bill-wave' },
-            ];
+                { id: 'ordenes', label: 'Órdenes de trabajo', icon: 'fas fa-clipboard-list', count: () => this.ordenes.filter(o => ['emitida', 'terminada'].includes(o.status) || o.atrasada).length },
+                { id: 'bitacora', label: 'Bitácora', icon: 'fas fa-book', count: () => this.bitacora.filter(n => ['incidencia', 'acuerdo'].includes(n.tipo) && ['pendiente', 'en_proceso'].includes(n.estado)).length },
+            ].filter(t => !['ordenes', 'bitacora'].includes(t.id) || (this.sc && this.sc.estatus !== 'borrador'));
         },
 
         // ---------------------------------------------------------- utilidades
@@ -572,6 +677,7 @@ function contratoApp(asignacionId) {
                     this.camposPct.forEach(c => this.f[c.k] = Number(s[c.k]));
                     this.catalogo = (j.conceptos || []).map(c => ({ _k: ++seq, partida_id: c.partida_id, clave: c.clave, descripcion: c.descripcion, unidad: c.unidad, cantidad: c.cantidad, precio_unitario: c.precio_unitario }));
                 }
+                if (this.sc && this.sc.estatus !== 'borrador') await this.cargarOperacion();
             } catch (e) { this.error(e.message); }
             this.cargando = false;
         },
@@ -771,6 +877,57 @@ function contratoApp(asignacionId) {
             const r = await Swal.fire({ icon: 'warning', title: `¿Cancelar la solicitud ${t.folio}?`, showCancelButton: true, confirmButtonText: 'Cancelar solicitud', cancelButtonText: 'No', confirmButtonColor: '#dc3545' });
             if (r.isConfirmed) await this.ejecutar(() => this.api('DELETE', `/proyectos/api/solicitudes-subcontrato/${t.id}`));
         },
+        // ---------------------------------------------------------- órdenes de trabajo y bitácora
+        async cargarOperacion() {
+            try {
+                const [o, b] = await Promise.all([this.api('GET', `/proyectos/api/subcontratos/${this.sc.id}/ordenes`), this.api('GET', `/proyectos/api/subcontratos/${this.sc.id}/bitacora`)]);
+                this.ordenes = o.ordenes || []; this.bitacora = b.entradas || []; this.tiposBitacora = b.tipos || {};
+            } catch (e) { this.error(e.message); }
+        },
+        badgeOt(s) { return { emitida: 'bg-gray-200 text-gray-700', aceptada: 'bg-cyan-100 text-cyan-800', rechazada: 'bg-red-100 text-red-700', en_proceso: 'bg-blue-100 text-blue-800', terminada: 'bg-amber-100 text-amber-800', verificada: 'bg-green-100 text-green-800', cancelada: 'bg-gray-100 text-gray-400' }[s] || ''; },
+        nuevaOrden() { this.ot = { abierto: true, id: null, titulo: '', descripcion: '', ubicacion: '', prioridad: 'normal', fecha_inicio: hoy(), fecha_fin: '', monto_estimado: '', observaciones: '' }; },
+        editarOrden(o) {
+            this.ot = { abierto: true, id: o.id, titulo: o.titulo, descripcion: o.descripcion || '', ubicacion: o.ubicacion || '', prioridad: o.prioridad, fecha_inicio: o.fecha_inicio || '',
+                fecha_fin: o.fecha_fin || '', monto_estimado: o.monto_estimado ?? '', observaciones: o.observaciones || '' };
+        },
+        async guardarOrden() {
+            const { abierto, id, ...datos } = this.ot;
+            const j = await this.ejecutar(() => id ? this.api('PUT', `/proyectos/api/ordenes-contratista/${id}`, datos) : this.api('POST', `/proyectos/api/subcontratos/${this.sc.id}/ordenes`, datos));
+            if (j) this.ot.abierto = false;
+        },
+        async accionOrden(o, accion) {
+            const cfg = {
+                aceptar: { title: `¿Registrar que el contratista aceptó ${o.folio}?` },
+                avance: { title: 'Avance de ' + o.folio, input: 'range', inputValue: o.avance, inputAttributes: { min: 0, max: 100, step: 5 }, campo: 'avance' },
+                terminar: { title: `¿Marcar ${o.folio} como terminada?`, input: 'textarea', inputPlaceholder: 'Reporte (opcional)', campo: 'reporte' },
+                verificar: { title: `Verificar ${o.folio}`, input: 'textarea', inputPlaceholder: 'Observaciones de la verificación (opcional)', campo: 'observaciones' },
+                regresar: { title: `Regresar ${o.folio} por retrabajo`, input: 'textarea', inputPlaceholder: 'Qué falta o qué se debe corregir', campo: 'observaciones', requerido: true },
+                cancelar: { title: `¿Cancelar ${o.folio}?`, input: 'text', inputPlaceholder: 'Motivo', campo: 'motivo' },
+            }[accion];
+            const r = await Swal.fire({ icon: 'question', title: cfg.title, input: cfg.input, inputValue: cfg.inputValue, inputAttributes: cfg.inputAttributes, inputPlaceholder: cfg.inputPlaceholder,
+                inputValidator: cfg.requerido ? (v) => !v && 'Es obligatorio' : undefined, showCancelButton: true, confirmButtonText: 'Aceptar', cancelButtonText: 'Cancelar', confirmButtonColor: '#083CAE' });
+            if (!r.isConfirmed) return;
+            await this.ejecutar(() => this.api('POST', `/proyectos/api/ordenes-contratista/${o.id}/${accion}`, cfg.campo ? { [cfg.campo]: r.value } : {}));
+        },
+        async guardarBitacora() {
+            const fd = new FormData();
+            ['tipo', 'fecha', 'titulo', 'descripcion', 'personal', 'maquinaria', 'materiales'].forEach(k => fd.append(k, this.bit[k] || ''));
+            [...(this.$refs.fotosBitacora?.files || [])].forEach(f => fd.append('fotos[]', f));
+            try {
+                const r = await fetch(`/proyectos/api/subcontratos/${this.sc.id}/bitacora`, { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token }, body: fd });
+                const j = await r.json().catch(() => ({ success: false, message: 'Error ' + r.status }));
+                if (!r.ok || j.success === false) throw new Error(j.message || (j.errors ? Object.values(j.errors).flat().join('\n') : 'Error ' + r.status));
+                this.ok(j.message);
+                this.bit = { abierto: false, tipo: 'nota', fecha: hoy() };
+                if (this.$refs.fotosBitacora) this.$refs.fotosBitacora.value = '';
+                await this.cargarOperacion();
+            } catch (e) { this.error(e.message); }
+        },
+        async cerrarNota(n) {
+            const r = await Swal.fire({ icon: 'question', title: 'Cerrar ' + (this.tiposBitacora[n.tipo] || '').toLowerCase(), input: 'textarea', inputPlaceholder: 'Cómo se resolvió', showCancelButton: true, confirmButtonText: 'Cerrar', cancelButtonText: 'Cancelar', confirmButtonColor: '#083CAE' });
+            if (r.isConfirmed) await this.ejecutar(() => this.api('POST', `/proyectos/api/bitacora-contrato/${n.id}/estado`, { estado: 'cerrado', nota: r.value }));
+        },
+
         conceptoPago(p) {
             if (p.tipo === 'anticipo') return 'Anticipo';
             if (p.tipo === 'devolucion_fondo') return 'Devolución de fondo de garantía';

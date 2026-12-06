@@ -266,6 +266,14 @@ class Catalogo
                 'variables' => ['contratista', 'pendientes', 'total'],
                 'regla' => ['roles' => $adminPm],
             ],
+            'contratista.portal' => [
+                'nombre' => 'Movimiento del contratista en su portal', 'modulo' => 'contratistas', 'tipo' => 'inmediato', 'nivel' => 'info',
+                'descripcion' => 'El contratista capturó una estimación, cargó una factura o un documento de cumplimiento, respondió una orden de trabajo o escribió en la bitácora desde su portal.',
+                'titulo' => '{contratista}: {accion}',
+                'cuerpo' => '{detalle}',
+                'variables' => ['contratista', 'accion', 'detalle'],
+                'regla' => ['roles' => $adminPm],
+            ],
             'tesoreria.saldo_negativo' => [
                 'nombre' => 'Cuenta bancaria en negativo', 'modulo' => 'tesoreria', 'tipo' => 'diario', 'nivel' => 'danger',
                 'descripcion' => 'Una cuenta bancaria tiene saldo actual negativo.',

@@ -345,7 +345,7 @@ class Subcontratos
                 'autorizar' => $e->estatus === 'revisada' ? ['estatus' => 'autorizada', 'autorizada_por' => auth()->id(), 'autorizada_at' => now()]
                     : throw new RuntimeException('La estimación debe estar revisada para autorizarse'),
                 'rechazar' => in_array($e->estatus, ['revisada', 'autorizada'], true) && $pagado <= 0
-                    ? ['estatus' => 'borrador', 'motivo_rechazo' => trim((string) $motivo) ?: 'Sin motivo', 'revisada_por' => null, 'revisada_at' => null,
+                    ? ['estatus' => 'borrador', 'motivo_rechazo' => trim((string) $motivo) ?: 'Sin motivo', 'rechazos' => (int) $e->rechazos + 1, 'revisada_por' => null, 'revisada_at' => null,
                         'autorizada_por' => null, 'autorizada_at' => null]
                     : throw new RuntimeException($pagado > 0 ? 'La estimación ya tiene pagos o solicitudes en Tesorería' : 'Solo se rechaza una estimación revisada o autorizada'),
                 'cancelar' => $e->estatus !== 'cancelada' && $e->estatus !== 'pagada' && $pagado <= 0

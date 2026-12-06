@@ -148,7 +148,7 @@ class Cumplimiento
     {
         return ['id' => $d->id, 'nombre_original' => $d->nombre_original, 'fecha_emision' => $d->fecha_emision, 'fecha_vencimiento' => $d->fecha_vencimiento,
             'periodo' => $d->periodo, 'folio' => $d->folio, 'resultado' => $d->resultado, 'estatus' => $d->estatus, 'motivo_rechazo' => $d->motivo_rechazo,
-            'observaciones' => $d->observaciones, 'subido' => $d->fecha_subida ?? $d->created_at, 'revisado_at' => $d->revisado_at];
+            'observaciones' => $d->observaciones, 'subido' => $d->fecha_subida ?? $d->created_at, 'revisado_at' => $d->revisado_at, 'origen' => $d->origen ?? 'erp'];
     }
 
     private static function textoBloqueo(array $f): string

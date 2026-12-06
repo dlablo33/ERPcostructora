@@ -11,6 +11,7 @@
                         <a href="{{ route('proyectos.contratistas.index') }}" class="text-sm text-blue-700 hover:underline"><i class="fas fa-arrow-left"></i> Contratistas</a>
                         <h2 style="color:#083CAE; font-weight:bold; margin:0; font-size:22px;"><i class="fas fa-user-shield"></i> Cumplimiento · {{ $contratista->nombre_comercial }}</h2>
                         <div class="text-sm text-gray-600">{{ $contratista->codigo }} @if($contratista->rfc) · RFC {{ $contratista->rfc }} @else · <span class="text-red-600">sin RFC</span> @endif</div>
+                        <a href="{{ route('proyectos.contratistas.desempeno', $contratista->id) }}" class="text-sm text-blue-700 hover:underline"><i class="fas fa-star-half-alt"></i> Desempeño y evaluaciones</a>
                     </div>
                     <div x-show="d.semaforo" class="flex items-center gap-3 rounded-lg border-2 px-4 py-2" :class="claseSemaforo(d.semaforo)">
                         <i class="fas fa-circle text-2xl"></i>
@@ -112,7 +113,7 @@
                                         <td class="p-2">
                                             <template x-if="r.pendiente">
                                                 <div>
-                                                    <a :href="'/proyectos/api/documentos-cumplimiento/' + r.pendiente.id + '/archivo'" target="_blank" class="text-blue-700" x-text="r.pendiente.nombre_original"></a>
+                                                    <a :href="'/proyectos/api/documentos-cumplimiento/' + r.pendiente.id + '/archivo'" target="_blank" class="text-blue-700" x-text="r.pendiente.nombre_original"></a><span x-show="r.pendiente.origen === 'portal'" class="ml-1 rounded bg-purple-100 px-1 text-[10px] font-semibold text-purple-700">PORTAL</span>
                                                     <div class="mt-1 flex gap-1">
                                                         <button @click="revisar(r.pendiente, 'aprobar')" class="rounded bg-green-600 px-2 py-0.5 text-white"><i class="fas fa-check"></i> Aprobar</button>
                                                         <button @click="revisar(r.pendiente, 'rechazar')" class="rounded bg-red-600 px-2 py-0.5 text-white"><i class="fas fa-times"></i></button>
@@ -148,6 +149,40 @@
                             <div x-show="!d.otros?.length" class="text-sm text-gray-500">Ninguno.</div>
                         </div>
                     </div>
+
+                    {{-- Portal del contratista --}}
+                    <div class="mt-6 rounded border border-purple-200 bg-white p-4">
+                        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-[#083CAE]"><i class="fas fa-door-open"></i> Portal del contratista</h4>
+                                <div class="text-xs text-gray-600">Enlace personal para que el contratista capture estimaciones, cargue sus CFDI y documentos (quedan pendientes de revisión), atienda órdenes de trabajo y escriba en la bitácora. No necesita usuario del ERP.</div>
+                            </div>
+                            <button @click="acc.abierto = !acc.abierto" class="rounded bg-purple-700 px-3 py-2 text-sm font-semibold text-white"><i class="fas fa-link"></i> Generar enlace</button>
+                        </div>
+                        <div x-show="acc.abierto" class="mb-3 grid grid-cols-1 items-end gap-3 rounded bg-purple-50 p-3 md:grid-cols-6">
+                            <div class="md:col-span-2"><label class="text-xs font-semibold text-gray-600">Persona del contratista *</label><input x-model="acc.nombre" class="w-full rounded border-gray-300 text-sm" placeholder="Nombre de quien lo usará"></div>
+                            <div class="md:col-span-2"><label class="text-xs font-semibold text-gray-600">Correo</label><input type="email" x-model="acc.email" class="w-full rounded border-gray-300 text-sm"></div>
+                            <div><label class="text-xs font-semibold text-gray-600">Vigencia (días)</label><input type="number" min="1" max="365" x-model.number="acc.dias" class="w-full rounded border-gray-300 text-right text-sm"></div>
+                            <div><label class="flex items-center gap-1 text-xs"><input type="checkbox" x-model="acc.enviar" :disabled="!acc.email"> Enviar por correo</label>
+                                <button @click="generarAcceso()" class="mt-1 w-full rounded bg-purple-700 px-3 py-2 text-sm font-semibold text-white">Generar</button></div>
+                        </div>
+                        <table class="w-full text-xs">
+                            <thead class="bg-gray-100"><tr><th class="p-2 text-left">Persona</th><th class="p-2">Vence</th><th class="p-2">Último acceso</th><th class="p-2">Entradas</th><th class="p-2">Estado</th><th class="p-2"></th></tr></thead>
+                            <tbody>
+                                <template x-for="a in accesos" :key="a.id">
+                                    <tr class="border-b">
+                                        <td class="p-2"><b x-text="a.nombre"></b> <span class="text-gray-500" x-text="a.email || ''"></span><div class="text-[10px] text-gray-400" x-text="'Generó ' + (a.genero || '—') + ' · ' + fecha(a.created_at)"></div></td>
+                                        <td class="p-2 text-center" x-text="fecha(a.expira_at)"></td>
+                                        <td class="p-2 text-center" x-text="a.ultimo_acceso_at ? fecha(a.ultimo_acceso_at) + ' ' + String(a.ultimo_acceso_at).slice(11, 16) : 'Nunca'"></td>
+                                        <td class="p-2 text-center" x-text="a.accesos"></td>
+                                        <td class="p-2 text-center"><span class="rounded px-2 py-0.5 font-semibold" :class="a.vigente ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500'" x-text="a.revocado_at ? 'Revocado' : (a.vigente ? 'Vigente' : 'Vencido')"></span></td>
+                                        <td class="p-2 text-right"><button x-show="a.vigente" @click="revocarAcceso(a)" class="rounded border border-red-500 px-2 py-0.5 text-red-600">Revocar</button></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                        <div x-show="!accesos.length" class="py-3 text-center text-sm text-gray-500">Sin accesos generados.</div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -160,6 +195,7 @@ function cumplimientoApp(id) {
     const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
     return {
         id, cargando: true, d: {}, cfg: {}, form: { abierto: false }, subiendo: false, abierto: null,
+        accesos: [], acc: { abierto: false, nombre: '', email: '', dias: 90, enviar: true },
         money(v) { return '$' + (Number(v) || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
         fecha(v) { if (!v) return ''; const [y, m, dd] = String(v).slice(0, 10).split('-'); return `${dd}/${m}/${y}`; },
         etiquetaCuatri(p) { const [y, c] = p.split('-'); return { C1: 'Ene–Abr', C2: 'May–Ago', C3: 'Sep–Dic' }[c] + ' ' + y; },
@@ -182,6 +218,7 @@ function cumplimientoApp(id) {
             try {
                 this.d = await this.api('GET', `/proyectos/api/contratistas/${this.id}/cumplimiento`);
                 this.cfg = { tipo_persona: this.d.contratista.tipo_persona || '', requiere_repse: !!this.d.contratista.requiere_repse };
+                this.accesos = (await this.api('GET', `/proyectos/api/contratistas/${this.id}/portal-accesos`)).accesos || [];
             } catch (e) { this.error(e.message); }
             this.cargando = false;
         },
@@ -216,6 +253,23 @@ function cumplimientoApp(id) {
             const r = await Swal.fire({ icon: 'warning', title: '¿Borrar el documento?', showCancelButton: true, confirmButtonText: 'Borrar', cancelButtonText: 'No', confirmButtonColor: '#dc3545' });
             if (!r.isConfirmed) return;
             try { const j = await this.api('DELETE', `/proyectos/api/documentos-cumplimiento/${doc.id}`); this.ok(j.message); await this.cargar(); } catch (e) { this.error(e.message); }
+        },
+        async generarAcceso() {
+            try {
+                const j = await this.api('POST', `/proyectos/api/contratistas/${this.id}/portal-accesos`, { nombre: this.acc.nombre, email: this.acc.email, dias: this.acc.dias, enviar: this.acc.enviar && !!this.acc.email });
+                this.acc = { abierto: false, nombre: '', email: '', dias: 90, enviar: true };
+                await this.cargar();
+                await Swal.fire({ icon: 'success', title: j.message, confirmButtonColor: '#083CAE', width: 640,
+                    html: '<p class="text-sm mb-2">Este enlace solo se muestra ahora. Cópialo y compártelo con la persona del contratista (vence el ' + this.fecha(j.expira) + ').</p>'
+                        + '<input id="enlacePortal" readonly class="w-full rounded border px-2 py-1 text-xs" value="' + j.url + '">',
+                    confirmButtonText: '<i class="fas fa-copy"></i> Copiar y cerrar',
+                    preConfirm: () => { const i = document.getElementById('enlacePortal'); i.select(); navigator.clipboard?.writeText(i.value).catch(() => document.execCommand('copy')); } });
+            } catch (e) { this.error(e.message); }
+        },
+        async revocarAcceso(a) {
+            const r = await Swal.fire({ icon: 'warning', title: `¿Revocar el acceso de ${a.nombre}?`, text: 'El enlace deja de funcionar de inmediato.', showCancelButton: true, confirmButtonText: 'Revocar', cancelButtonText: 'No', confirmButtonColor: '#dc3545' });
+            if (!r.isConfirmed) return;
+            try { const j = await this.api('DELETE', `/proyectos/api/portal-accesos/${a.id}`); this.ok(j.message); await this.cargar(); } catch (e) { this.error(e.message); }
         },
         async guardarCfg() {
             try { const j = await this.api('PUT', `/proyectos/api/contratistas/${this.id}/cumplimiento`, this.cfg); this.ok(j.message); await this.cargar(); } catch (e) { this.error(e.message); }

@@ -1131,6 +1131,21 @@ Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(func
         Route::get('/documentos-cumplimiento/{id}/archivo', [App\Http\Controllers\CumplimientoContratistaController::class, 'descargar'])->where('id', '[0-9]+')->name('api.cumplimiento.descargar');
         Route::delete('/documentos-cumplimiento/{id}', [App\Http\Controllers\CumplimientoContratistaController::class, 'eliminar'])->where('id', '[0-9]+')->name('api.cumplimiento.eliminar');
         Route::post('/documentos-cumplimiento/{id}/{accion}', [App\Http\Controllers\CumplimientoContratistaController::class, 'revisar'])->where(['id' => '[0-9]+', 'accion' => 'aprobar|rechazar'])->name('api.cumplimiento.revisar');
+        // Contratistas fase 4: órdenes de trabajo, bitácora del contrato, desempeño y accesos al portal
+        Route::get('/subcontratos/{id}/ordenes', [App\Http\Controllers\ContratistaOperacionController::class, 'ordenes'])->where('id', '[0-9]+')->name('api.subcontratos.ordenes');
+        Route::post('/subcontratos/{id}/ordenes', [App\Http\Controllers\ContratistaOperacionController::class, 'crearOrden'])->where('id', '[0-9]+')->name('api.subcontratos.ordenes.store');
+        Route::put('/ordenes-contratista/{id}', [App\Http\Controllers\ContratistaOperacionController::class, 'actualizarOrden'])->where('id', '[0-9]+')->name('api.ordenes-contratista.update');
+        Route::get('/ordenes-contratista/{id}/pdf', [App\Http\Controllers\ContratistaOperacionController::class, 'pdfOrden'])->where('id', '[0-9]+')->name('api.ordenes-contratista.pdf');
+        Route::post('/ordenes-contratista/{id}/{accion}', [App\Http\Controllers\ContratistaOperacionController::class, 'accionOrden'])->where(['id' => '[0-9]+', 'accion' => 'aceptar|rechazar|avance|terminar|verificar|regresar|cancelar'])->name('api.ordenes-contratista.accion');
+        Route::get('/subcontratos/{id}/bitacora', [App\Http\Controllers\ContratistaOperacionController::class, 'bitacora'])->where('id', '[0-9]+')->name('api.subcontratos.bitacora');
+        Route::post('/subcontratos/{id}/bitacora', [App\Http\Controllers\ContratistaOperacionController::class, 'registrarBitacora'])->where('id', '[0-9]+')->name('api.subcontratos.bitacora.store');
+        Route::post('/bitacora-contrato/{id}/estado', [App\Http\Controllers\ContratistaOperacionController::class, 'estadoBitacora'])->where('id', '[0-9]+')->name('api.bitacora-contrato.estado');
+        Route::get('/contratistas/{id}/desempeno', [App\Http\Controllers\ContratistaOperacionController::class, 'desempeno'])->where('id', '[0-9]+')->name('api.contratistas.desempeno');
+        Route::post('/contratistas/{id}/evaluaciones', [App\Http\Controllers\ContratistaOperacionController::class, 'evaluar'])->where('id', '[0-9]+')->name('api.contratistas.evaluaciones.store');
+        Route::delete('/evaluaciones-contratista/{id}', [App\Http\Controllers\ContratistaOperacionController::class, 'eliminarEvaluacion'])->where('id', '[0-9]+')->name('api.evaluaciones-contratista.destroy');
+        Route::get('/contratistas/{id}/portal-accesos', [App\Http\Controllers\ContratistaOperacionController::class, 'accesos'])->where('id', '[0-9]+')->name('api.contratistas.portal-accesos');
+        Route::post('/contratistas/{id}/portal-accesos', [App\Http\Controllers\ContratistaOperacionController::class, 'generarAcceso'])->where('id', '[0-9]+')->name('api.contratistas.portal-accesos.store');
+        Route::delete('/portal-accesos/{id}', [App\Http\Controllers\ContratistaOperacionController::class, 'revocarAcceso'])->where('id', '[0-9]+')->name('api.portal-accesos.destroy');
     });
 
     Route::get('/contratistas', [App\Http\Controllers\ContratistaController::class, 'indexContratistasView'])->name('contratistas.index');
@@ -1140,6 +1155,7 @@ Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(func
     Route::get('/contratistas/asignaciones/{id}/contrato', [App\Http\Controllers\SubcontratoController::class, 'vista'])->where('id', '[0-9]+')->name('contratistas.contrato');
     Route::get('/contratistas/{id}/estado-cuenta', [App\Http\Controllers\SubcontratoController::class, 'estadoCuenta'])->where('id', '[0-9]+')->name('contratistas.estado-cuenta');
     Route::get('/contratistas/{id}/cumplimiento', [App\Http\Controllers\CumplimientoContratistaController::class, 'vista'])->where('id', '[0-9]+')->name('contratistas.cumplimiento');
+    Route::get('/contratistas/{id}/desempeno', [App\Http\Controllers\ContratistaOperacionController::class, 'vistaDesempeno'])->where('id', '[0-9]+')->name('contratistas.desempeno');
 
     Route::get('/cartera', [ProyectoController::class, 'index'])->name('cartera');
     Route::get('/dashboard', [ProyectoController::class, 'dashboard'])->name('dashboard');
@@ -2332,3 +2348,24 @@ Route::get('/rh/finiquito/{id}/pdf', [FiniquitoController::class, 'generarPDF'])
 
 
 require __DIR__.'/auth.php';
+
+// Portal del contratista: acceso por enlace personal, sin usuario del ERP
+Route::prefix('portal-contratista')->name('portal-contratista.')->group(function () {
+    Route::get('/acceso/{token}', [App\Http\Controllers\PortalContratistaController::class, 'entrar'])->middleware('throttle:10,1')->name('entrar');
+    Route::middleware([App\Http\Middleware\PortalContratista::class, 'throttle:120,1'])->group(function () {
+        Route::get('/', [App\Http\Controllers\PortalContratistaController::class, 'inicio'])->name('inicio');
+        Route::post('/salir', [App\Http\Controllers\PortalContratistaController::class, 'salir'])->name('salir');
+        Route::get('/api/resumen', [App\Http\Controllers\PortalContratistaController::class, 'resumen'])->name('resumen');
+        Route::get('/api/contratos/{id}', [App\Http\Controllers\PortalContratistaController::class, 'contrato'])->where('id', '[0-9]+')->name('contrato');
+        Route::post('/api/contratos/{id}/estimaciones/preview', [App\Http\Controllers\PortalContratistaController::class, 'previsualizar'])->where('id', '[0-9]+')->name('estimaciones.preview');
+        Route::post('/api/contratos/{id}/estimaciones', [App\Http\Controllers\PortalContratistaController::class, 'guardarEstimacion'])->where('id', '[0-9]+')->name('estimaciones.store');
+        Route::put('/api/estimaciones/{id}', [App\Http\Controllers\PortalContratistaController::class, 'actualizarEstimacion'])->where('id', '[0-9]+')->name('estimaciones.update');
+        Route::get('/estimaciones/{id}/pdf', [App\Http\Controllers\PortalContratistaController::class, 'pdfEstimacion'])->where('id', '[0-9]+')->name('estimaciones.pdf');
+        Route::post('/api/contratos/{id}/facturas', [App\Http\Controllers\PortalContratistaController::class, 'cargarFactura'])->where('id', '[0-9]+')->name('facturas.store');
+        Route::post('/api/contratos/{id}/bitacora', [App\Http\Controllers\PortalContratistaController::class, 'bitacora'])->where('id', '[0-9]+')->name('bitacora.store');
+        Route::post('/api/documentos', [App\Http\Controllers\PortalContratistaController::class, 'subirDocumento'])->name('documentos.store');
+        Route::get('/documentos/{id}', [App\Http\Controllers\PortalContratistaController::class, 'archivoDocumento'])->where('id', '[0-9]+')->name('documentos.archivo');
+        Route::post('/api/ordenes/{id}/{accion}', [App\Http\Controllers\PortalContratistaController::class, 'accionOrden'])->where(['id' => '[0-9]+', 'accion' => 'aceptar|rechazar|avance|terminar'])->name('ordenes.accion');
+        Route::get('/estado-cuenta', [App\Http\Controllers\PortalContratistaController::class, 'estadoCuenta'])->name('estado-cuenta');
+    });
+});
