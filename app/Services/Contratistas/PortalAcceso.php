@@ -35,7 +35,9 @@ class PortalAcceso
         $url = route('portal-contratista.entrar', $token);
         $enviado = null;
         if ($email && filter_var($d['enviar'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
-            $enviado = self::enviar($email, $nombre, $con->nombre_comercial, $url, $dias);
+            $info = \App\Models\Config\CompanyInfo::first();
+            $empresa = $info?->nombre_comercial ?: ($info?->razon_social ?: config('app.name'));   // quien contrata, no el contratista
+            $enviado = self::enviar($email, $nombre, $empresa, $url, $dias);
         }
         return ['id' => $id, 'url' => $url, 'expira' => now()->addDays($dias)->toDateString(), 'enviado' => $enviado];
     }
@@ -96,6 +98,41 @@ class PortalAcceso
         $a = DB::table('contratista_portal_accesos')->where('id', (int) $s['acceso_id'])->first();
         if (!$a || $a->revocado_at || $a->expira_at <= now()->toDateTimeString() || (int) $a->contratista_id !== (int) ($s['contratista_id'] ?? 0)) return null;
         return $a;
+    }
+
+    /**
+     * Avisa por correo al contratista que tiene una orden de trabajo por responder. Va a los correos de sus
+     * accesos vigentes; el enlace no se puede reenviar (solo guardamos su hash), así que entra con el que ya tiene.
+     * @return int correos enviados
+     */
+    public static function avisarOrden(int $otId, bool $reemitida = false): int
+    {
+        $ot = DB::table('ordenes_trabajo_contratista as o')->join('subcontratos as s', 's.id', '=', 'o.subcontrato_id')
+            ->leftJoin('proyectos as p', 'p.id', '=', 's.proyecto_id')->where('o.id', $otId)
+            ->first(['o.*', 's.folio as contrato', 'p.nombre as proyecto']);
+        if (!$ot) return 0;
+        $correos = DB::table('contratista_portal_accesos')->where('contratista_id', $ot->contratista_id)->whereNull('revocado_at')
+            ->where('expira_at', '>', now())->whereNotNull('email')->get(['nombre', 'email'])->unique('email');
+        if ($correos->isEmpty()) return 0;
+        $f = fn ($v) => $v ? \Carbon\Carbon::parse($v)->format('d/m/Y') : 'sin fecha';
+        $enviados = 0;
+        try {
+            [$mailer, $from, $fromName] = Notificador::mailer();
+            foreach ($correos as $c) {
+                $cuerpo = "Hola {$c->nombre}:\n\n" . ($reemitida ? 'Se corrigió y se te volvió a enviar' : 'Tienes una nueva') . " orden de trabajo por responder:\n\n"
+                    . "  {$ot->folio} · {$ot->titulo}\n  Proyecto: {$ot->proyecto} · contrato {$ot->contrato}\n"
+                    . ($ot->ubicacion ? "  Ubicación: {$ot->ubicacion}\n" : '') . "  Prioridad: {$ot->prioridad} · Inicio: {$f($ot->fecha_inicio)} · Compromiso: {$f($ot->fecha_fin)}\n\n"
+                    . "Entra a tu portal de contratistas con tu enlace personal para aceptarla o rechazarla.\n";
+                $mailer->raw($cuerpo, function ($m) use ($c, $from, $fromName, $ot) {
+                    $m->to($c->email)->subject("Orden de trabajo {$ot->folio}: {$ot->titulo}");
+                    if ($from) $m->from($from, $fromName);
+                });
+                $enviados++;
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Portal contratista: no se avisó la orden ' . $ot->folio . ': ' . $e->getMessage());
+        }
+        return $enviados;
     }
 
     /** Aviso al ERP de lo que hizo el contratista en su portal. */

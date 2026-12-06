@@ -27,7 +27,7 @@ class OrdenesTrabajo
         $sc = Subcontratos::sc($subcontratoId);
         if ($sc->estatus !== 'vigente') throw new RuntimeException('Las órdenes de trabajo se emiten sobre contratos vigentes');
         $datos = self::datos($d);
-        return DB::transaction(function () use ($sc, $datos) {
+        $id = DB::transaction(function () use ($sc, $datos) {
             $id = DB::table('ordenes_trabajo_contratista')->insertGetId($datos + [
                 'asignacion_id' => $sc->asignacion_id, 'subcontrato_id' => $sc->id, 'contratista_id' => $sc->contratista_id,
                 'folio' => 'OT-TMP-' . uniqid(), 'fecha_emision' => now()->toDateString(), 'status' => 'emitida',
@@ -37,6 +37,8 @@ class OrdenesTrabajo
             DB::table('ordenes_trabajo_contratista')->where('id', $id)->update(['folio' => self::folioLibre($sc->folio, $n)]);
             return $id;
         });
+        PortalAcceso::avisarOrden($id);
+        return $id;
     }
 
     /** Solo se edita mientras el contratista no la ha aceptado; si estaba rechazada se vuelve a emitir. */
@@ -47,6 +49,7 @@ class OrdenesTrabajo
         DB::table('ordenes_trabajo_contratista')->where('id', $id)->update(self::datos($d) + [
             'status' => 'emitida', 'motivo_rechazo' => null, 'fecha_emision' => now()->toDateString(), 'updated_at' => now(),
         ]);
+        PortalAcceso::avisarOrden($id, true);
     }
 
     /**

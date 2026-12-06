@@ -97,7 +97,7 @@ class Desempeno
         $plazo -= min(2, $i['ot_vencidas'] * 0.5);
         $calidad = 10.0;
         if ($i['estimaciones'] > 0) $calidad -= 3 * $i['estimaciones_con_rechazo'] / $i['estimaciones'];
-        if ($i['ot_cerradas'] > 0) $calidad -= min(4, 4 * $i['ot_regresos'] / $i['ot_cerradas']);
+        if ($i['ot_cerradas'] > 0) $calidad -= min(4, 2 * $i['ot_regresos'] / $i['ot_cerradas']);   // un retrabajo por orden resta 2
         $seguridad = 10 - min(6, $i['incidencias'] * 1.0) - min(2, $i['incidencias_abiertas'] * 0.5);
         $comunicacion = 10 - min(3, $i['ot_rechazadas'] * 1.0) - ($i['cumplimiento'] === 'rojo' ? 2 : ($i['cumplimiento'] === 'amarillo' ? 1 : 0));
         return ['calidad' => $acotar($calidad), 'cumplimiento' => $acotar($plazo), 'seguridad' => $acotar($seguridad), 'comunicacion' => $acotar($comunicacion)];
