@@ -980,7 +980,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     await window.cargarPuestosPorArea();
                     document.getElementById('modalCatPuestoId').value = e.cat_puesto_id ?? '';
                     document.getElementById('modalSueldo').value = e.sueldo ?? '';
-                    document.getElementById('modalCoordinadorId').value = e.coordinador_id ?? '';
+                    document.getElementById('modalCoordinadorId').value = e.coordinador_plantilla_id ?? '';
 
                     document.getElementById('modalOperador').checked = e.operador || false;
                     toggleCamposOperador();
@@ -1069,7 +1069,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     const tipoLicenciaNombre = e.tipo_licencia?.nombre || e.tipo_licencia_nombre || (typeof e.tipo_licencia === 'string' ? e.tipo_licencia : '-');
                     const bancoNombre = e.banco?.nombre_corto || e.banco?.nombre || e.banco_nombre || (typeof e.banco === 'string' ? e.banco : '-');
                     const tipoCuentaNombre = e.tipo_cuenta?.descripcion || e.tipo_cuenta_nombre || (typeof e.tipo_cuenta === 'string' ? e.tipo_cuenta : '-');
-                    const coordinadorNombre = e.coordinador?.name || e.coordinador_nombre || (typeof e.coordinador === 'string' ? e.coordinador : '-');
+                    const coordinadorNombre = [e.coordinador?.nombre, e.coordinador?.apellido_paterno, e.coordinador?.apellido_materno].filter(Boolean).join(' ') || e.coordinador_nombre || (typeof e.coordinador === 'string' ? e.coordinador : '-');
                     const paisNombre = e.pais?.nombre || e.pais_nombre || (typeof e.pais === 'string' ? e.pais : '-');
 
                     const formatearTamanio = (b) => {
@@ -1275,7 +1275,7 @@ document.addEventListener('DOMContentLoaded', function() {
             'cat_area_id': document.getElementById('modalCatAreaId')?.value || '',
             'cat_puesto_id': document.getElementById('modalCatPuestoId')?.value || '',
             'sueldo': document.getElementById('modalSueldo')?.value || '',
-            'coordinador_id': document.getElementById('modalCoordinadorId')?.value || ''
+            'coordinador_plantilla_id': document.getElementById('modalCoordinadorId')?.value || ''
         };
 
         for (const [key, value] of Object.entries(camposLaborales)) {

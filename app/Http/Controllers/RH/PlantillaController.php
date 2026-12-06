@@ -10,7 +10,6 @@ use App\Models\CatTipoOperador;
 use App\Models\CatTipoLicencia;
 use App\Models\CatBanco;
 use App\Models\CatTipoCuenta;
-use App\Models\User;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use App\Exports\TablaExport;
@@ -211,7 +210,7 @@ class PlantillaController extends Controller
     }
 
     /**
-     * Get all coordinadores for select (usuarios del sistema)
+     * Get active employees for the coordinator selector
      */
     public function getCoordinadores(Request $request)
     {
@@ -234,53 +233,15 @@ class PlantillaController extends Controller
     }
 
     /**
-     * Get list of coordinadores (users with coordinator roles)
-     * Helper method to get coordinadores from User model
+     * Get coordinators from the personnel roster
      */
     private function getCoordinadoresList()
     {
-        // Obtener usuarios del sistema que tengan rol de coordinador o administrador
-        $coordinadores = User::select('id', 'name', 'email', 'empleado', 'rol')
-            ->whereNull('deleted_at')
-            ->where('estatus', 'Activo')
-            ->where(function($query) {
-                $query->where('rol', 'Coordinador')
-                      ->orWhere('rol', 'Administrador')
-                      ->orWhere('rol', 'Supervisor')
-                      ->orWhere('rol', 'Gerente'); // Ajusta según tus roles
-            })
-            ->orderBy('name')
-            ->get()
-            ->map(function($user) {
-                // Formatear nombre completo con información adicional
-                $nombreCompleto = $user->name;
-                
-                // Agregar información de empleado si existe
-                if ($user->empleado) {
-                    $nombreCompleto .= " (Empleado: {$user->empleado})";
-                }
-                
-                // Agregar rol si no es coordinador
-                if ($user->rol && $user->rol !== 'Coordinador') {
-                    $nombreCompleto .= " - {$user->rol}";
-                }
-                
-                return [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'nombre_completo' => $nombreCompleto,
-                    'email' => $user->email,
-                    'rol' => $user->rol,
-                    'empleado' => $user->empleado
-                ];
-            });
-
-        Log::info('Lista de coordinadores obtenida:', [
-            'count' => $coordinadores->count(),
-            'roles' => $coordinadores->pluck('rol')->unique()->values()
-        ]);
-
-        return $coordinadores;
+        return Plantilla::activos()->orderBy('nombre')
+            ->get(['plantilla_id', 'nombre', 'apellido_paterno', 'apellido_materno'])
+            ->map(fn (Plantilla $persona) => [
+                'id' => $persona->getKey(), 'nombre_completo' => $persona->nombre_completo,
+            ]);
     }
 
     /**
@@ -293,17 +254,6 @@ class PlantillaController extends Controller
             DB::beginTransaction();
             
             Log::info('=== INICIO CREACIÓN EMPLEADO ===');
-            
-            // Validar que coordinador_id exista en users si se proporciona
-            if ($request->has('coordinador_id') && !empty($request->coordinador_id)) {
-                $coordinadorExists = User::where('id', $request->coordinador_id)
-                                         ->whereNull('deleted_at')
-                                         ->exists();
-                
-                if (!$coordinadorExists) {
-                    throw new \Exception('El coordinador seleccionado no existe o no está activo');
-                }
-            }
             
             // Obtener datos del request
             $data = $this->prepareData($request);
@@ -390,7 +340,7 @@ class PlantillaController extends Controller
                 'tipoLicencia',
                 'banco',
                 'tipoCuenta',
-                'coordinador', // Ahora carga la relación con User
+                'coordinador:plantilla_id,nombre,apellido_paterno,apellido_materno',
                 'pais',
                 'estadoRel',
                 'municipioRel',
@@ -423,7 +373,7 @@ class PlantillaController extends Controller
                 'tipo_cuenta' => $plantilla->tipoCuenta?->descripcion,
                 'area' => $plantilla->area?->nombre,
                 'puesto' => $plantilla->puesto?->nombre,
-                'coordinador' => $plantilla->coordinador?->name
+                'coordinador' => $plantilla->coordinador?->nombre_completo
             ]);
             
             if ($request->wantsJson() || $request->is('api/*')) {
@@ -461,17 +411,6 @@ class PlantillaController extends Controller
             
             Log::info('=== INICIO ACTUALIZACIÓN EMPLEADO ===');
             Log::info('ID recibido: ' . $id);
-            
-            // Validar que coordinador_id exista en users si se proporciona
-            if ($request->has('coordinador_id') && !empty($request->coordinador_id)) {
-                $coordinadorExists = User::where('id', $request->coordinador_id)
-                                         ->whereNull('deleted_at')
-                                         ->exists();
-                
-                if (!$coordinadorExists) {
-                    throw new \Exception('El coordinador seleccionado no existe o no está activo');
-                }
-            }
             
             if (is_numeric($id)) {
                 $id = (int) $id;
@@ -584,7 +523,7 @@ class PlantillaController extends Controller
             'correo', 'celular', 'contacto_emergencia', 'numero_emergencia', 'calle', 'num_exterior', 'num_interior',
             'satcat_codigos_postales_codigo_postal', 'satcat_paises_clave', 'estado', 'municipio',
             'satcat_colonias_clave', 'satcat_localidades_clave', 'cat_area_id', 'cat_puesto_id', 'sueldo',
-            'coordinador_id', 'operador', 'cat_tipo_operador_id', 'cat_tipo_licencia_id', 'numero_licencia',
+            'coordinador_plantilla_id', 'operador', 'cat_tipo_operador_id', 'cat_tipo_licencia_id', 'numero_licencia',
             'vencimiento_licencia', 'satcat_nomina_contratos_clave', 'satcat_nomina_jornadas_clave',
             'satcat_nomina_periodicidades_clave', 'satcat_nomina_regimenes_clave', 'cat_bancos_clave',
             'cat_tipo_cuenta_id', 'cuenta', 'propietario', 'cuenta_sucursal', 'dias_vacaciones', 'prima_vacacional',
@@ -610,7 +549,7 @@ class PlantillaController extends Controller
             'numero_empleado_interno' => ['nullable', 'string', 'max:50', $numeroEmpleado],
             'cat_area_id' => 'nullable|integer|exists:areas,id',
             'cat_puesto_id' => 'nullable|integer|exists:puestos,id',
-            'coordinador_id' => 'nullable|integer|exists:users,id',
+            'coordinador_plantilla_id' => ['nullable', 'integer', Rule::exists('plantillas', 'plantilla_id')->whereNull('deleted_at')],
             'cat_tipo_operador_id' => 'nullable|integer',
             'cat_tipo_licencia_id' => 'nullable|integer',
             'cat_tipo_cuenta_id' => 'nullable|integer',
@@ -635,6 +574,9 @@ class PlantillaController extends Controller
         }
         $data = Validator::make($data, $reglas)->validate();
 
+        if ($actual && !empty($data['coordinador_plantilla_id']) && (int) $data['coordinador_plantilla_id'] === (int) $actual->getKey()) {
+            throw ValidationException::withMessages(['coordinador_plantilla_id' => 'El empleado no puede ser su propio coordinador.']);
+        }
         if (array_key_exists('cat_area_id', $data) || array_key_exists('cat_puesto_id', $data)) {
             $area = array_key_exists('cat_area_id', $data) ? $data['cat_area_id'] : $actual?->cat_area_id;
             $puesto = array_key_exists('cat_puesto_id', $data) ? $data['cat_puesto_id'] : $actual?->cat_puesto_id;
@@ -650,12 +592,13 @@ class PlantillaController extends Controller
     {
         return Plantilla::query()->leftJoin('areas', 'plantillas.cat_area_id', '=', 'areas.id')
             ->leftJoin('puestos', 'plantillas.cat_puesto_id', '=', 'puestos.id')
-            ->leftJoin('users', 'plantillas.coordinador_id', '=', 'users.id')
+            ->leftJoin('plantillas as supervisores', 'plantillas.coordinador_plantilla_id', '=', 'supervisores.plantilla_id')
             ->select([
                 'plantillas.plantilla_id', 'plantillas.numero_empleado_interno', 'plantillas.nombre',
                 'plantillas.apellido_paterno', 'plantillas.apellido_materno', 'plantillas.estatus', 'plantillas.operador',
-                'areas.nombre as area_nombre', 'puestos.nombre as puesto_nombre', 'users.name as coordinador_nombre',
-            ])->orderBy('plantillas.nombre')->orderBy('plantillas.plantilla_id');
+                'areas.nombre as area_nombre', 'puestos.nombre as puesto_nombre',
+                        ])->selectRaw("NULLIF(TRIM(CONCAT(supervisores.nombre, ' ', supervisores.apellido_paterno, ' ', supervisores.apellido_materno)), '') AS coordinador_nombre")
+            ->orderBy('plantillas.nombre')->orderBy('plantillas.plantilla_id');
     }
 
     private function processDocuments(Request $request, Plantilla $plantilla, array &$archivosNuevos): void
