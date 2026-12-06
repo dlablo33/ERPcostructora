@@ -210,6 +210,22 @@ class Catalogo
                 'variables' => ['folio', 'nombre', 'cliente', 'monto', 'cuando', 'cierre'],
                 'regla' => ['roles' => $admin, 'push' => true],
             ],
+            'licitacion.evento_proximo' => [
+                'nombre' => 'Evento de licitación próximo', 'modulo' => 'ventas', 'tipo' => 'diario', 'nivel' => 'warning',
+                'descripcion' => 'Visita al sitio, junta de aclaraciones, presentación, fallo o firma de una licitación en los próximos 2 días.',
+                'titulo' => '{evento} de {folio} {cuando}',
+                'cuerpo' => '{nombre} · {fecha}{lugar}',
+                'variables' => ['folio', 'nombre', 'evento', 'fecha', 'lugar', 'cuando'],
+                'regla' => ['roles' => $admin, 'push' => true],
+            ],
+            'licitacion.garantia_por_vencer' => [
+                'nombre' => 'Garantía de licitación por vencer', 'modulo' => 'ventas', 'tipo' => 'diario', 'nivel' => 'warning',
+                'descripcion' => 'Fianza o garantía vigente (seriedad, anticipo, cumplimiento, vicios ocultos) que vence en 15 días o menos.',
+                'titulo' => 'Garantía de {tipo} de {folio} vence {cuando}',
+                'cuerpo' => '{emisor} {numero} · {monto} · vence {vigencia}',
+                'variables' => ['folio', 'tipo', 'emisor', 'numero', 'monto', 'vigencia', 'cuando'],
+                'regla' => ['roles' => $admin],
+            ],
             'maquinaria.mantenimiento_proximo' => [
                 'nombre' => 'Mantenimiento de maquinaria próximo', 'modulo' => 'maquinaria', 'tipo' => 'diario', 'nivel' => 'warning',
                 'descripcion' => 'Equipo con servicio programado en los próximos 7 días o mantenimiento pendiente por iniciar.',

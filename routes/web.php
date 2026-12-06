@@ -1353,6 +1353,18 @@ Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(func
         Route::post('/', 'store')->name('store');
         Route::get('/{documento}', 'descargar')->whereUuid('documento')->name('descargar');
     });
+    // Proceso de la licitación conforme a la ley (NL por omisión): calendario, aclaraciones, requisitos, garantías, apertura y fallo
+    Route::prefix('licitaciones/{licitacion}/proceso')->name('licitaciones.proceso.')->controller(\App\Http\Controllers\LicitacionProcesoController::class)->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::get('/datos', 'datos')->name('datos');
+        Route::put('/', 'actualizar')->name('actualizar');
+        Route::post('/calendario-sugerido', 'calendarioSugerido')->name('calendario');
+        Route::post('/requisitos/plantilla', 'plantillaRequisitos')->name('plantilla');
+        Route::post('/fallo', 'fallo')->name('fallo');
+        Route::post('/{recurso}', 'guardar')->whereIn('recurso', ['eventos', 'aclaraciones', 'requisitos', 'garantias', 'participantes'])->name('crear');
+        Route::put('/{recurso}/{id}', 'guardar')->whereIn('recurso', ['eventos', 'aclaraciones', 'requisitos', 'garantias', 'participantes'])->whereNumber('id')->name('editar');
+        Route::delete('/{recurso}/{id}', 'eliminar')->whereIn('recurso', ['eventos', 'aclaraciones', 'requisitos', 'garantias', 'participantes'])->whereNumber('id')->name('eliminar');
+    });
     Route::get('/analisis', [APUController::class, 'analisis'])->name('analisis');
 
     Route::prefix('apu')->name('apu.')->group(function () {

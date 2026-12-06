@@ -117,18 +117,16 @@ class EstimacionesPartidaController extends Controller
                 
                 $avanceAnterior = $anterior ? $anterior->avance_porcentaje : 0;
                 $avancePeriodo = $est->avance_porcentaje - $avanceAnterior;
-                $montoDevengado = ($avancePeriodo / 100) * $est->partida->importe;
+                $montoDevengado = ($avancePeriodo / 100) * $est->partida->importe_venta;   // a precio de venta (cobro al cliente)
                 
-                // ✅ FACTURADO REAL: sumar los conceptos de facturas timbradas
-                //    ligados a esta estimación (quitando el IVA)
-                $facturadoConIva = DB::table('facturas_conceptos as fc')
+                // Facturado real: conceptos de facturas timbradas ligados a esta estimación.
+                // fc.importe ya es sin IVA (cantidad × valor unitario); sólo se resta el descuento.
+                $montoFacturado = (float) DB::table('facturas_conceptos as fc')
                     ->join('facturas as f', 'fc.factura_id', '=', 'f.factura_id')
                     ->where('fc.estimacion_id', $est->id)
                     ->where('f.estatus', 19)   // solo timbradas
                     ->whereNull('f.deleted_at')
-                    ->sum('fc.importe');
-                
-                $montoFacturado = $facturadoConIva / 1.16;
+                    ->sum(DB::raw('fc.importe - COALESCE(fc.descuento, 0)'));
                 $porCobrar      = max(0, $montoDevengado - $montoFacturado);
                 $pctCobro       = $montoDevengado > 0
                     ? round(($montoFacturado / $montoDevengado) * 100, 2)
@@ -555,17 +553,16 @@ class EstimacionesPartidaController extends Controller
 
                 foreach ($estimaciones as $est) {
                     $avancePeriodo = $est->avance_porcentaje - $avanceAnterior;
-                    $montoPeriodo  = ($avancePeriodo / 100) * $partida->importe;
+                    $montoPeriodo  = ($avancePeriodo / 100) * $partida->importe_venta;
                     $acumuladoEstimado += $montoPeriodo;
 
-                    $facturadoConIva = DB::table('facturas_conceptos as fc')
+                    // fc.importe ya viene sin IVA; sólo se resta el descuento
+                    $facturadoSinIva = (float) DB::table('facturas_conceptos as fc')
                         ->join('facturas as f', 'fc.factura_id', '=', 'f.factura_id')
                         ->where('fc.estimacion_id', $est->id)
                         ->where('f.estatus', 19)
                         ->whereNull('f.deleted_at')
-                        ->sum('fc.importe');
-
-                    $facturadoSinIva = $facturadoConIva / 1.16;
+                        ->sum(DB::raw('fc.importe - COALESCE(fc.descuento, 0)'));
                     $acumuladoFacturado += $facturadoSinIva;
 
                     $pendienteEsta = max(0, $montoPeriodo - $facturadoSinIva);
@@ -591,7 +588,7 @@ class EstimacionesPartidaController extends Controller
                         'partida_codigo'         => $partida->codigo,
                         'partida_nombre'         => $partida->nombre,
                         'unidad'                 => $partida->unidad,
-                        'importe_partida'        => (float) $partida->importe,
+                        'importe_partida'        => $partida->importe_venta,
                         'avance_actual'          => (float) $avanceAnterior,
                         'monto_devengado_total'  => round($acumuladoEstimado, 2),
                         'monto_facturado_total'  => round($acumuladoFacturado, 2),

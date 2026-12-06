@@ -24,6 +24,7 @@ class ProyectoPartida extends Model
         'unidad',
         'cantidad',
         'precio_unitario',
+        'precio_venta',
         'orden',
         'activa'
     ];
@@ -31,6 +32,7 @@ class ProyectoPartida extends Model
     protected $casts = [
         'cantidad' => 'decimal:2',
         'precio_unitario' => 'decimal:2',
+        'precio_venta' => 'decimal:2',
         'importe' => 'decimal:2',
         'activa' => 'boolean',
         'orden' => 'integer',
@@ -103,6 +105,21 @@ class ProyectoPartida extends Model
             : (float) $value;
     }
     
+    /**
+     * Precio al cliente. precio_unitario es el costo (presupuesto de compras); cuando la partida viene de una
+     * licitación ganada guarda aparte el precio ofertado. Sin precio de venta se cobra al precio unitario, como antes.
+     */
+    public function getPrecioCobroAttribute(): float
+    {
+        return (float) ($this->precio_venta ?? $this->precio_unitario);
+    }
+
+    /** Importe a cobrar al cliente (cantidad × precio de venta). */
+    public function getImporteVentaAttribute(): float
+    {
+        return round((float) $this->cantidad * $this->precio_cobro, 2);
+    }
+
     /**
      * Obtener el nombre de la categoría en español
      */

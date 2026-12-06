@@ -100,7 +100,8 @@
                                 <option value="No Adjudicada">No Adjudicada</option>
                                 <option value="Por Vencer">Por Vencer</option>
                                 <option value="Vencida">Vencida</option>
-                                <option value="Rechazada">Rechazada</option>
+                                <option value="Desierta">Desierta</option>
+                                <option value="Cancelada">Cancelada</option>
                             </select>
                         </div>
                         <div>
@@ -656,9 +657,10 @@
     }
 
     function renderFilaLicitacion(licitacion) {
-        const estadosFinales = ['Vencida', 'Adjudicada', 'No Adjudicada', 'Rechazada', 'Cancelada'];
+        const estadosFinales = ['Vencida', 'Adjudicada', 'No Adjudicada', 'Desierta', 'Cancelada'];
         const puedeParticipar = !licitacion.participa && !estadosFinales.includes(licitacion.estado);
-        const puedeGanar = licitacion.participa && !['Adjudicada', 'No Adjudicada', 'Rechazada'].includes(licitacion.estado);
+        // El resultado (ganada / perdida / desierta / cancelada) se registra con el fallo en el proceso
+        const puedeGanar = licitacion.participa && !['Adjudicada', 'No Adjudicada', 'Desierta', 'Cancelada'].includes(licitacion.estado);
 
         let acciones = `
             <i class="fas fa-eye" style="color: #083CAE; cursor: pointer; font-size: 14px;" title="Ver detalle" onclick="verDetalle(${licitacion.id})"></i>
@@ -671,6 +673,9 @@
         }
 
         acciones += `
+            <a href="/proyectos/licitaciones/${Number(licitacion.id)}/proceso" title="Proceso: calendario, requisitos, garantías y fallo">
+                <i class="fas fa-gavel" style="color: #6f42c1; font-size: 14px;" aria-hidden="true"></i>
+            </a>
             <a href="/proyectos/cotizaciones?licitacion=${Number(licitacion.id)}" title="Abrir ofertas">
                 <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i>
             </a>
@@ -678,8 +683,8 @@
 
         if (puedeGanar) {
             acciones += `
-                <i class="fas fa-trophy" style="color: #ffc107; cursor: pointer; font-size: 14px;" title="Marcar como Ganadora" onclick="marcarGanadora(${licitacion.id})"></i>
-                <i class="fas fa-times-circle" style="color: #dc3545; cursor: pointer; font-size: 14px;" title="Marcar como Rechazada" onclick="abrirModalRechazar(${licitacion.id})"></i>
+                <i class="fas fa-trophy" style="color: #ffc107; cursor: pointer; font-size: 14px;" title="Registrar fallo: ganada" onclick="marcarGanadora(${licitacion.id})"></i>
+                <i class="fas fa-times-circle" style="color: #dc3545; cursor: pointer; font-size: 14px;" title="Registrar fallo: perdida" onclick="abrirModalRechazar(${licitacion.id})"></i>
             `;
         }
 
@@ -758,8 +763,8 @@
             'Por Vencer': 'badge-por-vencer',
             'Vencida': 'badge-vencida',
             'No Adjudicada': 'badge-no-adjudicada',
-            'Rechazada': 'badge-rechazada',
-            'Cancelada': 'badge-no-adjudicada'
+            'Desierta': 'badge-no-adjudicada',
+            'Cancelada': 'badge-rechazada'
         };
         return badges[estado] || 'badge-proceso';
     }
@@ -947,7 +952,7 @@
     };
 
     window.marcarGanadora = function(id) {
-        window.location.assign('/proyectos/cotizaciones?licitacion=' + encodeURIComponent(id));
+        window.location.assign('/proyectos/licitaciones/' + encodeURIComponent(id) + '/proceso#fallo');
     };
 
     window.abrirModalRechazar = function(id) {

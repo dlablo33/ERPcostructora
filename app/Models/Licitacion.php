@@ -6,16 +6,26 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Carbon\Carbon;
-use App\Models\Facturacion\Contacto;  // <-- AGREGAR
-use App\Models\Plantilla;          // <-- AGREGAR
-use App\Models\User;                   // <-- AGREGAR
-use App\Models\Proyecto; 
+use App\Models\Facturacion\Contacto;
+use App\Models\Plantilla;
+use App\Models\User;
+use App\Models\Proyecto;
+use Illuminate\Support\Facades\DB;
 
 class Licitacion extends Model
 {
     use HasFactory, SoftDeletes;
 
     protected $table = 'licitaciones';
+
+    /** Estados válidos (iguales al CHECK de la tabla). */
+    public const ESTADOS = ['En Proceso', 'Por Vencer', 'Vencida', 'Adjudicada', 'No Adjudicada', 'Desierta', 'Cancelada'];
+    /** Estados que se recalculan solos con la fecha de cierre. */
+    public const ESTADOS_ABIERTOS = ['En Proceso', 'Por Vencer', 'Vencida'];
+    /** Estados que sólo se alcanzan con el fallo (o la cancelación) y ya no cambian solos. */
+    public const ESTADOS_FINALES = ['Adjudicada', 'No Adjudicada', 'Desierta', 'Cancelada'];
+    /** Días naturales antes del cierre en que se considera "Por Vencer" (un solo umbral en todo el módulo). */
+    public const DIAS_POR_VENCER = 7;
 
     protected $fillable = [
         'no_licitacion',
@@ -35,7 +45,14 @@ class Licitacion extends Model
         'proyecto_id',
         'documentos',
         'historial_movimientos',
-        'observaciones'
+        'observaciones',
+        // Procedimiento conforme a la ley (NL por omisión)
+        'tipo_procedimiento', 'ley_aplicable', 'ambito', 'municipio', 'area_convocante', 'modalidad_contrato',
+        'criterio_evaluacion', 'medio', 'numero_plataforma', 'url_convocatoria', 'origen_recursos',
+        'capital_contable_minimo', 'costo_bases', 'plazo_ejecucion_dias',
+        'pct_seriedad', 'pct_anticipo_inicio', 'pct_anticipo_materiales', 'pct_cumplimiento', 'pct_vicios_ocultos',
+        // Fallo
+        'fallo_fecha', 'fallo_resultado', 'fallo_referencia', 'fallo_monto', 'fallo_ganador', 'fallo_observaciones', 'fallo_por',
     ];
 
     protected $casts = [
@@ -47,6 +64,15 @@ class Licitacion extends Model
         'participa' => 'boolean',
         'documentos' => 'array',
         'historial_movimientos' => 'array',
+        'capital_contable_minimo' => 'decimal:2',
+        'costo_bases' => 'decimal:2',
+        'pct_seriedad' => 'decimal:2',
+        'pct_anticipo_inicio' => 'decimal:2',
+        'pct_anticipo_materiales' => 'decimal:2',
+        'pct_cumplimiento' => 'decimal:2',
+        'pct_vicios_ocultos' => 'decimal:2',
+        'fallo_fecha' => 'date',
+        'fallo_monto' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime'
@@ -91,6 +117,31 @@ class Licitacion extends Model
     public function proyecto()
     {
         return $this->belongsTo(Proyecto::class, 'proyecto_id');
+    }
+
+    public function eventos()
+    {
+        return $this->hasMany(LicitacionEvento::class)->orderBy('fecha_hora');
+    }
+
+    public function aclaraciones()
+    {
+        return $this->hasMany(LicitacionAclaracion::class)->orderBy('numero');
+    }
+
+    public function requisitos()
+    {
+        return $this->hasMany(LicitacionRequisito::class)->orderBy('sobre')->orderBy('orden');
+    }
+
+    public function garantias()
+    {
+        return $this->hasMany(LicitacionGarantia::class)->orderBy('id');
+    }
+
+    public function participantes()
+    {
+        return $this->hasMany(LicitacionParticipante::class)->orderBy('id');
     }
 
     // ==================== ACCESSORS ====================
@@ -162,7 +213,9 @@ class Licitacion extends Model
             'Por Vencer' => 'badge-por-vencer',
             'Vencida' => 'badge-vencida',
             'Adjudicada' => 'badge-adjudicada',
-            'No Adjudicada' => 'badge-no-adjudicada'
+            'No Adjudicada' => 'badge-no-adjudicada',
+            'Desierta' => 'badge-no-adjudicada',
+            'Cancelada' => 'badge-vencida',
         ];
         
         return $badges[$this->estado] ?? 'badge-default';
@@ -251,11 +304,11 @@ class Licitacion extends Model
         $cierre = Carbon::parse($this->fecha_cierre)->startOfDay();
         $dias = $hoy->diffInDays($cierre, false);
 
-        // Solo actualizar si está en proceso o por vencer
-        if (in_array($this->estado, ['En Proceso', 'Por Vencer'])) {
+        // Sólo los estados abiertos se recalculan; los finales vienen del fallo. Una vencida vuelve a abrirse si se amplía el cierre.
+        if (!$this->estado || in_array($this->estado, self::ESTADOS_ABIERTOS, true)) {
             if ($dias < 0) {
                 $this->attributes['estado'] = 'Vencida';
-            } elseif ($dias <= 15) {
+            } elseif ($dias <= self::DIAS_POR_VENCER) {
                 $this->attributes['estado'] = 'Por Vencer';
             } else {
                 $this->attributes['estado'] = 'En Proceso';
@@ -309,7 +362,7 @@ class Licitacion extends Model
     /**
      * Agrega un evento al historial de movimientos
      */
-    public function agregarEventoHistorial(string $evento, string $detalles = null): void
+    public function agregarEventoHistorial(string $evento, ?string $detalles = null): void
     {
         $historial = $this->historial_movimientos ?? [];
         
@@ -327,12 +380,33 @@ class Licitacion extends Model
     }
 
     /**
-     * Verifica si la licitación está próxima a vencer (15 días o menos)
+     * Verifica si la licitación está próxima a vencer (DIAS_POR_VENCER días o menos)
      */
     public function estaPorVencer(): bool
     {
         $dias = $this->dias_restantes;
-        return $dias > 0 && $dias <= 15;
+        return $dias >= 0 && $dias <= self::DIAS_POR_VENCER;
+    }
+
+    public function esFinal(): bool
+    {
+        return in_array($this->estado, self::ESTADOS_FINALES, true);
+    }
+
+    /**
+     * Pone al día el estado de las licitaciones abiertas según su fecha de cierre (antes se quedaban "En Proceso"
+     * para siempre porque el cálculo sólo corría al guardar). Una sola consulta por estado, sin tocar las finales.
+     * Devuelve cuántas cambiaron.
+     */
+    public static function refrescarEstados(): int
+    {
+        $hoy = Carbon::today()->toDateString();
+        $limite = Carbon::today()->addDays(self::DIAS_POR_VENCER)->toDateString();
+        $base = fn () => DB::table('licitaciones')->whereNull('deleted_at')->whereNotNull('fecha_cierre')->whereIn('estado', self::ESTADOS_ABIERTOS);
+
+        return $base()->where('fecha_cierre', '<', $hoy)->where('estado', '<>', 'Vencida')->update(['estado' => 'Vencida'])
+            + $base()->whereBetween('fecha_cierre', [$hoy, $limite])->where('estado', '<>', 'Por Vencer')->update(['estado' => 'Por Vencer'])
+            + $base()->where('fecha_cierre', '>', $limite)->where('estado', '<>', 'En Proceso')->update(['estado' => 'En Proceso']);
     }
 
     /**

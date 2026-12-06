@@ -12,6 +12,12 @@ use App\Models\Licitacion;
 use App\Models\Facturacion\Contacto;
 use App\Models\Plantilla;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use App\Models\LicitacionGarantia;
+use App\Models\LicitacionOferta;
+use App\Models\LicitacionRequisito;
+use App\Services\Licitaciones\Proceso;
 
 class LicitacionController extends Controller
 {
@@ -36,6 +42,7 @@ class LicitacionController extends Controller
         Log::info('Params: ' . json_encode($request->all()));
 
         try {
+            Licitacion::refrescarEstados();   // los estados por fecha se ponen al día antes de listar
             $query = Licitacion::with(['cliente', 'responsable', 'creador']);
 
             // ============================================
@@ -376,7 +383,7 @@ class LicitacionController extends Controller
         $licitacion = DB::table('licitaciones as l')
             ->leftJoin('contactos as c', 'l.cliente_id', '=', 'c.contacto_id')
             ->leftJoin('proyectos as p', 'l.proyecto_id', '=', 'p.id')
-            ->leftJoin('users as u', 'l.responsable_id', '=', 'u.id')
+            ->leftJoin('plantillas as u', 'l.responsable_id', '=', 'u.plantilla_id')   // el responsable es un empleado (plantillas), no un usuario
             ->where('l.id', $id)
             ->whereNull('l.deleted_at')
             ->select(
@@ -401,7 +408,7 @@ class LicitacionController extends Controller
                 'c.rfc as cliente_rfc',
                 DB::raw("COALESCE(p.nombre, '(Sin proyecto asignado)') as proyecto"),
                 'p.codigo as proyecto_codigo',
-                'u.name as responsable'
+                DB::raw("NULLIF(TRIM(CONCAT_WS(' ', u.nombre, u.apellido_paterno, u.apellido_materno)), '') as responsable")
             )
             ->first();
 
@@ -426,7 +433,7 @@ class LicitacionController extends Controller
         }
 
         // ---- Estados válidos según el CHECK constraint de la BD ----
-        $estadosValidos = ['En Proceso', 'Por Vencer', 'Vencida', 'Adjudicada', 'No Adjudicada'];
+        $estadosValidos = Licitacion::ESTADOS;
 
         // Normalizar cualquier forma que llegue → valor canónico en BD
         $estadoMap = [
@@ -441,6 +448,8 @@ class LicitacionController extends Controller
             'no adjudicada'  => 'No Adjudicada',
             'no_adjudicada'  => 'No Adjudicada',
             'noadjudicada'   => 'No Adjudicada',
+            'desierta'       => 'Desierta',
+            'cancelada'      => 'Cancelada',
         ];
 
         $data = $request->only([
@@ -466,6 +475,17 @@ class LicitacionController extends Controller
             }
         }
 
+        // El estado ya no se edita a mano: los abiertos salen de la fecha de cierre y los finales del fallo
+        if (array_key_exists('estado', $data)) {
+            if ($data['estado'] !== null && $data['estado'] !== '' && $data['estado'] !== $licitacion->estado) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'El estado no se edita aquí: se calcula con la fecha de cierre y el resultado se registra con el fallo en el proceso de la licitación.',
+                ], 422);
+            }
+            unset($data['estado']);
+        }
+
         // Normalizar nulos / vacíos
         if (array_key_exists('proyecto_id', $data) && $data['proyecto_id'] === '') {
             $data['proyecto_id'] = null;
@@ -483,6 +503,7 @@ class LicitacionController extends Controller
         $data['updated_at'] = now();
 
         DB::table('licitaciones')->where('id', $id)->update($data);
+        Licitacion::refrescarEstados();   // por si cambió la fecha de cierre
 
         return response()->json([
             'success' => true,
@@ -519,175 +540,100 @@ class LicitacionController extends Controller
     }
 
     /**
-     * Marcar/desmarcar participación.
-     * Al marcar como "participa", el estado se actualiza a "En Proceso".
+     * Marcar/desmarcar participación. No toca el estado: ése lo da la fecha de cierre o el fallo.
      */
     public function participar(Request $request, $id)
     {
-        Log::info('=== LICITACIONES: Participar ID: ' . $id);
-
         try {
-            DB::beginTransaction();
-
-            $licitacion = Licitacion::findOrFail($id);
-
-            // Toggle: si ya participa, se quita; si no, se marca
-            $nuevoEstado = !$licitacion->participa;
-
-            $licitacion->participa = $nuevoEstado;
-            $licitacion->fecha_participacion = $nuevoEstado ? now() : null;
-
-            // ✅ Al marcar participación, el estado cambia a "En Proceso"
-            if ($nuevoEstado) {
-                $licitacion->estado = 'En Proceso';
-            } else {
-                // Si se desmarca y estaba "En Proceso", se regresa a "En Proceso" por defecto
-                // (puedes ajustar esta lógica según tu flujo)
-                if ($licitacion->estado === 'En Proceso') {
-                    $licitacion->estado = 'En Proceso';
+            $licitacion = DB::transaction(function () use ($id) {
+                $licitacion = Licitacion::lockForUpdate()->findOrFail($id);
+                if ($licitacion->esFinal()) {
+                    throw ValidationException::withMessages(['participa' => 'La licitación ya tiene fallo (' . $licitacion->estado . ').']);
                 }
-            }
-
-            $licitacion->save();
-
-            DB::commit();
+                if ($licitacion->participa && LicitacionOferta::where('licitacion_id', $id)->whereNotNull('presentada_at')->exists()) {
+                    throw ValidationException::withMessages(['participa' => 'Ya se presentó una propuesta; no se puede quitar la participación.']);
+                }
+                $licitacion->participa = !$licitacion->participa;
+                $licitacion->fecha_participacion = $licitacion->participa ? now() : null;
+                $licitacion->agregarEventoHistorial($licitacion->participa ? 'Participación confirmada' : 'Participación cancelada');
+                $licitacion->save();
+                return $licitacion;
+            });
 
             return response()->json([
                 'success' => true,
                 'data' => $licitacion->fresh(['cliente', 'responsable']),
                 'participa' => $licitacion->participa,
                 'estado' => $licitacion->estado,
-                'message' => $nuevoEstado
-                    ? 'Participación confirmada. Estado actualizado a "En Proceso".'
-                    : 'Participación cancelada.'
+                'message' => $licitacion->participa ? 'Participación confirmada.' : 'Participación cancelada.',
             ]);
-
+        } catch (ValidationException $e) {
+            return response()->json(['success' => false, 'message' => collect($e->errors())->flatten()->first()], 422);
         } catch (\Exception $e) {
-            DB::rollBack();
             Log::error('ERROR al participar: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
-            ], 500);
+            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
         }
     }
 
     /**
-     * ✅ NUEVO: Marcar licitación como Ganadora / Adjudicada
+     * Antes marcaba "Adjudicada" sin fallo ni proyecto. Ahora el resultado se registra con el fallo del proceso,
+     * que exige proyecto, versión presentada y referencia.
      */
     public function ganar(Request $request, $id)
     {
-        Log::info('=== LICITACIONES: Marcar como Ganadora ID: ' . $id);
+        Licitacion::findOrFail($id);
+        return response()->json([
+            'success' => false,
+            'message' => 'Registra el fallo "Ganada" en el proceso de la licitación (pide proyecto, oferta presentada y referencia del fallo).',
+            'redirect' => route('proyectos.licitaciones.proceso.show', $id) . '#fallo',
+        ], 422);
+    }
 
+    /**
+     * Marcar como perdida: se registra como fallo "perdida" con el motivo en las observaciones del fallo.
+     */
+    public function rechazar(Request $request, $id, Proceso $proceso)
+    {
+        $request->validate(['motivo' => 'nullable|string|max:500', 'ganador' => 'nullable|string|max:255']);
         try {
-            return DB::transaction(function () use ($id) {
-                $licitacion = Licitacion::lockForUpdate()->findOrFail($id);
-                if (\App\Models\LicitacionOferta::where('licitacion_id', $id)->exists()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Registra la adjudicación desde la versión presentada en Ofertas.',
-                    ], 422);
-                }
-                $licitacion->estado = 'Adjudicada';
-                $licitacion->participa = true;
-                $licitacion->fecha_adjudicacion = now();
-                $licitacion->save();
-
-                return response()->json([
-                    'success' => true,
-                    'data' => $licitacion->fresh(['cliente', 'responsable']),
-                    'message' => 'Licitación marcada como Adjudicada'
-                ]);
-            });
-
-        } catch (\Exception $e) {
+            $licitacion = $proceso->registrarFallo(Licitacion::findOrFail($id), [
+                'resultado' => 'perdida', 'observaciones' => $request->motivo, 'ganador' => $request->ganador,
+            ]);
             return response()->json([
-                'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
-            ], 500);
+                'success' => true,
+                'data' => $licitacion->fresh(['cliente', 'responsable']),
+                'message' => 'Fallo registrado: licitación perdida (No Adjudicada).',
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json(['success' => false, 'message' => collect($e->errors())->flatten()->first()], 422);
         }
     }
 
     /**
-     * ✅ NUEVO: Marcar licitación como Rechazada / No Adjudicada
+     * Cambio manual de estado. Los estados abiertos los calcula la fecha de cierre; Adjudicada y No Adjudicada sólo
+     * con el fallo. Aquí únicamente se permite declararla Desierta o Cancelada (también como fallo).
      */
-    public function rechazar(Request $request, $id)
+    public function cambiarEstado(Request $request, $id, Proceso $proceso)
     {
-        Log::info('=== LICITACIONES: Marcar como Rechazada ID: ' . $id);
-
-        try {
-            $request->validate([
-                'motivo' => 'nullable|string|max:500'
-            ]);
-
-            $licitacion = Licitacion::findOrFail($id);
-            $licitacion->estado = 'No Adjudicada';
-            $licitacion->participa = true;
-
-            if ($request->filled('motivo')) {
-                $obs = $licitacion->observaciones
-                    ? $licitacion->observaciones . "\n\n"
-                    : '';
-                $licitacion->observaciones = $obs . '[Rechazo ' . now()->format('Y-m-d H:i') . '] ' . $request->motivo;
-            }
-
-            $licitacion->save();
-
-            return response()->json([
-                'success' => true,
-                'data' => $licitacion->fresh(['cliente', 'responsable']),
-                'message' => 'Licitación marcada como No Adjudicada'
-            ]);
-
-        } catch (\Exception $e) {
+        $request->validate(['estado' => 'required|string', 'motivo' => 'nullable|string|max:500']);
+        $resultado = ['Desierta' => 'desierta', 'Cancelada' => 'cancelada'][$request->estado] ?? null;
+        if (!$resultado) {
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
-            ], 500);
-        }
-    }
-
-    /**
-     * ✅ NUEVO: Cambiar estado manualmente (para el botón de check procesar)
-     */
-    public function cambiarEstado(Request $request, $id)
-    {
-        Log::info('=== LICITACIONES: Cambiar estado ID: ' . $id);
-
-        try {
-            $request->validate([
-                'estado' => 'required|in:En Proceso,Adjudicada,No Adjudicada,Por Vencer,Vencida,Rechazada,Cancelada'
-            ]);
-
-            $licitacion = Licitacion::findOrFail($id);
-            $licitacion->estado = $request->estado;
-
-            // Si el nuevo estado es Adjudicada, se marca participación automáticamente
-            if ($request->estado === 'Adjudicada') {
-                $licitacion->participa = true;
-                $licitacion->fecha_adjudicacion = now();
-            }
-
-            $licitacion->save();
-
-            return response()->json([
-                'success' => true,
-                'data' => $licitacion->fresh(['cliente', 'responsable']),
-                'message' => 'Estado actualizado a "' . $request->estado . '"'
-            ]);
-
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Estado no válido',
-                'errors' => $e->errors()
+                'message' => in_array($request->estado, ['Adjudicada', 'No Adjudicada'], true)
+                    ? 'Adjudicada y No Adjudicada se registran con el fallo en el proceso de la licitación.'
+                    : 'Los estados En Proceso, Por Vencer y Vencida se calculan con la fecha de cierre.',
             ], 422);
-
-        } catch (\Exception $e) {
+        }
+        try {
+            $licitacion = $proceso->registrarFallo(Licitacion::findOrFail($id), ['resultado' => $resultado, 'observaciones' => $request->motivo]);
             return response()->json([
-                'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
-            ], 500);
+                'success' => true,
+                'data' => $licitacion->fresh(['cliente', 'responsable']),
+                'message' => 'Estado actualizado a "' . $licitacion->estado . '"',
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json(['success' => false, 'message' => collect($e->errors())->flatten()->first()], 422);
         }
     }
 
@@ -720,35 +666,31 @@ class LicitacionController extends Controller
      */
     
 
+    /** Quita un documento del expediente (por su id, o por su posición en registros viejos) y borra el archivo. */
     public function eliminarDocumento($id, $index)
     {
-        return response()->json([
-            'success' => true,
-            'message' => 'Documento eliminado'
-        ]);
-    }
+        $nombre = DB::transaction(function () use ($id, $index) {
+            $licitacion = Licitacion::lockForUpdate()->findOrFail($id);
+            $documentos = $licitacion->documentos ?? [];
+            $pos = collect($documentos)->search(fn ($d) => ($d['id'] ?? null) === $index);
+            if ($pos === false && ctype_digit((string) $index) && isset($documentos[(int) $index])) $pos = (int) $index;
+            abort_if($pos === false, 404, 'Documento no encontrado');
 
-    /**
-     * Recalcula el estado según la fecha de cierre
-     */
-    private function recalcularEstado(Licitacion $licitacion): void
-    {
-        if (in_array($licitacion->estado, ['Adjudicada', 'No Adjudicada', 'Rechazada', 'Cancelada'])) {
-            return;
-        }
+            $doc = $documentos[$pos];
+            array_splice($documentos, $pos, 1);
+            $licitacion->documentos = $documentos;
+            $licitacion->agregarEventoHistorial('Documento eliminado', $doc['nombre'] ?? '');
+            $licitacion->save();
+            // Requisitos y garantías que lo tenían ligado quedan sin archivo
+            if (!empty($doc['id'])) {
+                LicitacionRequisito::where('licitacion_id', $id)->where('documento_id', $doc['id'])->update(['documento_id' => null]);
+                LicitacionGarantia::where('licitacion_id', $id)->where('documento_id', $doc['id'])->update(['documento_id' => null]);
+                Storage::disk('local')->delete('licitaciones/' . $id . '/documentos/' . $doc['id']);
+            }
+            return $doc['nombre'] ?? 'Documento';
+        });
 
-        $hoy = Carbon::now()->startOfDay();
-        $cierre = Carbon::parse($licitacion->fecha_cierre)->startOfDay();
-
-        if ($cierre->lt($hoy)) {
-            $licitacion->estado = 'Vencida';
-        } elseif ($cierre->diffInDays($hoy) <= 7) {
-            $licitacion->estado = 'Por Vencer';
-        } elseif ($licitacion->participa) {
-            $licitacion->estado = 'En Proceso';
-        }
-
-        $licitacion->save();
+        return response()->json(['success' => true, 'message' => $nombre . ' eliminado']);
     }
 
     private function calcularEstadisticas(Request $request): array
@@ -771,7 +713,7 @@ class LicitacionController extends Controller
 
             $porVencer = (clone $baseQuery)
                 ->whereIn('estado', ['En Proceso', 'Por Vencer'])
-                ->whereDate('fecha_cierre', '<=', now()->addDays(15))
+                ->whereDate('fecha_cierre', '<=', now()->addDays(Licitacion::DIAS_POR_VENCER))
                 ->whereDate('fecha_cierre', '>=', now())
                 ->count();
 
@@ -805,10 +747,11 @@ class LicitacionController extends Controller
 public function getData(Request $request)
 {
     try {
+        Licitacion::refrescarEstados();
         $q = DB::table('licitaciones as l')
             ->leftJoin('contactos as c', 'l.cliente_id', '=', 'c.contacto_id')
             ->leftJoin('proyectos as p', 'l.proyecto_id', '=', 'p.id')
-            ->leftJoin('users as u', 'l.responsable_id', '=', 'u.id')
+            ->leftJoin('plantillas as u', 'l.responsable_id', '=', 'u.plantilla_id')   // el responsable es un empleado (plantillas), no un usuario
             ->whereNull('l.deleted_at');
 
         // ---- Filtros ----
@@ -861,7 +804,7 @@ public function getData(Request $request)
                 // ✅ fallback: si no hay proyecto, mostramos marcador descriptivo
                 DB::raw("COALESCE(p.nombre, '(Sin proyecto asignado)') as proyecto"),
                 'p.codigo as proyecto_codigo',
-                'u.name as responsable'
+                DB::raw("NULLIF(TRIM(CONCAT_WS(' ', u.nombre, u.apellido_paterno, u.apellido_materno)), '') as responsable")
             )
             ->orderByDesc('l.fecha_publicacion')
             ->orderByDesc('l.id')
@@ -911,7 +854,7 @@ public function getData(Request $request)
         $proximosVencer = (clone $kpiQ)
             ->whereIn('l.estado', ['enviada', 'negociacion', 'en proceso', 'en_proceso', 'por vencer'])
             ->whereNotNull('l.fecha_cierre')
-            ->whereBetween('l.fecha_cierre', [now()->toDateString(), now()->addDays(7)->toDateString()])
+            ->whereBetween('l.fecha_cierre', [now()->toDateString(), now()->addDays(Licitacion::DIAS_POR_VENCER)->toDateString()])
             ->select(
                 'l.id',
                 'l.no_licitacion as folio',
@@ -976,7 +919,7 @@ public function pdf($id)
         $licitacion = DB::table('licitaciones as l')
             ->leftJoin('contactos as c', 'l.cliente_id', '=', 'c.contacto_id')
             ->leftJoin('proyectos as p', 'l.proyecto_id', '=', 'p.id')
-            ->leftJoin('users as u', 'l.responsable_id', '=', 'u.id')
+            ->leftJoin('plantillas as u', 'l.responsable_id', '=', 'u.plantilla_id')   // el responsable es un empleado (plantillas), no un usuario
             ->where('l.id', $id)
             ->whereNull('l.deleted_at')
             ->select(
@@ -994,7 +937,7 @@ public function pdf($id)
                 'c.razon_social as cliente',
                 'c.rfc as cliente_rfc',
                 DB::raw("COALESCE(p.nombre, '(Sin proyecto asignado)') as proyecto"),
-                'u.name as responsable'
+                DB::raw("NULLIF(TRIM(CONCAT_WS(' ', u.nombre, u.apellido_paterno, u.apellido_materno)), '') as responsable")
             )
             ->first();
 
@@ -1064,9 +1007,9 @@ public function exportar(Request $request)
             'c.razon_social as cliente',
             'c.rfc as cliente_rfc',
             DB::raw("COALESCE(p.nombre, '') as proyecto"),
-            'u.name as responsable'
+            DB::raw("NULLIF(TRIM(CONCAT_WS(' ', u.nombre, u.apellido_paterno, u.apellido_materno)), '') as responsable")
         )
-        ->leftJoin('users as u', 'l.responsable_id', '=', 'u.id')
+        ->leftJoin('plantillas as u', 'l.responsable_id', '=', 'u.plantilla_id')   // el responsable es un empleado (plantillas), no un usuario
         ->orderByDesc('l.fecha_publicacion')
         ->get();
 
@@ -1130,6 +1073,7 @@ public function exportar(Request $request)
 public function getDashboardData(Request $request)
 {
     try {
+        Licitacion::refrescarEstados();
         // ---- Rango de fechas (por defecto mes actual) ----
         $fechaInicio = $request->filled('fecha_inicio')
             ? $request->fecha_inicio
@@ -1143,7 +1087,7 @@ public function getDashboardData(Request $request)
             $q = DB::table('licitaciones as l')
                 ->leftJoin('contactos as c', 'l.cliente_id', '=', 'c.contacto_id')
                 ->leftJoin('proyectos as p', 'l.proyecto_id', '=', 'p.id')
-                ->leftJoin('users as u', 'l.responsable_id', '=', 'u.id')
+                ->leftJoin('plantillas as u', 'l.responsable_id', '=', 'u.plantilla_id')   // el responsable es un empleado (plantillas), no un usuario
                 ->whereNull('l.deleted_at')
                 ->whereBetween('l.fecha_publicacion', [$fechaInicio, $fechaFin]);
 
@@ -1202,19 +1146,19 @@ public function getDashboardData(Request $request)
                 'l.moneda',
                 'c.razon_social as cliente',
                 DB::raw("COALESCE(p.nombre, 'Sin asignar') as proyecto"),
-                'u.name as responsable'
+                DB::raw("NULLIF(TRIM(CONCAT_WS(' ', u.nombre, u.apellido_paterno, u.apellido_materno)), '') as responsable")
             )
             ->orderBy('l.fecha_cierre', 'asc')
             ->limit(50)
             ->get();
 
         // ============================================================
-        // 3. PRÓXIMOS CIERRES (próximos 15 días desde HOY, dentro del rango)
+        // 3. PRÓXIMOS CIERRES (próximos DIAS_POR_VENCER días desde HOY, dentro del rango)
         // ============================================================
         $proximosCierres = $baseQuery()
             ->whereIn('l.estado', ['En Proceso', 'Por Vencer'])
             ->whereNotNull('l.fecha_cierre')
-            ->whereBetween('l.fecha_cierre', [now()->toDateString(), now()->addDays(15)->toDateString()])
+            ->whereBetween('l.fecha_cierre', [now()->toDateString(), now()->addDays(Licitacion::DIAS_POR_VENCER)->toDateString()])
             ->select(
                 'l.id',
                 'l.no_licitacion as folio',
@@ -1232,7 +1176,7 @@ public function getDashboardData(Request $request)
         // 4. HISTORIAL (adjudicadas + no adjudicadas)
         // ============================================================
         $historial = $baseQuery()
-            ->whereIn('l.estado', ['Adjudicada', 'No Adjudicada', 'Vencida'])
+            ->whereIn('l.estado', ['Adjudicada', 'No Adjudicada', 'Desierta', 'Cancelada', 'Vencida'])
             ->select(
                 'l.id',
                 'l.no_licitacion as folio',
@@ -1297,6 +1241,8 @@ public function getDashboardData(Request $request)
             ['estado' => 'Adjudicada',    'label' => 'Adjudicada'],
             ['estado' => 'No Adjudicada', 'label' => 'No Adjudicada'],
             ['estado' => 'Vencida',       'label' => 'Vencida'],
+            ['estado' => 'Desierta',      'label' => 'Desierta'],
+            ['estado' => 'Cancelada',     'label' => 'Cancelada'],
         ];
         $pipelineData = [];
         $maxMonto = 0;

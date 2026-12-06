@@ -5,7 +5,13 @@
     <div class="ofertas-superficie">
         <header class="ofertas-encabezado">
             <h1>Ofertas de licitación</h1>
-            <a href="{{ route('proyectos.activas') }}">Volver a licitaciones <span aria-hidden="true">↗</span></a>
+            <span>
+                @if ($licitacion)
+                    <a href="{{ route('proyectos.licitaciones.proceso.show', $licitacion) }}">Proceso de la licitación <span aria-hidden="true">↗</span></a>
+                    &nbsp;·&nbsp;
+                @endif
+                <a href="{{ route('proyectos.activas') }}">Volver a licitaciones <span aria-hidden="true">↗</span></a>
+            </span>
         </header>
         <div class="ofertas-contenido">
             <form method="GET" action="{{ route('proyectos.presupuestos_licitacion') }}" class="ofertas-selector">

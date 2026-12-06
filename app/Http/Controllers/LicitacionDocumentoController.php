@@ -22,6 +22,8 @@ class LicitacionDocumentoController extends Controller
         'acuse' => 'Acuse de entrega',
         'fallo' => 'Fallo',
         'contrato' => 'Contrato',
+        'garantia' => 'Garantía / fianza',
+        'visita' => 'Constancia de visita',
         'otro' => 'Otro',
     ];
 
@@ -64,6 +66,10 @@ class LicitacionDocumentoController extends Controller
         } catch (Throwable $error) {
             Storage::disk('local')->delete($rutas);
             throw $error;
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'data' => $nuevos, 'message' => count($nuevos) . ' documento(s) guardado(s)']);
         }
 
         return redirect()->route('proyectos.presupuestos_licitacion', ['licitacion' => $licitacion->id])

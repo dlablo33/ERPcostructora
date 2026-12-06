@@ -2,12 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\GrupoPresupuesto;
 use App\Models\Licitacion;
 use App\Models\LicitacionOferta;
 use App\Models\Proyecto;
-use App\Models\ProyectoPartida;
 use App\Services\Licitaciones\ImportarCatalogo;
+use App\Services\Licitaciones\Proceso;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
@@ -91,6 +90,10 @@ class LicitacionOfertaController extends Controller
         $oferta = DB::transaction(function () use ($licitacion, $data, $conceptos, $costo, $importe) {
             $licitacion = Licitacion::lockForUpdate()->findOrFail($licitacion->id);
             $this->validarAbierta($licitacion);
+            $limite = app(Proceso::class)->limitePresentacion($licitacion);
+            if ($limite && now()->greaterThan($limite)) {
+                throw ValidationException::withMessages(['conceptos' => 'Ya pasó el límite de presentación (' . $limite->format('d/m/Y H:i') . '). No se pueden crear versiones nuevas.']);
+            }
 
             return $this->ofertas($licitacion)->create([
                 'licitacion_id' => $licitacion->id,
@@ -116,6 +119,14 @@ class LicitacionOfertaController extends Controller
             if ($version->presentada_at) {
                 throw ValidationException::withMessages(['oferta' => 'La versión ya fue presentada.']);
             }
+            if ($this->ofertas($licitacion)->whereNotNull('presentada_at')->exists()) {
+                throw ValidationException::withMessages(['oferta' => 'Ya hay otra versión presentada: sólo se entrega una propuesta.']);
+            }
+            // El acuse se puede registrar después del acto, pero la versión tuvo que existir antes del límite
+            $limite = app(Proceso::class)->limitePresentacion($licitacion);
+            if ($limite && $version->created_at->greaterThan($limite)) {
+                throw ValidationException::withMessages(['oferta' => 'Esta versión se creó después del límite de presentación (' . $limite->format('d/m/Y H:i') . ').']);
+            }
             $version->update(['presentada_at' => now(), 'presentada_por' => auth()->id(), 'acuse' => $data['acuse']]);
             $licitacion->confirmarParticipacion();
             $licitacion->agregarEventoHistorial('Oferta presentada', 'Versión ' . $version->version);
@@ -127,70 +138,30 @@ class LicitacionOfertaController extends Controller
         return $this->volver($licitacion, $version, 'Presentación registrada.');
     }
 
-    public function adjudicar(Request $request, Licitacion $licitacion, int $oferta)
+    /** Registrar la versión ganadora: es el fallo "ganada" del proceso (un solo camino para adjudicar). */
+    public function adjudicar(Request $request, Licitacion $licitacion, int $oferta, Proceso $proceso)
     {
         $data = $request->validate([
             'referencia_fallo' => 'required|string|max:255',
             'proyecto_id' => 'required|integer',
             'copiar_presupuesto' => 'nullable|boolean',
         ]);
-
-        $version = DB::transaction(function () use ($licitacion, $oferta, $data) {
-            $licitacion = Licitacion::lockForUpdate()->findOrFail($licitacion->id);
-            $this->validarAbierta($licitacion);
-            $version = $this->ofertas($licitacion)->findOrFail($oferta);
-            if (!$version->presentada_at) {
-                throw ValidationException::withMessages(['oferta' => 'Presenta la versión antes de adjudicarla.']);
-            }
-            $proyecto = Proyecto::lockForUpdate()->find($data['proyecto_id']);
-            if (!$proyecto) {
-                throw ValidationException::withMessages(['proyecto_id' => 'Selecciona un proyecto disponible.']);
-            }
-
-            if ($data['copiar_presupuesto'] ?? false) {
-                $this->copiarPresupuesto($proyecto, $version);
-            }
-            $version->update([
-                'adjudicada_at' => now(), 'adjudicada_por' => auth()->id(),
-                'referencia_fallo' => $data['referencia_fallo'], 'proyecto_id' => $proyecto->id,
-            ]);
-            $licitacion->adjudicar($proyecto->id);
-
-            return $version;
-        });
-
-        return $this->volver($licitacion, $version, 'Adjudicación vinculada al proyecto.');
-    }
-
-    private function copiarPresupuesto(Proyecto $proyecto, LicitacionOferta $oferta): void
-    {
-        if ($oferta->moneda !== 'MXN' || (float) $oferta->costo <= 0) {
-            throw ValidationException::withMessages(['copiar_presupuesto' => 'Para copiar al control de compras, la oferta debe tener un costo mayor a cero en MXN.']);
+        $version = $this->ofertas($licitacion)->findOrFail($oferta);
+        if (!$version->presentada_at) {
+            throw ValidationException::withMessages(['oferta' => 'Presenta la versión antes de adjudicarla.']);
         }
 
-        if (ProyectoPartida::withTrashed()->where('proyecto_id', $proyecto->id)->exists()) {
-            throw ValidationException::withMessages(['copiar_presupuesto' => 'El proyecto ya tiene partidas o historial. Puedes vincularlo sin copiar el presupuesto.']);
-        }
+        $proceso->registrarFallo($licitacion, [
+            'resultado' => 'ganada', 'oferta_id' => $version->id, 'proyecto_id' => $data['proyecto_id'],
+            'copiar_presupuesto' => (bool) ($data['copiar_presupuesto'] ?? false), 'referencia' => $data['referencia_fallo'],
+        ]);
 
-        foreach ($oferta->conceptos as $orden => $concepto) {
-            ProyectoPartida::create([
-                'proyecto_id' => $proyecto->id,
-                'grupo_presupuesto_id' => GrupoPresupuesto::resolver($proyecto->id, [
-                    'frente' => $concepto['frente'] ?? null,
-                    'partida' => $concepto['partida'],
-                    'subpartida' => $concepto['subpartida'] ?? null,
-                ]),
-                'codigo' => $concepto['codigo'], 'nombre' => $concepto['nombre'],
-                'seccion' => $concepto['partida'], 'categoria' => $concepto['categoria'],
-                'unidad' => $concepto['unidad'], 'cantidad' => $concepto['cantidad'],
-                'precio_unitario' => $concepto['costo_unitario'], 'orden' => $orden,
-            ]);
-        }
+        return $this->volver($licitacion, $version->fresh(), 'Adjudicación vinculada al proyecto.');
     }
 
     private function validarAbierta(Licitacion $licitacion): void
     {
-        if (in_array($licitacion->estado, ['Adjudicada', 'No Adjudicada', 'Cancelada', 'Rechazada'], true)
+        if ($licitacion->esFinal()
             || $this->ofertas($licitacion)->whereNotNull('adjudicada_at')->exists()) {
             throw ValidationException::withMessages(['oferta' => 'La licitación ya tiene un resultado final.']);
         }

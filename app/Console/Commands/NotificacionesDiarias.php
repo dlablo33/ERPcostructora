@@ -26,12 +26,15 @@ class NotificacionesDiarias extends Command
     public function handle(): int
     {
         $this->hoy = now()->startOfDay();
+        \App\Models\Licitacion::refrescarEstados();   // En Proceso / Por Vencer / Vencida según la fecha de cierre
         $revisiones = [
             'factura.por_vencer' => 'facturasPorVencer',
             'factura.vencida' => 'facturasVencidas',
             'cxp.por_vencer' => 'cxpPorVencer',
             'pago.programado_hoy' => 'pagosDeHoy',
             'licitacion.cierre_proximo' => 'licitacionesPorCerrar',
+            'licitacion.evento_proximo' => 'eventosLicitacion',
+            'licitacion.garantia_por_vencer' => 'garantiasLicitacion',
             'maquinaria.mantenimiento_proximo' => 'mantenimientos',
             'inventario.stock_bajo' => 'stockBajo',
             'proyecto.atrasado' => 'proyectosAtrasados',
@@ -175,7 +178,7 @@ class NotificacionesDiarias extends Command
         $filas = DB::table('licitaciones as l')
             ->leftJoin('contactos as c', 'l.cliente_id', '=', 'c.contacto_id')
             ->whereNull('l.deleted_at')
-            ->whereIn('l.estado', ['En Proceso', 'Por Vencer', 'Abierta', 'Publicada'])
+            ->whereIn('l.estado', ['En Proceso', 'Por Vencer'])
             ->whereBetween('l.fecha_cierre', [$this->hoy->toDateString(), $this->hoy->copy()->addDays(3)->toDateString()])
             ->get(['l.id', 'l.no_licitacion', 'l.nombre', 'l.monto_estimado', 'l.fecha_cierre', 'l.created_by', 'c.razon_social']);
         foreach ($filas as $l) {
@@ -187,6 +190,54 @@ class NotificacionesDiarias extends Command
                 'url' => '/proyectos/activas?ver=' . $l->id,
                 'involucrados' => [$l->created_by],
                 'clave' => "$evento:{$l->id}:" . ($d === 0 ? 'hoy' : 'prox'),
+            ]);
+        }
+        return $n;
+    }
+
+    private function eventosLicitacion(string $evento): int
+    {
+        $n = 0;
+        $filas = DB::table('licitacion_eventos as e')->join('licitaciones as l', 'e.licitacion_id', '=', 'l.id')
+            ->whereNull('l.deleted_at')
+            ->whereIn('l.estado', \App\Models\Licitacion::ESTADOS_ABIERTOS)
+            ->whereIn('e.tipo', ['visita_sitio', 'junta_aclaraciones', 'presentacion_apertura_tecnica', 'apertura_economica', 'fallo', 'firma_contrato', 'inscripcion_limite'])
+            ->whereBetween('e.fecha_hora', [$this->hoy, $this->hoy->copy()->addDays(3)])
+            ->get(['e.id', 'e.tipo', 'e.fecha_hora', 'e.lugar', 'l.id as licitacion_id', 'l.no_licitacion', 'l.nombre', 'l.created_by']);
+        foreach ($filas as $e) {
+            $d = $this->dias($e->fecha_hora);
+            $n += $this->disparar($evento, [
+                'vars' => ['folio' => $e->no_licitacion, 'nombre' => $e->nombre,
+                    'evento' => \App\Services\Licitaciones\Proceso::EVENTOS[$e->tipo] ?? $e->tipo,
+                    'fecha' => Carbon::parse($e->fecha_hora)->format('d/m/Y H:i'), 'lugar' => $e->lugar ? ' · ' . $e->lugar : '',
+                    'cuando' => $d === 0 ? 'hoy' : ($d === 1 ? 'mañana' : "en $d días")],
+                'url' => '/proyectos/licitaciones/' . $e->licitacion_id . '/proceso',
+                'involucrados' => [$e->created_by],
+                'clave' => "$evento:{$e->id}:" . ($d === 0 ? 'hoy' : 'prox'),
+            ]);
+        }
+        return $n;
+    }
+
+    private function garantiasLicitacion(string $evento): int
+    {
+        $n = 0;
+        $filas = DB::table('licitacion_garantias as g')->join('licitaciones as l', 'g.licitacion_id', '=', 'l.id')
+            ->whereNull('l.deleted_at')
+            ->whereIn('g.estatus', ['vigente', 'en_tramite'])
+            ->whereNotNull('g.vigencia_hasta')
+            ->whereBetween('g.vigencia_hasta', [$this->hoy->toDateString(), $this->hoy->copy()->addDays(15)->toDateString()])
+            ->get(['g.id', 'g.tipo', 'g.emisor', 'g.numero', 'g.monto', 'g.vigencia_hasta', 'l.id as licitacion_id', 'l.no_licitacion', 'l.created_by']);
+        foreach ($filas as $g) {
+            $d = $this->dias($g->vigencia_hasta);
+            $n += $this->disparar($evento, [
+                'vars' => ['folio' => $g->no_licitacion, 'tipo' => \App\Services\Licitaciones\Proceso::TIPOS_GARANTIA[$g->tipo] ?? $g->tipo,
+                    'emisor' => $g->emisor ?? 'Garantía', 'numero' => $g->numero ? 'núm. ' . $g->numero : '',
+                    'monto' => N::dinero($g->monto), 'vigencia' => N::fecha($g->vigencia_hasta),
+                    'cuando' => $d === 0 ? 'hoy' : ($d === 1 ? 'mañana' : "en $d días")],
+                'url' => '/proyectos/licitaciones/' . $g->licitacion_id . '/proceso#garantias',
+                'involucrados' => [$g->created_by],
+                'clave' => "$evento:{$g->id}:" . ($d <= 3 ? 'ultimos' : 'aviso'),
             ]);
         }
         return $n;

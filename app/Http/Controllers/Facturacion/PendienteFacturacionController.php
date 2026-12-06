@@ -125,7 +125,7 @@ class PendienteFacturacionController extends Controller
 
     // ============================================================
     // ESTIMACIONES NO FACTURADAS
-    // Monto = cantidad_ejecutada × proyecto_partidas.precio_unitario
+    // Monto = cantidad_ejecutada × precio de venta (precio_venta; sin él, precio_unitario)
     // "No facturada" = no existe factura_concepto con este estimacion_id
     // ============================================================
     private function getEstimacionesNoFacturadas()
@@ -157,7 +157,7 @@ class PendienteFacturacionController extends Controller
                 'ep.id as origen_id',
                 'ep.fecha as fecha_estimacion',
                 'ep.periodo_fin as fecha_limite',
-                DB::raw('COALESCE(ep.cantidad_ejecutada * pp.precio_unitario, 0) as monto'),
+                DB::raw('COALESCE(ep.cantidad_ejecutada * COALESCE(pp.precio_venta, pp.precio_unitario), 0) as monto'),
                 'ep.proyecto_id as proyecto_id',
                 'p.nombre as proyecto',
                 'c.contacto_id as cliente_id',
