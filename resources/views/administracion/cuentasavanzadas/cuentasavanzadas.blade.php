@@ -20,7 +20,7 @@
                     @endif
                     <a class="btn btn-outline-primary btn-sm" href="{{ route('proveedores.index') }}">Proveedores</a>
                     <a class="btn btn-outline-primary btn-sm" href="{{ route('registro.cuentas') }}">Cuentas contables</a>
-                    <a class="btn btn-outline-primary btn-sm" href="{{ route('cuentas-bancarias.index') }}">Cuentas bancarias</a>
+                    <a class="btn btn-outline-primary btn-sm" href="{{ route('cuentas.bancarias') }}">Cuentas bancarias</a>
                 </div>
                 <!-- Pestañas de navegación -->
                 <ul class="nav nav-tabs" id="catalogosTab" role="tablist" style="border-bottom: 2px solid #083CAE; margin-bottom: 20px;">
