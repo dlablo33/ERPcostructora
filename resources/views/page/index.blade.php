@@ -2022,7 +2022,7 @@
             <div class="about-content fade-in-right">
                 <h2>¿Quiénes Somos?</h2>
                 <p>
-                    <strong>Mejoracontinua</strong> es una empresa mexicana especializada en el desarrollo 
+                    <strong>Grupo de Mejora Continua</strong> es una empresa mexicana especializada en el desarrollo
                     de soluciones tecnológicas para la industria de la construcción. Con más de 10 años 
                     de experiencia, hemos ayudado a más de 50 empresas a optimizar sus procesos.
                 </p>

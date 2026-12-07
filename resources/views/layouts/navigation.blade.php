@@ -2668,9 +2668,9 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                             </div>
                         @endif
                         @if(\App\Support\Giro::tiene('remates'))
-                            <div class="sidebar-submenu-item" onclick="navigateTo('Remates', 'proyectos', '{{ route('remates.index') }}', 'fa-gavel')">
-                                <div class="flex items-center flex-1"><i class="fas fa-gavel"></i><span>Remates</span></div>
-                                <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Remates', 'proyectos', 'fa-gavel', this)"></i>
+                            <div class="sidebar-submenu-item" onclick="navigateTo('kanban Remates', 'proyectos', '{{ route('remates.index') }}', 'fa-gavel')">
+                                <div class="flex items-center flex-1"><i class="fas fa-gavel"></i><span>kanban Remates</span></div>
+                                <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('kanban Remates', 'proyectos', 'fa-gavel', this)"></i>
                             </div>
                         @endif
                         @if(\App\Support\Giro::tiene('desarrolladora'))
