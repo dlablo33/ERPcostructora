@@ -54,7 +54,9 @@ class Egreso
         $c = $creator->comprobante();
 
         $relacionados = Ingreso::relacionados($nota);
-        $relacionados['01'] = array_values(array_unique(array_merge([strtoupper($uuidOriginal)], $relacionados['01'] ?? [])));
+        // La aplicación de anticipo de un contrato de obra se relaciona con 07 (CFDI por aplicación de anticipo)
+        $tipoRel = $nota->obra_tipo === 'aplicacion_anticipo' ? '07' : '01';
+        $relacionados[$tipoRel] = array_values(array_unique(array_merge([strtoupper($uuidOriginal)], $relacionados[$tipoRel] ?? [])));
         foreach ($relacionados as $tipo => $uuids) {
             $rel = $c->addCfdiRelacionados(['TipoRelacion' => $tipo]);
             foreach ($uuids as $uuid) $rel->addCfdiRelacionado(['UUID' => $uuid]);

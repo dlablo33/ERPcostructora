@@ -2726,6 +2726,14 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                 <div class="flex items-center flex-1"><i class="fas fa-gavel"></i><span>Licitaciones Activas</span></div>
                                 <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Licitaciones Activas', 'proyectos', 'fa-gavel', this)"></i>
                             </div>
+                            <div class="sidebar-submenu-item" onclick="navigateTo('Precios Unitarios', 'proyectos', '{{ route('proyectos.precios_unitarios.index') }}', 'fa-calculator')">
+                                <div class="flex items-center flex-1"><i class="fas fa-calculator"></i><span>Precios Unitarios</span></div>
+                                <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Precios Unitarios', 'proyectos', 'fa-calculator', this)"></i>
+                            </div>
+                            <div class="sidebar-submenu-item" onclick="navigateTo('Contratos con Dependencia', 'proyectos', '{{ route('proyectos.contratos_obra.index') }}', 'fa-landmark')">
+                                <div class="flex items-center flex-1"><i class="fas fa-landmark"></i><span>Contratos con Dependencia</span></div>
+                                <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Contratos con Dependencia', 'proyectos', 'fa-landmark', this)"></i>
+                            </div>
                         @endif
                         @if($proyectosAnalisis)
                             <div class="sidebar-submenu-item" onclick="navigateTo('Análisis de Precios Unitarios', 'proyectos', '{{ route('proyectos.analisis') }}', 'fa-calculator')">

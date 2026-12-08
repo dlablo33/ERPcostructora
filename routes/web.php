@@ -1391,6 +1391,37 @@ Route::prefix('proyectos')->name('proyectos.')->middleware(['auth'])->group(func
         Route::post('/{presupuesto}/programa/uniforme', 'programaUniforme')->whereNumber('presupuesto')->name('programa.uniforme');
         Route::post('/{presupuesto}/generar-oferta', 'generarOferta')->whereNumber('presupuesto')->name('oferta');
     });
+    // Contrato de obra con la dependencia (cliente): catálogo, anticipo, estimaciones, convenios, ajuste de costos, CFDI y finiquito
+    Route::prefix('contratos-obra')->name('contratos_obra.')->controller(\App\Http\Controllers\ContratoObraController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/lista', 'lista')->name('lista');
+        Route::post('/', 'crear')->name('crear');
+        Route::get('/{id}', 'vista')->whereNumber('id')->name('vista');
+        Route::get('/{id}/datos', 'datos')->whereNumber('id')->name('datos');
+        Route::put('/{id}', 'actualizar')->whereNumber('id')->name('actualizar');
+        Route::post('/{id}/conceptos', 'conceptos')->whereNumber('id')->name('conceptos');
+        Route::post('/{id}/catalogo-sugerido', 'catalogoSugerido')->whereNumber('id')->name('catalogo');
+        Route::post('/{id}/activar', 'activar')->whereNumber('id')->name('activar');
+        Route::post('/{id}/estatus', 'estatus')->whereNumber('id')->name('estatus');
+        Route::post('/{id}/anticipo', 'anticipo')->whereNumber('id')->name('anticipo');
+        Route::post('/{id}/convenios', 'convenio')->whereNumber('id')->name('convenio');
+        Route::post('/{id}/ajustes', 'guardarAjuste')->whereNumber('id')->name('ajustes.store');
+        Route::put('/{id}/ajustes/{ajuste}', 'guardarAjuste')->whereNumber(['id', 'ajuste'])->name('ajustes.update');
+        Route::post('/ajustes/{ajuste}/{accion}', 'resolverAjuste')->whereNumber('ajuste')->whereIn('accion', ['autorizar', 'rechazar', 'eliminar'])->name('ajustes.resolver');
+        Route::post('/{id}/preview', 'preview')->whereNumber('id')->name('preview');
+        Route::post('/{id}/estimaciones', 'guardarEstimacion')->whereNumber('id')->name('estimaciones.store');
+        Route::put('/{id}/estimaciones/{estimacion}', 'guardarEstimacion')->whereNumber(['id', 'estimacion'])->name('estimaciones.update');
+        Route::post('/{id}/estimacion-ajuste', 'estimacionAjuste')->whereNumber('id')->name('estimaciones.ajuste');
+        Route::post('/estimaciones/{estimacion}/facturar', 'facturarEstimacion')->whereNumber('estimacion')->name('estimaciones.facturar');
+        Route::post('/estimaciones/{estimacion}/nota-anticipo', 'notaAnticipo')->whereNumber('estimacion')->name('estimaciones.nota');
+        Route::get('/estimaciones/{estimacion}/imprimir', 'imprimir')->whereNumber('estimacion')->name('estimaciones.imprimir');
+        Route::post('/estimaciones/{estimacion}/{accion}', 'transicion')->whereNumber('estimacion')
+            ->whereIn('accion', ['presentar', 'autorizar', 'rechazar', 'cancelar', 'cobrar', 'descobrar'])->name('estimaciones.transicion');
+        Route::post('/{id}/facturar-anticipo', 'facturarAnticipo')->whereNumber('id')->name('anticipo.facturar');
+        Route::post('/facturas/{factura}/timbrar', 'timbrar')->whereNumber('factura')->name('timbrar');
+        Route::get('/{id}/finiquito', 'finiquito')->whereNumber('id')->name('finiquito.preview');
+        Route::post('/{id}/finiquito', 'finiquito')->whereNumber('id')->name('finiquito');
+    });
     Route::get('/analisis', [APUController::class, 'analisis'])->name('analisis');
 
     Route::prefix('apu')->name('apu.')->group(function () {

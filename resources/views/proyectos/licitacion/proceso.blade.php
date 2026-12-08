@@ -36,6 +36,7 @@
                     <a :href="'/proyectos/cotizaciones?licitacion=' + id" class="erp-btn b-info"><i class="fas fa-file-invoice-dollar"></i> Ofertas (catálogo y versiones)</a>
                     <a :href="'/proyectos/precios-unitarios?licitacion=' + id" class="erp-btn b-verde"><i class="fas fa-calculator"></i> Precios unitarios</a>
                     <a x-show="l.proyecto_id" :href="'/proyectos/presupuesto?proyecto=' + l.proyecto_id" class="erp-btn b-morado"><i class="fas fa-hard-hat"></i> <span x-text="'Proyecto: ' + (l.proyecto || '')"></span></a>
+                    <a x-show="l.proyecto_id && ['Ganadora', 'Adjudicada'].includes(l.estado)" :href="'/proyectos/contratos-obra?proyecto=' + l.proyecto_id" class="erp-btn"><i class="fas fa-landmark"></i> Contrato con la dependencia</a>
                     <a :href="'/proyectos/licitaciones/' + id + '/pdf'" target="_blank" class="erp-btn b-oscuro"><i class="fas fa-file-pdf"></i> Ficha PDF</a>
                 </div>
                 <div x-show="cargando" class="py-10 text-center text-gray-500"><i class="fas fa-spinner fa-spin"></i> Cargando…</div>
