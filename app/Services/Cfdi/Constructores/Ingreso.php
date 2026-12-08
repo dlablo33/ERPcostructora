@@ -137,10 +137,15 @@ class Ingreso
             ];
             if ($descuento > 0) $atr['Descuento'] = number_format($descuento, 2, '.', '');
             $concepto = $comprobante->addConcepto($atr);
-            $concepto->addTraslado([
-                'Base' => number_format($base, 2, '.', ''), 'Impuesto' => '002', 'TipoFactor' => 'Tasa',
-                'TasaOCuota' => number_format($tasa, 6, '.', ''), 'Importe' => number_format(round($base * $tasa, 2), 2, '.', ''),
-            ]);
+            if (!empty($it->iva_exento)) {
+                // Acto exento (p. ej. renta de casa habitación, LIVA art. 20 fr. II): Traslado sin tasa ni importe
+                $concepto->addTraslado(['Base' => number_format($base, 2, '.', ''), 'Impuesto' => '002', 'TipoFactor' => 'Exento']);
+            } else {
+                $concepto->addTraslado([
+                    'Base' => number_format($base, 2, '.', ''), 'Impuesto' => '002', 'TipoFactor' => 'Tasa',
+                    'TasaOCuota' => number_format($tasa, 6, '.', ''), 'Importe' => number_format(round($base * $tasa, 2), 2, '.', ''),
+                ]);
+            }
             foreach ([['001', $tasaRetIsr], ['002', $tasaRetIva]] as [$impuesto, $t]) {
                 if ($t <= 0) continue;
                 $concepto->addRetencion([
@@ -148,6 +153,9 @@ class Ingreso
                     'TasaOCuota' => number_format($t, 6, '.', ''), 'Importe' => number_format(round($base * $t, 2), 2, '.', ''),
                 ]);
             }
+            // Arrendamiento de inmuebles: número de cuenta predial (alfanumérico, hasta 150)
+            $predial = preg_replace('/[^0-9A-Za-z]/', '', (string) ($it->cuenta_predial ?? ''));
+            if ($predial !== '') $concepto->addCuentaPredial(['Numero' => mb_substr($predial, 0, 150)]);
         }
     }
 

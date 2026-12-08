@@ -3,10 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Arrendamiento;
+use App\Models\ArrendamientoCargo;
+use App\Models\ArrendamientoCobro;
 use App\Models\ArrendamientoDocumento;
 use App\Models\Inmueble;
 use App\Models\Inquilino;
 use App\Services\Cfdi\Catalogos;
+use App\Services\Cfdi\Pagos;
+use App\Services\Rentas\Cobranza;
 use App\Services\Rentas\Contrato;
 use App\Support\Giro;
 use Illuminate\Http\Request;
@@ -15,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-/** Rentas: contratos de arrendamiento, inquilinos, expediente, inventario de entrega y terminación. */
+/** Rentas: contratos de arrendamiento, inquilinos, expediente, inventario de entrega, terminación, cobranza y CFDI. */
 class ArrendamientoController extends Controller
 {
     public function index()
@@ -242,6 +246,113 @@ class ArrendamientoController extends Controller
         return response()->json(['success' => true, 'message' => 'Documento eliminado'] + $this->paquete($a->fresh()));
     }
 
+    // ------------------------------------------------------------------ cobranza y CFDI
+
+    public function generarCargos($id)
+    {
+        $a = Arrendamiento::findOrFail($id);
+        $n = DB::transaction(fn () => Cobranza::generar($a));
+        return response()->json(['success' => true, 'message' => $n ? "$n cargo(s) generados" : 'El calendario ya estaba completo'] + $this->paquete($a->fresh()));
+    }
+
+    public function cargoExtra(Request $request, $id)
+    {
+        $a = Arrendamiento::findOrFail($id);
+        $d = $request->validate([
+            'tipo' => ['required', Rule::in(['servicio', 'penalizacion', 'otro'])], 'concepto' => 'required|string|max:250',
+            'importe' => 'required|numeric|min:0.01|max:99999999', 'gravado' => 'boolean', 'fecha_vencimiento' => 'required|date',
+        ], [], ['concepto' => 'el concepto', 'importe' => 'el importe', 'fecha_vencimiento' => 'el vencimiento']);
+        Cobranza::cargoExtra($a, $d);
+        return response()->json(['success' => true, 'message' => 'Cargo registrado'] + $this->paquete($a->fresh()));
+    }
+
+    public function cancelarCargo(Request $request, $cargo)
+    {
+        $c = ArrendamientoCargo::findOrFail($cargo);
+        $d = $request->validate(['motivo' => 'required|string|max:250'], ['motivo.required' => 'Escribe por qué se cancela el cargo.']);
+        Cobranza::cancelarCargo($c, $d['motivo']);
+        return response()->json(['success' => true, 'message' => 'Cargo cancelado'] + $this->paquete($c->arrendamiento));
+    }
+
+    public function cargarMoratorios($id)
+    {
+        $a = Arrendamiento::findOrFail($id);
+        $n = Cobranza::cargarMoratorios($a);
+        return response()->json(['success' => true, 'message' => "$n cargo(s) de moratorios registrados"] + $this->paquete($a->fresh()));
+    }
+
+    public function cobrar(Request $request, $id)
+    {
+        $a = Arrendamiento::findOrFail($id);
+        $d = $request->validate([
+            'fecha' => 'required|date|before_or_equal:today', 'monto' => 'required|numeric|min:0.01',
+            'forma' => ['required', Rule::in(array_keys(Arrendamiento::FORMAS_COBRO))], 'referencia' => 'nullable|string|max:120',
+            'cuenta_bancaria_id' => 'nullable|exists:cuentas_bancarias,id', 'notas' => 'nullable|string|max:1000',
+            'cargos' => 'nullable|array', 'cargos.*' => 'integer',
+        ], ['fecha.before_or_equal' => 'El cobro no puede tener fecha futura.'], ['monto' => 'el monto', 'forma' => 'la forma de cobro', 'fecha' => 'la fecha']);
+        $c = Cobranza::cobrar($a, $d);
+        return response()->json(['success' => true, 'message' => "Cobro {$c->folio} registrado", 'recibo' => route('inmobiliaria.rentas.cobros.recibo', $c->id)] + $this->paquete($a->fresh()));
+    }
+
+    public function anularCobro(Request $request, $cobro)
+    {
+        $c = ArrendamientoCobro::findOrFail($cobro);
+        $d = $request->validate(['motivo' => 'required|string|max:250'], ['motivo.required' => 'Escribe por qué se anula el cobro.']);
+        Cobranza::anularCobro($c, $d['motivo']);
+        return response()->json(['success' => true, 'message' => "Cobro {$c->folio} anulado"] + $this->paquete($c->arrendamiento));
+    }
+
+    public function serie(Request $request, $id)
+    {
+        $a = Arrendamiento::findOrFail($id);
+        $d = $request->validate(['cat_serie_id' => ['nullable', Rule::exists('cat_series', 'cat_serie_id')->where('cat_tipo_comprobante', 'I')]], [], ['cat_serie_id' => 'la serie']);
+        $a->update(['cat_serie_id' => $d['cat_serie_id'] ?? null]);
+        return response()->json(['success' => true, 'message' => 'Serie guardada'] + $this->paquete($a->fresh()));
+    }
+
+    public function facturar(Request $request, $cargo)
+    {
+        $c = ArrendamientoCargo::findOrFail($cargo);
+        $d = $request->validate(['cat_serie_id' => 'nullable|integer', 'fecha' => 'nullable|date|before_or_equal:today']);
+        Cobranza::facturar($c, $d);
+        return response()->json(['success' => true, 'message' => 'Factura creada: revísala y tímbrala'] + $this->paquete($c->arrendamiento));
+    }
+
+    /** Timbra con el PAC: emite un CFDI real. */
+    public function timbrar($factura)
+    {
+        $r = Cobranza::timbrar((int) $factura);
+        $a = Arrendamiento::findOrFail(DB::table('facturas')->where('factura_id', $factura)->value('arrendamiento_id'));
+        return response()->json(['success' => true, 'message' => 'Factura timbrada (UUID ' . $r['uuid'] . ')'] + $this->paquete($a));
+    }
+
+    /** Crea (si falta) y timbra el complemento de pago del cobro. */
+    public function complemento($cobro)
+    {
+        $c = ArrendamientoCobro::findOrFail($cobro);
+        $cp = Cobranza::complemento($c);
+        $r = $cp->estatus === 'Pendiente' ? Pagos::timbrar($cp) : ['success' => true, 'uuid' => $cp->uuid];
+        $paq = $this->paquete($c->arrendamiento);
+        if (!($r['success'] ?? false)) {
+            return response()->json(['success' => false, 'message' => "Complemento {$cp->folio} creado pero no se timbró: " . ($r['error'] ?? 'error del PAC')] + $paq, 422);
+        }
+        return response()->json(['success' => true, 'message' => "Complemento {$cp->folio} timbrado"] + $paq);
+    }
+
+    public function recibo($cobro)
+    {
+        $c = ArrendamientoCobro::with(['aplicaciones.cargo', 'arrendamiento.inmueble', 'arrendamiento.inquilino'])->findOrFail($cobro);
+        return view('rentas.recibo', ['c' => $c, 'a' => $c->arrendamiento, 'empresa' => DB::table('company_info')->first(),
+            'ec' => Cobranza::estadoCuenta($c->arrendamiento)]);
+    }
+
+    public function estadoCuenta($id)
+    {
+        $a = Arrendamiento::with(['inmueble', 'inquilino'])->findOrFail($id);
+        return view('rentas.estado-cuenta', ['a' => $a, 'ec' => Cobranza::estadoCuenta($a), 'empresa' => DB::table('company_info')->first(),
+            'estados' => Cobranza::ESTADOS]);
+    }
+
     // ------------------------------------------------------------------ impresión
 
     public function imprimir($id)
@@ -271,6 +382,12 @@ class ArrendamientoController extends Controller
             'renta' => $a->renta_mensual, 'total_mensual' => $c['total_mensual'], 'uso' => $a->uso,
             'inicio' => $a->fecha_inicio?->toDateString(), 'fin' => $a->fecha_fin?->toDateString(), 'dias_para_vencer' => $c['dias_para_vencer'],
             'entregado' => (bool) $a->fecha_entrega, 'url' => route('inmobiliaria.rentas.show', $a->id),
+            'cobranza' => in_array($a->estatus, ['vigente', 'terminado'], true) ? (function () use ($a) {
+                $ec = Cobranza::estadoCuenta($a);
+                return ['vencido' => $ec['totales']['vencido'], 'exigible' => $ec['totales']['exigible'], 'pagado' => $ec['totales']['pagado'],
+                    'rentas_vencidas' => $ec['totales']['rentas_vencidas'], 'por_facturar' => $ec['totales']['por_facturar'],
+                    'deposito_pendiente' => round($ec['totales']['deposito_pactado'] - $ec['totales']['deposito_recibido'], 2), 'antiguedad' => $ec['antiguedad']];
+            })() : null,
         ];
     }
 
@@ -306,6 +423,10 @@ class ArrendamientoController extends Controller
             'historial' => $a->historial->map(fn ($h) => ['accion' => $h->accion, 'de' => $h->estatus_anterior, 'a' => $h->estatus_nuevo, 'comentario' => $h->comentario,
                 'usuario' => $h->usuario?->name ?? 'Sistema', 'fecha' => $h->created_at?->timezone('America/Mexico_City')->format('d/m/Y H:i')])->values(),
             'imprimir' => route('inmobiliaria.rentas.imprimir', $a->id),
+            'cobranza' => in_array($a->estatus, ['vigente', 'terminado'], true) ? Cobranza::estadoCuenta($a) + [
+                'cat_serie_id' => $a->cat_serie_id, 'cuenta_predial' => $i->cuenta_predial, 'moratorios' => Cobranza::moratorios($a),
+                'estado_cuenta' => route('inmobiliaria.rentas.estado_cuenta', $a->id),
+            ] : null,
         ];
     }
 
@@ -316,6 +437,7 @@ class ArrendamientoController extends Controller
             'motivos' => Arrendamiento::MOTIVOS_TERMINACION, 'servicios' => Arrendamiento::SERVICIOS, 'documentos' => Arrendamiento::DOCUMENTOS,
             'estados_inventario' => Arrendamiento::ESTADOS_INVENTARIO, 'usos' => Inmueble::USOS_RENTA, 'tipos_persona' => Inquilino::TIPOS,
             'identificaciones' => Inquilino::IDENTIFICACIONES, 'regimenes' => Catalogos::REGIMENES, 'usos_cfdi' => Catalogos::USOS,
+            'formas_cobro' => Arrendamiento::FORMAS_COBRO, 'estados_cargo' => Cobranza::ESTADOS, 'tipos_cargo' => ArrendamientoCargo::TIPOS,
         ];
     }
 
@@ -332,6 +454,9 @@ class ArrendamientoController extends Controller
             'inquilinos' => Inquilino::orderBy('nombre')->get(['id', 'nombre', 'rfc', 'telefono']),
             'usuarios' => DB::table('users')->where('estatus', 'Activo')->orderBy('name')->get(['id', 'name']),
             'catalogos' => $this->catalogos(),
+            'cuentas' => $a ? DB::table('cuentas_bancarias as c')->leftJoin('bancos as b', 'c.banco_id', '=', 'b.id')->where('c.activa', true)->whereNull('c.deleted_at')
+                ->orderBy('c.id')->get(['c.id', DB::raw("coalesce(b.nombre, 'Banco') || ' · ' || right(c.numero_cuenta, 4) || ' · ' || c.titular as nombre")]) : [],
+            'series' => $a ? DB::table('cat_series')->where('cat_tipo_comprobante', 'I')->where('activo', true)->orderBy('serie')->get(['cat_serie_id as id', 'serie']) : [],
         ];
     }
 }

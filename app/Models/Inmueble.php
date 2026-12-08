@@ -18,7 +18,7 @@ class Inmueble extends Model
         'm2_terreno', 'm2_construccion', 'recamaras', 'banos', 'estacionamientos', 'niveles',
         'precio_lista', 'precio_venta', 'costo_adquisicion', 'fecha_adquisicion', 'valor_avaluo', 'fecha_avaluo',
         'descripcion', 'notas', 'responsable_id', 'created_by', 'updated_by', 'prototipo_id', 'obra_inicio', 'obra_terminada',
-        'destino', 'uso_renta', 'renta_lista',
+        'destino', 'uso_renta', 'renta_lista', 'cuenta_predial',
     ];
 
     protected $casts = [

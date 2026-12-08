@@ -274,6 +274,36 @@ class TiposTarea
                     ->map(fn ($a) => self::filaRenta($a, "Registrar la entrega de {$a->inmueble} ({$a->folio})",
                         "{$a->inquilino}\nEl contrato inició el " . self::fecha($a->fecha_inicio) . '. Captura el inventario, sube el acta firmada y las fotos, y registra la entrega.')),
             ],
+            'rentas.cobro_vencido' => [
+                'nombre' => 'Renta vencida sin cobrar', 'modulo' => 'rentas',
+                'descripcion' => 'Contrato de arrendamiento con cargos vencidos (pasados los días de gracia) y saldo pendiente: cobrar o cargar moratorios. Se asigna al responsable.',
+                'url' => '/inmobiliaria/rentas', 'rol' => 'Administrador', 'dias' => 3, 'prioridad' => 'high',
+                'pendientes' => fn () => self::rentas()->whereIn('a.estatus', ['vigente', 'terminado'])
+                    ->whereExists(fn ($q) => self::cargoConSaldo($q)->where('c.tipo', '!=', 'deposito')->whereRaw("c.fecha_vencimiento + a.dias_gracia < current_date"))->get()
+                    ->map(fn ($a) => self::filaRenta($a, "Cobrar renta vencida: {$a->inmueble} ({$a->folio})",
+                        "{$a->inquilino}\nTiene cargos vencidos sin pagar. Registra el cobro o carga los intereses moratorios en la pestaña Cobranza.")),
+            ],
+            'rentas.deposito' => [
+                'nombre' => 'Cobrar depósito en garantía', 'modulo' => 'rentas',
+                'descripcion' => 'Contrato de arrendamiento vigente cuyo depósito en garantía no se ha cobrado completo. Se asigna al responsable.',
+                'url' => '/inmobiliaria/rentas', 'rol' => 'Administrador', 'dias' => 3, 'prioridad' => 'medium',
+                'pendientes' => fn () => self::rentas()->where('a.estatus', 'vigente')
+                    ->whereExists(fn ($q) => self::cargoConSaldo($q)->where('c.tipo', 'deposito'))->get()
+                    ->map(fn ($a) => self::filaRenta($a, "Cobrar el depósito de {$a->inmueble} ({$a->folio})",
+                        "{$a->inquilino}\nEl depósito en garantía pactado no está cobrado completo.")),
+            ],
+            'rentas.facturar' => [
+                'nombre' => 'Facturar renta', 'modulo' => 'rentas',
+                'descripcion' => 'Contrato de arrendamiento con rentas o cargos ya exigibles sin factura (CFDI). Se asigna al responsable.',
+                'url' => '/inmobiliaria/rentas', 'rol' => 'Administrador', 'dias' => 3, 'prioridad' => 'medium',
+                'pendientes' => fn () => self::rentas()->whereIn('a.estatus', ['vigente', 'terminado'])
+                    ->whereExists(fn ($q) => $q->select(DB::raw(1))->from('arrendamiento_cargos as c')->whereColumn('c.arrendamiento_id', 'a.id')
+                        ->whereNull('c.cancelado_at')->where('c.tipo', '!=', 'deposito')->where('c.fecha_vencimiento', '<=', now()->toDateString())
+                        ->whereNotExists(fn ($f) => $f->select(DB::raw(1))->from('facturas as f')->whereColumn('f.factura_id', 'c.factura_id')
+                            ->whereNull('f.deleted_at')->where('f.estatus', '!=', 21)))->get()
+                    ->map(fn ($a) => self::filaRenta($a, "Facturar renta de {$a->inmueble} ({$a->folio})",
+                        "{$a->inquilino}\nHay cargos exigibles sin CFDI. Factúralos y timbra en la pestaña Cobranza.")),
+            ],
             'remates.decidir' => [
                 'nombre' => 'Decidir sobre oportunidad de remate', 'modulo' => 'remates',
                 'descripcion' => 'Oportunidad detectada o en análisis desde hace más de 7 días: hay que ofertar o descartarla. Se asigna al responsable.',
@@ -339,6 +369,14 @@ class TiposTarea
             ->whereNull('a.deleted_at')
             ->select('a.id', 'a.folio', 'a.fecha_inicio', 'a.fecha_fin', 'a.responsable_id', 'a.created_by', 'a.updated_at', 'q.nombre as inquilino',
                 DB::raw('coalesce(i.nombre, i.clave) as inmueble'));
+    }
+
+    /** Cargo vivo del contrato con saldo (total mayor a lo cobrado sin anular). */
+    private static function cargoConSaldo($q)
+    {
+        return $q->select(DB::raw(1))->from('arrendamiento_cargos as c')->whereColumn('c.arrendamiento_id', 'a.id')->whereNull('c.cancelado_at')
+            ->whereRaw('c.total > (select coalesce(sum(ap.monto), 0) from arrendamiento_aplicaciones ap join arrendamiento_cobros k on k.id = ap.cobro_id'
+                . ' where ap.cargo_id = c.id and k.anulado_at is null) + 0.009');
     }
 
     private static function filaRenta($a, string $titulo, string $descripcion, $vence = null): array

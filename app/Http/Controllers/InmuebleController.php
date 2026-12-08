@@ -329,15 +329,16 @@ class InmuebleController extends Controller
             'destino' => ['nullable', Rule::in(array_keys(Inmueble::DESTINOS))],
             'uso_renta' => ['nullable', Rule::in(array_keys(Inmueble::USOS_RENTA))],
             'renta_lista' => 'nullable|numeric|min:0',
+            'cuenta_predial' => ['nullable', 'string', 'max:150', 'regex:/^[0-9A-Za-z\-\s]+$/'],
         ], [
             'required' => 'Falta capturar :attribute.', 'numeric' => ':attribute debe ser un número.',
             'min' => ':attribute no puede ser negativo.', 'exists' => ':attribute no es válido.', 'in' => ':attribute no es válido.',
-            'date' => ':attribute no es una fecha válida.',
+            'date' => ':attribute no es una fecha válida.', 'regex' => ':attribute solo lleva letras, números y guiones.',
         ], [
             'tipo' => 'el tipo', 'origen' => 'el origen', 'proyecto_id' => 'el proyecto', 'm2_terreno' => 'los m² de terreno',
             'm2_construccion' => 'los m² de construcción', 'precio_lista' => 'el precio de lista', 'precio_venta' => 'el precio de venta',
             'costo_adquisicion' => 'el costo de adquisición', 'valor_avaluo' => 'el valor de avalúo', 'responsable_id' => 'el responsable',
-            'destino' => 'el destino', 'uso_renta' => 'el uso para renta', 'renta_lista' => 'la renta de lista',
+            'destino' => 'el destino', 'uso_renta' => 'el uso para renta', 'renta_lista' => 'la renta de lista', 'cuenta_predial' => 'la cuenta predial',
         ]);
         // Sin el giro de arrendamiento el destino no se captura: se conserva el que tenga (o venta)
         $d['destino'] = $d['destino'] ?? ($actual->destino ?? 'venta');
@@ -379,7 +380,7 @@ class InmuebleController extends Controller
             'proyecto_id' => $i->proyecto_id, 'proyecto' => $i->proyecto ? "{$i->proyecto->codigo} · {$i->proyecto->nombre}" : null,
             'direccion' => $i->direccion(), 'm2_terreno' => $i->m2_terreno, 'm2_construccion' => $i->m2_construccion,
             'recamaras' => $i->recamaras, 'banos' => $i->banos, 'precio_lista' => $i->precio_lista, 'precio_venta' => $i->precio_venta,
-            'destino' => $i->destino ?: 'venta', 'uso_renta' => $i->usoRenta(), 'renta_lista' => $i->renta_lista,
+            'destino' => $i->destino ?: 'venta', 'uso_renta' => $i->usoRenta(), 'renta_lista' => $i->renta_lista, 'cuenta_predial' => $i->cuenta_predial,
             'costo' => $c['total'], 'precio' => $c['precio'], 'utilidad' => $c['utilidad'], 'margen' => $c['margen'],
             'foto' => $foto ? route('inmuebles.archivo', $foto->id) : null,
             'url' => route('inmuebles.show', $i->id),

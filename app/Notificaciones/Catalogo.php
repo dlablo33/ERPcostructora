@@ -160,6 +160,14 @@ class Catalogo
                 'variables' => ['folio', 'inmueble', 'inquilino', 'motivo'],
                 'regla' => ['roles' => $admin, 'push' => true],
             ],
+            'renta.cobro' => [
+                'nombre' => 'Cobro de renta', 'modulo' => 'inmobiliario', 'tipo' => 'inmediato', 'nivel' => 'success',
+                'descripcion' => 'Se registra un cobro de un contrato de arrendamiento (renta, depósito o cargos).',
+                'titulo' => 'Cobro de renta: {inmueble}',
+                'cuerpo' => '{recibo} por {monto} de {inquilino} ({folio}). Saldo vencido: {saldo}.',
+                'variables' => ['folio', 'recibo', 'monto', 'inquilino', 'inmueble', 'saldo'],
+                'regla' => ['roles' => $admin, 'push' => false],
+            ],
             'desarrollo.vivienda_terminada' => [
                 'nombre' => 'Vivienda terminada', 'modulo' => 'inmobiliario', 'tipo' => 'inmediato', 'nivel' => 'success',
                 'descripcion' => 'Una casa de un desarrollo llega al 100 % de obra: queda lista para venta o entrega.',

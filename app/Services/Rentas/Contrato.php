@@ -164,6 +164,7 @@ class Contrato
             $a->update(['estatus' => 'vigente', 'fecha_firma' => $d['fecha_firma'] ?? today()->toDateString(), 'updated_by' => auth()->id()]);
             $a->registrar('firmado', $d['comentario'] ?? null, 'borrador', 'vigente');
             self::alinearInmueble($inm, 'rentado', "Contrato {$a->folio} firmado con {$a->inquilino->nombre}.");
+            Cobranza::generar($a);   // el calendario se vuelve cargos, más el depósito
         });
         $c = self::calcular($a->fresh(['inmueble', 'inquilino']));
         Notificador::disparar('renta.contrato_firmado', [
@@ -184,6 +185,7 @@ class Contrato
             $a->update(['estatus' => 'terminado', 'fecha_terminacion' => $fecha->toDateString(), 'motivo_terminacion' => $d['motivo'],
                 'comentario_terminacion' => $d['comentario'] ?? null, 'updated_by' => auth()->id()]);
             $a->registrar('terminado', Arrendamiento::MOTIVOS_TERMINACION[$d['motivo']] . (($d['comentario'] ?? null) ? ". {$d['comentario']}" : ''), 'vigente', 'terminado');
+            Cobranza::cancelarPosteriores($a, $fecha);
             $inm = Inmueble::lockForUpdate()->findOrFail($a->inmueble_id);
             if ($inm->estatus === 'rentado') self::alinearInmueble($inm, 'en_renta', "Contrato {$a->folio} terminado: queda disponible para renta.");
         });
@@ -228,7 +230,7 @@ class Contrato
 
     /**
      * Importes mensuales, depósito, valor del contrato, umbrales antilavado y calendario de rentas.
-     * El calendario es informativo en esta fase: la cobranza (fase 2) lo convierte en cargos.
+     * Al firmar, la cobranza convierte el calendario en cargos (Cobranza::generar).
      */
     public static function calcular(Arrendamiento $a): array
     {

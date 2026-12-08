@@ -18,7 +18,7 @@ class Arrendamiento extends Model
         'plazo_meses', 'renovacion_automatica', 'uso', 'renta_mensual', 'amueblado', 'renta_muebles', 'cuota_mantenimiento', 'iva_tasa',
         'dia_pago', 'dias_gracia', 'moratorio_pct', 'incremento_tipo', 'incremento_pct', 'deposito_meses', 'deposito_monto', 'garantia_tipo',
         'fiador', 'poliza', 'penalizacion_meses', 'uso_permitido', 'servicios', 'ocupantes', 'mascotas', 'fecha_entrega', 'fecha_terminacion',
-        'motivo_terminacion', 'comentario_terminacion', 'fecha_aviso_pld', 'notas', 'created_by', 'updated_by'];
+        'motivo_terminacion', 'comentario_terminacion', 'fecha_aviso_pld', 'notas', 'cat_serie_id', 'created_by', 'updated_by'];
     protected $casts = [
         'fecha_firma' => 'date', 'fecha_inicio' => 'date', 'fecha_fin' => 'date', 'fecha_entrega' => 'date', 'fecha_terminacion' => 'date',
         'fecha_aviso_pld' => 'date', 'renovacion_automatica' => 'boolean', 'amueblado' => 'boolean', 'mascotas' => 'boolean',
@@ -80,11 +80,20 @@ class Arrendamiento extends Model
     public const UMA_AVISO = 3210;
     public const UMA_EFECTIVO = 3210;
 
+    /** Formas de cobro con su clave del SAT (c_FormaPago) para la factura PUE y el complemento de pago. */
+    public const FORMAS_COBRO = [
+        'transferencia' => ['nombre' => 'Transferencia', 'sat' => '03'], 'cheque' => ['nombre' => 'Cheque', 'sat' => '02'],
+        'efectivo' => ['nombre' => 'Efectivo', 'sat' => '01'], 'tarjeta_debito' => ['nombre' => 'Tarjeta de débito', 'sat' => '28'],
+        'tarjeta_credito' => ['nombre' => 'Tarjeta de crédito', 'sat' => '04'],
+    ];
+
     public function inmueble() { return $this->belongsTo(Inmueble::class, 'inmueble_id'); }
     public function inquilino() { return $this->belongsTo(Inquilino::class, 'inquilino_id'); }
     public function responsable() { return $this->belongsTo(User::class, 'responsable_id'); }
     public function documentos() { return $this->hasMany(ArrendamientoDocumento::class, 'arrendamiento_id')->orderBy('id'); }
     public function inventario() { return $this->hasMany(ArrendamientoInventario::class, 'arrendamiento_id')->orderBy('orden')->orderBy('id'); }
+    public function cargos() { return $this->hasMany(ArrendamientoCargo::class, 'arrendamiento_id')->orderBy('fecha_vencimiento')->orderBy('id'); }
+    public function cobros() { return $this->hasMany(ArrendamientoCobro::class, 'arrendamiento_id')->orderByDesc('fecha')->orderByDesc('id'); }
     public function historial() { return $this->hasMany(ArrendamientoHistorial::class, 'arrendamiento_id')->orderByDesc('id'); }
 
     public static function activos(): array

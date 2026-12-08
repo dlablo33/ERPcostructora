@@ -4,7 +4,7 @@
 @section('content')
 <style>[x-cloak]{display:none!important}.campo{margin-top:.25rem;width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.5rem;font-size:.875rem;background:#fff;color:#1f2937}.campo:disabled{background:#f3f4f6;color:#6b7280}</style>
 <div class="min-h-screen bg-gray-50 text-gray-800 pt-2"
-     x-data="fichaRenta(@js($paquete), @js($nuevo), @js($disponibles), @js($inquilinos), @js($catalogos), @js($usuarios))">
+     x-data="fichaRenta(@js($paquete), @js($nuevo), @js($disponibles), @js($inquilinos), @js($catalogos), @js($usuarios), @js($cuentas), @js($series))">
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
         <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
             <div>
@@ -270,7 +270,7 @@
                     {{-- Calendario --}}
                     <div x-show="tab === 'calendario'" class="bg-white rounded-xl border border-gray-200 p-5">
                         <h2 class="font-semibold text-[#0f766e] mb-1"><i class="fas fa-list-ol mr-1"></i> Calendario de rentas</h2>
-                        <p class="text-xs text-gray-500 mb-3">Con las condiciones guardadas. La cobranza (siguiente fase) convertirá cada renglón en un cargo por cobrar.</p>
+                        <p class="text-xs text-gray-500 mb-3">Con las condiciones guardadas. Al firmar, cada renglón se vuelve un cargo por cobrar (pestaña Cobranza).</p>
                         <div class="overflow-x-auto max-h-[520px]">
                             <table class="w-full text-sm">
                                 <thead class="text-xs text-gray-500 bg-gray-50 sticky top-0"><tr><th class="px-2 py-1.5 text-left">#</th><th class="px-2 py-1.5 text-left">Periodo</th><th class="px-2 py-1.5 text-left">Pago</th>
@@ -292,6 +292,156 @@
                                 <tfoot><tr class="font-semibold"><td colspan="6" class="px-2 py-2 text-right">Valor del contrato</td><td class="px-2 py-2 text-right" x-text="dinero2(p.calculo.valor_contrato)"></td><td></td></tr></tfoot>
                             </table>
                         </div>
+                    </div>
+
+                    {{-- Cobranza --}}
+                    <div x-show="tab === 'cobranza'" class="space-y-4">
+                        <template x-if="!p.cobranza">
+                            <div class="bg-white rounded-xl border border-gray-200 p-5 text-sm text-gray-500">La cobranza empieza al firmar el contrato: el calendario se vuelve cargos y aquí se registran los cobros y las facturas.</div>
+                        </template>
+                        <template x-if="p.cobranza">
+                            <div class="space-y-4">
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                    <template x-for="k in resumenCobranza()" :key="k.t">
+                                        <div class="bg-white rounded-xl border border-gray-200 p-3">
+                                            <div class="text-xs text-gray-500" x-text="k.t"></div>
+                                            <div class="text-lg font-bold mt-0.5" :style="k.c ? 'color:' + k.c : ''" x-text="k.v"></div>
+                                            <div class="text-[11px] text-gray-400" x-text="k.n"></div>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <div class="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap items-end gap-2">
+                                    <button @click="abrirCobro()" :disabled="ocupado" class="px-3 py-2 text-sm rounded-lg bg-[#0f766e] text-white font-semibold disabled:opacity-50"><i class="fas fa-hand-holding-usd mr-1"></i> Registrar cobro</button>
+                                    <button @click="cargo.abierto = !cargo.abierto; cobro.abierto = false" class="px-3 py-2 text-sm rounded-lg border border-gray-300 hover:bg-gray-50"><i class="fas fa-plus mr-1"></i> Cargo extra</button>
+                                    <button x-show="p.cobranza.moratorios.length" @click="cargarMoratorios()" :disabled="ocupado" class="px-3 py-2 text-sm rounded-lg border border-red-200 text-red-700 hover:bg-red-50">
+                                        <i class="fas fa-percent mr-1"></i> Cargar moratorios (<span x-text="dinero2(p.cobranza.totales.moratorio_estimado)"></span>)</button>
+                                    <a :href="p.cobranza.estado_cuenta" target="_blank" class="px-3 py-2 text-sm rounded-lg border border-gray-300 hover:bg-gray-50"><i class="fas fa-print mr-1"></i> Estado de cuenta</a>
+                                    <label class="text-xs text-gray-500 ml-auto">Serie de facturación
+                                        <select x-model="serie" @change="guardarSerie()" class="campo !w-44">
+                                            <option value="">La primera activa</option>
+                                            <template x-for="s in series" :key="s.id"><option :value="String(s.id)" x-text="s.serie" :selected="String(s.id) === serie"></option></template>
+                                        </select></label>
+                                </div>
+                                <p x-show="!p.cobranza.cuenta_predial && p.cobranza.cargos.some(c => c.tipo === 'renta')" class="text-xs text-amber-700 -mt-2">
+                                    El inmueble no tiene cuenta predial: captúrala en su ficha para que vaya en el CFDI de la renta.</p>
+
+                                {{-- Registrar cobro --}}
+                                <div x-show="cobro.abierto" x-cloak class="bg-white rounded-xl border-2 border-[#0f766e] p-4 space-y-3">
+                                    <h3 class="font-semibold text-[#0f766e]">Registrar cobro</h3>
+                                    <div class="grid sm:grid-cols-3 gap-3">
+                                        <label class="text-xs text-gray-500">Fecha<input type="date" x-model="cobro.fecha" :max="hoy" class="campo"></label>
+                                        <label class="text-xs text-gray-500">Monto<input type="number" step="0.01" min="0" x-model="cobro.monto" class="campo"></label>
+                                        <label class="text-xs text-gray-500">Forma<select x-model="cobro.forma" class="campo">
+                                            <template x-for="(f, k) in cat.formas_cobro" :key="k"><option :value="k" x-text="f.nombre"></option></template></select></label>
+                                        <label class="text-xs text-gray-500">Referencia<input x-model="cobro.referencia" maxlength="120" class="campo" placeholder="Folio SPEI, núm. de cheque…"></label>
+                                        <label class="text-xs text-gray-500 sm:col-span-2">Cuenta donde entró <span class="text-gray-400">(genera el depósito pendiente en Tesorería)</span><select x-model="cobro.cuenta_bancaria_id" class="campo">
+                                            <option value="">Sin cuenta (no genera depósito)</option>
+                                            <template x-for="c in cuentas" :key="c.id"><option :value="c.id" x-text="c.nombre"></option></template></select></label>
+                                        <label class="text-xs text-gray-500 sm:col-span-3">Notas<input x-model="cobro.notas" maxlength="1000" class="campo"></label>
+                                    </div>
+                                    <p class="text-xs text-gray-500" x-text="sel.length ? 'Se aplica a los ' + sel.length + ' cargo(s) marcados, en el orden de la tabla (saldo ' + dinero2(saldoSel()) + ').' : 'Se aplica automáticamente del cargo más antiguo al más nuevo. Para elegir, marca los cargos en la tabla.'"></p>
+                                    <p x-show="cobro.forma === 'efectivo'" class="text-xs text-amber-700">Ley Antilavado: el efectivo por el uso de un inmueble no puede llegar a <span x-text="dinero(p.calculo.pld.limite_efectivo)"></span> al mes.</p>
+                                    <div class="flex gap-2">
+                                        <button @click="registrarCobro()" :disabled="ocupado" class="px-4 py-2 text-sm rounded-lg bg-[#0f766e] text-white font-semibold disabled:opacity-50">Guardar cobro</button>
+                                        <button @click="cobro.abierto = false" class="px-3 py-2 text-sm rounded-lg border border-gray-300">Cerrar</button>
+                                    </div>
+                                </div>
+
+                                {{-- Cargo extra --}}
+                                <div x-show="cargo.abierto" x-cloak class="bg-white rounded-xl border-2 border-gray-300 p-4 space-y-3">
+                                    <h3 class="font-semibold text-gray-800">Cargo extra</h3>
+                                    <div class="grid sm:grid-cols-4 gap-3">
+                                        <label class="text-xs text-gray-500">Tipo<select x-model="cargo.tipo" class="campo">
+                                            <option value="servicio">Servicio</option><option value="penalizacion">Penalización</option><option value="otro">Otro cargo</option></select></label>
+                                        <label class="text-xs text-gray-500 sm:col-span-3">Concepto<input x-model="cargo.concepto" maxlength="250" class="campo" placeholder="Recibo de agua de marzo, reparación por daño…"></label>
+                                        <label class="text-xs text-gray-500">Importe sin IVA<input type="number" step="0.01" min="0" x-model="cargo.importe" class="campo"></label>
+                                        <label class="text-xs text-gray-500">Vence<input type="date" x-model="cargo.fecha_vencimiento" class="campo"></label>
+                                        <label class="text-xs text-gray-600 flex items-center gap-2 mt-5"><input type="checkbox" x-model="cargo.gravado"> Causa IVA 16 %</label>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <button @click="registrarCargo()" :disabled="ocupado" class="px-4 py-2 text-sm rounded-lg bg-[#083CAE] text-white font-semibold disabled:opacity-50">Guardar cargo</button>
+                                        <button @click="cargo.abierto = false" class="px-3 py-2 text-sm rounded-lg border border-gray-300">Cerrar</button>
+                                    </div>
+                                </div>
+
+                                {{-- Cargos --}}
+                                <div class="bg-white rounded-xl border border-gray-200">
+                                    <div class="p-3 border-b flex flex-wrap items-center gap-3">
+                                        <h3 class="font-semibold text-gray-800"><i class="fas fa-file-invoice-dollar mr-1"></i> Cargos</h3>
+                                        <label class="text-xs text-gray-500 flex items-center gap-1"><input type="checkbox" x-model="verTodos"> Ver pagados, futuros y cancelados</label>
+                                        <button x-show="!p.cobranza.cargos.length" @click="generarCargos()" class="ml-auto text-xs px-3 py-1.5 rounded-lg border border-gray-300">Generar cargos del calendario</button>
+                                    </div>
+                                    <div class="overflow-x-auto max-h-[560px]">
+                                        <table class="w-full text-sm">
+                                            <thead class="text-xs text-gray-500 bg-gray-50 sticky top-0 z-10"><tr><th class="px-2 py-1.5"></th><th class="px-2 py-1.5 text-left">Concepto</th><th class="px-2 py-1.5 text-left">Vence</th>
+                                                <th class="px-2 py-1.5 text-right">Total</th><th class="px-2 py-1.5 text-right">Pagado</th><th class="px-2 py-1.5 text-right">Saldo</th><th class="px-2 py-1.5 text-left">Estado</th><th class="px-2 py-1.5 text-left">Factura</th><th></th></tr></thead>
+                                            <tbody>
+                                                <template x-for="c in cargosVisibles()" :key="c.id">
+                                                    <tr class="border-b align-top" :class="c.cancelado ? 'opacity-50' : ''">
+                                                        <td class="px-2 py-1.5"><input type="checkbox" x-show="c.saldo > 0" :checked="sel.includes(c.id)" @change="alternar(c.id)"></td>
+                                                        <td class="px-2 py-1.5"><div class="font-medium" x-text="c.concepto.split(' · ')[0]"></div>
+                                                            <div class="text-[11px] text-gray-500" x-text="c.concepto.split(' · ').slice(1).join(' · ')"></div>
+                                                            <div class="text-[11px] text-gray-400" x-text="c.tipo_nombre + (c.iva ? ' · IVA ' + dinero2(c.iva) : (c.facturable ? ' · exento' : ''))"></div>
+                                                            <div x-show="c.cancelado" class="text-[11px] text-gray-500" x-text="'Cancelado: ' + (c.motivo_cancelacion || '')"></div></td>
+                                                        <td class="px-2 py-1.5 whitespace-nowrap" x-text="fecha(c.fecha_vencimiento)"></td>
+                                                        <td class="px-2 py-1.5 text-right" x-text="dinero2(c.total)"></td>
+                                                        <td class="px-2 py-1.5 text-right text-green-700" x-text="c.pagado ? dinero2(c.pagado) : '—'"></td>
+                                                        <td class="px-2 py-1.5 text-right font-semibold" x-text="c.saldo ? dinero2(c.saldo) : '—'"></td>
+                                                        <td class="px-2 py-1.5 whitespace-nowrap"><span class="text-[11px] px-2 py-0.5 rounded-full text-white" :style="'background:' + cat.estados_cargo[c.estado].color" x-text="cat.estados_cargo[c.estado].nombre"></span>
+                                                            <div x-show="c.estado === 'vencido'" class="text-[11px] text-red-600" x-text="c.atraso + ' días'"></div></td>
+                                                        <td class="px-2 py-1.5 whitespace-nowrap text-xs">
+                                                            <template x-if="c.factura">
+                                                                <div><span class="font-medium" x-text="c.factura.folio"></span> <span class="text-gray-400" x-text="c.factura.metodo"></span>
+                                                                    <div x-show="c.factura.timbrada" class="text-green-700"><i class="fas fa-check-circle"></i> Timbrada</div>
+                                                                    <button x-show="!c.factura.timbrada && c.factura.estatus === 1" @click="timbrar(c)" :disabled="ocupado" class="mt-0.5 px-2 py-0.5 rounded bg-[#083CAE] text-white">Timbrar</button>
+                                                                    <div x-show="c.factura.estatus === 10" class="text-amber-700">Timbrando…</div></div>
+                                                            </template>
+                                                            <button x-show="!c.factura && c.facturable && !c.cancelado" @click="facturar(c)" :disabled="ocupado" class="px-2 py-0.5 rounded border border-[#083CAE] text-[#083CAE] hover:bg-blue-50">Facturar</button>
+                                                            <span x-show="!c.facturable" class="text-gray-400">No se factura</span>
+                                                        </td>
+                                                        <td class="px-2 py-1.5"><button x-show="!c.cancelado && !c.pagado && !c.factura" @click="cancelarCargo(c)" class="text-gray-400 hover:text-red-600" title="Cancelar cargo"><i class="fas fa-times"></i></button></td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                        <p x-show="!cargosVisibles().length" class="text-sm text-gray-400 text-center py-6">Sin cargos pendientes. Marca "Ver pagados, futuros y cancelados" para ver todo.</p>
+                                    </div>
+                                </div>
+
+                                {{-- Cobros --}}
+                                <div class="bg-white rounded-xl border border-gray-200">
+                                    <h3 class="p-3 border-b font-semibold text-gray-800"><i class="fas fa-receipt mr-1"></i> Cobros</h3>
+                                    <div class="overflow-x-auto">
+                                        <table class="w-full text-sm">
+                                            <thead class="text-xs text-gray-500 bg-gray-50"><tr><th class="px-2 py-1.5 text-left">Recibo</th><th class="px-2 py-1.5 text-left">Fecha</th><th class="px-2 py-1.5 text-right">Monto</th>
+                                                <th class="px-2 py-1.5 text-left">Forma</th><th class="px-2 py-1.5 text-left">Aplicado a</th><th class="px-2 py-1.5 text-left">Tesorería / CFDI</th><th></th></tr></thead>
+                                            <tbody>
+                                                <template x-for="k in p.cobranza.cobros" :key="k.id">
+                                                    <tr class="border-b align-top" :class="k.anulado ? 'opacity-50' : ''">
+                                                        <td class="px-2 py-1.5"><a :href="'/inmobiliaria/rentas/cobros/' + k.id + '/recibo'" target="_blank" class="text-[#083CAE] hover:underline" x-text="k.folio"></a>
+                                                            <div x-show="k.anulado" class="text-[11px] text-red-600" x-text="'Anulado: ' + (k.motivo_anulacion || '')"></div></td>
+                                                        <td class="px-2 py-1.5 whitespace-nowrap" x-text="fecha(k.fecha)"></td>
+                                                        <td class="px-2 py-1.5 text-right font-semibold" x-text="dinero2(k.monto)"></td>
+                                                        <td class="px-2 py-1.5"><div x-text="k.forma_nombre"></div><div class="text-[11px] text-gray-400" x-text="k.referencia || ''"></div></td>
+                                                        <td class="px-2 py-1.5 text-xs"><template x-for="ap in k.aplicado"><div><span x-text="(ap.concepto || '').split(' · ')[0]"></span>: <b x-text="dinero2(ap.monto)"></b></div></template></td>
+                                                        <td class="px-2 py-1.5 text-xs whitespace-nowrap">
+                                                            <div x-show="k.deposito" x-text="k.deposito ? 'Depósito ' + k.deposito.folio + ' (' + k.deposito.estatus + ')' : ''"></div>
+                                                            <div x-show="k.complemento" :class="k.complemento?.estatus === 'Timbrado' ? 'text-green-700' : 'text-amber-700'"
+                                                                 x-text="k.complemento ? 'Complemento ' + k.complemento.folio + ' · ' + k.complemento.estatus : ''"></div>
+                                                            <button x-show="k.admite_complemento || (k.complemento && k.complemento.estatus === 'Pendiente')" @click="complemento(k)" :disabled="ocupado"
+                                                                    class="mt-0.5 px-2 py-0.5 rounded bg-[#083CAE] text-white">Timbrar complemento de pago</button>
+                                                        </td>
+                                                        <td class="px-2 py-1.5"><button x-show="!k.anulado" @click="anularCobro(k)" class="text-gray-400 hover:text-red-600" title="Anular cobro"><i class="fas fa-ban"></i></button></td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                        <p x-show="!p.cobranza.cobros.length" class="text-sm text-gray-400 text-center py-6">Todavía no hay cobros.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
                     </div>
 
                     {{-- Historial --}}
@@ -369,7 +519,7 @@
 </div>
 
 <script>
-function fichaRenta(paquete, nuevo, disponibles, inquilinos, cat, usuarios) {
+function fichaRenta(paquete, nuevo, disponibles, inquilinos, cat, usuarios, cuentas, series) {
     const fmt = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
     const fmt0 = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
@@ -398,7 +548,10 @@ function fichaRenta(paquete, nuevo, disponibles, inquilinos, cat, usuarios) {
     const inquilinoEditable = q => Object.fromEntries(Object.entries(q || {}).map(([k, v]) => [k, v ?? '']));
 
     return {
-        p: paquete, disponibles, inquilinos, cat, usuarios, hoy, errores: [], ocupado: false, tab: 'condiciones',
+        p: paquete, disponibles, inquilinos, cat, usuarios, cuentas, series, hoy, errores: [], ocupado: false, tab: 'condiciones',
+        cobro: { abierto: false, fecha: hoy, monto: '', forma: 'transferencia', referencia: '', cuenta_bancaria_id: '', notas: '' },
+        cargo: { abierto: false, tipo: 'servicio', concepto: '', importe: '', gravado: false, fecha_vencimiento: hoy },
+        sel: [], verTodos: false, serie: paquete?.cobranza?.cat_serie_id ? String(paquete.cobranza.cat_serie_id) : '',
         e: paquete ? editable(paquete.contrato) : {},
         base: paquete ? JSON.stringify(editable(paquete.contrato)) : '',
         q: paquete ? inquilinoEditable(paquete.inquilino) : {},
@@ -413,6 +566,7 @@ function fichaRenta(paquete, nuevo, disponibles, inquilinos, cat, usuarios) {
                 this.n.fecha_inicio = d.toISOString().slice(0, 10);
                 if (this.n.inmueble_id) this.elegirInmueble();
             } else if (this.p.faltantes.length && this.p.faltantes.every(f => f.startsWith('Expediente'))) this.tab = 'expediente';
+            else if (this.p.cobranza && new URLSearchParams(location.search).get('tab') === 'cobranza') this.tab = 'cobranza';
         },
         dinero(v) { return v === null || v === undefined || v === '' ? '—' : fmt0.format(v); },
         dinero2(v) { return fmt.format(+v || 0); },
@@ -423,7 +577,72 @@ function fichaRenta(paquete, nuevo, disponibles, inquilinos, cat, usuarios) {
             const docs = this.p.faltantes.filter(f => f.startsWith('Expediente')).length;
             return [['condiciones', 'fa-file-contract', 'Condiciones'], ['inquilino', 'fa-user-shield', 'Inquilino y garantía'],
                 ['expediente', 'fa-folder-open', 'Expediente', docs], ['entrega', 'fa-clipboard-check', 'Entrega'],
-                ['calendario', 'fa-list-ol', 'Calendario'], ['historial', 'fa-history', 'Historial']];
+                ['calendario', 'fa-list-ol', 'Calendario'], ['cobranza', 'fa-hand-holding-usd', 'Cobranza', this.p.cobranza?.totales.rentas_vencidas || 0],
+                ['historial', 'fa-history', 'Historial']];
+        },
+        // ---------------------------------------------------------------- cobranza
+        resumenCobranza() {
+            const t = this.p.cobranza.totales;
+            return [
+                { t: 'Vencido', v: this.dinero2(t.vencido), n: t.rentas_vencidas + ' renta(s) pasado el plazo de gracia', c: t.vencido > 0 ? '#dc2626' : '#16a34a' },
+                { t: 'Exigible hoy', v: this.dinero2(t.exigible), n: 'vencido + en plazo de pago' },
+                { t: 'Cobrado', v: this.dinero2(t.pagado), n: 'de ' + this.dinero2(t.cargado) + ' cargado' },
+                { t: 'Depósito en garantía', v: this.dinero2(t.deposito_recibido), n: 'de ' + this.dinero2(t.deposito_pactado) + ' pactado',
+                  c: t.deposito_recibido < t.deposito_pactado ? '#b45309' : '' },
+            ];
+        },
+        cargosVisibles() {
+            const c = this.p.cobranza.cargos;
+            return this.verTodos ? c : c.filter(x => x.saldo > 0 && (x.estado !== 'futuro' || this.sel.includes(x.id)) || (x.facturable && !x.factura && !x.cancelado && x.fecha_vencimiento <= hoy)
+                || (x.factura && !x.factura.timbrada));
+        },
+        alternar(id) { this.sel = this.sel.includes(id) ? this.sel.filter(x => x !== id) : [...this.sel, id]; },
+        saldoSel() { return this.p.cobranza.cargos.filter(c => this.sel.includes(c.id)).reduce((s, c) => s + c.saldo, 0); },
+        abrirCobro() {
+            this.cargo.abierto = false;
+            this.cobro = Object.assign(this.cobro, { abierto: true, fecha: hoy, monto: (this.sel.length ? this.saldoSel() : this.p.cobranza.totales.exigible || '').toString() });
+        },
+        async registrarCobro() {
+            const k = this.cobro;
+            // los marcados se aplican en el orden de la tabla
+            const orden = this.p.cobranza.cargos.filter(c => this.sel.includes(c.id)).map(c => c.id);
+            const d = await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/cobros`, 'POST', { fecha: k.fecha, monto: k.monto, forma: k.forma,
+                referencia: k.referencia || null, cuenta_bancaria_id: k.cuenta_bancaria_id || null, notas: k.notas || null, cargos: orden.length ? orden : null });
+            if (d) { this.cobro.abierto = false; this.cobro.referencia = ''; this.cobro.notas = ''; this.sel = []; if (d.recibo) window.open(d.recibo, '_blank'); }
+        },
+        async registrarCargo() {
+            const k = this.cargo;
+            const d = await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/cargos`, 'POST',
+                { tipo: k.tipo, concepto: k.concepto, importe: k.importe, gravado: !!k.gravado, fecha_vencimiento: k.fecha_vencimiento });
+            if (d) Object.assign(this.cargo, { abierto: false, concepto: '', importe: '', gravado: false });
+        },
+        async cancelarCargo(c) {
+            const motivo = prompt(`¿Por qué se cancela "${c.concepto}"?`);
+            if (motivo) await this.enviar(`/inmobiliaria/rentas/cargos/${c.id}/cancelar`, 'POST', { motivo });
+        },
+        async cargarMoratorios() {
+            const m = this.p.cobranza.moratorios;
+            if (!confirm(`¿Cargar intereses moratorios por ${this.dinero2(this.p.cobranza.totales.moratorio_estimado)} (${m.length} renta(s) vencida(s), ${this.p.contrato.moratorio_pct} % mensual)?`)) return;
+            await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/moratorios`, 'POST', {});
+        },
+        async generarCargos() { await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/cargos/generar`, 'POST', {}); },
+        async guardarSerie() { await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/serie`, 'PUT', { cat_serie_id: this.serie || null }); },
+        async facturar(c) {
+            const metodo = c.saldo <= 0 ? 'PUE (ya está pagado)' : 'PPD (cada cobro emitirá su complemento de pago)';
+            if (!confirm(`¿Crear la factura de "${c.concepto}" por ${this.dinero2(c.total)}?\nMétodo: ${metodo}.\nQueda pendiente de timbrar.`)) return;
+            await this.enviar(`/inmobiliaria/rentas/cargos/${c.id}/facturar`, 'POST', { cat_serie_id: this.serie || null });
+        },
+        async timbrar(c) {
+            if (!confirm(`¿Timbrar la factura ${c.factura.folio}? Se emite un CFDI real ante el SAT a nombre de ${this.p.inquilino.nombre}.`)) return;
+            await this.enviar(`/inmobiliaria/rentas/facturas/${c.factura.id}/timbrar`, 'POST', {});
+        },
+        async complemento(k) {
+            if (!confirm(`¿Timbrar el complemento de pago del cobro ${k.folio}? Se emite un CFDI real ante el SAT.`)) return;
+            await this.enviar(`/inmobiliaria/rentas/cobros/${k.id}/complemento`, 'POST', {});
+        },
+        async anularCobro(k) {
+            const motivo = prompt(`¿Por qué se anula el cobro ${k.folio} por ${this.dinero2(k.monto)}?`);
+            if (motivo) await this.enviar(`/inmobiliaria/rentas/cobros/${k.id}/anular`, 'POST', { motivo });
         },
         /** Importes con lo capturado (antes de guardar), con las mismas reglas que el servidor. */
         vista() {
@@ -468,7 +687,7 @@ function fichaRenta(paquete, nuevo, disponibles, inquilinos, cat, usuarios) {
             this.ocupado = true; this.errores = [];
             const r = await pedir(url, metodo, cuerpo);
             this.ocupado = false;
-            if (!r.ok) { this.falla(r); return null; }
+            if (!r.ok) { if (r.data.contrato) this.aplicar(r.data); this.falla(r); return null; }
             this.aplicar(r.data);
             if (mensaje !== false) this.aviso(mensaje || r.data.message || 'Listo');
             return r.data;

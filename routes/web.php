@@ -1068,6 +1068,19 @@ Route::prefix('inmobiliaria/rentas')->name('inmobiliaria.rentas.')->middleware([
     Route::put('/{id}/inventario', [$c, 'inventario'])->whereNumber('id')->name('inventario');
     Route::post('/{id}/documentos', [$c, 'subirDocumentos'])->whereNumber('id')->name('documentos');
     Route::get('/{id}/imprimir', [$c, 'imprimir'])->whereNumber('id')->name('imprimir');
+    // Cobranza y CFDI (fase 2)
+    Route::post('/{id}/cargos', [$c, 'cargoExtra'])->whereNumber('id')->name('cargos');
+    Route::post('/{id}/cargos/generar', [$c, 'generarCargos'])->whereNumber('id')->name('cargos.generar');
+    Route::post('/{id}/moratorios', [$c, 'cargarMoratorios'])->whereNumber('id')->name('moratorios');
+    Route::post('/{id}/cobros', [$c, 'cobrar'])->whereNumber('id')->name('cobros');
+    Route::put('/{id}/serie', [$c, 'serie'])->whereNumber('id')->name('serie');
+    Route::post('/cargos/{cargo}/cancelar', [$c, 'cancelarCargo'])->whereNumber('cargo')->name('cargos.cancelar');
+    Route::post('/cargos/{cargo}/facturar', [$c, 'facturar'])->whereNumber('cargo')->name('cargos.facturar');
+    Route::post('/facturas/{factura}/timbrar', [$c, 'timbrar'])->whereNumber('factura')->name('facturas.timbrar');
+    Route::post('/cobros/{cobro}/anular', [$c, 'anularCobro'])->whereNumber('cobro')->name('cobros.anular');
+    Route::post('/cobros/{cobro}/complemento', [$c, 'complemento'])->whereNumber('cobro')->name('cobros.complemento');
+    Route::get('/cobros/{cobro}/recibo', [$c, 'recibo'])->whereNumber('cobro')->name('cobros.recibo');
+    Route::get('/{id}/estado-cuenta', [$c, 'estadoCuenta'])->whereNumber('id')->name('estado_cuenta');
 });
 
 // Desarrollos con lotes: terreno y trámites, prototipos, plano, avance de obra por vivienda y reparto de costos (fase 4 inmobiliaria)

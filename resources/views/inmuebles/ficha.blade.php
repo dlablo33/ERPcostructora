@@ -153,6 +153,9 @@
                         <label class="text-xs text-gray-500" x-show="d.destino !== 'venta'">Renta mensual de lista
                             <input type="number" step="0.01" min="0" x-model="d.renta_lista" class="mt-1 w-full border border-gray-300 rounded-lg px-2 py-2 text-sm">
                         </label>
+                        <label class="text-xs text-gray-500" x-show="d.destino !== 'venta'">Cuenta predial <span class="text-gray-400">(va en el CFDI de la renta)</span>
+                            <input type="text" maxlength="150" x-model="d.cuenta_predial" class="mt-1 w-full border border-gray-300 rounded-lg px-2 py-2 text-sm">
+                        </label>
                     </div>
                     <p class="text-xs text-gray-500 mt-3" x-show="d.destino !== 'venta'">
                         <span x-text="cat.usosRenta[d.uso_renta || usoSugerido()]?.iva ? 'La renta causa IVA 16 %.' : 'Casa habitación: la renta está exenta de IVA.'"></span>
@@ -345,7 +348,7 @@ function fichaInmueble(datos, costeo, costos, archivos, historial, cat, proyecto
         prototipo: '', calle: '', num_exterior: '', num_interior: '', colonia: '', municipio: '', estado: '', codigo_postal: '',
         m2_terreno: '', m2_construccion: '', recamaras: '', banos: '', estacionamientos: '', niveles: '', precio_lista: '', precio_venta: '',
         costo_adquisicion: '', fecha_adquisicion: '', valor_avaluo: '', fecha_avaluo: '', descripcion: '', notas: '', responsable_id: '',
-        destino: 'venta', uso_renta: '', renta_lista: '' };
+        destino: 'venta', uso_renta: '', renta_lista: '', cuenta_predial: '' };
     const d = Object.assign({}, vacio, Object.fromEntries(Object.entries(datos).map(([k, v]) => [k, v ?? ''])));
     return {
         d, costeo, costos, archivos, historial, cat, proyectos, errores: [], guardando: false, tab: 'costos',
