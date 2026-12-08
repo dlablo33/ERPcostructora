@@ -1935,6 +1935,10 @@ nav.bg-construction-dark .flex.items-center.space-x-3 img {
                                 <div class="flex items-center flex-1"><i class="fas fa-gavel"></i><span>Licitaciones</span></div>
                                 <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Licitaciones', 'bi', 'fa-gavel', this)"></i>
                             </div>
+                            <div class="sidebar-submenu-item" onclick="navigateTo('Análisis de Licitaciones', 'bi', '{{ route('bi.licitaciones.analisis') }}', 'fa-chart-line')">
+                                <div class="flex items-center flex-1"><i class="fas fa-chart-line"></i><span>Análisis de Licitaciones</span></div>
+                                <i class="fas fa-star favorite-star" onclick="event.stopPropagation(); toggleFavorite('Análisis de Licitaciones', 'bi', 'fa-chart-line', this)"></i>
+                            </div>
                         @endif
                     </div>
                 </div>

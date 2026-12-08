@@ -218,6 +218,12 @@ Route::middleware('auth')->get('/tareas', [WorkflowController::class, 'index'])-
 Route::prefix('bi')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('bi.dashboard');
     Route::get('/licitaciones', function () { return view('bi.dashboard.licitaciones'); })->name('bi.licitaciones');
+    // Análisis de licitaciones (fase 4): embudo, éxito, competencia, margen contra el ganador, cartera de contratos
+    Route::middleware('auth')->prefix('licitaciones/analisis')->controller(\App\Http\Controllers\LicitacionesBiController::class)->group(function () {
+        Route::get('/', 'vista')->name('bi.licitaciones.analisis');
+        Route::get('/datos', 'datos')->name('bi.licitaciones.analisis.datos');
+        Route::get('/excel', 'excel')->name('bi.licitaciones.analisis.excel');
+    });
     Route::get('/finanzas', function () { return view('bi.dashboard.finanzas'); })->name('bi.finanzas');
     Route::get('/papeline', [App\Http\Controllers\PipelineVentasController::class, 'index'])->middleware('auth')->name('ventas.papeline');
     Route::get('/papeline/data', [App\Http\Controllers\PipelineVentasController::class, 'data'])->middleware('auth')->name('ventas.papeline.data');

@@ -304,6 +304,9 @@
             </p>
         </div>
         <div class="header-controls">
+            <a class="control-btn primary" href="{{ route('bi.licitaciones.analisis') }}">
+                <i class="fas fa-chart-line"></i><span>Análisis (embudo, competencia, márgenes)</span>
+            </a>
             <div class="control-btn" onclick="abrirSelectorWidgets()">
                 <i class="fas fa-plus"></i><span>Agregar Widget</span>
             </div>
