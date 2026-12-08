@@ -70,10 +70,9 @@ class Cobranza
     }
 
     /** Desglose fiscal de una renta del calendario. */
-    private static function lineasRenta(Arrendamiento $a, array $f, array $calc): array
+    public static function lineasRenta(Arrendamiento $a, array $f, array $calc): array
     {
-        $factor = $calc['renta'] > 0 ? $f['renta'] / $calc['renta'] : 1;
-        $muebles = round($calc['muebles'] * $factor, 2);
+        $muebles = round($f['muebles'], 2);
         $lineas = [];
         if ($a->uso === 'comercial') {
             $lineas[] = ['concepto' => 'Renta', 'importe' => $f['renta'], 'gravado' => true, 'predial' => true];
@@ -85,7 +84,7 @@ class Cobranza
         return $lineas;
     }
 
-    private static function importes(array $lineas): array
+    public static function importes(array $lineas): array
     {
         $lineas = array_values(array_filter($lineas, fn ($l) => $l['importe'] > 0));
         $exento = round(array_sum(array_map(fn ($l) => $l['gravado'] ? 0 : $l['importe'], $lineas)), 2);
@@ -94,11 +93,54 @@ class Cobranza
         return ['lineas' => $lineas, 'exento' => $exento, 'gravado' => $gravado, 'iva' => $iva, 'total' => round($exento + $gravado + $iva, 2)];
     }
 
+    /**
+     * Tras un ajuste de renta: las rentas desde $desde sin cobros ni factura se recalculan con el calendario nuevo;
+     * las ya cobradas o facturadas se respetan y, si la renta subió, la diferencia queda como cargo aparte.
+     */
+    public static function recalcular(Arrendamiento $a, Carbon $desde): array
+    {
+        $a->loadMissing('inmueble');
+        $calc = Contrato::calcular($a);
+        $filas = collect($calc['calendario'])->keyBy('numero');
+        $n = 0; $dif = 0;
+        $rentas = ArrendamientoCargo::where('arrendamiento_id', $a->id)->where('tipo', 'renta')->whereNull('cancelado_at')
+            ->whereDate('periodo_desde', '>=', $desde)->get();
+        foreach ($rentas as $c) {
+            $f = $filas[$c->numero] ?? null;
+            if (!$f) continue;
+            $nuevo = self::importes(self::lineasRenta($a, $f, $calc));
+            if (self::pagado($c->id) <= 0 && !self::facturaViva($c)) {
+                if (abs($nuevo['total'] - $c->total) > 0.009 || json_encode($nuevo['lineas']) !== json_encode($c->lineas)) { $c->update($nuevo); $n++; }
+                continue;
+            }
+            // Bloqueada: diferencia positiva por concepto contra lo ya cargado (renta + diferencias previas)
+            $previas = ArrendamientoCargo::where('origen_cargo_id', $c->id)->where('tipo', 'diferencia')->whereNull('cancelado_at')->get();
+            $yaCargado = [];
+            foreach (array_merge($c->lineas ?? [], ...$previas->map(fn ($p) => $p->lineas ?? [])->all()) as $l) {
+                $yaCargado[$l['concepto']] = ($yaCargado[$l['concepto']] ?? 0) + (float) $l['importe'];
+            }
+            $lineas = [];
+            foreach ($nuevo['lineas'] as $l) {
+                $d = round($l['importe'] - ($yaCargado[$l['concepto']] ?? 0), 2);
+                if ($d > 0.009) $lineas[] = ['concepto' => $l['concepto'] . ' (diferencia por ajuste)', 'importe' => $d, 'gravado' => $l['gravado'], 'predial' => $l['predial'] ?? false];
+            }
+            if ($lineas) {
+                $lineas = array_map(fn ($l) => $l + ['concepto_base' => str_replace(' (diferencia por ajuste)', '', $l['concepto'])], $lineas);
+                ArrendamientoCargo::create(['arrendamiento_id' => $a->id, 'tipo' => 'diferencia', 'origen_cargo_id' => $c->id,
+                    'concepto' => "Diferencia por ajuste · {$c->concepto}", 'periodo_desde' => $c->periodo_desde, 'periodo_hasta' => $c->periodo_hasta,
+                    'fecha_vencimiento' => max($c->fecha_vencimiento->toDateString(), today()->toDateString()), 'created_by' => auth()->id()]
+                    + self::importes(array_map(fn ($l) => array_merge($l, ['concepto' => $l['concepto_base']]), $lineas)));
+                $dif++;
+            }
+        }
+        return ['actualizados' => $n, 'diferencias' => $dif];
+    }
+
     /** Cargo manual: servicio, penalización u otro. */
     public static function cargoExtra(Arrendamiento $a, array $d): ArrendamientoCargo
     {
         if (!in_array($a->estatus, ['vigente', 'terminado'], true)) throw ValidationException::withMessages(['estatus' => 'Los cargos se registran con el contrato firmado.']);
-        if (!in_array($d['tipo'] ?? '', ['servicio', 'penalizacion', 'otro'], true)) throw ValidationException::withMessages(['tipo' => 'Elige el tipo de cargo.']);
+        if (!in_array($d['tipo'] ?? '', ['servicio', 'penalizacion', 'danos', 'otro'], true)) throw ValidationException::withMessages(['tipo' => 'Elige el tipo de cargo.']);
         $importe = round((float) ($d['importe'] ?? 0), 2);
         if ($importe <= 0) throw ValidationException::withMessages(['importe' => 'El importe debe ser mayor a cero.']);
         $c = ArrendamientoCargo::create([
@@ -173,17 +215,21 @@ class Cobranza
 
     // ------------------------------------------------------------------ cobros
 
-    public static function cobrar(Arrendamiento $a, array $d): ArrendamientoCobro
+    /** $interno: la aplicación del depósito al desocupar (no pasa por Tesorería ni cuenta como efectivo). */
+    public static function cobrar(Arrendamiento $a, array $d, bool $interno = false): ArrendamientoCobro
     {
         if (!in_array($a->estatus, ['vigente', 'terminado'], true)) throw ValidationException::withMessages(['estatus' => 'Se cobra con el contrato firmado.']);
         if (!isset(Arrendamiento::FORMAS_COBRO[$d['forma'] ?? ''])) throw ValidationException::withMessages(['forma' => 'Elige la forma de cobro.']);
+        if (!empty(Arrendamiento::FORMAS_COBRO[$d['forma']]['interna']) !== $interno) {
+            throw ValidationException::withMessages(['forma' => 'El depósito se aplica desde la desocupación del contrato.']);
+        }
         $monto = round((float) ($d['monto'] ?? 0), 2);
         if ($monto <= 0) throw ValidationException::withMessages(['monto' => 'El monto debe ser mayor a cero.']);
         $fecha = Carbon::parse($d['fecha'] ?? today());
 
-        return DB::transaction(function () use ($a, $d, $monto, $fecha) {
+        return DB::transaction(function () use ($a, $d, $monto, $fecha, $interno) {
             DB::select('select pg_advisory_xact_lock(?)', [self::LOCK]);
-            $pendientes = collect(self::cargos($a))->filter(fn ($c) => !$c['cancelado'] && $c['saldo'] > 0);
+            $pendientes = collect(self::cargos($a))->filter(fn ($c) => !$c['cancelado'] && $c['saldo'] > 0 && (!$interno || $c['tipo'] !== 'deposito'));
             if (!empty($d['cargos'])) {
                 $orden = array_map('intval', $d['cargos']);
                 $pendientes = $pendientes->filter(fn ($c) => in_array($c['id'], $orden, true))->sortBy(fn ($c) => array_search($c['id'], $orden, true));
@@ -220,11 +266,12 @@ class Cobranza
                         ->update(['saldo_disponible' => DB::raw('GREATEST(0, saldo_disponible - ' . $m . ')'), 'updated_at' => now()]);
                 }
             }
-            if (!empty($d['cuenta_bancaria_id'])) $cobro->update(['deposito_id' => self::deposito($a, $cobro)]);
+            if (!empty($d['cuenta_bancaria_id']) && !$interno) $cobro->update(['deposito_id' => self::deposito($a, $cobro)]);
+            if ($interno) $a->update(['deposito_aplicado' => round((float) $a->deposito_aplicado + $monto, 2)]);
             $a->registrar('cobro', "{$cobro->folio}: " . Notificador::dinero($monto) . ' · ' . Arrendamiento::FORMAS_COBRO[$cobro->forma]['nombre']
                 . ($cobro->referencia ? " · {$cobro->referencia}" : '') . '. Aplicado a: ' . implode('; ', $aplicado) . '.');
 
-            DB::afterCommit(function () use ($a, $cobro) {
+            if (!$interno) DB::afterCommit(function () use ($a, $cobro) {
                 $a->loadMissing(['inmueble', 'inquilino']);
                 Notificador::disparar('renta.cobro', [
                     'vars' => ['folio' => $a->folio, 'recibo' => $cobro->folio, 'monto' => Notificador::dinero($cobro->monto), 'inquilino' => $a->inquilino->nombre,
@@ -243,6 +290,14 @@ class Cobranza
             $cp = ComplementoPago::find($c->complemento_pago_id);
             if ($cp && $cp->estatus === 'Timbrado') throw ValidationException::withMessages(['cobro' => "El cobro tiene el complemento de pago {$cp->folio} timbrado: cancélalo primero."]);
         }
+        $deDeposito = (float) $c->aplicaciones()->whereHas('cargo', fn ($q) => $q->where('tipo', 'deposito'))->sum('monto');
+        if ($deDeposito > 0) {
+            $a = $c->arrendamiento;
+            $quedaria = collect(self::cargos($a))->where('tipo', 'deposito')->where('cancelado', false)->sum('pagado') - $deDeposito;
+            if ($quedaria + 0.009 < (float) $a->deposito_aplicado + (float) $a->deposito_devuelto) {
+                throw ValidationException::withMessages(['cobro' => 'El depósito de este cobro ya se aplicó o se devolvió: anula primero esa aplicación o devolución.']);
+            }
+        }
         $dep = $c->deposito_id ? DB::table('depositos')->where('id', $c->deposito_id)->first() : null;
         if ($dep && !$dep->deleted_at && $dep->estatus !== 'pendiente') {
             throw ValidationException::withMessages(['cobro' => "El depósito {$dep->folio} ya está {$dep->estatus} en Tesorería: cancélalo allá primero."]);
@@ -257,6 +312,10 @@ class Cobranza
                 }
             }
             $c->update(['anulado_at' => now(), 'anulado_por' => auth()->id(), 'motivo_anulacion' => $motivo]);
+            if ($c->forma === 'aplicacion_deposito') {
+                $a = $c->arrendamiento;
+                $a->update(['deposito_aplicado' => max(0, round((float) $a->deposito_aplicado - (float) $c->monto, 2))]);
+            }
             $c->arrendamiento->registrar('cobro', "{$c->folio} anulado (" . Notificador::dinero($c->monto) . "): $motivo");
         });
     }

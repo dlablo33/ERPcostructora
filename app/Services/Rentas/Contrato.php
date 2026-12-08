@@ -254,26 +254,37 @@ class Contrato
         if ($a->fecha_inicio && $a->fecha_fin) {
             $inicio = Carbon::parse($a->fecha_inicio);
             $fin = Carbon::parse($a->fecha_fin);
+            $tramos = self::tramos($a, $renta, $muebles, $mant);
+            $pct = $a->incremento_tipo === 'fijo' ? (float) $a->incremento_pct / 100 : 0;
             for ($k = 0; $k < 600; $k++) {
                 $desde = $inicio->copy()->addMonthsNoOverflow($k);
                 if ($desde->gt($fin)) break;
                 $hasta = $inicio->copy()->addMonthsNoOverflow($k + 1)->subDay()->min($fin);
-                $anio = intdiv($k, 12);
-                $factor = $a->incremento_tipo === 'fijo' ? (1 + (float) $a->incremento_pct / 100) ** $anio : 1;
-                $r = round($renta * $factor, 2);
-                $m = $mant;
-                $g = $a->uso === 'comercial' ? $r + $m : round($muebles * $factor, 2);
+                // Tramo vigente (renta original o el último ajuste) y, si el incremento es fijo, los aniversarios cumplidos desde ese tramo
+                $t = collect($tramos)->last(fn ($x) => $x['desde']->lte($desde));
+                $anios = 0;
+                if ($pct > 0) for ($n = 1; $n <= intdiv($k, 12); $n++) if ($inicio->copy()->addMonthsNoOverflow(12 * $n)->gt($t['desde'])) $anios++;
+                $factor = (1 + $pct) ** $anios;
+                $r = round($t['renta'] * $factor, 2);
+                $mu = round($t['muebles'] * $factor, 2);
+                $m = $t['mantenimiento'];
+                $g = $a->uso === 'comercial' ? $r + $m : $mu;
                 $i = round($g * self::TASA_IVA, 2);
                 $pago = $desde->copy()->day(min((int) $a->dia_pago ?: 1, $desde->daysInMonth));
                 if ($pago->lt($desde)) $pago = $desde->copy()->addMonthNoOverflow()->day(min((int) $a->dia_pago ?: 1, $desde->copy()->addMonthNoOverflow()->daysInMonth));
                 if ($k === 0) $pago = $desde->copy();   // la primera renta se paga al iniciar
+                $ajuste = null;
+                if ($t['ajuste'] && $t['desde']->eq($desde)) $ajuste = $t['ajuste'];
+                elseif ($k > 0 && $k % 12 === 0) $ajuste = $a->incremento_tipo === 'inpc' ? 'Se ajusta por INPC' : ($pct > 0 ? '+' . (float) $a->incremento_pct . ' %' : null);
                 $calendario[] = [
                     'numero' => $k + 1, 'desde' => $desde->toDateString(), 'hasta' => $hasta->toDateString(), 'pago' => $pago->toDateString(),
-                    'renta' => $r, 'mantenimiento' => $m, 'iva' => $i, 'total' => round($r + $m + $i, 2),
-                    'ajuste' => $anio > 0 && $k % 12 === 0 ? ($a->incremento_tipo === 'inpc' ? 'Se ajusta por INPC' : ($a->incremento_tipo === 'fijo' ? '+' . (float) $a->incremento_pct . ' %' : null)) : null,
+                    'renta' => $r, 'muebles' => $mu, 'mantenimiento' => $m, 'iva' => $i, 'total' => round($r + $m + $i, 2), 'ajuste' => $ajuste,
                 ];
             }
         }
+        // Lo que se cobra hoy (o la primera renta si aún no empieza / la última si ya terminó)
+        $hoy = today()->toDateString();
+        $actual = collect($calendario)->last(fn ($f) => $f['desde'] <= $hoy) ?? ($calendario[0] ?? null);
 
         return [
             'renta' => $renta, 'muebles' => $muebles, 'mantenimiento' => $mant, 'gravado' => round($gravado, 2), 'iva' => $iva,
@@ -281,11 +292,26 @@ class Contrato
             'penalizacion' => round($renta * (float) $a->penalizacion_meses, 2),
             'valor_contrato' => round(array_sum(array_column($calendario, 'total')), 2), 'meses' => count($calendario),
             'exento' => $iva == 0.0, 'pld' => $pld, 'calendario' => $calendario,
+            'vigente' => $actual ? ['renta' => $actual['renta'], 'muebles' => $actual['muebles'], 'mantenimiento' => $actual['mantenimiento'],
+                'iva' => $actual['iva'], 'total' => $actual['total'], 'desde' => $actual['desde']] : null,
             'dias_para_vencer' => $a->fecha_fin && $a->estatus === 'vigente' ? (int) today()->diffInDays(Carbon::parse($a->fecha_fin), false) : null,
         ];
     }
 
     // ------------------------------------------------------------------ apoyo
+
+    /** Renta base por tramos: la original desde el inicio y la de cada ajuste desde su fecha. */
+    public static function tramos(Arrendamiento $a, float $renta, float $muebles, float $mant): array
+    {
+        $tramos = [['desde' => Carbon::parse($a->fecha_inicio), 'renta' => $renta, 'muebles' => $muebles, 'mantenimiento' => $mant, 'ajuste' => null]];
+        if ($a->exists) {
+            foreach (\App\Models\ArrendamientoAjuste::where('arrendamiento_id', $a->id)->orderBy('fecha_aplica')->orderBy('id')->get() as $j) {
+                $tramos[] = ['desde' => $j->fecha_aplica->copy(), 'renta' => $j->renta_nueva, 'muebles' => $j->muebles_nueva, 'mantenimiento' => $j->mantenimiento_nuevo,
+                    'ajuste' => \App\Models\ArrendamientoAjuste::TIPOS[$j->tipo] . ($j->porcentaje !== null ? ' ' . ($j->porcentaje >= 0 ? '+' : '') . round($j->porcentaje, 2) . ' %' : '')];
+            }
+        }
+        return $tramos;
+    }
 
     private static function validarInmueble(Inmueble $inm, ?int $excepto = null): void
     {

@@ -304,6 +304,44 @@ class TiposTarea
                     ->map(fn ($a) => self::filaRenta($a, "Facturar renta de {$a->inmueble} ({$a->folio})",
                         "{$a->inquilino}\nHay cargos exigibles sin CFDI. Factúralos y timbra en la pestaña Cobranza.")),
             ],
+            'rentas.ajuste_inpc' => [
+                'nombre' => 'Ajustar renta por INPC', 'modulo' => 'rentas',
+                'descripcion' => 'Contrato vigente con incremento por INPC cuyo aniversario llega en 15 días o menos (o ya pasó) sin ajuste registrado. Se asigna al responsable.',
+                'url' => '/inmobiliaria/rentas', 'rol' => 'Administrador', 'dias' => 5, 'prioridad' => 'medium',
+                'pendientes' => function () {
+                    $ids = []; $fechas = [];
+                    foreach (\App\Models\Arrendamiento::where('estatus', 'vigente')->where('incremento_tipo', 'inpc')->get() as $x) {
+                        $s = \App\Services\Rentas\Operacion::sugerenciaInpc($x);
+                        if ($s && $s['dias'] <= 15) { $ids[] = $x->id; $fechas[$x->id] = $s['fecha_aplica']; }
+                    }
+                    return self::rentas()->whereIn('a.id', $ids)->get()->map(fn ($a) => self::filaRenta($a, "Ajustar renta por INPC: {$a->inmueble} ({$a->folio})",
+                        "{$a->inquilino}\nEl aniversario es el " . self::fecha($fechas[$a->id]) . '. Captura el INPC del INEGI en la pestaña Operación para recalcular las rentas.', $fechas[$a->id]));
+                },
+            ],
+            'rentas.incidencia' => [
+                'nombre' => 'Atender incidencia de mantenimiento', 'modulo' => 'rentas',
+                'descripcion' => 'Incidencia de mantenimiento de un inmueble rentado abierta o en proceso. Vence según la prioridad. Se asigna al responsable de la incidencia.',
+                'url' => '/inmobiliaria/rentas', 'rol' => 'Administrador', 'dias' => 3, 'prioridad' => 'high',
+                'pendientes' => fn () => DB::table('arrendamiento_incidencias as n')->join('arrendamientos as a', 'a.id', '=', 'n.arrendamiento_id')
+                    ->join('inquilinos as q', 'a.inquilino_id', '=', 'q.id')->join('inmuebles as i', 'a.inmueble_id', '=', 'i.id')
+                    ->whereIn('n.estatus', ['abierta', 'en_proceso'])->whereNull('a.deleted_at')
+                    ->get(['n.id', 'n.categoria', 'n.descripcion', 'n.prioridad', 'n.fecha_reporte', 'n.responsable_id', 'n.created_by', 'n.updated_at', 'a.id as arrendamiento_id',
+                        'a.folio', 'a.responsable_id as responsable_contrato', 'q.nombre as inquilino', DB::raw('coalesce(i.nombre, i.clave) as inmueble')])
+                    ->map(fn ($n) => ['id' => $n->id, 'titulo' => "Incidencia: {$n->inmueble} · " . (\App\Models\ArrendamientoIncidencia::CATEGORIAS[$n->categoria] ?? $n->categoria),
+                        'descripcion' => "{$n->inquilino} ({$n->folio})\n" . mb_strimwidth($n->descripcion, 0, 300, '…'),
+                        'url' => "/inmobiliaria/rentas/{$n->arrendamiento_id}?tab=mantenimiento",
+                        'vence' => \Carbon\Carbon::parse($n->fecha_reporte)->addDays(\App\Models\ArrendamientoIncidencia::PRIORIDADES[$n->prioridad]['dias'] ?? 7)->toDateString(),
+                        'cambio' => $n->updated_at, 'asignar' => $n->responsable_id ?? $n->responsable_contrato,
+                        'involucrados' => [$n->responsable_id, $n->responsable_contrato, $n->created_by]]),
+            ],
+            'rentas.desocupacion' => [
+                'nombre' => 'Cerrar desocupación y depósito', 'modulo' => 'rentas',
+                'descripcion' => 'Contrato terminado sin recepción del inmueble registrada o con depósito en garantía sin aplicar ni devolver. Se asigna al responsable.',
+                'url' => '/inmobiliaria/rentas', 'rol' => 'Administrador', 'dias' => 10, 'prioridad' => 'medium',
+                'pendientes' => fn () => self::rentas()->whereIn('a.id', \App\Services\Rentas\Operacion::desocupacionesPendientes())->get()
+                    ->map(fn ($a) => self::filaRenta($a, "Cerrar desocupación de {$a->inmueble} ({$a->folio})",
+                        "{$a->inquilino}\nRecibe el inmueble con su inventario, carga los daños, aplica el depósito a lo que se debe y devuelve el resto.")),
+            ],
             'remates.decidir' => [
                 'nombre' => 'Decidir sobre oportunidad de remate', 'modulo' => 'remates',
                 'descripcion' => 'Oportunidad detectada o en análisis desde hace más de 7 días: hay que ofertar o descartarla. Se asigna al responsable.',

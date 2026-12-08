@@ -1081,6 +1081,20 @@ Route::prefix('inmobiliaria/rentas')->name('inmobiliaria.rentas.')->middleware([
     Route::post('/cobros/{cobro}/complemento', [$c, 'complemento'])->whereNumber('cobro')->name('cobros.complemento');
     Route::get('/cobros/{cobro}/recibo', [$c, 'recibo'])->whereNumber('cobro')->name('cobros.recibo');
     Route::get('/{id}/estado-cuenta', [$c, 'estadoCuenta'])->whereNumber('id')->name('estado_cuenta');
+    // Operación: ajustes, renovación, mantenimiento, gastos y desocupación (fase 3)
+    Route::post('/{id}/ajustes', [$c, 'ajustar'])->whereNumber('id')->name('ajustes');
+    Route::post('/{id}/renovar', [$c, 'renovar'])->whereNumber('id')->name('renovar');
+    Route::delete('/ajustes/{ajuste}', [$c, 'eliminarAjuste'])->whereNumber('ajuste')->name('ajustes.eliminar');
+    Route::post('/{id}/incidencias', [$c, 'guardarIncidencia'])->whereNumber('id')->name('incidencias');
+    Route::put('/incidencias/{incidencia}', [$c, 'actualizarIncidencia'])->whereNumber('incidencia')->name('incidencias.update');
+    Route::post('/incidencias/{incidencia}/cargar', [$c, 'cargarIncidencia'])->whereNumber('incidencia')->name('incidencias.cargar');
+    Route::post('/incidencias/{incidencia}/gasto', [$c, 'gastoIncidencia'])->whereNumber('incidencia')->name('incidencias.gasto');
+    Route::post('/{id}/gastos', [$c, 'registrarGasto'])->whereNumber('id')->name('gastos');
+    Route::delete('/gastos/{gasto}', [$c, 'eliminarGasto'])->whereNumber('gasto')->name('gastos.eliminar');
+    Route::post('/{id}/desocupacion', [$c, 'recibir'])->whereNumber('id')->name('desocupacion');
+    Route::post('/{id}/deposito/aplicar', [$c, 'aplicarDeposito'])->whereNumber('id')->name('deposito.aplicar');
+    Route::post('/{id}/deposito/devolver', [$c, 'devolverDeposito'])->whereNumber('id')->name('deposito.devolver');
+    Route::post('/{id}/deposito/anular-devolucion', [$c, 'anularDevolucion'])->whereNumber('id')->name('deposito.anular');
 });
 
 // Desarrollos con lotes: terreno y trámites, prototipos, plano, avance de obra por vivienda y reparto de costos (fase 4 inmobiliaria)

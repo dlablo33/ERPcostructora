@@ -168,6 +168,14 @@ class Catalogo
                 'variables' => ['folio', 'recibo', 'monto', 'inquilino', 'inmueble', 'saldo'],
                 'regla' => ['roles' => $admin, 'push' => false],
             ],
+            'renta.incidencia' => [
+                'nombre' => 'Incidencia en inmueble rentado', 'modulo' => 'inmobiliario', 'tipo' => 'inmediato', 'nivel' => 'warning',
+                'descripcion' => 'Se reporta una incidencia de mantenimiento en un inmueble rentado.',
+                'titulo' => 'Incidencia {prioridad}: {inmueble}',
+                'cuerpo' => '{categoria} ({folio}, {inquilino}): {descripcion}',
+                'variables' => ['folio', 'inmueble', 'inquilino', 'categoria', 'prioridad', 'descripcion'],
+                'regla' => ['roles' => $admin, 'push' => true],
+            ],
             'desarrollo.vivienda_terminada' => [
                 'nombre' => 'Vivienda terminada', 'modulo' => 'inmobiliario', 'tipo' => 'inmediato', 'nivel' => 'success',
                 'descripcion' => 'Una casa de un desarrollo llega al 100 % de obra: queda lista para venta o entrega.',

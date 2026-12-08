@@ -22,6 +22,8 @@ class ArrendamientoCargo extends Model
         'moratorio' => ['nombre' => 'Intereses moratorios', 'factura' => true],
         'servicio' => ['nombre' => 'Servicio', 'factura' => true],
         'penalizacion' => ['nombre' => 'Penalización', 'factura' => true],
+        'danos' => ['nombre' => 'Daños y faltantes', 'factura' => true],
+        'diferencia' => ['nombre' => 'Diferencia por ajuste de renta', 'factura' => true],
         'otro' => ['nombre' => 'Otro cargo', 'factura' => true],
     ];
 

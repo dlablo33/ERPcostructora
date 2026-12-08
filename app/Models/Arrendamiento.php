@@ -18,10 +18,12 @@ class Arrendamiento extends Model
         'plazo_meses', 'renovacion_automatica', 'uso', 'renta_mensual', 'amueblado', 'renta_muebles', 'cuota_mantenimiento', 'iva_tasa',
         'dia_pago', 'dias_gracia', 'moratorio_pct', 'incremento_tipo', 'incremento_pct', 'deposito_meses', 'deposito_monto', 'garantia_tipo',
         'fiador', 'poliza', 'penalizacion_meses', 'uso_permitido', 'servicios', 'ocupantes', 'mascotas', 'fecha_entrega', 'fecha_terminacion',
-        'motivo_terminacion', 'comentario_terminacion', 'fecha_aviso_pld', 'notas', 'cat_serie_id', 'created_by', 'updated_by'];
+        'motivo_terminacion', 'comentario_terminacion', 'fecha_aviso_pld', 'notas', 'cat_serie_id', 'fecha_desocupacion', 'deposito_aplicado',
+        'deposito_devuelto', 'fecha_devolucion_deposito', 'devolucion_programacion_id', 'desocupacion_notas', 'created_by', 'updated_by'];
     protected $casts = [
         'fecha_firma' => 'date', 'fecha_inicio' => 'date', 'fecha_fin' => 'date', 'fecha_entrega' => 'date', 'fecha_terminacion' => 'date',
-        'fecha_aviso_pld' => 'date', 'renovacion_automatica' => 'boolean', 'amueblado' => 'boolean', 'mascotas' => 'boolean',
+        'fecha_aviso_pld' => 'date', 'fecha_desocupacion' => 'date', 'fecha_devolucion_deposito' => 'date',
+        'deposito_aplicado' => 'float', 'deposito_devuelto' => 'float', 'renovacion_automatica' => 'boolean', 'amueblado' => 'boolean', 'mascotas' => 'boolean',
         'renta_mensual' => 'float', 'renta_muebles' => 'float', 'cuota_mantenimiento' => 'float', 'iva_tasa' => 'float', 'moratorio_pct' => 'float',
         'incremento_pct' => 'float', 'deposito_meses' => 'float', 'deposito_monto' => 'float', 'penalizacion_meses' => 'float',
         'fiador' => 'array', 'poliza' => 'array', 'servicios' => 'array',
@@ -85,6 +87,8 @@ class Arrendamiento extends Model
         'transferencia' => ['nombre' => 'Transferencia', 'sat' => '03'], 'cheque' => ['nombre' => 'Cheque', 'sat' => '02'],
         'efectivo' => ['nombre' => 'Efectivo', 'sat' => '01'], 'tarjeta_debito' => ['nombre' => 'Tarjeta de débito', 'sat' => '28'],
         'tarjeta_credito' => ['nombre' => 'Tarjeta de crédito', 'sat' => '04'],
+        // Interna: al desocupar, el depósito en garantía se aplica a lo que se debe (compensación). No genera depósito en Tesorería.
+        'aplicacion_deposito' => ['nombre' => 'Aplicación del depósito', 'sat' => '17', 'interna' => true],
     ];
 
     public function inmueble() { return $this->belongsTo(Inmueble::class, 'inmueble_id'); }
@@ -94,6 +98,8 @@ class Arrendamiento extends Model
     public function inventario() { return $this->hasMany(ArrendamientoInventario::class, 'arrendamiento_id')->orderBy('orden')->orderBy('id'); }
     public function cargos() { return $this->hasMany(ArrendamientoCargo::class, 'arrendamiento_id')->orderBy('fecha_vencimiento')->orderBy('id'); }
     public function cobros() { return $this->hasMany(ArrendamientoCobro::class, 'arrendamiento_id')->orderByDesc('fecha')->orderByDesc('id'); }
+    public function ajustes() { return $this->hasMany(ArrendamientoAjuste::class, 'arrendamiento_id')->orderBy('fecha_aplica')->orderBy('id'); }
+    public function incidencias() { return $this->hasMany(ArrendamientoIncidencia::class, 'arrendamiento_id')->orderByDesc('fecha_reporte')->orderByDesc('id'); }
     public function historial() { return $this->hasMany(ArrendamientoHistorial::class, 'arrendamiento_id')->orderByDesc('id'); }
 
     public static function activos(): array

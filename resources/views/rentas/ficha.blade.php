@@ -4,7 +4,7 @@
 @section('content')
 <style>[x-cloak]{display:none!important}.campo{margin-top:.25rem;width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.5rem;font-size:.875rem;background:#fff;color:#1f2937}.campo:disabled{background:#f3f4f6;color:#6b7280}</style>
 <div class="min-h-screen bg-gray-50 text-gray-800 pt-2"
-     x-data="fichaRenta(@js($paquete), @js($nuevo), @js($disponibles), @js($inquilinos), @js($catalogos), @js($usuarios), @js($cuentas), @js($series))">
+     x-data="fichaRenta(@js($paquete), @js($nuevo), @js($disponibles), @js($inquilinos), @js($catalogos), @js($usuarios), @js($cuentas), @js($series), @js($proveedores))">
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
         <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
             <div>
@@ -333,7 +333,7 @@
                                         <label class="text-xs text-gray-500">Fecha<input type="date" x-model="cobro.fecha" :max="hoy" class="campo"></label>
                                         <label class="text-xs text-gray-500">Monto<input type="number" step="0.01" min="0" x-model="cobro.monto" class="campo"></label>
                                         <label class="text-xs text-gray-500">Forma<select x-model="cobro.forma" class="campo">
-                                            <template x-for="(f, k) in cat.formas_cobro" :key="k"><option :value="k" x-text="f.nombre"></option></template></select></label>
+                                            <template x-for="(f, k) in cat.formas_cobro" :key="k"><option x-show="!f.interna" :disabled="f.interna" :value="k" x-text="f.nombre"></option></template></select></label>
                                         <label class="text-xs text-gray-500">Referencia<input x-model="cobro.referencia" maxlength="120" class="campo" placeholder="Folio SPEI, núm. de cheque…"></label>
                                         <label class="text-xs text-gray-500 sm:col-span-2">Cuenta donde entró <span class="text-gray-400">(genera el depósito pendiente en Tesorería)</span><select x-model="cobro.cuenta_bancaria_id" class="campo">
                                             <option value="">Sin cuenta (no genera depósito)</option>
@@ -444,6 +444,238 @@
                         </template>
                     </div>
 
+                    {{-- Operación: renta vigente, ajustes y renovación --}}
+                    <div x-show="tab === 'operacion'" class="space-y-4">
+                        <template x-if="!p.operacion"><div class="bg-white rounded-xl border border-gray-200 p-5 text-sm text-gray-500">Los ajustes y renovaciones se registran con el contrato firmado.</div></template>
+                        <template x-if="p.operacion">
+                            <div class="space-y-4">
+                                <div class="bg-white rounded-xl border border-gray-200 p-5">
+                                    <h2 class="font-semibold text-[#0f766e] mb-2"><i class="fas fa-chart-line mr-1"></i> Renta vigente</h2>
+                                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm" x-show="p.operacion.vigente">
+                                        <div><div class="text-xs text-gray-500">Renta</div><div class="font-semibold" x-text="dinero2(p.operacion.vigente?.renta)"></div></div>
+                                        <div><div class="text-xs text-gray-500">Mantenimiento</div><div class="font-semibold" x-text="dinero2(p.operacion.vigente?.mantenimiento)"></div></div>
+                                        <div><div class="text-xs text-gray-500">IVA</div><div class="font-semibold" x-text="p.operacion.vigente?.iva ? dinero2(p.operacion.vigente.iva) : 'Exento'"></div></div>
+                                        <div><div class="text-xs text-gray-500">Total mensual</div><div class="font-bold text-[#0f766e]" x-text="dinero2(p.operacion.vigente?.total)"></div></div>
+                                    </div>
+                                    <p class="text-xs text-gray-500 mt-2" x-text="'Incremento pactado: ' + cat.incrementos[p.contrato.incremento_tipo] + (p.contrato.incremento_tipo === 'fijo' ? ' (' + p.contrato.incremento_pct + ' % anual, automático en el calendario)' : '') + '. Vence el ' + fecha(p.contrato.fecha_fin) + '.'"></p>
+                                </div>
+
+                                <div x-show="p.contrato.estatus === 'vigente'" class="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
+                                    <div class="flex flex-wrap gap-2">
+                                        <template x-for="o in [['inpc', 'fa-percentage', 'Ajuste por INPC'], ['convenio', 'fa-handshake', 'Convenio de renta'], ['renovacion', 'fa-redo', 'Renovar contrato']]" :key="o[0]">
+                                            <button @click="aj.tipo = aj.tipo === o[0] ? '' : o[0]; prepararAjuste()" class="px-3 py-2 text-sm rounded-lg border"
+                                                    :class="aj.tipo === o[0] ? 'bg-[#0f766e] text-white border-[#0f766e]' : 'border-gray-300 hover:bg-gray-50'"><i class="fas mr-1" :class="o[1]"></i><span x-text="o[2]"></span></button>
+                                        </template>
+                                    </div>
+                                    <div x-show="p.operacion.sugerencia_inpc && !aj.tipo" class="text-xs p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800"
+                                         x-text="p.operacion.sugerencia_inpc ? 'Próximo ajuste por INPC: ' + fecha(p.operacion.sugerencia_inpc.fecha_aplica) + (p.operacion.sugerencia_inpc.dias < 0 ? ' (ya pasó)' : ' (en ' + p.operacion.sugerencia_inpc.dias + ' días)') + '.' : ''"></div>
+
+                                    <div x-show="aj.tipo === 'inpc'" x-cloak class="space-y-3">
+                                        <p class="text-xs text-gray-500">La renta se actualiza con la variación del INPC (INEGI) entre el mes anterior al aniversario y el mismo mes del año previo. Los valores capturados se guardan para los demás contratos.</p>
+                                        <div class="grid sm:grid-cols-3 gap-3">
+                                            <label class="text-xs text-gray-500">Aplica desde<input type="date" x-model="aj.fecha_aplica" class="campo"></label>
+                                            <label class="text-xs text-gray-500">Mes INPC inicial<input type="month" x-model="aj.inpc_inicial_periodo" class="campo"></label>
+                                            <label class="text-xs text-gray-500">INPC inicial<input type="number" step="0.0001" x-model="aj.inpc_inicial" class="campo"></label>
+                                            <div></div>
+                                            <label class="text-xs text-gray-500">Mes INPC final<input type="month" x-model="aj.inpc_final_periodo" class="campo"></label>
+                                            <label class="text-xs text-gray-500">INPC final<input type="number" step="0.0001" x-model="aj.inpc_final" class="campo"></label>
+                                        </div>
+                                        <p class="text-sm" x-show="+aj.inpc_inicial > 0 && +aj.inpc_final > 0">Variación <b x-text="pctInpc().toFixed(2) + ' %'"></b>: renta <span x-text="dinero2(aj.base)"></span> → <b x-text="dinero2(aj.base * (1 + pctInpc() / 100))"></b></p>
+                                    </div>
+                                    <div x-show="aj.tipo === 'convenio'" x-cloak class="grid sm:grid-cols-3 gap-3">
+                                        <label class="text-xs text-gray-500">Aplica desde<input type="date" x-model="aj.fecha_aplica" class="campo"></label>
+                                        <label class="text-xs text-gray-500">Nueva renta mensual<input type="number" step="0.01" min="0" x-model="aj.renta_nueva" class="campo"></label>
+                                        <label class="text-xs text-gray-500">Mantenimiento <span class="text-gray-400">(vacío = igual)</span><input type="number" step="0.01" min="0" x-model="aj.mantenimiento_nuevo" class="campo"></label>
+                                    </div>
+                                    <div x-show="aj.tipo === 'renovacion'" x-cloak class="grid sm:grid-cols-3 gap-3">
+                                        <label class="text-xs text-gray-500">Meses de renovación<input type="number" min="1" max="120" x-model="aj.meses" class="campo"></label>
+                                        <label class="text-xs text-gray-500">Renta desde el <span x-text="fecha(diaSiguiente(p.contrato.fecha_fin))"></span> <span class="text-gray-400">(vacío = la actual)</span><input type="number" step="0.01" min="0" x-model="aj.renta_nueva" class="campo"></label>
+                                        <label class="text-xs text-gray-500">Mantenimiento <span class="text-gray-400">(vacío = igual)</span><input type="number" step="0.01" min="0" x-model="aj.mantenimiento_nuevo" class="campo"></label>
+                                        <p class="sm:col-span-3 text-xs text-gray-500" x-text="'Nuevo fin: ' + fecha(menosDia(masMeses(p.contrato.fecha_inicio, +p.contrato.plazo_meses + (+aj.meses || 0)))) + '. Se generan los cargos de los meses nuevos. Imprime y firma el convenio de renovación con el inquilino.'"></p>
+                                    </div>
+                                    <div x-show="aj.tipo" x-cloak class="space-y-2">
+                                        <label class="block text-xs text-gray-500">Motivo / notas<input x-model="aj.motivo" maxlength="1000" class="campo"></label>
+                                        <p class="text-xs text-gray-500">Las rentas pendientes sin cobros ni factura se recalculan; si una renta ya cobrada o facturada sube, la diferencia queda como cargo aparte.</p>
+                                        <button @click="guardarAjuste()" :disabled="ocupado" class="px-4 py-2 text-sm rounded-lg bg-[#0f766e] text-white font-semibold disabled:opacity-50">Registrar</button>
+                                    </div>
+                                </div>
+
+                                <div class="bg-white rounded-xl border border-gray-200">
+                                    <h3 class="p-3 border-b font-semibold text-gray-800"><i class="fas fa-history mr-1"></i> Ajustes y renovaciones</h3>
+                                    <table class="w-full text-sm">
+                                        <thead class="text-xs text-gray-500 bg-gray-50"><tr><th class="px-3 py-1.5 text-left">Tipo</th><th class="px-3 py-1.5 text-left">Desde</th><th class="px-3 py-1.5 text-right">Renta</th>
+                                            <th class="px-3 py-1.5 text-left">Detalle</th><th></th></tr></thead>
+                                        <tbody>
+                                            <template x-for="(j, n) in p.operacion.ajustes" :key="j.id">
+                                                <tr class="border-b align-top">
+                                                    <td class="px-3 py-2" x-text="cat.tipos_ajuste[j.tipo]"></td>
+                                                    <td class="px-3 py-2" x-text="fecha(j.fecha_aplica)"></td>
+                                                    <td class="px-3 py-2 text-right whitespace-nowrap"><span class="text-gray-400" x-text="dinero2(j.renta_anterior)"></span> → <b x-text="dinero2(j.renta_nueva)"></b>
+                                                        <div class="text-xs text-gray-500" x-show="j.porcentaje !== null" x-text="(j.porcentaje >= 0 ? '+' : '') + (+j.porcentaje).toFixed(2) + ' %'"></div></td>
+                                                    <td class="px-3 py-2 text-xs text-gray-600">
+                                                        <div x-show="j.tipo === 'inpc'" x-text="'INPC ' + j.inpc_inicial_periodo + ': ' + j.inpc_inicial + ' → ' + j.inpc_final_periodo + ': ' + j.inpc_final"></div>
+                                                        <div x-show="j.tipo === 'renovacion'" x-text="'Fin ' + fecha(j.fecha_fin_anterior) + ' → ' + fecha(j.fecha_fin_nueva)"></div>
+                                                        <div x-show="j.mantenimiento_nuevo != j.mantenimiento_anterior" x-text="'Mantenimiento ' + dinero2(j.mantenimiento_anterior) + ' → ' + dinero2(j.mantenimiento_nuevo)"></div>
+                                                        <div x-text="j.motivo || ''"></div></td>
+                                                    <td class="px-3 py-2"><button x-show="n === p.operacion.ajustes.length - 1 && p.contrato.estatus === 'vigente'" @click="eliminarAjuste(j)" class="text-gray-400 hover:text-red-600" title="Eliminar ajuste"><i class="fas fa-trash"></i></button></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                    <p x-show="!p.operacion.ajustes.length" class="text-sm text-gray-400 text-center py-5">Sin ajustes: la renta es la del contrato.</p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    {{-- Mantenimiento: incidencias, gastos y rentabilidad --}}
+                    <div x-show="tab === 'mantenimiento'" class="space-y-4">
+                        <template x-if="!p.operacion"><div class="bg-white rounded-xl border border-gray-200 p-5 text-sm text-gray-500">El mantenimiento y los gastos se registran con el contrato firmado.</div></template>
+                        <template x-if="p.operacion">
+                            <div class="space-y-4">
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                    <template x-for="k in [['Ingresos cobrados', dinero2(p.operacion.rentabilidad.ingresos), 'sin IVA ni depósito'], ['Gastos', dinero2(p.operacion.rentabilidad.gastos), 'del arrendador'],
+                                                           ['Neto', dinero2(p.operacion.rentabilidad.neto), p.operacion.rentabilidad.meses + ' meses de contrato'],
+                                                           ['Rendimiento anual', p.operacion.rentabilidad.rendimiento_anual === null ? '—' : p.operacion.rentabilidad.rendimiento_anual + ' %', 'sobre el costo ' + dinero(p.operacion.rentabilidad.costo_inmueble)]]" :key="k[0]">
+                                        <div class="bg-white rounded-xl border border-gray-200 p-3"><div class="text-xs text-gray-500" x-text="k[0]"></div><div class="text-lg font-bold" x-text="k[1]"></div><div class="text-[11px] text-gray-400" x-text="k[2]"></div></div>
+                                    </template>
+                                </div>
+
+                                <div class="bg-white rounded-xl border border-gray-200">
+                                    <div class="p-3 border-b flex items-center gap-2">
+                                        <h3 class="font-semibold text-gray-800"><i class="fas fa-tools mr-1"></i> Incidencias de mantenimiento</h3>
+                                        <button @click="inc.abierto = !inc.abierto" class="ml-auto text-xs px-3 py-1.5 rounded-lg bg-[#0f766e] text-white"><i class="fas fa-plus mr-1"></i> Reportar</button>
+                                    </div>
+                                    <div x-show="inc.abierto" x-cloak class="p-4 border-b bg-gray-50 grid sm:grid-cols-4 gap-3">
+                                        <label class="text-xs text-gray-500">Categoría<select x-model="inc.categoria" class="campo"><template x-for="(c, k) in cat.categorias_incidencia" :key="k"><option :value="k" x-text="c"></option></template></select></label>
+                                        <label class="text-xs text-gray-500">Prioridad<select x-model="inc.prioridad" class="campo"><template x-for="(c, k) in cat.prioridades" :key="k"><option :value="k" x-text="c.nombre"></option></template></select></label>
+                                        <label class="text-xs text-gray-500">Quién paga<select x-model="inc.paga" class="campo"><template x-for="(c, k) in cat.paga" :key="k"><option :value="k" x-text="c"></option></template></select></label>
+                                        <label class="text-xs text-gray-500">Reportada el<input type="date" x-model="inc.fecha_reporte" :max="hoy" class="campo"></label>
+                                        <label class="text-xs text-gray-500 sm:col-span-3">Descripción<input x-model="inc.descripcion" maxlength="3000" class="campo" placeholder="Fuga en el baño principal, no enciende el boiler…"></label>
+                                        <label class="text-xs text-gray-500">Responsable<select x-model="inc.responsable_id" class="campo"><option value="">El del contrato</option><template x-for="u in usuarios" :key="u.id"><option :value="u.id" x-text="u.name"></option></template></select></label>
+                                        <div class="sm:col-span-4"><button @click="reportar()" :disabled="ocupado" class="px-4 py-2 text-sm rounded-lg bg-[#0f766e] text-white font-semibold disabled:opacity-50">Guardar incidencia</button></div>
+                                    </div>
+                                    <div class="divide-y">
+                                        <template x-for="i in p.operacion.incidencias" :key="i.id">
+                                            <div class="p-3 text-sm space-y-2">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="text-[11px] px-2 py-0.5 rounded-full text-white" :style="'background:' + cat.estatus_incidencia[i.estatus].color" x-text="cat.estatus_incidencia[i.estatus].nombre"></span>
+                                                    <span class="text-[11px] px-2 py-0.5 rounded-full border" :style="'color:' + cat.prioridades[i.prioridad].color + ';border-color:' + cat.prioridades[i.prioridad].color" x-text="cat.prioridades[i.prioridad].nombre"></span>
+                                                    <b x-text="cat.categorias_incidencia[i.categoria]"></b>
+                                                    <span class="text-xs text-gray-400" x-text="fecha(i.fecha_reporte) + (i.responsable ? ' · ' + i.responsable : '') + ' · paga ' + (i.paga === 'inquilino' ? 'el inquilino' : 'el arrendador')"></span>
+                                                </div>
+                                                <div class="text-gray-700" x-text="i.descripcion"></div>
+                                                <div class="grid sm:grid-cols-4 gap-2 items-end">
+                                                    <label class="text-xs text-gray-500">Estatus<select x-model="i.estatus" class="campo"><template x-for="(c, k) in cat.estatus_incidencia" :key="k"><option :value="k" x-text="c.nombre" :selected="k === i.estatus"></option></template></select></label>
+                                                    <label class="text-xs text-gray-500">Costo<input type="number" step="0.01" min="0" x-model="i.costo" class="campo"></label>
+                                                    <label class="text-xs text-gray-500">Proveedor<select x-model="i.proveedor_id" class="campo"><option value="">—</option><template x-for="v in proveedores" :key="v.id"><option :value="v.id" x-text="v.nombre" :selected="v.id == i.proveedor_id"></option></template></select></label>
+                                                    <button @click="actualizarIncidencia(i)" :disabled="ocupado" class="px-3 py-2 text-xs rounded-lg border border-gray-300 hover:bg-gray-50">Guardar</button>
+                                                    <label class="text-xs text-gray-500 sm:col-span-4">Solución<input x-model="i.solucion" maxlength="3000" class="campo"></label>
+                                                </div>
+                                                <div class="flex flex-wrap gap-2 text-xs">
+                                                    <button x-show="i.paga === 'inquilino' && i.costo > 0 && !i.cargado" @click="cargarIncidencia(i)" class="px-2 py-1 rounded border border-[#083CAE] text-[#083CAE]">Cargar al inquilino</button>
+                                                    <span x-show="i.cargado" class="text-green-700"><i class="fas fa-check"></i> Cargada al inquilino (pestaña Cobranza)</span>
+                                                    <button x-show="i.paga === 'arrendador' && i.costo > 0 && !i.gasto_id" @click="gastoIncidencia(i)" class="px-2 py-1 rounded border border-[#083CAE] text-[#083CAE]">Registrar gasto y programar pago</button>
+                                                    <span x-show="i.gasto_id" class="text-green-700"><i class="fas fa-check"></i> Registrada como gasto</span>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <p x-show="!p.operacion.incidencias.length" class="text-sm text-gray-400 text-center py-5">Sin incidencias.</p>
+                                </div>
+
+                                <div class="bg-white rounded-xl border border-gray-200">
+                                    <div class="p-3 border-b flex items-center gap-2">
+                                        <h3 class="font-semibold text-gray-800"><i class="fas fa-receipt mr-1"></i> Gastos del inmueble</h3>
+                                        <button @click="gasto.abierto = !gasto.abierto" class="ml-auto text-xs px-3 py-1.5 rounded-lg border border-gray-300"><i class="fas fa-plus mr-1"></i> Gasto</button>
+                                    </div>
+                                    <div x-show="gasto.abierto" x-cloak class="p-4 border-b bg-gray-50 grid sm:grid-cols-4 gap-3">
+                                        <label class="text-xs text-gray-500">Fecha<input type="date" x-model="gasto.fecha" class="campo"></label>
+                                        <label class="text-xs text-gray-500">Categoría<select x-model="gasto.categoria" class="campo"><template x-for="(c, k) in cat.categorias_gasto" :key="k"><option :value="k" x-text="c"></option></template></select></label>
+                                        <label class="text-xs text-gray-500 sm:col-span-2">Concepto<input x-model="gasto.concepto" maxlength="250" class="campo" placeholder="Predial 2027, póliza de seguro…"></label>
+                                        <label class="text-xs text-gray-500">Monto (total pagado)<input type="number" step="0.01" min="0" x-model="gasto.monto" class="campo"></label>
+                                        <label class="text-xs text-gray-500 sm:col-span-2">Proveedor<select x-model="gasto.proveedor_id" class="campo"><option value="">—</option><template x-for="v in proveedores" :key="v.id"><option :value="v.id" x-text="v.nombre"></option></template></select></label>
+                                        <label class="text-xs text-gray-600 flex items-center gap-2 mt-5"><input type="checkbox" x-model="gasto.programar"> Programar el pago en Tesorería</label>
+                                        <label x-show="gasto.programar" class="text-xs text-gray-500">Fecha de pago<input type="date" x-model="gasto.fecha_pago" class="campo"></label>
+                                        <div class="sm:col-span-4"><button @click="registrarGasto()" :disabled="ocupado" class="px-4 py-2 text-sm rounded-lg bg-[#083CAE] text-white font-semibold disabled:opacity-50">Guardar gasto</button></div>
+                                    </div>
+                                    <table class="w-full text-sm">
+                                        <thead class="text-xs text-gray-500 bg-gray-50"><tr><th class="px-3 py-1.5 text-left">Fecha</th><th class="px-3 py-1.5 text-left">Concepto</th><th class="px-3 py-1.5 text-right">Monto</th><th class="px-3 py-1.5 text-left">Pago</th><th></th></tr></thead>
+                                        <tbody>
+                                            <template x-for="g in p.operacion.gastos" :key="g.id">
+                                                <tr class="border-b"><td class="px-3 py-2 whitespace-nowrap" x-text="fecha(g.fecha)"></td>
+                                                    <td class="px-3 py-2"><div x-text="g.concepto"></div><div class="text-xs text-gray-400" x-text="cat.categorias_gasto[g.categoria] + (g.proveedor ? ' · ' + g.proveedor : '')"></div></td>
+                                                    <td class="px-3 py-2 text-right" x-text="dinero2(g.monto)"></td>
+                                                    <td class="px-3 py-2 text-xs" x-text="g.pago ? g.pago.folio + ' · ' + g.pago.estatus : '—'"></td>
+                                                    <td class="px-3 py-2"><button @click="eliminarGasto(g)" class="text-gray-400 hover:text-red-600" title="Eliminar"><i class="fas fa-trash"></i></button></td></tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                    <p x-show="!p.operacion.gastos.length" class="text-sm text-gray-400 text-center py-5">Sin gastos registrados.</p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    {{-- Desocupación --}}
+                    <div x-show="tab === 'desocupacion'" class="space-y-4">
+                        <template x-if="p.operacion && p.contrato.estatus === 'terminado'">
+                            <div class="space-y-4">
+                                <div class="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
+                                    <h2 class="font-semibold text-[#0f766e]"><span class="inline-block w-6 h-6 rounded-full bg-[#0f766e] text-white text-center text-xs leading-6 mr-1">1</span> Recepción del inmueble</h2>
+                                    <p class="text-xs text-gray-500">Revisa el inventario contra la entrega: marca el estado de devolución de cada elemento en la pestaña <a href="#" @click.prevent="tab = 'entrega'" class="text-[#083CAE] underline">Entrega</a> y guárdalo.</p>
+                                    <div class="grid sm:grid-cols-3 gap-3">
+                                        <label class="text-xs text-gray-500">Fecha de desocupación<input type="date" x-model="des.fecha" :max="hoy" class="campo"></label>
+                                        <label class="text-xs text-gray-500 sm:col-span-2">Notas (llaves, lecturas de medidores, estado general)<input x-model="des.notas" maxlength="3000" class="campo"></label>
+                                    </div>
+                                    <button @click="recibir()" :disabled="ocupado" class="px-4 py-2 text-sm rounded-lg bg-[#0f766e] text-white font-semibold disabled:opacity-50"
+                                            x-text="p.operacion.fecha_desocupacion ? 'Actualizar recepción' : 'Registrar recepción'"></button>
+                                    <p x-show="p.operacion.fecha_desocupacion" class="text-sm text-green-700"><i class="fas fa-check-circle"></i> Recibido el <span x-text="fecha(p.operacion.fecha_desocupacion)"></span>.</p>
+                                </div>
+
+                                <div class="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
+                                    <h2 class="font-semibold text-[#0f766e]"><span class="inline-block w-6 h-6 rounded-full bg-[#0f766e] text-white text-center text-xs leading-6 mr-1">2</span> Daños y faltantes</h2>
+                                    <template x-if="p.operacion.liquidacion.danos_sugeridos.length">
+                                        <ul class="text-sm list-disc ml-5"><template x-for="d in p.operacion.liquidacion.danos_sugeridos"><li x-text="d.area + ': ' + d.elemento + ' (' + cat.estados_inventario[d.estado] + ')' + (d.notas ? ' · ' + d.notas : '')"></li></template></ul>
+                                    </template>
+                                    <p x-show="!p.operacion.liquidacion.danos_sugeridos.length" class="text-sm text-gray-500">El inventario no tiene elementos en mal estado ni faltantes.</p>
+                                    <div class="grid sm:grid-cols-4 gap-3 items-end">
+                                        <label class="text-xs text-gray-500 sm:col-span-2">Concepto<input x-model="dano.concepto" maxlength="250" class="campo" placeholder="Reposición de puerta de clóset dañada…"></label>
+                                        <label class="text-xs text-gray-500">Importe<input type="number" step="0.01" min="0" x-model="dano.importe" class="campo"></label>
+                                        <label class="text-xs text-gray-600 flex items-center gap-2"><input type="checkbox" x-model="dano.gravado"> Causa IVA</label>
+                                    </div>
+                                    <button @click="cargarDano()" :disabled="ocupado" class="px-3 py-2 text-sm rounded-lg border border-gray-300 hover:bg-gray-50"><i class="fas fa-plus mr-1"></i> Cargar daño al inquilino</button>
+                                </div>
+
+                                <div class="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
+                                    <h2 class="font-semibold text-[#0f766e]"><span class="inline-block w-6 h-6 rounded-full bg-[#0f766e] text-white text-center text-xs leading-6 mr-1">3</span> Liquidación del depósito</h2>
+                                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                                        <div><div class="text-xs text-gray-500">Depósito recibido</div><div class="font-semibold" x-text="dinero2(p.operacion.liquidacion.recibido)"></div></div>
+                                        <div><div class="text-xs text-gray-500">Aplicado a adeudos</div><div class="font-semibold" x-text="dinero2(p.operacion.liquidacion.aplicado)"></div></div>
+                                        <div><div class="text-xs text-gray-500">Devuelto</div><div class="font-semibold" x-text="dinero2(p.operacion.liquidacion.devuelto)"></div></div>
+                                        <div><div class="text-xs text-gray-500">Disponible</div><div class="font-bold text-[#0f766e]" x-text="dinero2(p.operacion.liquidacion.disponible)"></div></div>
+                                    </div>
+                                    <p class="text-sm" :class="p.operacion.liquidacion.saldo_pendiente > 0 ? 'text-red-700' : 'text-green-700'"
+                                       x-text="p.operacion.liquidacion.saldo_pendiente > 0 ? 'El inquilino debe ' + dinero2(p.operacion.liquidacion.saldo_pendiente) + ' (rentas, moratorios y daños).' + (p.operacion.liquidacion.falta_cobrar > 0 ? ' Aun aplicando el depósito faltan ' + dinero2(p.operacion.liquidacion.falta_cobrar) + ': cóbralos en Cobranza.' : '') : 'El inquilino no debe nada.'"></p>
+                                    <button x-show="p.operacion.liquidacion.aplicable > 0" @click="aplicarDeposito()" :disabled="ocupado" class="px-4 py-2 text-sm rounded-lg bg-[#083CAE] text-white font-semibold disabled:opacity-50"
+                                            x-text="'Aplicar ' + dinero2(p.operacion.liquidacion.aplicable) + ' del depósito a lo que debe'"></button>
+                                    <div x-show="p.operacion.liquidacion.saldo_pendiente <= 0 && p.operacion.liquidacion.a_devolver > 0" class="grid sm:grid-cols-4 gap-3 items-end border-t pt-3">
+                                        <label class="text-xs text-gray-500">Monto a devolver<input type="number" step="0.01" min="0" x-model="dev.monto" class="campo"></label>
+                                        <label class="text-xs text-gray-500">Fecha de pago<input type="date" x-model="dev.fecha" class="campo"></label>
+                                        <label class="text-xs text-gray-600 flex items-center gap-2"><input type="checkbox" x-model="dev.programar"> Programar en Tesorería</label>
+                                        <button @click="devolverDeposito()" :disabled="ocupado || !p.operacion.fecha_desocupacion" class="px-4 py-2 text-sm rounded-lg bg-[#0f766e] text-white font-semibold disabled:opacity-40">Devolver depósito</button>
+                                        <p x-show="!p.operacion.fecha_desocupacion" class="sm:col-span-4 text-xs text-amber-700">Registra primero la recepción del inmueble.</p>
+                                    </div>
+                                    <div x-show="p.operacion.liquidacion.devuelto > 0" class="text-sm flex items-center gap-3">
+                                        <span x-text="'Devolución de ' + dinero2(p.operacion.liquidacion.devuelto) + ' el ' + fecha(p.operacion.fecha_devolucion_deposito) + (p.operacion.liquidacion.devolucion ? ' · Tesorería ' + p.operacion.liquidacion.devolucion.folio + ' (' + p.operacion.liquidacion.devolucion.estatus + ')' : '')"></span>
+                                        <button @click="anularDevolucion()" class="text-xs text-red-700 underline">Anular devolución</button>
+                                    </div>
+                                    <p x-show="p.operacion.liquidacion.cerrada" class="text-sm font-semibold text-green-700"><i class="fas fa-check-circle"></i> Desocupación cerrada: inmueble recibido y depósito liquidado.</p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
                     {{-- Historial --}}
                     <div x-show="tab === 'historial'" class="bg-white rounded-xl border border-gray-200 p-5">
                         <template x-for="h in p.historial" :key="h.fecha + h.accion + h.comentario">
@@ -502,6 +734,8 @@
                         <div class="flex justify-between"><span class="text-gray-500">Depósito</span><span x-text="dinero2(e.deposito_monto)"></span></div>
                         <div class="flex justify-between"><span class="text-gray-500">Valor del contrato</span><span x-text="dinero2(p.calculo.valor_contrato) + ' · ' + p.calculo.meses + ' meses'"></span></div>
                         <p x-show="cambiosSinGuardar()" class="text-xs text-amber-700"><i class="fas fa-info-circle"></i> Hay cambios sin guardar: el calendario y el valor se actualizan al guardar.</p>
+                        <p x-show="p.operacion?.vigente && Math.abs(p.operacion.vigente.total - vista().total) > 0.01" class="text-xs text-[#0f766e] border-t pt-1.5">
+                            Con ajustes, la renta actual es <b x-text="dinero2(p.operacion?.vigente?.total)"></b> al mes (pestaña Operación).</p>
                     </section>
 
                     <section class="rounded-xl border p-4 text-xs space-y-1" :class="p.calculo.pld.requiere_aviso ? 'bg-red-50 border-red-200 text-red-800' : (p.calculo.pld.requiere_identificacion ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-white border-gray-200 text-gray-600')">
@@ -519,7 +753,7 @@
 </div>
 
 <script>
-function fichaRenta(paquete, nuevo, disponibles, inquilinos, cat, usuarios, cuentas, series) {
+function fichaRenta(paquete, nuevo, disponibles, inquilinos, cat, usuarios, cuentas, series, proveedores) {
     const fmt = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
     const fmt0 = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
@@ -548,7 +782,13 @@ function fichaRenta(paquete, nuevo, disponibles, inquilinos, cat, usuarios, cuen
     const inquilinoEditable = q => Object.fromEntries(Object.entries(q || {}).map(([k, v]) => [k, v ?? '']));
 
     return {
-        p: paquete, disponibles, inquilinos, cat, usuarios, cuentas, series, hoy, errores: [], ocupado: false, tab: 'condiciones',
+        p: paquete, disponibles, inquilinos, cat, usuarios, cuentas, series, proveedores, hoy, errores: [], ocupado: false, tab: 'condiciones', masMeses, menosDia,
+        aj: { tipo: '', fecha_aplica: '', inpc_inicial_periodo: '', inpc_inicial: '', inpc_final_periodo: '', inpc_final: '', renta_nueva: '', mantenimiento_nuevo: '', meses: 12, motivo: '', base: 0 },
+        inc: { abierto: false, categoria: 'plomeria', prioridad: 'media', paga: 'arrendador', fecha_reporte: hoy, descripcion: '', responsable_id: '' },
+        gasto: { abierto: false, fecha: hoy, categoria: 'predial', concepto: '', monto: '', proveedor_id: '', programar: false, fecha_pago: hoy },
+        des: { fecha: paquete?.operacion?.fecha_desocupacion || hoy, notas: paquete?.operacion?.desocupacion_notas || '' },
+        dano: { concepto: '', importe: '', gravado: false },
+        dev: { monto: paquete?.operacion?.liquidacion.a_devolver || '', fecha: hoy, programar: true },
         cobro: { abierto: false, fecha: hoy, monto: '', forma: 'transferencia', referencia: '', cuenta_bancaria_id: '', notas: '' },
         cargo: { abierto: false, tipo: 'servicio', concepto: '', importe: '', gravado: false, fecha_vencimiento: hoy },
         sel: [], verTodos: false, serie: paquete?.cobranza?.cat_serie_id ? String(paquete.cobranza.cat_serie_id) : '',
@@ -566,7 +806,7 @@ function fichaRenta(paquete, nuevo, disponibles, inquilinos, cat, usuarios, cuen
                 this.n.fecha_inicio = d.toISOString().slice(0, 10);
                 if (this.n.inmueble_id) this.elegirInmueble();
             } else if (this.p.faltantes.length && this.p.faltantes.every(f => f.startsWith('Expediente'))) this.tab = 'expediente';
-            else if (this.p.cobranza && new URLSearchParams(location.search).get('tab') === 'cobranza') this.tab = 'cobranza';
+            else if (this.p.cobranza && ['cobranza', 'operacion', 'mantenimiento', 'desocupacion'].includes(new URLSearchParams(location.search).get('tab'))) this.tab = new URLSearchParams(location.search).get('tab');
         },
         dinero(v) { return v === null || v === undefined || v === '' ? '—' : fmt0.format(v); },
         dinero2(v) { return fmt.format(+v || 0); },
@@ -578,6 +818,9 @@ function fichaRenta(paquete, nuevo, disponibles, inquilinos, cat, usuarios, cuen
             return [['condiciones', 'fa-file-contract', 'Condiciones'], ['inquilino', 'fa-user-shield', 'Inquilino y garantía'],
                 ['expediente', 'fa-folder-open', 'Expediente', docs], ['entrega', 'fa-clipboard-check', 'Entrega'],
                 ['calendario', 'fa-list-ol', 'Calendario'], ['cobranza', 'fa-hand-holding-usd', 'Cobranza', this.p.cobranza?.totales.rentas_vencidas || 0],
+                ['operacion', 'fa-chart-line', 'Operación', this.p.operacion?.sugerencia_inpc && this.p.operacion.sugerencia_inpc.dias <= 15 ? '!' : 0],
+                ['mantenimiento', 'fa-tools', 'Mantenimiento', (this.p.operacion?.incidencias || []).filter(i => cat.estatus_incidencia[i.estatus].abierta).length],
+                ...(this.p.contrato.estatus === 'terminado' ? [['desocupacion', 'fa-door-closed', 'Desocupación', this.p.operacion?.liquidacion.cerrada ? 0 : '!']] : []),
                 ['historial', 'fa-history', 'Historial']];
         },
         // ---------------------------------------------------------------- cobranza
@@ -644,6 +887,75 @@ function fichaRenta(paquete, nuevo, disponibles, inquilinos, cat, usuarios, cuen
             const motivo = prompt(`¿Por qué se anula el cobro ${k.folio} por ${this.dinero2(k.monto)}?`);
             if (motivo) await this.enviar(`/inmobiliaria/rentas/cobros/${k.id}/anular`, 'POST', { motivo });
         },
+        // ---------------------------------------------------------------- operación
+        diaSiguiente(f) { if (!f) return ''; const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); },
+        prepararAjuste() {
+            const s = this.p.operacion.sugerencia_inpc, v = this.p.operacion.vigente;
+            Object.assign(this.aj, { renta_nueva: '', mantenimiento_nuevo: '', motivo: '', base: s?.renta ?? v?.renta ?? 0 });
+            if (this.aj.tipo === 'inpc' && s) Object.assign(this.aj, { fecha_aplica: s.fecha_aplica, inpc_inicial_periodo: s.inpc_inicial_periodo, inpc_inicial: s.inpc_inicial ?? '',
+                inpc_final_periodo: s.inpc_final_periodo, inpc_final: s.inpc_final ?? '' });
+            else if (!this.aj.fecha_aplica) this.aj.fecha_aplica = hoy;
+        },
+        pctInpc() { return +this.aj.inpc_inicial > 0 ? (+this.aj.inpc_final / +this.aj.inpc_inicial - 1) * 100 : 0; },
+        async guardarAjuste() {
+            const a = this.aj, nulo = v => v === '' || v === null ? null : v;
+            if (a.tipo === 'renovacion') {
+                if (!confirm(`¿Renovar el contrato ${a.meses} mes(es)?`)) return;
+                const d = await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/renovar`, 'POST', { meses: a.meses, renta_nueva: nulo(a.renta_nueva), mantenimiento_nuevo: nulo(a.mantenimiento_nuevo), motivo: nulo(a.motivo) });
+                if (d) a.tipo = '';
+                return;
+            }
+            const c = { tipo: a.tipo, fecha_aplica: a.fecha_aplica, motivo: nulo(a.motivo), mantenimiento_nuevo: nulo(a.mantenimiento_nuevo) };
+            if (a.tipo === 'inpc') Object.assign(c, { inpc_inicial_periodo: a.inpc_inicial_periodo, inpc_inicial: nulo(a.inpc_inicial), inpc_final_periodo: a.inpc_final_periodo, inpc_final: nulo(a.inpc_final) });
+            else c.renta_nueva = nulo(a.renta_nueva);
+            const d = await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/ajustes`, 'POST', c);
+            if (d) a.tipo = '';
+        },
+        async eliminarAjuste(j) {
+            if (confirm(`¿Eliminar el ${this.cat.tipos_ajuste[j.tipo].toLowerCase()} del ${this.fecha(j.fecha_aplica)}? Las rentas pendientes vuelven a calcularse.`))
+                await this.enviar(`/inmobiliaria/rentas/ajustes/${j.id}`, 'DELETE');
+        },
+        async reportar() {
+            const i = this.inc;
+            const d = await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/incidencias`, 'POST', { categoria: i.categoria, prioridad: i.prioridad, paga: i.paga,
+                fecha_reporte: i.fecha_reporte, descripcion: i.descripcion, responsable_id: i.responsable_id || null });
+            if (d) Object.assign(this.inc, { abierto: false, descripcion: '' });
+        },
+        async actualizarIncidencia(i) {
+            await this.enviar(`/inmobiliaria/rentas/incidencias/${i.id}`, 'PUT', { estatus: i.estatus, costo: i.costo === '' ? null : i.costo,
+                proveedor_id: i.proveedor_id || null, solucion: i.solucion || null });
+        },
+        async cargarIncidencia(i) {
+            const gravado = confirm(`Cargar ${this.dinero2(i.costo)} al inquilino.\n¿El cargo causa IVA 16 %? (Aceptar = sí, Cancelar = no)`);
+            await this.enviar(`/inmobiliaria/rentas/incidencias/${i.id}/cargar`, 'POST', { gravado });
+        },
+        async gastoIncidencia(i) {
+            if (!confirm(`¿Registrar ${this.dinero2(i.costo)} como gasto del inmueble y programar su pago en Tesorería?`)) return;
+            await this.enviar(`/inmobiliaria/rentas/incidencias/${i.id}/gasto`, 'POST', { proveedor_id: i.proveedor_id || null, programar: true, fecha_pago: hoy });
+        },
+        async registrarGasto() {
+            const g = this.gasto;
+            const d = await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/gastos`, 'POST', { fecha: g.fecha, categoria: g.categoria, concepto: g.concepto, monto: g.monto,
+                proveedor_id: g.proveedor_id || null, programar: !!g.programar, fecha_pago: g.programar ? g.fecha_pago : null });
+            if (d) Object.assign(this.gasto, { abierto: false, concepto: '', monto: '' });
+        },
+        async eliminarGasto(g) { if (confirm(`¿Eliminar el gasto "${g.concepto}"?`)) await this.enviar(`/inmobiliaria/rentas/gastos/${g.id}`, 'DELETE'); },
+        async recibir() { await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/desocupacion`, 'POST', { fecha: this.des.fecha, notas: this.des.notas || null }); },
+        async cargarDano() {
+            const d = await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/cargos`, 'POST', { tipo: 'danos', concepto: this.dano.concepto, importe: this.dano.importe,
+                gravado: !!this.dano.gravado, fecha_vencimiento: hoy });
+            if (d) Object.assign(this.dano, { concepto: '', importe: '' });
+        },
+        async aplicarDeposito() {
+            const l = this.p.operacion.liquidacion;
+            if (confirm(`¿Aplicar ${this.dinero2(l.aplicable)} del depósito a lo que debe el inquilino (del cargo más antiguo al más nuevo)?`))
+                await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/deposito/aplicar`, 'POST', {});
+        },
+        async devolverDeposito() {
+            if (!confirm(`¿Devolver ${this.dinero2(this.dev.monto)} del depósito al inquilino?`)) return;
+            await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/deposito/devolver`, 'POST', { monto: this.dev.monto, fecha: this.dev.fecha, programar: !!this.dev.programar });
+        },
+        async anularDevolucion() { if (confirm('¿Anular la devolución del depósito?')) await this.enviar(`/inmobiliaria/rentas/${this.p.contrato.id}/deposito/anular-devolucion`, 'POST', {}); },
         /** Importes con lo capturado (antes de guardar), con las mismas reglas que el servidor. */
         vista() {
             const e = this.e, renta = num(e.renta_mensual), mant = num(e.cuota_mantenimiento);
@@ -682,6 +994,7 @@ function fichaRenta(paquete, nuevo, disponibles, inquilinos, cat, usuarios, cuen
             this.e = pendientes && this.p.contrato.estatus === 'borrador' ? pendientes : editable(this.p.contrato);
             this.q = inquilinoEditable(this.p.inquilino);
             this.inv = this.p.inventario.map(r => Object.assign({}, r, { estado_devolucion: r.estado_devolucion || '', notas: r.notas || '' }));
+            if (this.p.operacion) this.dev.monto = this.p.operacion.liquidacion.a_devolver || '';
         },
         async enviar(url, metodo, cuerpo, mensaje = null) {
             this.ocupado = true; this.errores = [];

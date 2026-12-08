@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\Arrendamiento;
 use App\Models\ArrendamientoCargo;
 use App\Models\ArrendamientoCobro;
+use App\Models\ArrendamientoAjuste;
 use App\Models\ArrendamientoDocumento;
+use App\Models\ArrendamientoGasto;
+use App\Models\ArrendamientoIncidencia;
 use App\Models\Inmueble;
 use App\Models\Inquilino;
 use App\Services\Cfdi\Catalogos;
 use App\Services\Cfdi\Pagos;
 use App\Services\Rentas\Cobranza;
 use App\Services\Rentas\Contrato;
+use App\Services\Rentas\Operacion;
 use App\Support\Giro;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -259,7 +263,7 @@ class ArrendamientoController extends Controller
     {
         $a = Arrendamiento::findOrFail($id);
         $d = $request->validate([
-            'tipo' => ['required', Rule::in(['servicio', 'penalizacion', 'otro'])], 'concepto' => 'required|string|max:250',
+            'tipo' => ['required', Rule::in(['servicio', 'penalizacion', 'danos', 'otro'])], 'concepto' => 'required|string|max:250',
             'importe' => 'required|numeric|min:0.01|max:99999999', 'gravado' => 'boolean', 'fecha_vencimiento' => 'required|date',
         ], [], ['concepto' => 'el concepto', 'importe' => 'el importe', 'fecha_vencimiento' => 'el vencimiento']);
         Cobranza::cargoExtra($a, $d);
@@ -286,7 +290,7 @@ class ArrendamientoController extends Controller
         $a = Arrendamiento::findOrFail($id);
         $d = $request->validate([
             'fecha' => 'required|date|before_or_equal:today', 'monto' => 'required|numeric|min:0.01',
-            'forma' => ['required', Rule::in(array_keys(Arrendamiento::FORMAS_COBRO))], 'referencia' => 'nullable|string|max:120',
+            'forma' => ['required', Rule::in(array_keys(array_filter(Arrendamiento::FORMAS_COBRO, fn ($f) => empty($f['interna']))))], 'referencia' => 'nullable|string|max:120',
             'cuenta_bancaria_id' => 'nullable|exists:cuentas_bancarias,id', 'notas' => 'nullable|string|max:1000',
             'cargos' => 'nullable|array', 'cargos.*' => 'integer',
         ], ['fecha.before_or_equal' => 'El cobro no puede tener fecha futura.'], ['monto' => 'el monto', 'forma' => 'la forma de cobro', 'fecha' => 'la fecha']);
@@ -351,6 +355,137 @@ class ArrendamientoController extends Controller
         $a = Arrendamiento::with(['inmueble', 'inquilino'])->findOrFail($id);
         return view('rentas.estado-cuenta', ['a' => $a, 'ec' => Cobranza::estadoCuenta($a), 'empresa' => DB::table('company_info')->first(),
             'estados' => Cobranza::ESTADOS]);
+    }
+
+    // ------------------------------------------------------------------ operación (fase 3)
+
+    public function ajustar(Request $request, $id)
+    {
+        $a = Arrendamiento::findOrFail($id);
+        $d = $request->validate([
+            'tipo' => ['required', Rule::in(['inpc', 'convenio'])], 'fecha_aplica' => 'required|date',
+            'inpc_inicial_periodo' => ['nullable', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'], 'inpc_inicial' => 'nullable|numeric|min:1|max:10000',
+            'inpc_final_periodo' => ['nullable', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'], 'inpc_final' => 'nullable|numeric|min:1|max:10000',
+            'renta_nueva' => 'nullable|numeric|min:1', 'muebles_nueva' => 'nullable|numeric|min:0', 'mantenimiento_nuevo' => 'nullable|numeric|min:0',
+            'motivo' => 'nullable|string|max:1000',
+        ], ['inpc_inicial_periodo.regex' => 'El mes del INPC va como AAAA-MM.', 'inpc_final_periodo.regex' => 'El mes del INPC va como AAAA-MM.'],
+            ['fecha_aplica' => 'la fecha', 'renta_nueva' => 'la nueva renta', 'inpc_inicial' => 'el INPC inicial', 'inpc_final' => 'el INPC final']);
+        $j = Operacion::ajustar($a, $d);
+        return response()->json(['success' => true, 'message' => ArrendamientoAjuste::TIPOS[$j->tipo] . ' registrado: renta ' . number_format($j->renta_nueva, 2)
+            . " desde el {$j->fecha_aplica->format('d/m/Y')}"] + $this->paquete($a->fresh()));
+    }
+
+    public function renovar(Request $request, $id)
+    {
+        $a = Arrendamiento::findOrFail($id);
+        $d = $request->validate(['meses' => 'required|integer|min:1|max:120', 'renta_nueva' => 'nullable|numeric|min:1',
+            'mantenimiento_nuevo' => 'nullable|numeric|min:0', 'motivo' => 'nullable|string|max:1000'], [], ['meses' => 'los meses', 'renta_nueva' => 'la nueva renta']);
+        $j = Operacion::renovar($a, $d);
+        return response()->json(['success' => true, 'message' => 'Contrato renovado hasta el ' . $j->fecha_fin_nueva->format('d/m/Y')] + $this->paquete($a->fresh()));
+    }
+
+    public function eliminarAjuste($ajuste)
+    {
+        $j = ArrendamientoAjuste::findOrFail($ajuste);
+        Operacion::eliminarAjuste($j);
+        return response()->json(['success' => true, 'message' => 'Ajuste eliminado'] + $this->paquete(Arrendamiento::findOrFail($j->arrendamiento_id)));
+    }
+
+    private function reglasIncidencia(bool $alta): array
+    {
+        return [
+            'categoria' => [$alta ? 'required' : 'sometimes', Rule::in(array_keys(ArrendamientoIncidencia::CATEGORIAS))],
+            'descripcion' => ($alta ? 'required' : 'sometimes') . '|string|max:3000',
+            'prioridad' => ['sometimes', Rule::in(array_keys(ArrendamientoIncidencia::PRIORIDADES))],
+            'paga' => ['sometimes', Rule::in(array_keys(ArrendamientoIncidencia::PAGA))],
+            'estatus' => ['sometimes', Rule::in(array_keys(ArrendamientoIncidencia::ESTATUS))],
+            'fecha_reporte' => 'sometimes|date|before_or_equal:today', 'fecha_cierre' => 'nullable|date',
+            'solucion' => 'nullable|string|max:3000', 'costo' => 'nullable|numeric|min:0',
+            'proveedor_id' => 'nullable|exists:proveedores,id', 'responsable_id' => 'nullable|exists:users,id',
+        ];
+    }
+
+    public function guardarIncidencia(Request $request, $id)
+    {
+        $a = Arrendamiento::findOrFail($id);
+        $d = $request->validate($this->reglasIncidencia(true), [], ['descripcion' => 'la descripción', 'categoria' => 'la categoría']);
+        DB::transaction(fn () => Operacion::guardarIncidencia($a, null, $d));
+        return response()->json(['success' => true, 'message' => 'Incidencia registrada'] + $this->paquete($a->fresh()));
+    }
+
+    public function actualizarIncidencia(Request $request, $incidencia)
+    {
+        $i = ArrendamientoIncidencia::findOrFail($incidencia);
+        $d = $request->validate($this->reglasIncidencia(false));
+        DB::transaction(fn () => Operacion::guardarIncidencia($i->arrendamiento, $i, $d));
+        return response()->json(['success' => true, 'message' => 'Incidencia actualizada'] + $this->paquete($i->arrendamiento->fresh()));
+    }
+
+    public function cargarIncidencia(Request $request, $incidencia)
+    {
+        $i = ArrendamientoIncidencia::findOrFail($incidencia);
+        Operacion::cargarIncidencia($i, $request->boolean('gravado', true));
+        return response()->json(['success' => true, 'message' => 'Costo cargado al inquilino'] + $this->paquete($i->arrendamiento->fresh()));
+    }
+
+    public function gastoIncidencia(Request $request, $incidencia)
+    {
+        $i = ArrendamientoIncidencia::findOrFail($incidencia);
+        $d = $request->validate(['proveedor_id' => 'nullable|exists:proveedores,id', 'programar' => 'boolean', 'fecha_pago' => 'nullable|date']);
+        Operacion::gastoIncidencia($i, $d);
+        return response()->json(['success' => true, 'message' => 'Gasto registrado'] + $this->paquete($i->arrendamiento->fresh()));
+    }
+
+    public function registrarGasto(Request $request, $id)
+    {
+        $a = Arrendamiento::findOrFail($id);
+        $d = $request->validate([
+            'fecha' => 'required|date', 'categoria' => ['required', Rule::in(array_keys(ArrendamientoGasto::CATEGORIAS))], 'concepto' => 'required|string|max:250',
+            'monto' => 'required|numeric|min:0.01', 'proveedor_id' => 'nullable|exists:proveedores,id', 'programar' => 'boolean', 'fecha_pago' => 'nullable|date',
+        ], [], ['concepto' => 'el concepto', 'monto' => 'el monto', 'categoria' => 'la categoría']);
+        Operacion::registrarGasto(Inmueble::findOrFail($a->inmueble_id), $a, $d);
+        return response()->json(['success' => true, 'message' => 'Gasto registrado'] + $this->paquete($a->fresh()));
+    }
+
+    public function eliminarGasto($gasto)
+    {
+        $g = ArrendamientoGasto::findOrFail($gasto);
+        Operacion::eliminarGasto($g);
+        $a = $g->arrendamiento_id ? Arrendamiento::find($g->arrendamiento_id) : null;
+        return response()->json(['success' => true, 'message' => 'Gasto eliminado'] + ($a ? $this->paquete($a) : []));
+    }
+
+    public function recibir(Request $request, $id)
+    {
+        $a = Arrendamiento::findOrFail($id);
+        $d = $request->validate(['fecha' => 'required|date|before_or_equal:today', 'notas' => 'nullable|string|max:3000'],
+            ['fecha.before_or_equal' => 'La desocupación no puede tener fecha futura.']);
+        Operacion::recibir($a, $d);
+        return response()->json(['success' => true, 'message' => 'Recepción del inmueble registrada'] + $this->paquete($a->fresh()));
+    }
+
+    public function aplicarDeposito(Request $request, $id)
+    {
+        $a = Arrendamiento::findOrFail($id);
+        $d = $request->validate(['monto' => 'nullable|numeric|min:0.01', 'fecha' => 'nullable|date|before_or_equal:today']);
+        $c = Operacion::aplicarDeposito($a, isset($d['monto']) ? (float) $d['monto'] : null, $d['fecha'] ?? null);
+        return response()->json(['success' => true, 'message' => "Depósito aplicado ({$c->folio})"] + $this->paquete($a->fresh()));
+    }
+
+    public function devolverDeposito(Request $request, $id)
+    {
+        $a = Arrendamiento::findOrFail($id);
+        $d = $request->validate(['monto' => 'nullable|numeric|min:0.01', 'fecha' => 'required|date', 'programar' => 'boolean', 'referencia' => 'nullable|string|max:120']);
+        $d['programar'] = $d['programar'] ?? true;
+        Operacion::devolverDeposito($a, $d);
+        return response()->json(['success' => true, 'message' => 'Devolución del depósito ' . ($d['programar'] ? 'programada en Tesorería' : 'registrada')] + $this->paquete($a->fresh()));
+    }
+
+    public function anularDevolucion($id)
+    {
+        $a = Arrendamiento::findOrFail($id);
+        Operacion::anularDevolucion($a);
+        return response()->json(['success' => true, 'message' => 'Devolución anulada'] + $this->paquete($a->fresh()));
     }
 
     // ------------------------------------------------------------------ impresión
@@ -427,6 +562,30 @@ class ArrendamientoController extends Controller
                 'cat_serie_id' => $a->cat_serie_id, 'cuenta_predial' => $i->cuenta_predial, 'moratorios' => Cobranza::moratorios($a),
                 'estado_cuenta' => route('inmobiliaria.rentas.estado_cuenta', $a->id),
             ] : null,
+            'operacion' => in_array($a->estatus, ['vigente', 'terminado'], true) ? $this->operacion($a) : null,
+        ];
+    }
+
+    private function operacion(Arrendamiento $a): array
+    {
+        $prov = fn ($id) => $id ? DB::table('proveedores')->where('id', $id)->value('nombre') : null;
+        $pp = fn ($id) => $id ? DB::table('programacion_pagos')->where('id', $id)->whereNull('deleted_at')->first(['folio', 'estatus']) : null;
+        return [
+            'ajustes' => $a->ajustes()->get()->map(fn ($j) => $j->only(['id', 'tipo', 'renta_anterior', 'renta_nueva', 'muebles_anterior', 'muebles_nueva', 'mantenimiento_anterior',
+                'mantenimiento_nuevo', 'porcentaje', 'inpc_inicial_periodo', 'inpc_inicial', 'inpc_final_periodo', 'inpc_final', 'cargos_actualizados', 'motivo'])
+                + ['fecha_aplica' => $j->fecha_aplica->toDateString(), 'fecha_fin_anterior' => $j->fecha_fin_anterior?->toDateString(), 'fecha_fin_nueva' => $j->fecha_fin_nueva?->toDateString()])->values(),
+            'sugerencia_inpc' => Operacion::sugerenciaInpc($a),
+            'vigente' => Contrato::calcular($a)['vigente'],
+            'incidencias' => $a->incidencias()->with('responsable:id,name')->get()->map(fn ($i) => $i->only(['id', 'categoria', 'descripcion', 'prioridad', 'paga', 'estatus',
+                'solucion', 'costo', 'proveedor_id', 'gasto_id', 'cargo_id', 'responsable_id'])
+                + ['fecha_reporte' => $i->fecha_reporte->toDateString(), 'fecha_cierre' => $i->fecha_cierre?->toDateString(), 'responsable' => $i->responsable?->name,
+                    'proveedor' => $prov($i->proveedor_id), 'cargado' => $i->cargo_id && ArrendamientoCargo::whereKey($i->cargo_id)->whereNull('cancelado_at')->exists()])->values(),
+            'gastos' => ArrendamientoGasto::where('arrendamiento_id', $a->id)->orderByDesc('fecha')->orderByDesc('id')->get()->map(fn ($g) => $g->only(['id', 'categoria', 'concepto', 'monto', 'incidencia_id'])
+                + ['fecha' => $g->fecha->toDateString(), 'proveedor' => $prov($g->proveedor_id), 'pago' => $pp($g->programacion_pago_id)])->values(),
+            'rentabilidad' => Operacion::rentabilidad($a),
+            'liquidacion' => Operacion::liquidacion($a),
+            'fecha_desocupacion' => $a->fecha_desocupacion?->toDateString(), 'desocupacion_notas' => $a->desocupacion_notas,
+            'fecha_devolucion_deposito' => $a->fecha_devolucion_deposito?->toDateString(),
         ];
     }
 
@@ -438,6 +597,8 @@ class ArrendamientoController extends Controller
             'estados_inventario' => Arrendamiento::ESTADOS_INVENTARIO, 'usos' => Inmueble::USOS_RENTA, 'tipos_persona' => Inquilino::TIPOS,
             'identificaciones' => Inquilino::IDENTIFICACIONES, 'regimenes' => Catalogos::REGIMENES, 'usos_cfdi' => Catalogos::USOS,
             'formas_cobro' => Arrendamiento::FORMAS_COBRO, 'estados_cargo' => Cobranza::ESTADOS, 'tipos_cargo' => ArrendamientoCargo::TIPOS,
+            'tipos_ajuste' => ArrendamientoAjuste::TIPOS, 'categorias_incidencia' => ArrendamientoIncidencia::CATEGORIAS, 'prioridades' => ArrendamientoIncidencia::PRIORIDADES,
+            'estatus_incidencia' => ArrendamientoIncidencia::ESTATUS, 'paga' => ArrendamientoIncidencia::PAGA, 'categorias_gasto' => ArrendamientoGasto::CATEGORIAS,
         ];
     }
 
@@ -456,6 +617,7 @@ class ArrendamientoController extends Controller
             'catalogos' => $this->catalogos(),
             'cuentas' => $a ? DB::table('cuentas_bancarias as c')->leftJoin('bancos as b', 'c.banco_id', '=', 'b.id')->where('c.activa', true)->whereNull('c.deleted_at')
                 ->orderBy('c.id')->get(['c.id', DB::raw("coalesce(b.nombre, 'Banco') || ' · ' || right(c.numero_cuenta, 4) || ' · ' || c.titular as nombre")]) : [],
+            'proveedores' => $a ? DB::table('proveedores')->whereNull('deleted_at')->orderBy('nombre')->limit(500)->get(['id', 'nombre']) : [],
             'series' => $a ? DB::table('cat_series')->where('cat_tipo_comprobante', 'I')->where('activo', true)->orderBy('serie')->get(['cat_serie_id as id', 'serie']) : [],
         ];
     }
