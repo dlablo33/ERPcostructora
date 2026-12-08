@@ -1049,6 +1049,27 @@ Route::prefix('inmobiliaria')->name('inmobiliaria.')->middleware(['auth'])->grou
     Route::put('/compradores/{id}', [$c, 'guardarComprador'])->whereNumber('id')->name('compradores.update');
 });
 
+// Rentas: contratos de arrendamiento, inquilinos, expediente, inventario de entrega y terminación (fase 1 de rentas)
+Route::prefix('inmobiliaria/rentas')->name('inmobiliaria.rentas.')->middleware(['auth'])->group(function () {
+    $c = App\Http\Controllers\ArrendamientoController::class;
+    Route::get('/', [$c, 'index'])->name('index');
+    Route::get('/nuevo', [$c, 'create'])->name('create');
+    Route::post('/', [$c, 'store'])->name('store');
+    Route::post('/inquilinos', [$c, 'guardarInquilino'])->name('inquilinos.store');
+    Route::put('/inquilinos/{id}', [$c, 'guardarInquilino'])->whereNumber('id')->name('inquilinos.update');
+    Route::get('/documentos/{doc}', [$c, 'verDocumento'])->whereNumber('doc')->name('documento');
+    Route::delete('/documentos/{doc}', [$c, 'eliminarDocumento'])->whereNumber('doc')->name('documento.eliminar');
+    Route::get('/{id}', [$c, 'show'])->whereNumber('id')->name('show');
+    Route::put('/{id}', [$c, 'update'])->whereNumber('id')->name('update');
+    Route::post('/{id}/firmar', [$c, 'firmar'])->whereNumber('id')->name('firmar');
+    Route::post('/{id}/terminar', [$c, 'terminar'])->whereNumber('id')->name('terminar');
+    Route::post('/{id}/cancelar', [$c, 'cancelar'])->whereNumber('id')->name('cancelar');
+    Route::post('/{id}/entrega', [$c, 'entrega'])->whereNumber('id')->name('entrega');
+    Route::put('/{id}/inventario', [$c, 'inventario'])->whereNumber('id')->name('inventario');
+    Route::post('/{id}/documentos', [$c, 'subirDocumentos'])->whereNumber('id')->name('documentos');
+    Route::get('/{id}/imprimir', [$c, 'imprimir'])->whereNumber('id')->name('imprimir');
+});
+
 // Desarrollos con lotes: terreno y trámites, prototipos, plano, avance de obra por vivienda y reparto de costos (fase 4 inmobiliaria)
 Route::prefix('desarrollos')->name('desarrollos.')->middleware(['auth'])->group(function () {
     $c = App\Http\Controllers\DesarrolloController::class;

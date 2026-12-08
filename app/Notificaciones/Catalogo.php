@@ -144,6 +144,22 @@ class Catalogo
                 'variables' => ['folio', 'inmueble', 'motivo'],
                 'regla' => ['roles' => $admin, 'push' => true],
             ],
+            'renta.contrato_firmado' => [
+                'nombre' => 'Contrato de renta firmado', 'modulo' => 'inmobiliario', 'tipo' => 'inmediato', 'nivel' => 'success',
+                'descripcion' => 'Se firma un contrato de arrendamiento: el inmueble queda rentado.',
+                'titulo' => 'Rentado: {inmueble}',
+                'cuerpo' => '{folio} con {inquilino} por {renta} al mes, del {inicio} al {fin}.',
+                'variables' => ['folio', 'inmueble', 'inquilino', 'renta', 'inicio', 'fin'],
+                'regla' => ['roles' => $admin, 'push' => true],
+            ],
+            'renta.contrato_terminado' => [
+                'nombre' => 'Contrato de renta terminado', 'modulo' => 'inmobiliario', 'tipo' => 'inmediato', 'nivel' => 'warning',
+                'descripcion' => 'Termina un contrato de arrendamiento: el inmueble vuelve a estar disponible para renta.',
+                'titulo' => 'Contrato terminado: {inmueble}',
+                'cuerpo' => '{folio} con {inquilino}: {motivo}.',
+                'variables' => ['folio', 'inmueble', 'inquilino', 'motivo'],
+                'regla' => ['roles' => $admin, 'push' => true],
+            ],
             'desarrollo.vivienda_terminada' => [
                 'nombre' => 'Vivienda terminada', 'modulo' => 'inmobiliario', 'tipo' => 'inmediato', 'nivel' => 'success',
                 'descripcion' => 'Una casa de un desarrollo llega al 100 % de obra: queda lista para venta o entrega.',

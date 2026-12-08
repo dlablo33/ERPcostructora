@@ -94,6 +94,9 @@ class InmuebleController extends Controller
         $inm = Inmueble::findOrFail($id);
         $datos = $this->validar($request, $inm);
         unset($datos['estatus']); // el estatus cambia solo con cambiarEstatus (queda en el historial)
+        if ($datos['destino'] === 'venta' && ($arr = \App\Models\Arrendamiento::where('inmueble_id', $inm->id)->whereIn('estatus', \App\Models\Arrendamiento::activos())->first())) {
+            throw ValidationException::withMessages(['destino' => "Tiene el contrato de renta {$arr->folio}: no puede quedar solo para venta."]);
+        }
         if ($msg = Inmueble::conflictoDestino($datos['destino'], $inm->estatus)) {
             throw ValidationException::withMessages(['destino' => 'Está ' . mb_strtolower(Inmueble::ESTATUS[$inm->estatus]['nombre']) . ': no puede cambiar su destino a '
                 . mb_strtolower(Inmueble::DESTINOS[$datos['destino']]) . '. Primero cambia su estatus.']);
@@ -124,6 +127,9 @@ class InmuebleController extends Controller
             return response()->json(['success' => false, 'message' => "Tiene la venta {$venta->folio} (" . mb_strtolower(\App\Models\VentaInmueble::ESTATUS[$venta->estatus]['nombre'])
                 . '): el estatus lo lleva la venta. Avánzala o cancélala desde Ventas.'], 422);
         }
+        if ($arr = \App\Models\Arrendamiento::where('inmueble_id', $inm->id)->where('estatus', 'vigente')->first()) {
+            return response()->json(['success' => false, 'message' => "Tiene el contrato de renta {$arr->folio} vigente: el estatus lo lleva el contrato. Termínalo desde Rentas."], 422);
+        }
         if ($data['estatus'] === $inm->estatus) {
             return response()->json(['success' => false, 'message' => 'El inmueble ya tiene ese estatus.'], 422);
         }
@@ -146,6 +152,9 @@ class InmuebleController extends Controller
 
     public function destroy($id)
     {
+        if (\App\Models\Arrendamiento::where('inmueble_id', $id)->exists()) {
+            return response()->json(['success' => false, 'message' => 'El inmueble tiene contratos de renta registrados: no se puede eliminar.'], 422);
+        }
         if (\App\Models\VentaInmueble::where('inmueble_id', $id)->exists()) {
             return response()->json(['success' => false, 'message' => 'El inmueble tiene ventas registradas: no se puede eliminar.'], 422);
         }

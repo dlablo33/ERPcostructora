@@ -32,6 +32,9 @@ class Operacion
         $v = DB::transaction(function () use ($d, $cobrarApartado, $cuentaId) {
             DB::select('select pg_advisory_xact_lock(?)', [self::LOCK]);
             $inm = Inmueble::lockForUpdate()->findOrFail($d['inmueble_id']);
+            if ($arr = \App\Models\Arrendamiento::where('inmueble_id', $inm->id)->whereIn('estatus', \App\Models\Arrendamiento::activos())->first()) {
+                throw ValidationException::withMessages(['inmueble_id' => "El inmueble tiene el contrato de renta {$arr->folio} (" . mb_strtolower(\App\Models\Arrendamiento::ESTATUS[$arr->estatus]['nombre']) . '): termínalo o cancélalo antes de venderlo.']);
+            }
             if (!in_array($inm->estatus, self::APARTABLE, true)) {
                 throw ValidationException::withMessages(['inmueble_id' => "El inmueble {$inm->clave} está " . mb_strtolower(Inmueble::ESTATUS[$inm->estatus]['nombre'] ?? $inm->estatus) . ': solo se apartan inmuebles disponibles o en obra (preventa).']);
             }

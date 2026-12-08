@@ -24,6 +24,7 @@ class TiposTarea
         'proyectos' => 'Proyectos',
         'remates' => 'Remates',
         'inmobiliaria' => 'Ventas inmobiliarias',
+        'rentas' => 'Rentas',
         'general' => 'General',
         'requisiciones' => 'Compras',
     ];
@@ -257,6 +258,22 @@ class TiposTarea
                     ->get()->map(fn ($v) => self::filaVentaInm($v, "Completar expediente de {$v->comprador} ({$v->folio})",
                         'Sube identificación oficial, comprobante de domicilio y constancia de situación fiscal del comprador.')),
             ],
+            'rentas.por_vencer' => [
+                'nombre' => 'Contrato de renta por vencer', 'modulo' => 'rentas',
+                'descripcion' => 'Contrato de arrendamiento vigente que vence en 60 días o menos: renovar o preparar la desocupación. Se asigna al responsable del contrato.',
+                'url' => '/inmobiliaria/rentas', 'rol' => 'Administrador', 'dias' => 15, 'prioridad' => 'medium',
+                'pendientes' => fn () => self::rentas()->where('a.estatus', 'vigente')->where('a.fecha_fin', '<=', now()->addDays(60)->toDateString())->get()
+                    ->map(fn ($a) => self::filaRenta($a, "Renovar o desocupar: {$a->inmueble} ({$a->folio})",
+                        "{$a->inquilino}\nEl contrato vence el " . self::fecha($a->fecha_fin) . '. Acuerda la renovación con el nuevo monto o la fecha de desocupación.', $a->fecha_fin)),
+            ],
+            'rentas.entrega' => [
+                'nombre' => 'Registrar entrega del inmueble rentado', 'modulo' => 'rentas',
+                'descripcion' => 'Contrato de arrendamiento vigente que ya inició y no tiene registrada la entrega con inventario. Se asigna al responsable.',
+                'url' => '/inmobiliaria/rentas', 'rol' => 'Administrador', 'dias' => 3, 'prioridad' => 'medium',
+                'pendientes' => fn () => self::rentas()->where('a.estatus', 'vigente')->whereNull('a.fecha_entrega')->where('a.fecha_inicio', '<=', now()->toDateString())->get()
+                    ->map(fn ($a) => self::filaRenta($a, "Registrar la entrega de {$a->inmueble} ({$a->folio})",
+                        "{$a->inquilino}\nEl contrato inició el " . self::fecha($a->fecha_inicio) . '. Captura el inventario, sube el acta firmada y las fotos, y registra la entrega.')),
+            ],
             'remates.decidir' => [
                 'nombre' => 'Decidir sobre oportunidad de remate', 'modulo' => 'remates',
                 'descripcion' => 'Oportunidad detectada o en análisis desde hace más de 7 días: hay que ofertar o descartarla. Se asigna al responsable.',
@@ -314,6 +331,20 @@ class TiposTarea
     {
         return ['id' => $v->id, 'titulo' => $titulo, 'descripcion' => $descripcion, 'url' => "/inmobiliaria/ventas/{$v->id}", 'vence' => $vence,
             'cambio' => $v->updated_at, 'asignar' => $v->asesor_id, 'involucrados' => [$v->asesor_id, $v->created_by]];
+    }
+
+    private static function rentas()
+    {
+        return DB::table('arrendamientos as a')->join('inquilinos as q', 'a.inquilino_id', '=', 'q.id')->join('inmuebles as i', 'a.inmueble_id', '=', 'i.id')
+            ->whereNull('a.deleted_at')
+            ->select('a.id', 'a.folio', 'a.fecha_inicio', 'a.fecha_fin', 'a.responsable_id', 'a.created_by', 'a.updated_at', 'q.nombre as inquilino',
+                DB::raw('coalesce(i.nombre, i.clave) as inmueble'));
+    }
+
+    private static function filaRenta($a, string $titulo, string $descripcion, $vence = null): array
+    {
+        return ['id' => $a->id, 'titulo' => $titulo, 'descripcion' => $descripcion, 'url' => "/inmobiliaria/rentas/{$a->id}", 'vence' => $vence,
+            'cambio' => $a->updated_at, 'asignar' => $a->responsable_id, 'involucrados' => [$a->responsable_id, $a->created_by]];
     }
 
     private static function remates()

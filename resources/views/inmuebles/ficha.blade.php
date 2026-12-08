@@ -266,7 +266,17 @@
                     @elseif(in_array($inmueble->estatus, \App\Services\Ventas\Operacion::APARTABLE, true) && $inmueble->seVende())
                     <a href="{{ route('inmobiliaria.ventas.create', ['inmueble' => $inmueble->id]) }}" class="block text-center px-3 py-2 text-sm rounded-lg bg-green-700 text-white hover:bg-green-800"><i class="fas fa-handshake mr-1"></i> Apartar / vender</a>
                     @endif
-                    <div class="grid grid-cols-2 gap-1.5" @if($ventaActiva) style="display:none" @endif>
+                    @php $rentaActiva = \App\Models\Arrendamiento::with('inquilino:id,nombre')->where('inmueble_id', $inmueble->id)->whereIn('estatus', \App\Models\Arrendamiento::activos())->first(); @endphp
+                    @if($rentaActiva)
+                    <div class="p-3 rounded-lg bg-teal-50 text-sm">
+                        <a href="{{ route('inmobiliaria.rentas.show', $rentaActiva->id) }}" class="font-semibold text-[#0f766e] hover:underline"><i class="fas fa-key mr-1"></i> Contrato {{ $rentaActiva->folio }}</a>
+                        · {{ \App\Models\Arrendamiento::ESTATUS[$rentaActiva->estatus]['nombre'] }} · {{ $rentaActiva->inquilino?->nombre }}
+                        @if($rentaActiva->estatus === 'vigente')<div class="text-xs text-gray-500 mt-1">El estatus del inmueble lo lleva el contrato: termínalo desde Rentas.</div>@endif
+                    </div>
+                    @elseif(!$ventaActiva && $inmueble->seRenta() && in_array($inmueble->estatus, \App\Services\Rentas\Contrato::RENTABLE, true))
+                    <a href="{{ route('inmobiliaria.rentas.create', ['inmueble' => $inmueble->id]) }}" class="block text-center px-3 py-2 text-sm rounded-lg bg-[#0f766e] text-white hover:opacity-90"><i class="fas fa-key mr-1"></i> Rentar</a>
+                    @endif
+                    <div class="grid grid-cols-2 gap-1.5" @if($ventaActiva || ($rentaActiva && $rentaActiva->estatus === 'vigente')) style="display:none" @endif>
                         <template x-for="(e, k) in cat.estatus" :key="k">
                             <button @click="ne.estatus = k" x-show="permitido(k) || d.estatus === k" class="text-xs px-2 py-1.5 rounded-lg border text-left"
                                     :style="(ne.estatus === k ? 'background:' + e.color + ';color:white;border-color:' + e.color : '') + (d.estatus === k ? ';outline:2px solid ' + e.color + ';outline-offset:1px' : '')"
