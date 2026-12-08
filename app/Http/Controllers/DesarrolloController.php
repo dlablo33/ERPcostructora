@@ -296,7 +296,7 @@ class DesarrolloController extends Controller
                 'obra_inicio' => $i->obra_inicio?->toDateString(), 'obra_terminada' => $i->obra_terminada?->toDateString(),
                 'url' => route('inmuebles.show', $i->id),
                 'venta' => $v ? ['folio' => $v->folio, 'estatus' => $v->estatus, 'comprador' => $v->comprador?->nombre, 'url' => route('inmobiliaria.ventas.show', $v->id)] : null,
-                'apartar' => in_array($i->estatus, Operacion::APARTABLE, true) ? route('inmobiliaria.ventas.create', ['inmueble' => $i->id]) : null,
+                'apartar' => in_array($i->estatus, Operacion::APARTABLE, true) && $i->seVende() ? route('inmobiliaria.ventas.create', ['inmueble' => $i->id]) : null,
                 'costo' => ['capas' => $c['capas'], 'obra' => $c['obra'], 'propios' => $c['adquisicion'] + $c['propios'], 'total' => $c['total'],
                     'utilidad' => $c['utilidad'], 'margen' => $c['margen'], 'presupuesto' => $c['presupuesto_vivienda'], 'proyectado' => $proyectado,
                     'margen_proy' => $c['precio'] > 0 ? round(($c['precio'] - $proyectado) / $c['precio'] * 100, 1) : null],

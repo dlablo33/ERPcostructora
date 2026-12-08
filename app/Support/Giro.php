@@ -34,6 +34,12 @@ class Giro
             'icono' => 'fa-city',
             'modalidad' => 'desarrollo_propio',
         ],
+        'arrendadora' => [
+            'nombre' => 'Arrendamiento',
+            'descripcion' => 'Renta de casas, locales y bodegas propias: contrato, cobranza mensual, depósito y mantenimiento.',
+            'icono' => 'fa-key',
+            'modalidad' => null,   // no crea proyectos propios: renta inmuebles de remates, desarrollos o compra directa
+        ],
     ];
 
     /** Modalidad del proyecto: para quién se construye y cómo se obtiene el ingreso. */
@@ -69,10 +75,15 @@ class Giro
         return in_array($giro, self::activos(), true);
     }
 
-    /** ¿Usa algún giro inmobiliario? (remates o desarrolladora) */
+    /** ¿Usa algún giro inmobiliario? (remates, desarrolladora o arrendamiento) */
     public static function inmobiliario(): bool
     {
-        return self::tiene('remates') || self::tiene('desarrolladora');
+        return self::tiene('remates') || self::tiene('desarrolladora') || self::tiene('arrendadora');
+    }
+
+    public static function rentas(): bool
+    {
+        return self::tiene('arrendadora');
     }
 
     public static function guardar(array $giros, ?int $userId = null): array
@@ -80,7 +91,7 @@ class Giro
         $giros = array_values(array_intersect(array_keys(self::GIROS), $giros)) ?: ['constructora'];
         $datos = [
             'value' => json_encode($giros), 'group' => 'empresa', 'type' => 'json', 'label' => 'Giro de la empresa',
-            'description' => 'Negocios que usa la empresa: constructora, remates, desarrolladora.',
+            'description' => 'Negocios que usa la empresa: constructora, remates, desarrolladora, arrendamiento.',
             'is_editable' => true, 'is_visible' => false, 'updated_by' => $userId, 'updated_at' => now(), 'deleted_at' => null,
         ];
         if (DB::table('system_config')->where('key', self::CLAVE)->exists()) {
@@ -95,7 +106,7 @@ class Giro
     /** Modalidades que se ofrecen en el alta según el giro (más la del proyecto que se edita, si es otra). */
     public static function modalidades(?string $incluir = null): array
     {
-        $claves = array_map(fn ($g) => self::GIROS[$g]['modalidad'], self::activos());
+        $claves = array_filter(array_map(fn ($g) => self::GIROS[$g]['modalidad'], self::activos()));
         if ($incluir && isset(self::MODALIDADES[$incluir])) $claves[] = $incluir;
         return array_intersect_key(self::MODALIDADES, array_flip($claves));
     }

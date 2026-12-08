@@ -26,7 +26,7 @@
         @endunless
 
         {{-- Indicadores --}}
-        <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
+        <div class="grid grid-cols-2 gap-3" :class="cat.rentas ? 'lg:grid-cols-7' : 'lg:grid-cols-6'">
             <template x-for="k in kpis()" :key="k.titulo">
                 <div class="bg-white rounded-xl border border-gray-200 p-4">
                     <div class="text-xs text-gray-500" x-text="k.titulo"></div>
@@ -37,8 +37,8 @@
         </div>
 
         {{-- Filtros y vista --}}
-        <div class="bg-white rounded-xl border border-gray-200 p-4 flex flex-col lg:flex-row gap-3 lg:items-end">
-            <label class="text-xs text-gray-500 flex-1">Buscar
+        <div class="bg-white rounded-xl border border-gray-200 p-4 flex flex-col lg:flex-row lg:flex-wrap gap-3 lg:items-end">
+            <label class="text-xs text-gray-500 flex-1 lg:min-w-[220px]">Buscar
                 <input x-model="f.q" type="text" placeholder="Clave, nombre, dirección, prototipo…" class="mt-1 w-full text-sm border border-gray-300 rounded-lg px-3 py-2">
             </label>
             <label class="text-xs text-gray-500">Proyecto
@@ -51,8 +51,14 @@
             <label class="text-xs text-gray-500">Estatus
                 <select x-model="f.estatus" class="mt-1 w-full lg:w-44 text-sm border border-gray-300 rounded-lg px-2 py-2">
                     <option value="">Todos</option>
-                    <option value="inventario">En inventario (no vendidos)</option>
+                    <option value="inventario">En inventario para venta</option>
                     <template x-for="(e, k) in cat.estatus" :key="k"><option :value="k" x-text="e.nombre"></option></template>
+                </select>
+            </label>
+            <label class="text-xs text-gray-500" x-show="cat.rentas" x-cloak>Destino
+                <select x-model="f.destino" class="mt-1 w-full lg:w-36 text-sm border border-gray-300 rounded-lg px-2 py-2">
+                    <option value="">Todos</option>
+                    <template x-for="(t, k) in cat.destinos" :key="k"><option :value="k" x-text="t"></option></template>
                 </select>
             </label>
             <label class="text-xs text-gray-500">Tipo
@@ -90,8 +96,10 @@
                         <div class="text-xs text-gray-500 truncate" x-text="detalle(i)"></div>
                         <div class="flex justify-between text-sm pt-1">
                             <span class="text-gray-500">Costo <b class="text-gray-800" x-text="dinero(i.costo)"></b></span>
-                            <span class="font-semibold text-[#083CAE]" x-text="i.precio ? dinero(i.precio) : 'Sin precio'"></span>
+                            <span class="font-semibold text-[#083CAE]" x-show="i.destino !== 'renta'" x-text="i.precio ? dinero(i.precio) : 'Sin precio'"></span>
+                            <span class="font-semibold text-[#0f766e]" x-show="i.destino === 'renta'" x-text="i.renta_lista ? dinero(i.renta_lista) + '/mes' : 'Sin renta'"></span>
                         </div>
+                        <div class="text-xs text-[#0f766e]" x-show="i.destino === 'ambos' && i.renta_lista" x-text="'Renta ' + dinero(i.renta_lista) + '/mes'"></div>
                         <div class="text-xs" x-show="i.margen !== null" :class="i.margen < 0 ? 'text-red-600' : 'text-green-700'"
                              x-text="'Utilidad ' + dinero(i.utilidad) + ' (' + i.margen + '%)'"></div>
                     </div>
@@ -200,7 +208,7 @@ function tableroInmuebles(todos, cat) {
     const fmt = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
     return {
         todos, cat, vista: localStorage.getItem('inmuebles.vista') || 'tarjetas',
-        f: { q: '', proyecto: '', estatus: '', tipo: '' },
+        f: { q: '', proyecto: '', estatus: '', tipo: '', destino: '' },
         modalLotes: false, enviando: false,
         lotes: { proyecto_id: '', manzana: '', tipo: 'casa', desde: 1, hasta: 10, m2_terreno: '', m2_construccion: '', prototipo: '', precio_lista: '' },
         init() { this.$watch('vista', v => localStorage.setItem('inmuebles.vista', v)); },
@@ -208,6 +216,8 @@ function tableroInmuebles(todos, cat) {
         color(e) { return cat.estatus[e]?.color || '#6b7280'; },
         nombreEstatus(e) { return cat.estatus[e]?.nombre || e; },
         vendido(i) { return !!cat.estatus[i.estatus]?.vende; },
+        /** Inventario para venta: ni vendido ni en el ciclo de renta. */
+        enInventario(i) { return !this.vendido(i) && !cat.estatus[i.estatus]?.renta; },
         detalle(i) {
             return [cat.tipos[i.tipo], i.manzana && i.lote ? `Mz ${i.manzana} Lt ${i.lote}` : null, i.prototipo,
                 i.m2_construccion ? i.m2_construccion + ' m² const.' : (i.m2_terreno ? i.m2_terreno + ' m²' : null),
@@ -218,12 +228,14 @@ function tableroInmuebles(todos, cat) {
             return this.todos.filter(i =>
                 (!q || [i.clave, i.nombre, i.direccion, i.prototipo, i.proyecto].some(v => (v || '').toLowerCase().includes(q)))
                 && (!this.f.proyecto || (this.f.proyecto === 'sin' ? !i.proyecto_id : String(i.proyecto_id) === this.f.proyecto))
-                && (!this.f.estatus || (this.f.estatus === 'inventario' ? !this.vendido(i) : i.estatus === this.f.estatus))
+                && (!this.f.estatus || (this.f.estatus === 'inventario' ? this.enInventario(i) : i.estatus === this.f.estatus))
+                && (!this.f.destino || (i.destino || 'venta') === this.f.destino)
                 && (!this.f.tipo || i.tipo === this.f.tipo));
         },
         kpis() {
             const l = this.filtrados();
-            const inv = l.filter(i => !this.vendido(i));
+            const inv = l.filter(i => this.enInventario(i));
+            const rentados = l.filter(i => i.estatus === 'rentado');
             const disp = l.filter(i => i.estatus === 'disponible');
             const vend = l.filter(i => this.vendido(i));
             const suma = (arr, k) => arr.reduce((s, i) => s + (Number(i[k]) || 0), 0);
@@ -233,6 +245,8 @@ function tableroInmuebles(todos, cat) {
                 { titulo: 'Disponibles', valor: disp.length, nota: this.dinero(suma(disp, 'precio')) + ' a precio', color: cat.estatus.disponible.color },
                 { titulo: 'Apartados', valor: l.filter(i => i.estatus === 'apartado').length, nota: 'pendientes de cerrar', color: cat.estatus.apartado.color },
                 { titulo: 'Vendidos', valor: vend.length, nota: this.dinero(suma(vend, 'precio')), color: cat.estatus.vendido.color },
+                ...(cat.rentas ? [{ titulo: 'Rentados', valor: rentados.length + ' / ' + l.filter(i => cat.estatus[i.estatus]?.renta).length,
+                    nota: this.dinero(suma(rentados, 'renta_lista')) + ' de renta al mes', color: cat.estatus.rentado.color }] : []),
                 { titulo: 'Inventario a costo', valor: this.dinero(suma(inv, 'costo')), nota: 'capital invertido sin vender' },
                 { titulo: 'Utilidad esperada', valor: this.dinero(suma(utilInv, 'utilidad')), nota: 'del inventario con precio',
                   color: suma(utilInv, 'utilidad') < 0 ? '#dc2626' : '#15803d' },

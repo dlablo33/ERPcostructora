@@ -18,12 +18,14 @@ class Inmueble extends Model
         'm2_terreno', 'm2_construccion', 'recamaras', 'banos', 'estacionamientos', 'niveles',
         'precio_lista', 'precio_venta', 'costo_adquisicion', 'fecha_adquisicion', 'valor_avaluo', 'fecha_avaluo',
         'descripcion', 'notas', 'responsable_id', 'created_by', 'updated_by', 'prototipo_id', 'obra_inicio', 'obra_terminada',
+        'destino', 'uso_renta', 'renta_lista',
     ];
 
     protected $casts = [
         'fecha_adquisicion' => 'date', 'fecha_avaluo' => 'date', 'obra_inicio' => 'date', 'obra_terminada' => 'date',
         'm2_terreno' => 'float', 'm2_construccion' => 'float', 'banos' => 'float',
         'precio_lista' => 'float', 'precio_venta' => 'float', 'costo_adquisicion' => 'float', 'valor_avaluo' => 'float',
+        'renta_lista' => 'float',
     ];
 
     public const TIPOS = [
@@ -35,7 +37,21 @@ class Inmueble extends Model
         'desarrollo' => 'Desarrollo propio', 'remate' => 'Remate / subasta', 'compra' => 'Compra directa', 'otro' => 'Otro',
     ];
 
-    /** Ciclo de vida. 'vende' = cuenta como vendido (ya no es inventario). */
+    /** Para qué se tiene el inmueble. Sin giro de arrendamiento todo es 'venta'. */
+    public const DESTINOS = [
+        'venta' => 'Venta', 'renta' => 'Renta', 'ambos' => 'Venta o renta',
+    ];
+
+    /** Uso en el arrendamiento: la casa habitación está exenta de IVA (LIVA art. 20 fr. II); lo comercial causa 16 %. */
+    public const USOS_RENTA = [
+        'habitacional' => ['nombre' => 'Habitacional (exento de IVA)', 'iva' => false],
+        'comercial' => ['nombre' => 'Comercial / oficinas / bodega (IVA 16 %)', 'iva' => true],
+    ];
+
+    /**
+     * Ciclo de vida. 'vende' = cuenta como vendido (ya no es inventario); 'renta' = estatus del arrendamiento
+     * (la empresa lo conserva: no es inventario para vender).
+     */
     public const ESTATUS = [
         'adquisicion' => ['nombre' => 'En adquisición', 'color' => '#6b7280', 'vende' => false],
         'en_obra' => ['nombre' => 'En obra / remodelación', 'color' => '#b45309', 'vende' => false],
@@ -44,8 +60,13 @@ class Inmueble extends Model
         'vendido' => ['nombre' => 'Vendido', 'color' => '#2563eb', 'vende' => true],
         'escriturado' => ['nombre' => 'Escriturado', 'color' => '#7c3aed', 'vende' => true],
         'entregado' => ['nombre' => 'Entregado', 'color' => '#0f172a', 'vende' => true],
+        'en_renta' => ['nombre' => 'Disponible para renta', 'color' => '#0891b2', 'vende' => false, 'renta' => true],
+        'rentado' => ['nombre' => 'Rentado', 'color' => '#0f766e', 'vende' => false, 'renta' => true],
         'bloqueado' => ['nombre' => 'Bloqueado', 'color' => '#dc2626', 'vende' => false],
     ];
+
+    /** Estatus del ciclo de venta (no aplican a un inmueble que solo se renta). */
+    public const ESTATUS_VENTA = ['apartado', 'vendido', 'escriturado', 'entregado'];
 
     public const CATEGORIAS_COSTO = [
         'adquisicion' => 'Adquisición (complemento)', 'legal' => 'Legal / notaría', 'impuestos' => 'Impuestos y derechos (ISAI, registro)',
@@ -65,6 +86,43 @@ class Inmueble extends Model
     public function remate() { return $this->hasOne(Remate::class, 'inmueble_id'); }
     public function prototipoModelo() { return $this->belongsTo(Prototipo::class, 'prototipo_id'); }
     public function avances() { return $this->hasMany(ObraAvance::class, 'inmueble_id'); }
+
+    public static function esRenta(?string $estatus): bool
+    {
+        return (bool) (self::ESTATUS[$estatus]['renta'] ?? false);
+    }
+
+    /** ¿Se puede rentar? (destino renta o ambos) */
+    public function seRenta(): bool
+    {
+        return in_array($this->destino ?: 'venta', ['renta', 'ambos'], true);
+    }
+
+    public function seVende(): bool
+    {
+        return in_array($this->destino ?: 'venta', ['venta', 'ambos'], true);
+    }
+
+    /** Uso para el arrendamiento: el capturado o el que corresponde al tipo (casa/departamento = habitacional). */
+    public function usoRenta(): string
+    {
+        if (isset(self::USOS_RENTA[$this->uso_renta])) return $this->uso_renta;
+        return in_array($this->tipo, ['casa', 'departamento'], true) ? 'habitacional' : 'comercial';
+    }
+
+    /**
+     * Revisa que el estatus sea compatible con el destino. Devuelve el mensaje de error o null.
+     */
+    public static function conflictoDestino(string $destino, string $estatus): ?string
+    {
+        if ($destino === 'venta' && self::esRenta($estatus)) {
+            return 'El inmueble está destinado a venta: para ponerlo «' . self::ESTATUS[$estatus]['nombre'] . '» cambia su destino a renta o a venta o renta.';
+        }
+        if ($destino === 'renta' && in_array($estatus, self::ESTATUS_VENTA, true)) {
+            return 'El inmueble está destinado solo a renta: para venderlo cambia su destino a venta o a venta o renta.';
+        }
+        return null;
+    }
 
     public function direccion(): string
     {

@@ -57,6 +57,8 @@ class Remate extends Model
             'ayuda' => 'La obra se lleva en el proyecto: compras, contratistas y costos.'],
         'en_venta' => ['nombre' => 'En venta', 'color' => '#16a34a', 'adquirida' => true, 'cerrada' => false, 'inmueble' => 'disponible',
             'ayuda' => 'Lista para vender o apartada.'],
+        'en_renta' => ['nombre' => 'En renta', 'color' => '#0f766e', 'adquirida' => true, 'cerrada' => false, 'inmueble' => 'en_renta',
+            'ayuda' => 'Se conserva para rentarla: el inmueble pasa a destino renta y su contrato y cobranza se llevan en Rentas.'],
         'vendida' => ['nombre' => 'Vendida', 'color' => '#2563eb', 'adquirida' => true, 'cerrada' => true, 'inmueble' => 'vendido',
             'ayuda' => 'Venta cerrada: utilidad real y reparto a inversionistas.'],
         'descartada' => ['nombre' => 'Descartada', 'color' => '#dc2626', 'adquirida' => false, 'cerrada' => true, 'inmueble' => null,

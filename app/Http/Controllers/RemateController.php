@@ -421,10 +421,17 @@ class RemateController extends Controller
         return Inversionista::where('activo', true)->orderBy('nombre')->get(['id', 'nombre'])->toArray();
     }
 
+    /** La etapa En renta solo aparece con el giro de arrendamiento (o si algún remate ya está en ella). */
+    private function etapasVisibles(): array
+    {
+        if (\App\Support\Giro::rentas() || Remate::where('etapa', 'en_renta')->exists()) return Remate::ETAPAS;
+        return array_diff_key(Remate::ETAPAS, ['en_renta' => true]);
+    }
+
     private function catalogos(): array
     {
         return [
-            'etapas' => Remate::ETAPAS, 'origenes' => Remate::ORIGENES, 'ocupacion' => Remate::OCUPACION,
+            'etapas' => $this->etapasVisibles(), 'origenes' => Remate::ORIGENES, 'ocupacion' => Remate::OCUPACION,
             'estados_legales' => Remate::ESTADOS_LEGALES, 'riesgos' => Remate::RIESGOS, 'grupos' => Remate::GRUPOS_CHECKLIST,
             'tipos' => Inmueble::TIPOS, 'tipos_archivo' => Remate::TIPOS_ARCHIVO, 'estatus_inmueble' => Inmueble::ESTATUS,
         ];

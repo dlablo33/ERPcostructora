@@ -467,14 +467,14 @@ function fichaRemate(remate, paquete, archivos, cat, inversionistas) {
         sugerido() { return this.m2Promedio() && num(this.d.m2_construccion) ? Math.round(this.m2Promedio() * num(this.d.m2_construccion) / 1000) * 1000 : null; },
         indice(k) { return ETAPAS.indexOf(k); },
         siguiente() {
-            const orden = ETAPAS.filter(k => k !== 'descartada');
+            const orden = ETAPAS.filter(k => k !== 'descartada' && k !== 'en_renta');
             const i = orden.indexOf(this.etapa);
             return i >= 0 && i < orden.length - 1 ? orden[i + 1] : null;
         },
         pasos(g) { return this.p.checklist.filter(s => s.grupo === g); },
         pendientesAntes() {
             const grupos = { detectada: [], analisis: [], oferta: ['analisis'], adquirida: ['analisis', 'oferta'], posesion: ['analisis', 'oferta'],
-                remodelacion: ['analisis', 'oferta', 'legal'], en_venta: ['analisis', 'oferta', 'legal', 'posesion'], vendida: ['analisis', 'oferta', 'legal', 'posesion'] }[this.etapa] || [];
+                remodelacion: ['analisis', 'oferta', 'legal'], en_venta: ['analisis', 'oferta', 'legal', 'posesion'], en_renta: ['analisis', 'oferta', 'legal', 'posesion'], vendida: ['analisis', 'oferta', 'legal', 'posesion'] }[this.etapa] || [];
             return this.p.checklist.filter(s => !s.hecho && grupos.includes(s.grupo));
         },
         aplicar(data) {

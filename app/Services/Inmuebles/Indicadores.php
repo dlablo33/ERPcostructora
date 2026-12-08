@@ -23,11 +23,12 @@ class Indicadores
         $ventas = VentaInmueble::with(['cobros', 'plan'])->whereIn('inmueble_id', $inmuebles->pluck('id'))->get();
         $activas = $ventas->where('estatus', '!=', 'cancelada')->keyBy('inmueble_id');
         $vende = fn ($i) => Inmueble::ESTATUS[$i->estatus]['vende'] ?? false;
+        $fueraDeVenta = fn ($i) => $vende($i) || Inmueble::esRenta($i->estatus);   // rentados y en renta no son inventario para vender
         $costo = fn ($i) => round($costeo[$i->id]['total'] - ($costeo[$i->id]['por_categoria']['comision'] ?? 0), 2);
 
         // ---------------- Inventario valuado (lo que no se ha vendido)
         $porProyecto = [];
-        foreach ($inmuebles->reject($vende)->groupBy('proyecto_id') as $pid => $grupo) {
+        foreach ($inmuebles->reject($fueraDeVenta)->groupBy('proyecto_id') as $pid => $grupo) {
             $p = $proyectos[$pid];
             $proceso = $grupo->filter(fn ($i) => Contabilidad::estado($i, $p, today()->toDateString()) === 'proceso');
             $valor = $grupo->sum(fn ($i) => (float) ($activas[$i->id]->precio_venta ?? $i->precio_lista));

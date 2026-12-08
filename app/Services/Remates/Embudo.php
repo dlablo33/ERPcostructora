@@ -27,6 +27,7 @@ class Embudo
     private const DESDE_INMUEBLE = [
         'en_obra' => 'remodelacion', 'disponible' => 'en_venta', 'apartado' => 'en_venta',
         'vendido' => 'vendida', 'escriturado' => 'vendida', 'entregado' => 'vendida',
+        'en_renta' => 'en_renta', 'rentado' => 'en_renta',
     ];
 
     public static function mover(Remate $r, string $nueva, array $d = []): Remate
@@ -37,7 +38,10 @@ class Embudo
         $de = $r->etapa;
         $tieneInmueble = (bool) $r->inmueble_id;
 
-        if ($tieneInmueble && in_array($nueva, ['en_venta', 'vendida'], true)
+        if ($tieneInmueble && $nueva !== 'en_renta' && $r->inmueble?->estatus === 'rentado') {
+            throw ValidationException::withMessages(['etapa' => 'La casa está rentada: termina el arrendamiento antes de moverla a ' . $etapas[$nueva]['nombre'] . '.']);
+        }
+        if ($tieneInmueble && in_array($nueva, ['en_venta', 'vendida', 'en_renta'], true)
             && ($venta = \App\Models\VentaInmueble::where('inmueble_id', $r->inmueble_id)->whereIn('estatus', \App\Services\Ventas\Operacion::activas())->first())) {
             throw ValidationException::withMessages(['etapa' => "La casa tiene la venta {$venta->folio}: el avance de la venta se lleva desde Ventas."]);
         }
@@ -157,6 +161,12 @@ class Embudo
         $objetivo = Remate::ETAPAS[$etapa]['inmueble'];
         if (!$inm || !$objetivo) return;
         if ($etapa === 'en_venta' && $inm->estatus === 'apartado') return;
+        if ($etapa === 'en_renta') {
+            if (($inm->destino ?: 'venta') === 'venta') $inm->update(['destino' => 'renta']);   // se conserva para rentar
+            if ($inm->estatus === 'rentado') return;
+        } elseif (($inm->destino ?? 'venta') === 'renta') {
+            $inm->update(['destino' => 'ambos']);   // regresa al ciclo de venta sin perder los datos de renta
+        }
         if ($etapa === 'vendida' && (Inmueble::ESTATUS[$inm->estatus]['vende'] ?? false)) {
             if ($precioVenta > 0 && (float) $precioVenta !== (float) $inm->precio_venta) $inm->update(['precio_venta' => $precioVenta]);
             return;

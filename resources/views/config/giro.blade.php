@@ -14,9 +14,9 @@
             </p>
         </div>
 
-        <div class="grid md:grid-cols-3 gap-4">
+        <div class="grid md:grid-cols-2 xl:grid-cols-4 gap-4">
             @foreach($giros as $clave => $g)
-                @php $m = $modalidades[$g['modalidad']]; @endphp
+                @php $m = $g['modalidad'] ? $modalidades[$g['modalidad']] : ['nombre' => null, 'color' => '#0f766e']; @endphp
                 <label class="block bg-white rounded-xl border-2 p-5 cursor-pointer transition"
                        :class="seleccion.includes('{{ $clave }}') ? 'border-blue-700 shadow-md' : 'border-gray-200 opacity-80'">
                     <div class="flex items-start justify-between">
@@ -25,8 +25,13 @@
                     </div>
                     <div class="mt-3 font-semibold text-gray-900">{{ $g['nombre'] }}</div>
                     <p class="text-sm text-gray-500 mt-1">{{ $g['descripcion'] }}</p>
-                    <p class="text-xs text-gray-400 mt-3">Modalidad de proyecto: <b>{{ $m['nombre'] }}</b>
-                        · {{ $porModalidad[$g['modalidad']] ?? 0 }} proyecto(s)</p>
+                    @if($g['modalidad'])
+                        <p class="text-xs text-gray-400 mt-3">Modalidad de proyecto: <b>{{ $m['nombre'] }}</b>
+                            · {{ $porModalidad[$g['modalidad']] ?? 0 }} proyecto(s)</p>
+                    @else
+                        <p class="text-xs text-gray-400 mt-3">Sin modalidad de proyecto: renta los inmuebles existentes
+                            · {{ $enRenta }} inmueble(s) para renta</p>
+                    @endif
                 </label>
             @endforeach
         </div>
@@ -38,8 +43,9 @@
                 <li>Se usan las unidades de negocio <b>Desarrollos inmobiliarios</b> y <b>Remates</b> para separar el estado de resultados.</li>
                 <li>La cartera de proyectos se puede filtrar por modalidad.</li>
                 <li>Los módulos inmobiliarios (inmuebles, ventas y cobranza a compradores) se irán habilitando para estos giros.</li>
+                <li>Con <b>Arrendamiento</b>, cada inmueble indica su destino (venta, renta o ambos) y su uso para el IVA de la renta, y aparecen los estatus <b>Disponible para renta</b> y <b>Rentado</b>. Un remate se puede mover a la etapa <b>En renta</b>.</li>
             </ul>
-            <p class="text-xs text-gray-400">No se puede desactivar un giro que ya tiene proyectos de su modalidad.</p>
+            <p class="text-xs text-gray-400">No se puede desactivar un giro que ya tiene proyectos de su modalidad, ni Arrendamiento si hay inmuebles rentados.</p>
         </div>
 
         <div class="flex justify-end">

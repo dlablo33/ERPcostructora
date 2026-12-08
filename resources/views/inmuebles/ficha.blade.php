@@ -86,7 +86,7 @@
                         @unless($inmueble)
                         <label class="text-xs text-gray-500">Estatus inicial
                             <select x-model="d.estatus" class="mt-1 w-full border border-gray-300 rounded-lg px-2 py-2 text-sm">
-                                <template x-for="(e, k) in cat.estatus" :key="k"><option :value="k" x-text="e.nombre" x-show="!e.vende" :selected="k === d.estatus"></option></template>
+                                <template x-for="(e, k) in cat.estatus" :key="k"><option :value="k" x-text="e.nombre" x-show="!e.vende && permitido(k)" :selected="k === d.estatus"></option></template>
                             </select>
                         </label>
                         @endunless
@@ -134,6 +134,30 @@
                             <textarea x-model="d.notas" rows="2" class="mt-1 w-full border border-gray-300 rounded-lg px-2 py-2 text-sm"></textarea>
                         </label>
                     </div>
+                </section>
+
+                <section class="bg-white rounded-xl border border-gray-200 p-5" x-show="cat.rentas || d.destino !== 'venta'" x-cloak>
+                    <h2 class="font-semibold text-[#0f766e] mb-3"><i class="fas fa-key mr-1"></i> Renta</h2>
+                    <div class="grid sm:grid-cols-3 gap-3">
+                        <label class="text-xs text-gray-500">Destino
+                            <select x-model="d.destino" class="mt-1 w-full border border-gray-300 rounded-lg px-2 py-2 text-sm">
+                                <template x-for="(t, k) in cat.destinos" :key="k"><option :value="k" x-text="t" :selected="k === d.destino"></option></template>
+                            </select>
+                        </label>
+                        <label class="text-xs text-gray-500" x-show="d.destino !== 'venta'">Uso para el arrendamiento
+                            <select x-model="d.uso_renta" class="mt-1 w-full border border-gray-300 rounded-lg px-2 py-2 text-sm">
+                                <option value="" x-text="'Según el tipo (' + usoSugerido() + ')'"></option>
+                                <template x-for="(u, k) in cat.usosRenta" :key="k"><option :value="k" x-text="u.nombre" :selected="k === d.uso_renta"></option></template>
+                            </select>
+                        </label>
+                        <label class="text-xs text-gray-500" x-show="d.destino !== 'venta'">Renta mensual de lista
+                            <input type="number" step="0.01" min="0" x-model="d.renta_lista" class="mt-1 w-full border border-gray-300 rounded-lg px-2 py-2 text-sm">
+                        </label>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-3" x-show="d.destino !== 'venta'">
+                        <span x-text="cat.usosRenta[d.uso_renta || usoSugerido()]?.iva ? 'La renta causa IVA 16 %.' : 'Casa habitación: la renta está exenta de IVA.'"></span>
+                        <template x-if="rendimiento() !== null"><span> Rendimiento bruto anual sobre el costo acumulado: <b x-text="rendimiento() + ' %'"></b>.</span></template>
+                    </p>
                 </section>
 
                 @if($inmueble)
@@ -239,12 +263,12 @@
                         · {{ \App\Models\VentaInmueble::ESTATUS[$ventaActiva->estatus]['nombre'] }} · {{ $ventaActiva->comprador?->nombre }}
                         <div class="text-xs text-gray-500 mt-1">El estatus del inmueble lo lleva la venta: avánzala o cancélala desde allá.</div>
                     </div>
-                    @elseif(in_array($inmueble->estatus, \App\Services\Ventas\Operacion::APARTABLE, true))
+                    @elseif(in_array($inmueble->estatus, \App\Services\Ventas\Operacion::APARTABLE, true) && $inmueble->seVende())
                     <a href="{{ route('inmobiliaria.ventas.create', ['inmueble' => $inmueble->id]) }}" class="block text-center px-3 py-2 text-sm rounded-lg bg-green-700 text-white hover:bg-green-800"><i class="fas fa-handshake mr-1"></i> Apartar / vender</a>
                     @endif
                     <div class="grid grid-cols-2 gap-1.5" @if($ventaActiva) style="display:none" @endif>
                         <template x-for="(e, k) in cat.estatus" :key="k">
-                            <button @click="ne.estatus = k" class="text-xs px-2 py-1.5 rounded-lg border text-left"
+                            <button @click="ne.estatus = k" x-show="permitido(k) || d.estatus === k" class="text-xs px-2 py-1.5 rounded-lg border text-left"
                                     :style="(ne.estatus === k ? 'background:' + e.color + ';color:white;border-color:' + e.color : '') + (d.estatus === k ? ';outline:2px solid ' + e.color + ';outline-offset:1px' : '')"
                                     x-text="e.nombre"></button>
                         </template>
@@ -310,14 +334,28 @@ function fichaInmueble(datos, costeo, costos, archivos, historial, cat, proyecto
     const vacio = { proyecto_id: '', clave: '', nombre: '', tipo: 'casa', origen: 'desarrollo', estatus: 'adquisicion', manzana: '', lote: '',
         prototipo: '', calle: '', num_exterior: '', num_interior: '', colonia: '', municipio: '', estado: '', codigo_postal: '',
         m2_terreno: '', m2_construccion: '', recamaras: '', banos: '', estacionamientos: '', niveles: '', precio_lista: '', precio_venta: '',
-        costo_adquisicion: '', fecha_adquisicion: '', valor_avaluo: '', fecha_avaluo: '', descripcion: '', notas: '', responsable_id: '' };
+        costo_adquisicion: '', fecha_adquisicion: '', valor_avaluo: '', fecha_avaluo: '', descripcion: '', notas: '', responsable_id: '',
+        destino: 'venta', uso_renta: '', renta_lista: '' };
     const d = Object.assign({}, vacio, Object.fromEntries(Object.entries(datos).map(([k, v]) => [k, v ?? ''])));
     return {
         d, costeo, costos, archivos, historial, cat, proyectos, errores: [], guardando: false, tab: 'costos',
         ne: { estatus: '', comentario: '', precio_venta: d.precio_venta || d.precio_lista || '' },
+        destinoGuardado: d.destino || 'venta',
         nc: { categoria: 'legal', concepto: '', monto: '', fecha: new Date().toISOString().slice(0, 10), referencia: '' },
         tipoArchivo: 'foto', subiendo: false,
         dinero(v) { return v === null || v === undefined || v === '' ? '—' : fmt.format(v); },
+        /** Estatus compatible con el destino guardado (venta no usa los de renta; renta no usa los de venta). */
+        permitido(k) {
+            const dest = this.d.id ? (this.destinoGuardado || 'venta') : this.d.destino;
+            if (dest === 'venta' && this.cat.estatus[k]?.renta) return false;
+            if (dest === 'renta' && ['apartado', 'vendido', 'escriturado', 'entregado'].includes(k)) return false;
+            return true;
+        },
+        usoSugerido() { return ['casa', 'departamento'].includes(this.d.tipo) ? 'habitacional' : 'comercial'; },
+        rendimiento() {
+            const r = Number(this.d.renta_lista), c = Number(this.costeo?.total);
+            return r > 0 && c > 0 ? (r * 12 / c * 100).toFixed(1) : null;
+        },
         fecha(v) { return v ? v.split('-').reverse().join('/') : '—'; },
         bytes(b) { b = Number(b) || 0; const u = ['B', 'KB', 'MB', 'GB']; const i = b ? Math.min(3, Math.floor(Math.log(b) / Math.log(1024))) : 0; return (b / 1024 ** i).toFixed(i ? 1 : 0) + ' ' + u[i]; },
         sugerirOrigen() {
@@ -337,7 +375,7 @@ function fichaInmueble(datos, costeo, costos, archivos, historial, cat, proyecto
             if (!r.ok) return this.mostrarErrores(r.data);
             this.aviso(r.data.message, 'bg-green-600');
             if (!this.d.id) location.href = r.data.url;
-            else if (r.data.costeo) this.costeo = r.data.costeo;
+            else { this.destinoGuardado = this.d.destino; if (r.data.costeo) this.costeo = r.data.costeo; }
         },
         async cambiarEstatus() {
             const r = await pedir(`/inmuebles/${this.d.id}/estatus`, 'POST', { estatus: this.ne.estatus, comentario: this.ne.comentario || null,

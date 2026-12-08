@@ -379,7 +379,7 @@ class VentaInmuebleController extends Controller
 
     private function inmueblesLibres()
     {
-        return Inmueble::with('proyecto:id,codigo,nombre')->whereIn('estatus', Operacion::APARTABLE)
+        return Inmueble::with('proyecto:id,codigo,nombre')->whereIn('estatus', Operacion::APARTABLE)->where('destino', '!=', 'renta')
             ->whereNotExists(fn ($q) => $q->from('inm_ventas as v')->whereColumn('v.inmueble_id', 'inmuebles.id')->whereIn('v.estatus', Operacion::activas())->whereNull('v.deleted_at'))
             ->orderBy('proyecto_id')->orderBy('manzana')->orderByRaw("lpad(coalesce(lote, ''), 5, '0')")->orderBy('clave')
             ->get()->map(fn ($i) => ['id' => $i->id, 'clave' => $i->clave, 'nombre' => $i->nombre, 'estatus' => $i->estatus,

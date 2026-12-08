@@ -35,6 +35,9 @@ class Operacion
             if (!in_array($inm->estatus, self::APARTABLE, true)) {
                 throw ValidationException::withMessages(['inmueble_id' => "El inmueble {$inm->clave} está " . mb_strtolower(Inmueble::ESTATUS[$inm->estatus]['nombre'] ?? $inm->estatus) . ': solo se apartan inmuebles disponibles o en obra (preventa).']);
             }
+            if (!$inm->seVende()) {
+                throw ValidationException::withMessages(['inmueble_id' => "El inmueble {$inm->clave} está destinado solo a renta: cambia su destino a venta (o venta o renta) en su ficha."]);
+            }
             if ($otra = VentaInmueble::where('inmueble_id', $inm->id)->whereIn('estatus', self::activas())->first()) {
                 throw ValidationException::withMessages(['inmueble_id' => "El inmueble ya tiene la venta {$otra->folio}."]);
             }

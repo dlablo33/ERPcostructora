@@ -74,6 +74,9 @@ class InmuebleController extends Controller
     public function store(Request $request)
     {
         $datos = $this->validar($request);
+        if ($msg = Inmueble::conflictoDestino($datos['destino'], $datos['estatus'] ?? 'disponible')) {
+            throw ValidationException::withMessages(['destino' => $msg]);
+        }
         $inm = DB::transaction(function () use ($datos) {
             DB::select('select pg_advisory_xact_lock(?)', [740002]);
             $datos['clave'] = $datos['clave'] ?? $this->generarClave($datos);
@@ -91,14 +94,18 @@ class InmuebleController extends Controller
         $inm = Inmueble::findOrFail($id);
         $datos = $this->validar($request, $inm);
         unset($datos['estatus']); // el estatus cambia solo con cambiarEstatus (queda en el historial)
+        if ($msg = Inmueble::conflictoDestino($datos['destino'], $inm->estatus)) {
+            throw ValidationException::withMessages(['destino' => 'Está ' . mb_strtolower(Inmueble::ESTATUS[$inm->estatus]['nombre']) . ': no puede cambiar su destino a '
+                . mb_strtolower(Inmueble::DESTINOS[$datos['destino']]) . '. Primero cambia su estatus.']);
+        }
         if (!empty($datos['clave']) && $datos['clave'] !== $inm->clave) $this->claveLibre($datos['clave'], $inm->id);
         $datos['clave'] = $datos['clave'] ?? $inm->clave;
 
-        $antes = $inm->only(['precio_lista', 'precio_venta', 'costo_adquisicion', 'proyecto_id']);
+        $antes = $inm->only(['precio_lista', 'precio_venta', 'costo_adquisicion', 'proyecto_id', 'destino', 'renta_lista']);
         $inm->update($datos + ['updated_by' => auth()->id()]);
         $cambios = collect($antes)->filter(fn ($v, $k) => (string) $v !== (string) $inm->$k)
             ->map(fn ($v, $k) => ['precio_lista' => 'precio de lista', 'precio_venta' => 'precio de venta',
-                'costo_adquisicion' => 'costo de adquisición', 'proyecto_id' => 'proyecto'][$k] . ': ' . ($v ?? '—') . ' → ' . ($inm->$k ?? '—'));
+                'costo_adquisicion' => 'costo de adquisición', 'proyecto_id' => 'proyecto', 'destino' => 'destino', 'renta_lista' => 'renta de lista'][$k] . ': ' . ($v ?? '—') . ' → ' . ($inm->$k ?? '—'));
         $inm->registrar('editado', $cambios->isNotEmpty() ? $cambios->implode('; ') : 'Datos actualizados.');
 
         return response()->json(['success' => true, 'message' => 'Cambios guardados', 'costeo' => Costeo::uno($inm->fresh())]);
@@ -120,6 +127,9 @@ class InmuebleController extends Controller
         if ($data['estatus'] === $inm->estatus) {
             return response()->json(['success' => false, 'message' => 'El inmueble ya tiene ese estatus.'], 422);
         }
+        if ($msg = Inmueble::conflictoDestino($inm->destino ?: 'venta', $data['estatus'])) {
+            return response()->json(['success' => false, 'message' => $msg], 422);
+        }
         $precio = $data['precio_venta'] ?? $inm->precio_venta;
         if (Inmueble::ESTATUS[$data['estatus']]['vende'] && !($precio > 0)) {
             throw ValidationException::withMessages(['precio_venta' => 'Para marcarlo como vendido captura el precio de venta.']);
@@ -140,8 +150,8 @@ class InmuebleController extends Controller
             return response()->json(['success' => false, 'message' => 'El inmueble tiene ventas registradas: no se puede eliminar.'], 422);
         }
         $inm = Inmueble::findOrFail($id);
-        if (($inm->estatus === 'apartado') || (Inmueble::ESTATUS[$inm->estatus]['vende'] ?? false)) {
-            return response()->json(['success' => false, 'message' => 'No se puede eliminar un inmueble apartado o vendido.'], 422);
+        if (in_array($inm->estatus, ['apartado', 'rentado'], true) || (Inmueble::ESTATUS[$inm->estatus]['vende'] ?? false)) {
+            return response()->json(['success' => false, 'message' => 'No se puede eliminar un inmueble apartado, rentado o vendido.'], 422);
         }
         $inm->registrar('eliminado', 'Se eliminó el inmueble.');
         $inm->delete();
@@ -165,6 +175,9 @@ class InmuebleController extends Controller
             'precio_lista' => 'nullable|numeric|min:0',
             'estatus' => ['nullable', Rule::in(array_keys(Inmueble::ESTATUS))],
         ], [], ['proyecto_id' => 'el desarrollo', 'hasta' => 'el lote final', 'desde' => 'el lote inicial']);
+        if (Inmueble::esRenta($d['estatus'] ?? null) || in_array($d['estatus'] ?? null, Inmueble::ESTATUS_VENTA, true)) {
+            throw ValidationException::withMessages(['estatus' => 'Los lotes nuevos se crean en adquisición, en obra, disponibles o bloqueados.']);
+        }
         if ($d['hasta'] - $d['desde'] > 499) {
             throw ValidationException::withMessages(['hasta' => 'Máximo 500 lotes por vez.']);
         }
@@ -304,6 +317,9 @@ class InmuebleController extends Controller
             'descripcion' => 'nullable|string|max:5000',
             'notas' => 'nullable|string|max:5000',
             'responsable_id' => 'nullable|integer|exists:users,id',
+            'destino' => ['nullable', Rule::in(array_keys(Inmueble::DESTINOS))],
+            'uso_renta' => ['nullable', Rule::in(array_keys(Inmueble::USOS_RENTA))],
+            'renta_lista' => 'nullable|numeric|min:0',
         ], [
             'required' => 'Falta capturar :attribute.', 'numeric' => ':attribute debe ser un número.',
             'min' => ':attribute no puede ser negativo.', 'exists' => ':attribute no es válido.', 'in' => ':attribute no es válido.',
@@ -312,7 +328,10 @@ class InmuebleController extends Controller
             'tipo' => 'el tipo', 'origen' => 'el origen', 'proyecto_id' => 'el proyecto', 'm2_terreno' => 'los m² de terreno',
             'm2_construccion' => 'los m² de construcción', 'precio_lista' => 'el precio de lista', 'precio_venta' => 'el precio de venta',
             'costo_adquisicion' => 'el costo de adquisición', 'valor_avaluo' => 'el valor de avalúo', 'responsable_id' => 'el responsable',
+            'destino' => 'el destino', 'uso_renta' => 'el uso para renta', 'renta_lista' => 'la renta de lista',
         ]);
+        // Sin el giro de arrendamiento el destino no se captura: se conserva el que tenga (o venta)
+        $d['destino'] = $d['destino'] ?? ($actual->destino ?? 'venta');
         foreach (['clave', 'manzana'] as $c) if (!empty($d[$c])) $d[$c] = mb_strtoupper(trim($d[$c]));
         $d['costo_adquisicion'] = $d['costo_adquisicion'] ?? 0;
         if (!empty($d['proyecto_id']) && !empty($d['manzana']) && !empty($d['lote'])) {
@@ -351,6 +370,7 @@ class InmuebleController extends Controller
             'proyecto_id' => $i->proyecto_id, 'proyecto' => $i->proyecto ? "{$i->proyecto->codigo} · {$i->proyecto->nombre}" : null,
             'direccion' => $i->direccion(), 'm2_terreno' => $i->m2_terreno, 'm2_construccion' => $i->m2_construccion,
             'recamaras' => $i->recamaras, 'banos' => $i->banos, 'precio_lista' => $i->precio_lista, 'precio_venta' => $i->precio_venta,
+            'destino' => $i->destino ?: 'venta', 'uso_renta' => $i->usoRenta(), 'renta_lista' => $i->renta_lista,
             'costo' => $c['total'], 'precio' => $c['precio'], 'utilidad' => $c['utilidad'], 'margen' => $c['margen'],
             'foto' => $foto ? route('inmuebles.archivo', $foto->id) : null,
             'url' => route('inmuebles.show', $i->id),
@@ -379,8 +399,16 @@ class InmuebleController extends Controller
 
     private function catalogos(): array
     {
-        return ['tipos' => Inmueble::TIPOS, 'origenes' => Inmueble::ORIGENES, 'estatus' => Inmueble::ESTATUS,
+        return ['tipos' => Inmueble::TIPOS, 'origenes' => Inmueble::ORIGENES, 'estatus' => $this->estatusVisibles(),
+            'destinos' => Inmueble::DESTINOS, 'usosRenta' => Inmueble::USOS_RENTA, 'rentas' => Giro::rentas(),
             'categorias' => Inmueble::CATEGORIAS_COSTO, 'tiposArchivo' => Inmueble::TIPOS_ARCHIVO, 'modalidades' => Giro::MODALIDADES];
+    }
+
+    /** Los estatus de renta solo se ofrecen con el giro de arrendamiento (o si algún inmueble ya los usa). */
+    private function estatusVisibles(): array
+    {
+        if (Giro::rentas() || Inmueble::whereIn('estatus', ['en_renta', 'rentado'])->exists()) return Inmueble::ESTATUS;
+        return array_filter(Inmueble::ESTATUS, fn ($e) => empty($e['renta']));
     }
 
     private function datosFicha(?Inmueble $inm = null): array
