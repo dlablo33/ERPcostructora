@@ -1097,6 +1097,20 @@ Route::prefix('inmobiliaria/rentas')->name('inmobiliaria.rentas.')->middleware([
     Route::post('/{id}/deposito/anular-devolucion', [$c, 'anularDevolucion'])->whereNumber('id')->name('deposito.anular');
 });
 
+// Rentas, fase 4: tablero de rentas y cierre contable del arrendamiento (activo fijo, depreciación, depósitos)
+Route::prefix('inmobiliaria/rentas')->name('inmobiliaria.rentas.')->middleware(['auth'])->group(function () {
+    $c = App\Http\Controllers\RentasAnalisisController::class;
+    Route::get('/tablero', [$c, 'tablero'])->name('tablero');
+    Route::get('/contabilidad', [$c, 'contabilidad'])->name('contabilidad');
+    Route::get('/contabilidad/vista', [$c, 'vistaPrevia'])->name('contabilidad.vista');
+    Route::put('/contabilidad/cuentas', [$c, 'guardarCuentas'])->name('contabilidad.cuentas');
+    Route::post('/contabilidad/cuentas/crear', [$c, 'crearCuentas'])->name('contabilidad.cuentas.crear');
+    Route::put('/contabilidad/parametros', [$c, 'parametros'])->name('contabilidad.parametros');
+    Route::put('/contabilidad/terreno/{inmueble}', [$c, 'terreno'])->whereNumber('inmueble')->name('contabilidad.terreno');
+    Route::post('/contabilidad/generar', [$c, 'generar'])->name('contabilidad.generar');
+    Route::delete('/contabilidad/polizas/{poliza}', [$c, 'deshacer'])->whereNumber('poliza')->name('contabilidad.deshacer');
+});
+
 // Desarrollos con lotes: terreno y trámites, prototipos, plano, avance de obra por vivienda y reparto de costos (fase 4 inmobiliaria)
 Route::prefix('desarrollos')->name('desarrollos.')->middleware(['auth'])->group(function () {
     $c = App\Http\Controllers\DesarrolloController::class;

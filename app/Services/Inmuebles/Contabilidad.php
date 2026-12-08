@@ -314,7 +314,7 @@ class Contabilidad
         return $f ? Carbon::parse($f)->toDateString() : $v->updated_at?->toDateString();
     }
 
-    private static function folio(string $fecha): string
+    public static function folio(string $fecha): string
     {
         $f = Carbon::parse($fecha);
         $pre = 'P-' . $f->format('Ym') . '-';

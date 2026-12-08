@@ -10,7 +10,11 @@
                 <h1 class="text-2xl font-bold text-gray-900"><i class="fas fa-key text-[#0f766e] mr-1"></i> Rentas</h1>
                 <p class="text-sm text-gray-500 mt-1">Contratos de arrendamiento de casas, locales y bodegas: condiciones, inquilino, garantía, expediente, entrega, cobranza y facturación.</p>
             </div>
-            <a href="{{ route('inmobiliaria.rentas.create') }}" class="px-4 py-2 text-sm rounded-lg bg-[#0f766e] text-white font-semibold hover:opacity-90"><i class="fas fa-plus mr-1"></i> Nuevo contrato</a>
+            <div class="flex items-center gap-2">
+                <a href="{{ route('inmobiliaria.rentas.tablero') }}" class="px-3 py-2 text-sm rounded-lg border border-gray-300 bg-white hover:bg-gray-50"><i class="fas fa-chart-line mr-1"></i> Tablero</a>
+                <a href="{{ route('inmobiliaria.rentas.contabilidad') }}" class="px-3 py-2 text-sm rounded-lg border border-gray-300 bg-white hover:bg-gray-50"><i class="fas fa-book mr-1"></i> Contabilidad</a>
+                <a href="{{ route('inmobiliaria.rentas.create') }}" class="px-4 py-2 text-sm rounded-lg bg-[#0f766e] text-white font-semibold hover:opacity-90"><i class="fas fa-plus mr-1"></i> Nuevo contrato</a>
+            </div>
         </div>
 
         @unless($giroActivo)
