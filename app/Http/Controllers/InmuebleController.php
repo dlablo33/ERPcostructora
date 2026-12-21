@@ -56,9 +56,10 @@ class InmuebleController extends Controller
 
     public function show($id)
     {
-        $inm = Inmueble::with(['proyecto', 'costos', 'archivos', 'historial.usuario'])->findOrFail($id);
+        $inm = Inmueble::with(['proyecto', 'costos', 'archivos', 'historial.usuario', 'prototipoModelo'])->findOrFail($id);
         return view('inmuebles.ficha', [
             'inmueble' => $inm,
+            'modelo3d' => $inm->prototipoModelo?->modelo3d(),
             'datos' => $inm->only($inm->getFillable()) + ['id' => $inm->id,
                 'fecha_adquisicion' => $inm->fecha_adquisicion?->format('Y-m-d'), 'fecha_avaluo' => $inm->fecha_avaluo?->format('Y-m-d')],
             'costeo' => Costeo::uno($inm),

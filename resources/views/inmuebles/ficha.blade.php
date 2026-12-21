@@ -4,7 +4,7 @@
 @section('content')
 <style>[x-cloak]{display:none!important}</style>
 <div class="min-h-screen bg-gray-50 text-gray-800 pt-2"
-     x-data="fichaInmueble(@js($datos), @js($costeo), @js($costos), @js($archivos), @js($historial), @js($catalogos), @js($proyectos))">
+     x-data="fichaInmueble(@js($datos), @js($costeo), @js($costos), @js($archivos), @js($historial), @js($catalogos), @js($proyectos), @js($modelo3d ?? null))">
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
         <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
             <div>
@@ -167,8 +167,8 @@
                 {{-- Costos propios / archivos / historial --}}
                 <section class="bg-white rounded-xl border border-gray-200">
                     <div class="flex border-b text-sm">
-                        <template x-for="t in [['costos','Costos propios'],['archivos','Fotos y archivos'],['historial','Historial']]" :key="t[0]">
-                            <button @click="tab = t[0]" class="px-4 py-3 -mb-px border-b-2" :class="tab === t[0] ? 'border-[#083CAE] text-[#083CAE] font-semibold' : 'border-transparent text-gray-500'"
+                        <template x-for="t in [['costos','Costos propios'],['archivos','Fotos y archivos'],['vista3d','Vista 3D'],['historial','Historial']]" :key="t[0]">
+                            <button @click="tab = t[0]; if (t[0] === 'vista3d') $nextTick(() => abrir3d())" class="px-4 py-3 -mb-px border-b-2" :class="tab === t[0] ? 'border-[#083CAE] text-[#083CAE] font-semibold' : 'border-transparent text-gray-500'"
                                     x-text="t[1] + (t[0] === 'costos' ? ' (' + costos.length + ')' : t[0] === 'archivos' ? ' (' + archivos.length + ')' : '')"></button>
                         </template>
                     </div>
@@ -235,6 +235,33 @@
                             </template>
                         </ul>
                         <p x-show="!archivos.length" class="text-sm text-gray-400">Sin archivos. Sube fotos del inmueble, escritura, avalúo o documentos legales.</p>
+                    </div>
+
+                    <div x-show="tab === 'vista3d'" x-cloak class="p-5 space-y-3">
+                        <div class="flex flex-wrap items-center gap-2 text-sm">
+                            <div class="inline-flex rounded-lg border border-gray-300 overflow-hidden">
+                                <button @click="modo3d('exterior')" class="px-3 py-1.5" :class="v3.modo === 'exterior' ? 'bg-[#083CAE] text-white' : 'bg-white text-gray-700'"><i class="fas fa-home mr-1"></i> Exterior</button>
+                                <button @click="modo3d('interior')" class="px-3 py-1.5 border-l border-gray-300" :class="v3.modo === 'interior' ? 'bg-[#083CAE] text-white' : 'bg-white text-gray-700'"><i class="fas fa-th-large mr-1"></i> Por dentro</button>
+                            </div>
+                            <select x-show="v3.modo === 'interior' && v3.niveles.length > 1" x-model="v3.nivel" @change="modo3d('interior')" class="border border-gray-300 rounded-lg px-2 py-1.5 text-sm">
+                                <template x-for="(n, i) in v3.niveles" :key="i"><option :value="i" x-text="n"></option></template>
+                            </select>
+                            <select x-show="modelo3d" x-model="v3.fuente" @change="abrir3d(true)" class="border border-gray-300 rounded-lg px-2 py-1.5 text-sm">
+                                <option value="modelo">Modelo del prototipo</option><option value="plano">Plano tipo (generado)</option>
+                            </select>
+                            <button @click="abrir3d(true)" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700" title="Vuelve a generar con los datos capturados en la ficha (aunque no estén guardados)"><i class="fas fa-sync-alt mr-1"></i> Regenerar</button>
+                            <span class="text-xs text-gray-400 ml-auto">Arrastra para girar · rueda para acercar · clic derecho para mover</span>
+                        </div>
+                        <div x-ref="visor3d" class="relative w-full h-[480px] rounded-lg overflow-hidden bg-slate-100 border border-gray-200">
+                            <div x-show="v3.cargando" class="absolute inset-0 flex items-center justify-center text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i> Generando vista 3D…</div>
+                        </div>
+                        <p x-show="v3.error" class="text-sm text-red-700" x-text="v3.error"></p>
+                        <div x-show="v3.resumen" class="text-xs text-gray-500 space-y-1">
+                            <p x-text="v3.resumen"></p>
+                            <template x-for="s in v3.supuestos"><p class="text-amber-700"><i class="fas fa-info-circle mr-1"></i><span x-text="s"></span></p></template>
+                            <p x-show="v3.fuente !== 'modelo' || !modelo3d">Vista aproximada generada con los m², niveles, recámaras y baños de la ficha; no es el plano arquitectónico. El contorno del lote toma el color del estatus.</p>
+                            <p x-show="v3.fuente === 'modelo' && modelo3d">Modelo 3D cargado en el prototipo. “Por dentro” lo corta a 1.3 m sobre el piso del nivel elegido. El contorno del lote toma el color del estatus.</p>
+                        </div>
                     </div>
 
                     <div x-show="tab === 'historial'" x-cloak class="p-5">
@@ -335,7 +362,7 @@
 </div>
 
 <script>
-function fichaInmueble(datos, costeo, costos, archivos, historial, cat, proyectos) {
+function fichaInmueble(datos, costeo, costos, archivos, historial, cat, proyectos, modelo3d) {
     const fmt = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
     const pedir = async (url, metodo, cuerpo, esForm = false) => {
@@ -350,8 +377,54 @@ function fichaInmueble(datos, costeo, costos, archivos, historial, cat, proyecto
         costo_adquisicion: '', fecha_adquisicion: '', valor_avaluo: '', fecha_avaluo: '', descripcion: '', notas: '', responsable_id: '',
         destino: 'venta', uso_renta: '', renta_lista: '', cuenta_predial: '' };
     const d = Object.assign({}, vacio, Object.fromEntries(Object.entries(datos).map(([k, v]) => [k, v ?? ''])));
+    let visor = null;   // Three.js fuera del estado de Alpine (no debe volverse reactivo)
     return {
         d, costeo, costos, archivos, historial, cat, proyectos, errores: [], guardando: false, tab: 'costos',
+        modelo3d,
+        init() {
+            // Desde la vista 3D del desarrollo se llega con #vista3d
+            if (this.d.id && location.hash === '#vista3d') { this.tab = 'vista3d'; this.$nextTick(() => this.abrir3d()); }
+        },
+        v3: { modo: 'exterior', nivel: 0, niveles: [], cargando: false, error: '', resumen: '', supuestos: [], fuente: modelo3d ? 'modelo' : 'plano' },
+        async abrir3d(regenerar = false) {
+            if (visor && !regenerar) return;
+            this.v3.cargando = true; this.v3.error = '';
+            try {
+                const { Visor3D } = await import('/js/visor3d-inmueble.js');
+                visor?.destruir();
+                const conModelo = this.v3.fuente === 'modelo' && this.modelo3d;
+                visor = new Visor3D(this.$refs.visor3d, JSON.parse(JSON.stringify(this.d)), {
+                    color: this.cat.estatus[this.d.estatus]?.color,
+                    modelo: conModelo ? this.modelo3d : null,
+                    alListo: (info) => {
+                        this.v3.cargando = false;
+                        if (info.error) { this.v3.error = info.error; return; }
+                        this.v3.niveles = info.niveles;
+                        this.v3.nivel = Math.max(0, info.niveles.length - 1);
+                        const p = visor.plano;
+                        const lote = `Lote de ${p.lote.m2.toFixed(0)} m² (${p.lote.frente.toFixed(1)} × ${p.lote.fondo.toFixed(1)} m)`;
+                        if (info.modelo) {
+                            this.v3.supuestos = info.avisos || [];
+                            this.v3.resumen = `${lote} · modelo ${this.modelo3d.nombre || ''} de ${info.modelo.ancho.toFixed(1)} × ${info.modelo.fondo.toFixed(1)} m y ${info.modelo.alto.toFixed(1)} m de alto`;
+                        } else {
+                            this.v3.supuestos = p.supuestos;
+                            this.v3.resumen = p.casa
+                                ? `${lote} · casa de ${p.casa.ancho.toFixed(1)} × ${p.casa.fondo.toFixed(1)} m en ${p.casa.niveles} nivel(es), ${(p.casa.ancho * p.casa.fondo * p.casa.niveles).toFixed(0)} m² construidos`
+                                : lote;
+                        }
+                        this.modo3d(this.v3.modo);
+                    },
+                });
+            } catch (e) {
+                console.error(e);
+                this.v3.cargando = false;
+                this.v3.error = 'No se pudo cargar la vista 3D (se necesita internet para descargar Three.js): ' + e.message;
+            }
+        },
+        modo3d(m) {
+            this.v3.modo = m;
+            visor?.modo(m, m === 'interior' ? Number(this.v3.nivel) : null);
+        },
         ne: { estatus: '', comentario: '', precio_venta: d.precio_venta || d.precio_lista || '' },
         destinoGuardado: d.destino || 'venta',
         nc: { categoria: 'legal', concepto: '', monto: '', fecha: new Date().toISOString().slice(0, 10), referencia: '' },

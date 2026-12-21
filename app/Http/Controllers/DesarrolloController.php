@@ -187,6 +187,49 @@ class DesarrolloController extends Controller
         return $this->ok($p, 'Prototipo eliminado');
     }
 
+    /** Modelo 3D del prototipo: un solo archivo .glb (glTF binario, con texturas incluidas). */
+    public function subirModelo(Request $request, $proyecto, $prototipo)
+    {
+        $p = $this->proyecto($proyecto);
+        $proto = Prototipo::where('proyecto_id', $p->id)->findOrFail($prototipo);
+        $request->validate(['modelo' => 'required|file|max:' . InmuebleController::MAX_ARCHIVO_KB], ['modelo.max' => 'El modelo puede pesar máximo 20 MB.', 'modelo.uploaded' => 'El archivo no se pudo subir: revisa el límite de tamaño del servidor (upload_max_filesize).']);
+        $f = $request->file('modelo');
+        $cabeza = file_get_contents($f->getRealPath(), false, null, 0, 4);
+        if (strtolower($f->getClientOriginalExtension()) !== 'glb' || $cabeza !== 'glTF') {
+            throw ValidationException::withMessages(['modelo' => 'Sube el modelo como .glb (glTF binario). SketchUp, Revit, Blender y la mayoría de los programas 3D lo exportan.']);
+        }
+        $ruta = $f->storeAs("desarrollos/{$p->id}/prototipos", $proto->id . '_' . time() . '.glb', self::DISCO);
+        if ($proto->modelo_ruta) Storage::disk(self::DISCO)->delete($proto->modelo_ruta);
+        $proto->update(['modelo_ruta' => $ruta, 'modelo_nombre' => mb_substr($f->getClientOriginalName(), 0, 255)]);
+        return $this->ok($p, 'Modelo 3D cargado en ' . $proto->nombre);
+    }
+
+    public function girarModelo(Request $request, $proyecto, $prototipo)
+    {
+        $p = $this->proyecto($proyecto);
+        $proto = Prototipo::where('proyecto_id', $p->id)->findOrFail($prototipo);
+        $d = $request->validate(['giro' => ['required', 'integer', Rule::in([0, 90, 180, 270])]]);
+        $proto->update(['modelo_giro' => $d['giro']]);
+        return $this->ok($p, 'Orientación del modelo guardada');
+    }
+
+    public function quitarModelo($proyecto, $prototipo)
+    {
+        $p = $this->proyecto($proyecto);
+        $proto = Prototipo::where('proyecto_id', $p->id)->findOrFail($prototipo);
+        if ($proto->modelo_ruta) Storage::disk(self::DISCO)->delete($proto->modelo_ruta);
+        $proto->update(['modelo_ruta' => null, 'modelo_nombre' => null, 'modelo_giro' => 0]);
+        return $this->ok($p, 'Modelo 3D quitado');
+    }
+
+    public function verModelo($prototipo)
+    {
+        $proto = Prototipo::findOrFail($prototipo);
+        abort_unless($proto->modelo_ruta && Storage::disk(self::DISCO)->exists($proto->modelo_ruta), 404);
+        return Storage::disk(self::DISCO)->response($proto->modelo_ruta, $proto->modelo_nombre, [
+            'Content-Type' => 'model/gltf-binary', 'Cache-Control' => 'private, max-age=86400']);
+    }
+
     public function asignarPrototipo(Request $request, $proyecto)
     {
         $p = $this->proyecto($proyecto);
@@ -292,6 +335,7 @@ class DesarrolloController extends Controller
             return [
                 'id' => $i->id, 'clave' => $i->clave, 'manzana' => $i->manzana, 'lote' => $i->lote, 'tipo' => $i->tipo, 'estatus' => $i->estatus,
                 'prototipo_id' => $i->prototipo_id, 'prototipo' => $i->prototipo, 'm2_terreno' => $i->m2_terreno, 'm2_construccion' => $i->m2_construccion,
+                'niveles' => $i->niveles, 'estacionamientos' => $i->estacionamientos,
                 'precio_lista' => $i->precio_lista, 'precio' => $c['precio'], 'avance' => $a['total'], 'etapas' => $a['etapas'], 'actualizado' => $a['actualizado'],
                 'obra_inicio' => $i->obra_inicio?->toDateString(), 'obra_terminada' => $i->obra_terminada?->toDateString(),
                 'url' => route('inmuebles.show', $i->id),
@@ -330,7 +374,8 @@ class DesarrolloController extends Controller
             'desarrollo' => $des ? collect($des->attributesToArray())->except(['created_at', 'updated_at', 'deleted_at'])
                 ->merge(['fecha_compra_terreno' => $des->fecha_compra_terreno?->toDateString(), 'inicio_ventas' => $des->inicio_ventas?->toDateString()])->all() : null,
             'tramites' => $tramites,
-            'prototipos' => $prototipos->map(fn ($x) => collect($x->attributesToArray())->except(['created_at', 'updated_at', 'deleted_at'])->all() + [
+            'prototipos' => $prototipos->map(fn ($x) => collect($x->attributesToArray())->except(['created_at', 'updated_at', 'deleted_at', 'modelo_ruta', 'modelo_nombre', 'modelo_giro'])->all() + [
+                'modelo' => $x->modelo3d(),
                 'presupuesto' => $x->presupuesto(), 'lotes' => $lotes->where('prototipo_id', $x->id)->count(),
                 'vendidos' => $lotes->where('prototipo_id', $x->id)->filter(fn ($l) => Inmueble::ESTATUS[$l['estatus']]['vende'] ?? false)->count(),
             ])->values(),

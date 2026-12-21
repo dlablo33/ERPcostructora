@@ -231,6 +231,53 @@
             </div>
 
             {{-- ============================== PROTOTIPOS ============================== --}}
+            {{-- ============================== VISTA 3D ============================== --}}
+            <div x-show="tab === 'vista3d'" x-cloak class="p-4 space-y-3">
+                <div class="flex flex-wrap items-center gap-3 text-sm">
+                    <label class="flex items-center gap-2">Colorear por
+                        <select x-model="colorPor" class="border border-gray-300 rounded-lg px-2 py-1 text-sm">
+                            <option value="estatus">Estatus de venta</option><option value="prototipo">Prototipo</option><option value="avance">Avance de obra</option>
+                        </select>
+                    </label>
+                    <button @click="vistaGeneral3d()" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-xs"><i class="fas fa-expand mr-1"></i> Vista general</button>
+                    <span class="text-xs text-gray-400 ml-auto">Clic en un lote para ver su información · arrastra para girar · rueda para acercar</span>
+                </div>
+                <div class="flex flex-wrap gap-3 text-xs">
+                    <template x-for="l in leyenda()" :key="l.nombre">
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded" :style="'background:' + l.color"></span><span x-text="l.nombre"></span></span>
+                    </template>
+                    <span class="text-gray-400">· Casa transparente = por construir · gris = en obra (altura según avance) · blanca o modelo = terminada</span>
+                </div>
+                <div x-ref="visor3d" class="relative w-full h-[600px] rounded-lg overflow-hidden bg-slate-100 border border-gray-200">
+                    <div x-show="v3d.cargando" class="absolute inset-0 flex items-center justify-center text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i> Generando vista 3D…</div>
+                    <div x-show="!p.lotes.length" class="absolute inset-0 flex items-center justify-center text-gray-500 text-sm">Aún no hay lotes. Usa <b class="mx-1">Lotificar manzana</b> para crearlos.</div>
+                    <template x-if="v3d.lote">
+                        <div class="absolute top-3 right-3 z-10 w-72 bg-white/95 rounded-xl shadow-lg border border-gray-200 p-4 text-sm space-y-1">
+                            <div class="flex justify-between items-start">
+                                <div><div class="font-semibold" x-text="v3d.lote.clave"></div>
+                                    <div class="text-xs text-gray-500" x-text="'Manzana ' + (v3d.lote.manzana || '—') + ' · lote ' + (v3d.lote.lote || '—')"></div></div>
+                                <button @click="deseleccionar3d()" class="text-gray-400 hover:text-gray-700"><i class="fas fa-times"></i></button>
+                            </div>
+                            <div><span class="px-2 py-0.5 rounded-full text-xs text-white" :style="'background:' + (cat.estatus[v3d.lote.estatus]?.color || '#64748b')" x-text="cat.estatus[v3d.lote.estatus]?.nombre || v3d.lote.estatus"></span></div>
+                            <div class="grid grid-cols-2 gap-x-2 text-xs pt-1">
+                                <span class="text-gray-500">Prototipo</span><span class="text-right" x-text="v3d.lote.prototipo || 'Solo lote'"></span>
+                                <span class="text-gray-500">Terreno</span><span class="text-right" x-text="v3d.lote.m2_terreno ? num(v3d.lote.m2_terreno) + ' m²' : '—'"></span>
+                                <span class="text-gray-500">Construcción</span><span class="text-right" x-text="v3d.lote.m2_construccion ? num(v3d.lote.m2_construccion) + ' m²' : '—'"></span>
+                                <span class="text-gray-500" x-show="v3d.lote.m2_construccion">Avance de obra</span><span class="text-right" x-show="v3d.lote.m2_construccion" x-text="num(v3d.lote.avance) + ' %'"></span>
+                                <span class="text-gray-500">Precio</span><b class="text-right" x-text="v3d.lote.precio ? dinero(v3d.lote.precio) : '—'"></b>
+                            </div>
+                            <div x-show="v3d.lote.venta" class="text-xs pt-1"><a :href="v3d.lote.venta?.url" class="text-[#083CAE] hover:underline" x-text="'Venta ' + v3d.lote.venta?.folio + ' · ' + (v3d.lote.venta?.comprador || '')"></a></div>
+                            <div class="flex gap-2 pt-2">
+                                <a :href="v3d.lote.url + '#vista3d'" class="flex-1 text-center px-2 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50 text-xs"><i class="fas fa-home mr-1"></i> Ficha</a>
+                                <a x-show="v3d.lote.apartar" :href="v3d.lote.apartar" class="flex-1 text-center px-2 py-1.5 rounded-lg bg-[#083CAE] text-white text-xs"><i class="fas fa-file-signature mr-1"></i> Apartar</a>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+                <p x-show="v3d.error" class="text-sm text-red-700" x-text="v3d.error"></p>
+                <p class="text-xs text-gray-500">Acomodo esquemático: los lotes salen de sus m² de terreno, en dos hileras por manzana, y las manzanas se separan con calles. Las casas usan el modelo 3D del prototipo cuando lo tiene.</p>
+            </div>
+
             <div x-show="tab === 'prototipos'" x-cloak class="p-4">
                 <div class="flex justify-between items-center mb-3">
                     <p class="text-sm text-gray-500">Modelos de vivienda del desarrollo. El costo por m² da el presupuesto de construcción con que se compara el costo real.</p>
@@ -255,6 +302,26 @@
                                 <span class="text-gray-500">Lotes</span><span class="text-right" x-text="x.lotes + ' (' + x.vendidos + ' vendidos)'"></span>
                             </div>
                             <p class="text-xs text-gray-500 mt-2" x-show="x.descripcion" x-text="x.descripcion"></p>
+                            <div class="mt-3 pt-3 border-t border-gray-100 text-xs">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-gray-500"><i class="fas fa-cube mr-1"></i> Modelo 3D</span>
+                                    <span x-show="x.modelo" class="truncate text-gray-700" x-text="x.modelo?.nombre"></span>
+                                    <span x-show="!x.modelo" class="text-gray-400">Sin modelo (se usa el plano tipo)</span>
+                                </div>
+                                <div class="flex flex-wrap gap-2 mt-2">
+                                    <label class="px-2 py-1 rounded-lg border border-gray-300 hover:bg-gray-50 cursor-pointer" :class="ocupado && 'opacity-50 pointer-events-none'">
+                                        <i class="fas fa-upload mr-1"></i><span x-text="x.modelo ? 'Reemplazar .glb' : 'Subir .glb'"></span>
+                                        <input type="file" accept=".glb" class="hidden" @change="subirModelo(x, $event)">
+                                    </label>
+                                    <template x-if="x.modelo">
+                                        <span class="flex gap-2">
+                                            <button @click="verModelo(x)" class="px-2 py-1 rounded-lg border border-gray-300 hover:bg-gray-50"><i class="fas fa-eye mr-1"></i> Ver</button>
+                                            <button @click="girarModelo(x)" class="px-2 py-1 rounded-lg border border-gray-300 hover:bg-gray-50" title="Gira el modelo 90° para que el frente quede hacia la calle"><i class="fas fa-redo mr-1"></i> <span x-text="x.modelo.giro + '°'"></span></button>
+                                            <button @click="quitarModelo(x)" class="px-2 py-1 rounded-lg border border-gray-300 hover:bg-red-50 text-red-600"><i class="fas fa-trash"></i></button>
+                                        </span>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
                     </template>
                     <div x-show="!p.prototipos.length" class="md:col-span-3 p-8 text-center text-gray-500 border border-dashed rounded-lg">Sin prototipos. Agrega el primero (por ejemplo: Casa Encino, 92 m², 3 recámaras).</div>
@@ -460,7 +527,7 @@
 
     {{-- ============================== MODALES ============================== --}}
     <div x-show="modal" x-cloak class="fixed inset-0 z-[1100] bg-black/40 flex items-center justify-center p-4" @keydown.escape.window="modal = null">
-        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto" @click.outside="modal = null">
+        <div class="bg-white rounded-xl shadow-xl w-full max-h-[90vh] overflow-y-auto" :class="modal === 'modelo3d' ? 'max-w-4xl' : 'max-w-lg'" @click.outside="modal = null">
             {{-- Prototipo a lotes --}}
             <template x-if="modal === 'asignar'">
                 <div class="p-5 space-y-3 text-sm">
@@ -499,6 +566,18 @@
                     <p class="text-xs text-gray-500">Se redondea a cientos. Los apartados y vendidos conservan su precio.</p>
                     <div class="flex justify-end gap-2"><button @click="modal = null" class="px-3 py-2 rounded-lg border">Cancelar</button>
                         <button @click="enviar('/precios', 'POST', { inmuebles: sel, modo: f.modo, valor: f.valor })" :disabled="ocupado || f.valor === ''" class="px-4 py-2 rounded-lg bg-[#083CAE] text-white font-semibold disabled:opacity-50">Aplicar</button></div>
+                </div>
+            </template>
+            {{-- Vista previa del modelo 3D de un prototipo --}}
+            <template x-if="modal === 'modelo3d'">
+                <div class="p-5 space-y-3 text-sm">
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-semibold text-lg" x-text="'Modelo 3D · ' + f.nombre"></h3>
+                        <button @click="cerrarModelo()" class="text-gray-400 hover:text-gray-700"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div x-ref="previa3d" class="relative w-full h-[460px] rounded-lg overflow-hidden bg-slate-100 border border-gray-200"></div>
+                    <p class="text-xs text-gray-500" x-text="f.info || 'Cargando…'"></p>
+                    <p class="text-xs text-gray-500">La calle queda al frente del lote. Si el modelo da la espalda a la calle, usa el botón de giro en la tarjeta del prototipo.</p>
                 </div>
             </template>
             {{-- Prototipo (alta / edición) --}}
@@ -583,6 +662,7 @@ function fichaDesarrollo(paquete, cat) {
             body: cuerpo ? (esForm ? cuerpo : JSON.stringify(cuerpo)) : undefined });
         return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
     };
+    let visor3d = null, previa3d = null;   // Three.js fuera del estado de Alpine (no debe volverse reactivo)
     const PALETA_AVANCE = [[0, '#9ca3af'], [1, '#fcd34d'], [35, '#f59e0b'], [70, '#d97706'], [100, '#16a34a']];
     const terrenoVacio = { nombre_comercial: '', ubicacion: '', superficie_total: '', superficie_vendible: '', area_vialidades: '', area_donacion: '', area_verde: '',
         precio_terreno: '', fecha_compra_terreno: '', uso_suelo: '', densidad: '', viviendas_autorizadas: '', clave_catastral: '', inicio_ventas: '', notas: '' };
@@ -591,9 +671,10 @@ function fichaDesarrollo(paquete, cat) {
         p: paquete, cat, tab: 'plano', colorPor: 'estatus', sel: [], actual: null, modal: null, modalLotes: false, f: {}, aviso: null, ocupado: false,
         filtroObra: 'activas', edicion: {}, clasif: {}, selCostos: [], buscaCosto: '', filtroCapa: '', t: {},
         lot: { manzana: '', desde: 1, hasta: 10, m2_terreno: '', precio_lista: '', prototipo_id: '' },
+        v3d: { listo: false, cargando: false, error: '', lote: null, sucio: false },
         get r() { return this.p.resumen; },
         get pestañas() {
-            return [['plano', 'fa-border-all', 'Plano'], ['obra', 'fa-hard-hat', 'Obra', () => this.p.lotes.filter(l => this.detenida(l)).length],
+            return [['plano', 'fa-border-all', 'Plano'], ['vista3d', 'fa-cube', 'Vista 3D'], ['obra', 'fa-hard-hat', 'Obra', () => this.p.lotes.filter(l => this.detenida(l)).length],
                 ['prototipos', 'fa-home', 'Prototipos'], ['tramites', 'fa-stamp', 'Trámites', () => this.p.tramites.filter(t => t.vencido).length],
                 ['costos', 'fa-coins', 'Costos', () => this.r.sin_clasificar], ['terreno', 'fa-map', 'Terreno']];
         },
@@ -603,6 +684,9 @@ function fichaDesarrollo(paquete, cat) {
             const h = location.hash.replace('#', '');
             if (this.pestañas.some(t => t[0] === h)) this.tab = h;
             else if (!this.p.desarrollo) this.tab = 'terreno';
+            if (this.tab === 'vista3d') this.$nextTick(() => this.abrir3d());
+            this.$watch('colorPor', () => visor3d?.colorear(this.coloresLotes()));
+            this.$watch('modal', (m) => { if (m !== 'modelo3d' && previa3d) { previa3d.destruir(); previa3d = null; } });
         },
         cargar(paq) {
             this.p = paq;
@@ -612,8 +696,63 @@ function fichaDesarrollo(paquete, cat) {
             if (this.actual) this.actual = paq.lotes.find(l => l.id === this.actual.id) || null;
             this.sel = this.sel.filter(id => paq.lotes.some(l => l.id === id));
             this.selCostos = [];
+            if (visor3d) {
+                this.v3d.sucio = true;
+                if (this.tab === 'vista3d') this.$nextTick(() => this.abrir3d());
+            }
         },
-        ir(t) { this.tab = t; history.replaceState(null, '', '#' + t); },
+        ir(t) {
+            this.tab = t; history.replaceState(null, '', '#' + t);
+            if (t === 'vista3d') this.$nextTick(() => this.abrir3d());
+        },
+
+        // ---------- vista 3D
+        coloresLotes() { return Object.fromEntries(this.p.lotes.map(l => [l.id, this.colorLote(l)])); },
+        async abrir3d() {
+            if (!this.p.lotes.length || (visor3d && !this.v3d.sucio)) return;
+            this.v3d.cargando = true; this.v3d.error = '';
+            try {
+                const { VisorDesarrollo } = await import('/js/visor3d-desarrollo.js');
+                const anterior = this.v3d.lote?.id;
+                visor3d?.destruir();
+                visor3d = new VisorDesarrollo(this.$refs.visor3d, JSON.parse(JSON.stringify(this.p.lotes)), {
+                    colores: this.coloresLotes(), prototipos: JSON.parse(JSON.stringify(this.p.prototipos)),
+                    alSeleccionar: (l) => { this.v3d.lote = l ? this.p.lotes.find(x => x.id === l.id) : null; },
+                });
+                this.v3d.sucio = false;
+                if (anterior) { this.v3d.lote = this.p.lotes.find(x => x.id === anterior) || null; visor3d.seleccionar(this.v3d.lote?.id ?? null); }
+            } catch (e) {
+                console.error(e);
+                this.v3d.error = 'No se pudo cargar la vista 3D (se necesita internet para descargar Three.js): ' + e.message;
+            } finally { this.v3d.cargando = false; }
+        },
+
+        vistaGeneral3d() { visor3d?.vistaGeneral(); },
+        deseleccionar3d() { this.v3d.lote = null; visor3d?.seleccionar(null); },
+
+        // ---------- modelo 3D de los prototipos
+        async subirModelo(x, ev) {
+            const file = ev.target.files[0]; if (!file) return;
+            const fd = new FormData(); fd.append('modelo', file);
+            this.ocupado = true;
+            const r = await pedir(this.cat.urls.base + '/prototipos/' + x.id + '/modelo', 'POST', fd, true);
+            this.ocupado = false; ev.target.value = '';
+            if (r.ok && r.data.success) { this.cargar(r.data); this.mostrar(true, [r.data.message]); }
+            else this.mostrar(false, r.data.errors ? Object.values(r.data.errors).flat() : [r.data.message || (r.status === 413 ? 'El archivo es demasiado grande para el servidor.' : 'No se pudo subir el modelo.')]);
+        },
+        async girarModelo(x) { await this.enviar('/prototipos/' + x.id + '/modelo', 'PUT', { giro: ((x.modelo?.giro || 0) + 90) % 360 }); },
+        async quitarModelo(x) { if (confirm('¿Quitar el modelo 3D de ' + x.nombre + '?')) await this.enviar('/prototipos/' + x.id + '/modelo', 'DELETE'); },
+        async verModelo(x) {
+            this.f = { nombre: x.nombre, info: '' };
+            this.modal = 'modelo3d';
+            await this.$nextTick();
+            const { Visor3D } = await import('/js/visor3d-inmueble.js');
+            previa3d?.destruir();
+            previa3d = new Visor3D(this.$refs.previa3d, { tipo: 'casa', m2_terreno: x.m2_terreno_min || 160, m2_construccion: x.m2_construccion, niveles: x.niveles,
+                recamaras: x.recamaras, banos: x.banos, estacionamientos: x.estacionamientos }, { color: x.color, modelo: x.modelo,
+                alListo: (info) => { this.f.info = info.error || (info.modelo ? `Medidas del modelo: ${info.modelo.ancho.toFixed(1)} × ${info.modelo.fondo.toFixed(1)} m, ${info.modelo.alto.toFixed(1)} m de alto. ` + (info.avisos || []).join(' ') : ''); } });
+        },
+        cerrarModelo() { this.modal = null; },
         mostrar(ok, mensajes) { this.aviso = { ok, mensajes }; clearTimeout(this._av); this._av = setTimeout(() => this.aviso = null, ok ? 4000 : 9000); },
 
         async enviar(ruta, metodo, cuerpo) {

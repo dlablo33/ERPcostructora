@@ -31,16 +31,24 @@ use Illuminate\Support\Facades\Storage;
  */
 class InmueblesDemo extends Command
 {
-    protected $signature = 'inmuebles:demo {--borrar : Elimina los datos de demostración}';
+    protected $signature = 'inmuebles:demo {--borrar : Elimina los datos de demostración} {--modelos : Solo pone el modelo 3D de muestra a los prototipos demo que no tienen}';
     protected $description = 'Crea (o borra) datos de demostración de remates y desarrollos con lotes';
 
     private const MARCA = '[DEMO-INMOBILIARIO]';
+    /** Casa de muestra (GLB, 2 niveles, techo a dos aguas) para la vista 3D del prototipo Encino. */
+    private const MODELO_DEMO = 'database/demo/casa-muestra.glb';
 
     public function handle(): int
     {
         Tareas::$silencioso = true;
         $existentes = Proyecto::withTrashed()->where('descripcion', 'like', '%' . self::MARCA . '%')->pluck('id');
 
+        if ($this->option('modelos')) {
+            $n = 0;
+            foreach (Prototipo::whereIn('proyecto_id', $existentes)->where('nombre', 'Encino')->whereNull('modelo_ruta')->get() as $proto) $n += $this->modeloDemo($proto);
+            $this->info("Modelo 3D de muestra puesto en $n prototipo(s).");
+            return self::SUCCESS;
+        }
         if ($this->option('borrar')) {
             DB::transaction(function () use ($existentes) {
                 $inmDemo = Inmueble::withTrashed()->whereIn('proyecto_id', $existentes)->pluck('id');
@@ -333,6 +341,7 @@ class InmueblesDemo extends Command
                 'niveles' => 2, 'estacionamientos' => 2, 'costo_m2' => 10200, 'dias_obra' => 170, 'precio_base' => 1980000, 'color' => '#7c3aed',
                 'descripcion' => 'Dos niveles, estudio en planta baja, recámara principal con vestidor y medio baño de visitas.']),
         ];
+        $this->modeloDemo($protos['Encino']);
         foreach ($protos as $nombre => $proto) {
             Inmueble::where('proyecto_id', $fracc->id)->where('prototipo', $nombre)->update(['prototipo_id' => $proto->id]);
         }
@@ -536,6 +545,17 @@ class InmueblesDemo extends Command
         return Inversionista::firstOrCreate(['nombre' => $nombre], [
             'telefono' => '81 ' . rand(1000, 9999) . ' ' . rand(1000, 9999), 'notas' => 'Datos de demostración. ' . self::MARCA,
         ]);
+    }
+
+    /** Copia la casa de muestra como modelo 3D del prototipo (se borra con la carpeta del desarrollo). */
+    private function modeloDemo(Prototipo $proto): int
+    {
+        $origen = base_path(self::MODELO_DEMO);
+        if (!is_file($origen)) return 0;
+        $ruta = "desarrollos/{$proto->proyecto_id}/prototipos/{$proto->id}_demo.glb";
+        Storage::disk('local')->put($ruta, file_get_contents($origen));
+        $proto->update(['modelo_ruta' => $ruta, 'modelo_nombre' => 'casa-muestra.glb', 'modelo_giro' => 0]);
+        return 1;
     }
 
     private function borrarTareas($ids): void

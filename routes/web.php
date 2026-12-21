@@ -1116,6 +1116,7 @@ Route::prefix('desarrollos')->name('desarrollos.')->middleware(['auth'])->group(
     $c = App\Http\Controllers\DesarrolloController::class;
     Route::get('/', [$c, 'index'])->name('index');
     Route::get('/tramites/{tramite}/archivo', [$c, 'verArchivoTramite'])->whereNumber('tramite')->name('tramites.archivo');
+    Route::get('/prototipos/{prototipo}/modelo', [$c, 'verModelo'])->whereNumber('prototipo')->name('prototipos.modelo');
     Route::get('/{proyecto}', [$c, 'show'])->whereNumber('proyecto')->name('show');
     Route::put('/{proyecto}', [$c, 'guardar'])->whereNumber('proyecto')->name('guardar');
     Route::post('/{proyecto}/tramites', [$c, 'guardarTramite'])->whereNumber('proyecto')->name('tramites.store');
@@ -1125,6 +1126,9 @@ Route::prefix('desarrollos')->name('desarrollos.')->middleware(['auth'])->group(
     Route::post('/{proyecto}/prototipos', [$c, 'guardarPrototipo'])->whereNumber('proyecto')->name('prototipos.store');
     Route::put('/{proyecto}/prototipos/{prototipo}', [$c, 'guardarPrototipo'])->whereNumber('proyecto')->whereNumber('prototipo')->name('prototipos.update');
     Route::delete('/{proyecto}/prototipos/{prototipo}', [$c, 'eliminarPrototipo'])->whereNumber('proyecto')->whereNumber('prototipo')->name('prototipos.destroy');
+    Route::post('/{proyecto}/prototipos/{prototipo}/modelo', [$c, 'subirModelo'])->whereNumber('proyecto')->whereNumber('prototipo')->name('prototipos.modelo.subir');
+    Route::put('/{proyecto}/prototipos/{prototipo}/modelo', [$c, 'girarModelo'])->whereNumber('proyecto')->whereNumber('prototipo')->name('prototipos.modelo.girar');
+    Route::delete('/{proyecto}/prototipos/{prototipo}/modelo', [$c, 'quitarModelo'])->whereNumber('proyecto')->whereNumber('prototipo')->name('prototipos.modelo.quitar');
     Route::post('/{proyecto}/asignar-prototipo', [$c, 'asignarPrototipo'])->whereNumber('proyecto')->name('asignar-prototipo');
     Route::post('/{proyecto}/avance', [$c, 'avance'])->whereNumber('proyecto')->name('avance');
     Route::post('/{proyecto}/precios', [$c, 'precios'])->whereNumber('proyecto')->name('precios');
