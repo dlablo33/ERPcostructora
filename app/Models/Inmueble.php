@@ -25,7 +25,7 @@ class Inmueble extends Model
         'fecha_adquisicion' => 'date', 'fecha_avaluo' => 'date', 'obra_inicio' => 'date', 'obra_terminada' => 'date',
         'm2_terreno' => 'float', 'm2_construccion' => 'float', 'banos' => 'float',
         'precio_lista' => 'float', 'precio_venta' => 'float', 'costo_adquisicion' => 'float', 'valor_avaluo' => 'float',
-        'renta_lista' => 'float',
+        'renta_lista' => 'float', 'plano_3d' => 'array',
     ];
 
     public const TIPOS = [

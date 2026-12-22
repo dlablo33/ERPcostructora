@@ -4,7 +4,7 @@
 @section('content')
 <style>[x-cloak]{display:none!important}</style>
 <div class="min-h-screen bg-gray-50 text-gray-800 pt-2"
-     x-data="fichaInmueble(@js($datos), @js($costeo), @js($costos), @js($archivos), @js($historial), @js($catalogos), @js($proyectos), @js($modelo3d ?? null))">
+     x-data="fichaInmueble(@js($datos), @js($costeo), @js($costos), @js($archivos), @js($historial), @js($catalogos), @js($proyectos), @js($modelo3d ?? null), @js($plano3d ?? null))">
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
         <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
             <div>
@@ -238,7 +238,7 @@
                     </div>
 
                     <div x-show="tab === 'vista3d'" x-cloak class="p-5 space-y-3">
-                        <div class="flex flex-wrap items-center gap-2 text-sm">
+                        <div x-show="!v3.editando" class="flex flex-wrap items-center gap-2 text-sm">
                             <div class="inline-flex rounded-lg border border-gray-300 overflow-hidden">
                                 <button @click="modo3d('exterior')" class="px-3 py-1.5" :class="v3.modo === 'exterior' ? 'bg-[#083CAE] text-white' : 'bg-white text-gray-700'"><i class="fas fa-home mr-1"></i> Exterior</button>
                                 <button @click="modo3d('interior')" class="px-3 py-1.5 border-l border-gray-300" :class="v3.modo === 'interior' ? 'bg-[#083CAE] text-white' : 'bg-white text-gray-700'"><i class="fas fa-th-large mr-1"></i> Por dentro</button>
@@ -250,10 +250,44 @@
                                 <option value="modelo">Modelo del prototipo</option><option value="plano">Plano tipo (generado)</option>
                             </select>
                             <button @click="abrir3d(true)" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700" title="Vuelve a generar con los datos capturados en la ficha (aunque no estén guardados)"><i class="fas fa-sync-alt mr-1"></i> Regenerar</button>
+                            <button x-show="v3.fuente !== 'modelo' || !modelo3d" @click="editar3d(true)" :disabled="!v3.niveles.length" class="px-3 py-1.5 rounded-lg border border-[#083CAE] text-[#083CAE] bg-white disabled:opacity-40"><i class="fas fa-pencil-ruler mr-1"></i> Editar distribución</button>
+                            <span x-show="plano3d?.origen" class="text-xs px-2 py-1 rounded bg-blue-50 text-blue-700" x-text="plano3d?.origen === 'inmueble' ? 'Distribución propia de este inmueble' : 'Distribución del prototipo ' + (plano3d?.prototipo || '')"></span>
                             <span class="text-xs text-gray-400 ml-auto">Arrastra para girar · rueda para acercar · clic derecho para mover</span>
+                        </div>
+                        <div x-show="v3.editando" x-cloak class="flex flex-wrap items-center gap-2 text-sm bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+                            <span class="font-semibold text-blue-800"><i class="fas fa-pencil-ruler mr-1"></i> Editando distribución</span>
+                            <select x-show="v3.niveles.length > 1" x-model="v3.nivelEd" @change="visor3dNivel()" class="border border-gray-300 rounded-lg px-2 py-1.5 text-sm">
+                                <template x-for="(n, i) in v3.niveles" :key="i"><option :value="i" x-text="n"></option></template>
+                            </select>
+                            <span class="text-xs text-blue-700">Arrastra las barras azules para mover paredes · clic en un cuarto para elegirlo</span>
+                            <div class="ml-auto flex items-center gap-2">
+                                <select x-model="v3.alcance" class="border border-gray-300 rounded-lg px-2 py-1.5 text-sm">
+                                    <option value="inmueble">Solo este inmueble</option>
+                                    <option value="prototipo" x-show="d.prototipo_id" x-text="'Todo el prototipo' + (plano3d?.prototipo ? ' ' + plano3d.prototipo : '')"></option>
+                                </select>
+                                <button @click="guardar3d()" :disabled="v3.guardando" class="px-3 py-1.5 rounded-lg bg-[#083CAE] text-white disabled:opacity-50"><i class="fas fa-save mr-1"></i> Guardar</button>
+                                <button x-show="plano3d?.origen" @click="restablecer3d()" :disabled="v3.guardando" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700" title="Quita la distribución guardada y vuelve al plano tipo (o al del prototipo)"><i class="fas fa-undo mr-1"></i> Restablecer</button>
+                                <button @click="editar3d(false, true)" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700">Cancelar</button>
+                            </div>
                         </div>
                         <div x-ref="visor3d" class="relative w-full h-[480px] rounded-lg overflow-hidden bg-slate-100 border border-gray-200">
                             <div x-show="v3.cargando" class="absolute inset-0 flex items-center justify-center text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i> Generando vista 3D…</div>
+                            <div x-show="v3.editando && v3.cuarto" x-cloak class="absolute top-3 right-3 w-64 bg-white/95 rounded-lg shadow-lg border border-gray-200 p-3 text-sm space-y-2 z-10">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-semibold text-gray-800">Cuarto</span>
+                                    <span class="text-xs text-gray-500" x-text="v3.cuarto ? v3.cuarto.ancho + ' × ' + v3.cuarto.fondo + ' m · ' + v3.cuarto.m2 + ' m²' : ''"></span>
+                                </div>
+                                <input type="text" maxlength="40" :value="v3.cuarto?.nombre" @change="operar3d('renombrar', { nombre: $event.target.value })" class="w-full border border-gray-300 rounded px-2 py-1">
+                                <select :value="v3.cuarto?.tipo" @change="operar3d('tipo', { tipo: $event.target.value })" class="w-full border border-gray-300 rounded px-2 py-1">
+                                    <template x-for="(t, k) in v3.tipos" :key="k"><option :value="k" x-text="t" :selected="v3.cuarto?.tipo === k"></option></template>
+                                </select>
+                                <div class="grid grid-cols-2 gap-1.5 text-xs">
+                                    <button @click="operar3d('dividir')" class="px-2 py-1.5 rounded border border-gray-300 hover:bg-gray-50" title="Pone una pared a la mitad, de frente a fondo"><i class="fas fa-columns mr-1"></i> Dividir</button>
+                                    <button @click="operar3d('dividirFondo')" class="px-2 py-1.5 rounded border border-gray-300 hover:bg-gray-50" title="Parte la franja completa a lo largo"><i class="fas fa-grip-lines mr-1"></i> Partir franja</button>
+                                    <button @click="operar3d('unir')" class="col-span-2 px-2 py-1.5 rounded border border-gray-300 hover:bg-gray-50" title="Quita la pared con el cuarto vecino"><i class="fas fa-object-group mr-1"></i> Unir con el vecino</button>
+                                </div>
+                            </div>
+                            <div x-show="v3.aviso" x-cloak class="absolute bottom-3 left-3 bg-amber-50 border border-amber-300 text-amber-800 text-xs rounded px-2 py-1 z-10" x-text="v3.aviso"></div>
                         </div>
                         <p x-show="v3.error" class="text-sm text-red-700" x-text="v3.error"></p>
                         <div x-show="v3.resumen" class="text-xs text-gray-500 space-y-1">
@@ -362,7 +396,7 @@
 </div>
 
 <script>
-function fichaInmueble(datos, costeo, costos, archivos, historial, cat, proyectos, modelo3d) {
+function fichaInmueble(datos, costeo, costos, archivos, historial, cat, proyectos, modelo3d, plano3d) {
     const fmt = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
     const pedir = async (url, metodo, cuerpo, esForm = false) => {
@@ -380,22 +414,32 @@ function fichaInmueble(datos, costeo, costos, archivos, historial, cat, proyecto
     let visor = null;   // Three.js fuera del estado de Alpine (no debe volverse reactivo)
     return {
         d, costeo, costos, archivos, historial, cat, proyectos, errores: [], guardando: false, tab: 'costos',
-        modelo3d,
+        modelo3d, plano3d,
         init() {
             // Desde la vista 3D del desarrollo se llega con #vista3d
             if (this.d.id && location.hash === '#vista3d') { this.tab = 'vista3d'; this.$nextTick(() => this.abrir3d()); }
         },
-        v3: { modo: 'exterior', nivel: 0, niveles: [], cargando: false, error: '', resumen: '', supuestos: [], fuente: modelo3d ? 'modelo' : 'plano' },
+        v3: { modo: 'exterior', nivel: 0, niveles: [], cargando: false, error: '', resumen: '', supuestos: [], fuente: modelo3d ? 'modelo' : 'plano',
+            editando: false, nivelEd: 0, cuarto: null, tipos: {}, alcance: 'inmueble', guardando: false, aviso: '', sucio: false },
         async abrir3d(regenerar = false) {
             if (visor && !regenerar) return;
             this.v3.cargando = true; this.v3.error = '';
             try {
-                const { Visor3D } = await import('/js/visor3d-inmueble.js');
+                const { Visor3D, TIPOS_CUARTO } = await import('/js/visor3d-inmueble.js');
+                this.v3.tipos = TIPOS_CUARTO;
                 visor?.destruir();
+                this.v3.editando = false; this.v3.cuarto = null; this.v3.sucio = false;
                 const conModelo = this.v3.fuente === 'modelo' && this.modelo3d;
                 visor = new Visor3D(this.$refs.visor3d, JSON.parse(JSON.stringify(this.d)), {
                     color: this.cat.estatus[this.d.estatus]?.color,
                     modelo: conModelo ? this.modelo3d : null,
+                    esquema: this.plano3d?.esquema || null,
+                    alCuarto: (c) => { this.v3.cuarto = c; },
+                    alCambio: (r) => {
+                        if (r.error) { this.v3.aviso = r.error; clearTimeout(this._tAviso); this._tAviso = setTimeout(() => this.v3.aviso = '', 3500); return; }
+                        this.v3.sucio = true;
+                        this.v3.niveles = visor.esquema.niveles.map(n => n.nombre);
+                    },
                     alListo: (info) => {
                         this.v3.cargando = false;
                         if (info.error) { this.v3.error = info.error; return; }
@@ -424,6 +468,36 @@ function fichaInmueble(datos, costeo, costos, archivos, historial, cat, proyecto
         modo3d(m) {
             this.v3.modo = m;
             visor?.modo(m, m === 'interior' ? Number(this.v3.nivel) : null);
+        },
+        editar3d(activo, cancelar = false) {
+            if (cancelar && this.v3.sucio && !confirm('¿Descartar los cambios a la distribución?')) return;
+            if (cancelar && this.v3.sucio) return this.abrir3d(true);
+            this.v3.editando = activo; this.v3.cuarto = null; this.v3.sucio = false;
+            if (activo) this.v3.alcance = this.plano3d?.origen === 'prototipo' ? 'prototipo' : 'inmueble';
+            this.v3.nivelEd = Number(this.v3.modo === 'interior' ? this.v3.nivel : 0);
+            visor?.editar(activo, this.v3.nivelEd);
+        },
+        visor3dNivel() { visor?.nivelEdicion(Number(this.v3.nivelEd)); },
+        operar3d(op, args = {}) { visor?.operar(op, args); },
+        async guardar3d(restablecer = false) {
+            if (!visor) return;
+            if (!restablecer && this.v3.alcance === 'prototipo' && !confirm('La distribución se aplicará a todas las viviendas del prototipo que no tengan una propia. ¿Continuar?')) return;
+            this.v3.guardando = true;
+            const esquema = restablecer ? null : { niveles: visor.esquema.niveles.map(n => ({ franjas: n.franjas.map(f => ({ p: f.p, cuartos: f.cuartos.map(c => ({ nombre: c.nombre, tipo: c.tipo, w: c.w })) })) })) };
+            const alcance = restablecer ? this.plano3d.origen : this.v3.alcance;
+            const r = await pedir(`/inmuebles/${this.d.id}/plano-3d`, 'PUT', { esquema, alcance });
+            this.v3.guardando = false;
+            if (!r.ok) return this.aviso(Object.values(r.data.errors || {}).flat().join(' ') || r.data.message || 'No se pudo guardar la distribución.', 'bg-red-600');
+            this.plano3d = r.data.plano3d;
+            this.aviso(r.data.message, 'bg-green-600');
+            this.v3.editando = false;
+            if (restablecer) return this.abrir3d(true);
+            this.v3.sucio = false;
+            visor.editar(false);
+        },
+        restablecer3d() {
+            if (!confirm(this.plano3d.origen === 'prototipo' ? 'Se quitará la distribución de todo el prototipo. ¿Continuar?' : 'Se quitará la distribución propia de este inmueble. ¿Continuar?')) return;
+            this.guardar3d(true);
         },
         ne: { estatus: '', comentario: '', precio_venta: d.precio_venta || d.precio_lista || '' },
         destinoGuardado: d.destino || 'venta',

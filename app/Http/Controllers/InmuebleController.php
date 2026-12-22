@@ -54,12 +54,56 @@ class InmuebleController extends Controller
         ] + $this->datosFicha());
     }
 
+    /** Distribución editada en la vista 3D: para este inmueble o para todo su prototipo; null la restablece. */
+    public function guardarPlano3d(Request $request, $id)
+    {
+        $inm = Inmueble::with('prototipoModelo')->findOrFail($id);
+        $d = $request->validate([
+            'alcance' => ['required', Rule::in(['inmueble', 'prototipo'])],
+            'esquema' => 'nullable|array',
+            'esquema.niveles' => 'required_with:esquema|array|min:1|max:4',
+            'esquema.niveles.*.franjas' => 'required|array|min:1|max:8',
+            'esquema.niveles.*.franjas.*.p' => 'required|numeric|gt:0|max:1',
+            'esquema.niveles.*.franjas.*.cuartos' => 'required|array|min:1|max:8',
+            'esquema.niveles.*.franjas.*.cuartos.*.w' => 'required|numeric|gt:0|max:1',
+            'esquema.niveles.*.franjas.*.cuartos.*.nombre' => 'required|string|max:40',
+            'esquema.niveles.*.franjas.*.cuartos.*.tipo' => 'nullable|string|max:20',
+        ]);
+        // Solo se guarda la estructura conocida, sin campos extra
+        $esquema = isset($d['esquema']) ? ['niveles' => array_map(fn ($n) => ['franjas' => array_map(fn ($f) => [
+            'p' => round((float) $f['p'], 4),
+            'cuartos' => array_map(fn ($c) => ['nombre' => trim($c['nombre']), 'tipo' => $c['tipo'] ?? null, 'w' => round((float) $c['w'], 4)], $f['cuartos']),
+        ], $n['franjas'])], $d['esquema']['niveles'])] : null;
+
+        if ($d['alcance'] === 'prototipo') {
+            $proto = $inm->prototipoModelo ?? throw ValidationException::withMessages(['alcance' => 'El inmueble no tiene prototipo asignado.']);
+            $proto->forceFill(['plano_3d' => $esquema])->save();
+            // Al guardar para el prototipo, este inmueble deja su distribución propia
+            if ($inm->plano_3d) $inm->forceFill(['plano_3d' => null])->save();
+            $msg = $esquema ? "Distribución guardada para el prototipo {$proto->nombre}" : "Prototipo {$proto->nombre} vuelve al plano tipo";
+        } else {
+            $inm->forceFill(['plano_3d' => $esquema])->save();
+            $msg = $esquema ? 'Distribución guardada para este inmueble' : 'El inmueble vuelve a la distribución ' . ($inm->prototipoModelo?->plano_3d ? 'del prototipo' : 'tipo');
+        }
+        $inm->refresh()->load('prototipoModelo');
+        return response()->json(['success' => true, 'message' => $msg, 'plano3d' => [
+            'esquema' => $inm->plano_3d ?? $inm->prototipoModelo?->plano_3d,
+            'origen' => $inm->plano_3d ? 'inmueble' : ($inm->prototipoModelo?->plano_3d ? 'prototipo' : null),
+            'prototipo' => $inm->prototipoModelo?->nombre,
+        ]]);
+    }
+
     public function show($id)
     {
         $inm = Inmueble::with(['proyecto', 'costos', 'archivos', 'historial.usuario', 'prototipoModelo'])->findOrFail($id);
         return view('inmuebles.ficha', [
             'inmueble' => $inm,
             'modelo3d' => $inm->prototipoModelo?->modelo3d(),
+            'plano3d' => [
+                'esquema' => $inm->plano_3d ?? $inm->prototipoModelo?->plano_3d,
+                'origen' => $inm->plano_3d ? 'inmueble' : ($inm->prototipoModelo?->plano_3d ? 'prototipo' : null),
+                'prototipo' => $inm->prototipoModelo?->nombre,
+            ],
             'datos' => $inm->only($inm->getFillable()) + ['id' => $inm->id,
                 'fecha_adquisicion' => $inm->fecha_adquisicion?->format('Y-m-d'), 'fecha_avaluo' => $inm->fecha_avaluo?->format('Y-m-d')],
             'costeo' => Costeo::uno($inm),

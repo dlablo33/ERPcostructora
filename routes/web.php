@@ -994,6 +994,7 @@ Route::prefix('inmuebles')->name('inmuebles.')->middleware(['auth'])->group(func
     Route::get('/{id}', [App\Http\Controllers\InmuebleController::class, 'show'])->whereNumber('id')->name('show');
     Route::put('/{id}', [App\Http\Controllers\InmuebleController::class, 'update'])->whereNumber('id')->name('update');
     Route::delete('/{id}', [App\Http\Controllers\InmuebleController::class, 'destroy'])->whereNumber('id')->name('destroy');
+    Route::put('/{id}/plano-3d', [App\Http\Controllers\InmuebleController::class, 'guardarPlano3d'])->whereNumber('id')->name('plano3d');
     Route::post('/{id}/estatus', [App\Http\Controllers\InmuebleController::class, 'cambiarEstatus'])->whereNumber('id')->name('estatus');
     Route::post('/{id}/costos', [App\Http\Controllers\InmuebleController::class, 'guardarCosto'])->whereNumber('id')->name('costos.store');
     Route::delete('/{id}/costos/{costo}', [App\Http\Controllers\InmuebleController::class, 'eliminarCosto'])->whereNumber('id')->whereNumber('costo')->name('costos.destroy');
@@ -1128,6 +1129,7 @@ Route::prefix('desarrollos')->name('desarrollos.')->middleware(['auth'])->group(
     Route::delete('/{proyecto}/prototipos/{prototipo}', [$c, 'eliminarPrototipo'])->whereNumber('proyecto')->whereNumber('prototipo')->name('prototipos.destroy');
     Route::post('/{proyecto}/prototipos/{prototipo}/modelo', [$c, 'subirModelo'])->whereNumber('proyecto')->whereNumber('prototipo')->name('prototipos.modelo.subir');
     Route::put('/{proyecto}/prototipos/{prototipo}/modelo', [$c, 'girarModelo'])->whereNumber('proyecto')->whereNumber('prototipo')->name('prototipos.modelo.girar');
+    Route::put('/{proyecto}/acomodo-3d', [$c, 'guardarAcomodo3d'])->whereNumber('proyecto')->name('acomodo3d');
     Route::delete('/{proyecto}/prototipos/{prototipo}/modelo', [$c, 'quitarModelo'])->whereNumber('proyecto')->whereNumber('prototipo')->name('prototipos.modelo.quitar');
     Route::post('/{proyecto}/asignar-prototipo', [$c, 'asignarPrototipo'])->whereNumber('proyecto')->name('asignar-prototipo');
     Route::post('/{proyecto}/avance', [$c, 'avance'])->whereNumber('proyecto')->name('avance');

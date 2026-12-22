@@ -13,7 +13,7 @@ class Prototipo extends Model
     protected $table = 'inm_prototipos';
     protected $fillable = ['proyecto_id', 'nombre', 'm2_construccion', 'm2_terreno_min', 'recamaras', 'banos', 'niveles', 'estacionamientos',
         'costo_m2', 'dias_obra', 'precio_base', 'color', 'descripcion', 'modelo_ruta', 'modelo_nombre', 'modelo_giro'];
-    protected $casts = ['m2_construccion' => 'float', 'm2_terreno_min' => 'float', 'banos' => 'float', 'costo_m2' => 'float', 'precio_base' => 'float', 'modelo_giro' => 'integer'];
+    protected $casts = ['m2_construccion' => 'float', 'm2_terreno_min' => 'float', 'banos' => 'float', 'costo_m2' => 'float', 'precio_base' => 'float', 'modelo_giro' => 'integer', 'plano_3d' => 'array'];
 
     public function inmuebles() { return $this->hasMany(Inmueble::class, 'prototipo_id'); }
 

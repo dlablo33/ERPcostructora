@@ -18,7 +18,7 @@ class Desarrollo extends Model
 
     protected $casts = ['fecha_compra_terreno' => 'date', 'inicio_ventas' => 'date',
         'superficie_total' => 'float', 'superficie_vendible' => 'float', 'area_vialidades' => 'float', 'area_donacion' => 'float', 'area_verde' => 'float',
-        'precio_terreno' => 'float', 'densidad' => 'float'];
+        'precio_terreno' => 'float', 'densidad' => 'float', 'acomodo_3d' => 'array'];
 
     public const GRUPOS_TRAMITE = [
         'terreno' => 'Terreno y due diligence', 'factibilidades' => 'Factibilidades y estudios', 'licencias' => 'Licencias y autorizaciones',

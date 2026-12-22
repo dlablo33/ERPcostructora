@@ -240,7 +240,19 @@
                         </select>
                     </label>
                     <button @click="vistaGeneral3d()" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-xs"><i class="fas fa-expand mr-1"></i> Vista general</button>
-                    <span class="text-xs text-gray-400 ml-auto">Clic en un lote para ver su información · arrastra para girar · rueda para acercar</span>
+                    <button x-show="!v3d.editando" @click="editarAcomodo(true)" :disabled="!p.lotes.length || !p.desarrollo" :title="p.desarrollo ? '' : 'Primero guarda los datos del terreno'" class="px-3 py-1.5 rounded-lg border border-[#083CAE] text-[#083CAE] bg-white text-xs disabled:opacity-40"><i class="fas fa-arrows-alt mr-1"></i> Editar acomodo</button>
+                    <span x-show="!v3d.editando && p.acomodo3d" class="text-xs px-2 py-1 rounded bg-blue-50 text-blue-700">Acomodo guardado</span>
+                    <span x-show="!v3d.editando" class="text-xs text-gray-400 ml-auto">Clic en un lote para ver su información · arrastra para girar · rueda para acercar</span>
+                </div>
+                <div x-show="v3d.editando" x-cloak class="flex flex-wrap items-center gap-2 text-sm bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+                    <span class="font-semibold text-blue-800"><i class="fas fa-arrows-alt mr-1"></i> Editando acomodo</span>
+                    <span class="text-xs text-blue-700">Arrastra una manzana para moverla · clic para elegirla</span>
+                    <button @click="girarManzana()" :disabled="!v3d.manzana" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 disabled:opacity-40"><i class="fas fa-redo mr-1"></i> Girar 90° <span x-show="v3d.manzana" x-text="'manzana ' + v3d.manzana"></span></button>
+                    <div class="ml-auto flex items-center gap-2">
+                        <button @click="guardarAcomodo()" :disabled="ocupado" class="px-3 py-1.5 rounded-lg bg-[#083CAE] text-white disabled:opacity-50"><i class="fas fa-save mr-1"></i> Guardar acomodo</button>
+                        <button x-show="p.acomodo3d" @click="if (confirm('¿Volver al acomodo automático de manzanas?')) guardarAcomodo(true)" :disabled="ocupado" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700"><i class="fas fa-undo mr-1"></i> Restablecer</button>
+                        <button @click="editarAcomodo(false)" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700">Cancelar</button>
+                    </div>
                 </div>
                 <div class="flex flex-wrap gap-3 text-xs">
                     <template x-for="l in leyenda()" :key="l.nombre">
@@ -671,7 +683,7 @@ function fichaDesarrollo(paquete, cat) {
         p: paquete, cat, tab: 'plano', colorPor: 'estatus', sel: [], actual: null, modal: null, modalLotes: false, f: {}, aviso: null, ocupado: false,
         filtroObra: 'activas', edicion: {}, clasif: {}, selCostos: [], buscaCosto: '', filtroCapa: '', t: {},
         lot: { manzana: '', desde: 1, hasta: 10, m2_terreno: '', precio_lista: '', prototipo_id: '' },
-        v3d: { listo: false, cargando: false, error: '', lote: null, sucio: false },
+        v3d: { listo: false, cargando: false, error: '', lote: null, sucio: false, editando: false, manzana: null, movido: false },
         get r() { return this.p.resumen; },
         get pestañas() {
             return [['plano', 'fa-border-all', 'Plano'], ['vista3d', 'fa-cube', 'Vista 3D'], ['obra', 'fa-hard-hat', 'Obra', () => this.p.lotes.filter(l => this.detenida(l)).length],
@@ -717,9 +729,11 @@ function fichaDesarrollo(paquete, cat) {
                 visor3d?.destruir();
                 visor3d = new VisorDesarrollo(this.$refs.visor3d, JSON.parse(JSON.stringify(this.p.lotes)), {
                     colores: this.coloresLotes(), prototipos: JSON.parse(JSON.stringify(this.p.prototipos)),
+                    acomodo: this.p.acomodo3d ? JSON.parse(JSON.stringify(this.p.acomodo3d)) : null,
                     alSeleccionar: (l) => { this.v3d.lote = l ? this.p.lotes.find(x => x.id === l.id) : null; },
+                    alManzana: (m) => { this.v3d.manzana = m?.nombre || null; if (m?.cambio) this.v3d.movido = true; },
                 });
-                this.v3d.sucio = false;
+                this.v3d.sucio = false; this.v3d.editando = false; this.v3d.manzana = null; this.v3d.movido = false;
                 if (anterior) { this.v3d.lote = this.p.lotes.find(x => x.id === anterior) || null; visor3d.seleccionar(this.v3d.lote?.id ?? null); }
             } catch (e) {
                 console.error(e);
@@ -728,6 +742,21 @@ function fichaDesarrollo(paquete, cat) {
         },
 
         vistaGeneral3d() { visor3d?.vistaGeneral(); },
+        editarAcomodo(activo) {
+            if (!activo && this.v3d.movido) {
+                if (!confirm('¿Descartar los cambios al acomodo?')) return;
+                this.v3d.sucio = true; return this.abrir3d();
+            }
+            this.deseleccionar3d();
+            this.v3d.editando = activo; this.v3d.manzana = null; this.v3d.movido = false;
+            visor3d?.editar(activo);
+            if (!activo) visor3d?.vistaGeneral();
+        },
+        girarManzana() { visor3d?.girar(); },
+        async guardarAcomodo(restablecer = false) {
+            if (!visor3d) return;
+            await this.enviar('/acomodo-3d', 'PUT', { manzanas: restablecer ? null : visor3d.acomodoActual().manzanas });
+        },
         deseleccionar3d() { this.v3d.lote = null; visor3d?.seleccionar(null); },
 
         // ---------- modelo 3D de los prototipos

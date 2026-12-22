@@ -230,6 +230,22 @@ class DesarrolloController extends Controller
             'Content-Type' => 'model/gltf-binary', 'Cache-Control' => 'private, max-age=86400']);
     }
 
+    /** Acomodo de manzanas en la vista 3D (centro en metros y giro); null vuelve al automático. */
+    public function guardarAcomodo3d(Request $request, $proyecto)
+    {
+        $p = $this->proyecto($proyecto);
+        $des = $this->desarrollo($p);
+        $d = $request->validate([
+            'manzanas' => 'nullable|array|max:200',
+            'manzanas.*.x' => 'required|numeric|between:-5000,5000',
+            'manzanas.*.z' => 'required|numeric|between:-5000,5000',
+            'manzanas.*.rot' => ['required', 'integer', Rule::in([0, 90, 180, 270])],
+        ]);
+        $m = isset($d['manzanas']) ? array_map(fn ($v) => ['x' => round((float) $v['x'], 1), 'z' => round((float) $v['z'], 1), 'rot' => (int) $v['rot']], $d['manzanas']) : null;
+        $des->forceFill(['acomodo_3d' => $m ? ['manzanas' => $m] : null])->save();
+        return $this->ok($p, $m ? 'Acomodo de manzanas guardado' : 'Acomodo automático restablecido');
+    }
+
     public function asignarPrototipo(Request $request, $proyecto)
     {
         $p = $this->proyecto($proyecto);
@@ -374,6 +390,7 @@ class DesarrolloController extends Controller
             'desarrollo' => $des ? collect($des->attributesToArray())->except(['created_at', 'updated_at', 'deleted_at'])
                 ->merge(['fecha_compra_terreno' => $des->fecha_compra_terreno?->toDateString(), 'inicio_ventas' => $des->inicio_ventas?->toDateString()])->all() : null,
             'tramites' => $tramites,
+            'acomodo3d' => $des?->acomodo_3d,
             'prototipos' => $prototipos->map(fn ($x) => collect($x->attributesToArray())->except(['created_at', 'updated_at', 'deleted_at', 'modelo_ruta', 'modelo_nombre', 'modelo_giro'])->all() + [
                 'modelo' => $x->modelo3d(),
                 'presupuesto' => $x->presupuesto(), 'lotes' => $lotes->where('prototipo_id', $x->id)->count(),
